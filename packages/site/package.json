@@ -36,7 +36,7 @@
     "@astrojs/starlight": "^0.42.6",
     "@fontsource-variable/atkinson-hyperlegible-mono": "^5.3.0",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
-    "@mark1russell7/text": "^0.0.28",
+    "@mark1russell7/text": "^0.0.29",
     "@mark1russell7/vex": "workspace:*",
     "@mark1russell7/vex-compiler": "workspace:*",
     "@mark1russell7/vex-domains": "workspace:*",
