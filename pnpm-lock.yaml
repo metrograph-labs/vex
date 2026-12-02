@@ -180,7 +180,7 @@ importers:
         version: 0.5.29
       '@mark1russell7/conventions':
         specifier: ^0.60.0
-        version: 0.60.0
+        version: 0.60.1
       '@mark1russell7/cue':
         specifier: github:mark1russell7/cue#9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
         version: https://codeload.github.com/mark1russell7/cue/tar.gz/9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
@@ -545,7 +545,7 @@ importers:
         version: https://codeload.github.com/mark1russell7/cue/tar.gz/9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
       '@mark1russell7/site-pages':
         specifier: ^0.8.0
-        version: 0.8.11
+        version: 0.8.12
       '@playwright/test':
         specifier: ^1.64.0
         version: 1.64.1
@@ -1819,8 +1819,8 @@ packages:
     resolution: {integrity: sha512-KKAYIACji5XtOpbE3fIX4D3aVd0oddyM9dU+Pk+lXpgYOh6VTVoa/0yzwDTipZ42RKp+6BG+LSkLjCe/FjCHFA==}
     engines: {node: '>=22.12'}
 
-  '@mark1russell7/conventions@0.60.0':
-    resolution: {integrity: sha512-737tvELBXguXTBb+yhLZ9YNfeH+rEbHgi3qawBbhWC5aeQ4HvN5bDBVzl+Fy28kjwmjH70zMF0OzQ2kh/yBSOA==}
+  '@mark1russell7/conventions@0.60.1':
+    resolution: {integrity: sha512-Xijo+pE+QFcRgLz1dEz8IbVnZukyJ14s3XZwVXmQpH9fQpkZiReBezpeUKpYTDPaK3RuJBUBZjLGCNy4e425gw==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -2019,8 +2019,8 @@ packages:
       zod:
         optional: true
 
-  '@mark1russell7/site-pages@0.8.11':
-    resolution: {integrity: sha512-luVTPitir51SIA0h/nwtepofwaRH+ZCKUP0GGcHvh1pcTMiHZeB42iYA935iYUp0/hHqdf2Y3q1I/ndBpVzPoQ==}
+  '@mark1russell7/site-pages@0.8.12':
+    resolution: {integrity: sha512-ZVyd/pvCUoT59z1rimeQWL7Rn/W2SuArTx+PxHo8m67lZYYzdtI8wBIJiiODObjVu90+i9NvmQXso0gR96yyaQ==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -6277,7 +6277,7 @@ snapshots:
 
   '@mark1russell7/api-report@0.5.29':
     dependencies:
-      '@mark1russell7/conventions': 0.60.0
+      '@mark1russell7/conventions': 0.60.1
 
   '@mark1russell7/code-shape@0.0.2': {}
 
@@ -6326,7 +6326,7 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@mark1russell7/conventions@0.60.0':
+  '@mark1russell7/conventions@0.60.1':
     dependencies:
       '@mark1russell7/code-shape': 0.0.2
       '@mark1russell7/text': 0.0.28
@@ -6445,7 +6445,7 @@ snapshots:
       ws: 8.22.0
       zod: 4.6.7
 
-  '@mark1russell7/site-pages@0.8.11':
+  '@mark1russell7/site-pages@0.8.12':
     dependencies:
       '@mark1russell7/rigor-statistics': 0.2.14
 
