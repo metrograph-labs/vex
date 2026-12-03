@@ -71,8 +71,8 @@
     "@mark1russell7/coeval": "^0.34.0"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "github:mark1russell7/cue#9c99ad65d51cefcba5a8b6dc89358d7a94758ca7",
-    "@mark1russell7/optional": "github:mark1russell7/optional#1c649e1ea49991d1574a74f0c402220502e219a7",
+    "@mark1russell7/cue": "^2.1.5",
+    "@mark1russell7/optional": "^1.6.0",
     "@mark1russell7/rigor-bench": "^0.2.63",
     "@mark1russell7/rigor-statistics": "^0.2.11",
     "@types/node": "^26.6.4",

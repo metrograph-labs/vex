@@ -39,7 +39,12 @@ function defineDomain<const Name extends string, D, const Ops extends Partial<Re
 
 // ---------------- A demo domain ----------------
 class Vector {
-  constructor(readonly x: number, readonly y: number) {}
+  readonly x: number;
+  readonly y: number;
+  constructor(x: number, y: number) {
+    this.x = x;
+    this.y = y;
+  }
   static scalar(n: number) { return new Vector(n, n); }
   add(o: Vector): Vector { return new Vector(this.x + o.x, this.y + o.y); }
   subtract(o: Vector): Vector { return new Vector(this.x - o.x, this.y - o.y); }

@@ -126,7 +126,10 @@ const BoxDomain = defineDomain({
 
 /** A domain whose methods are all ops. */
 class Tag {
-  constructor(readonly name: string) {}
+  readonly name: string;
+  constructor(name: string) {
+    this.name = name;
+  }
   upper(): string {
     return this.name.toUpperCase();
   }
@@ -139,7 +142,10 @@ const TagDomain = defineDomain({ name: "Tag", is: (u: unknown): u is Tag => u in
 
 /** A domain whose op lifts numbers, without `fromScalar`. Thus it lifts no number. */
 class Plain {
-  constructor(readonly value: number) {}
+  readonly value: number;
+  constructor(value: number) {
+    this.value = value;
+  }
   add1(x: unknown): unknown {
     return typeof x === "number" ? this.value + x : "no";
   }

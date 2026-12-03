@@ -18,7 +18,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
-    "@mark1russell7/cue": "github:mark1russell7/cue#9c99ad65d51cefcba5a8b6dc89358d7a94758ca7",
+    "@mark1russell7/cue": "^2.1.5",
     "@mark1russell7/site-pages": "^0.8.0",
     "@playwright/test": "^1.64.0",
     "@types/node": "^26.6.4",

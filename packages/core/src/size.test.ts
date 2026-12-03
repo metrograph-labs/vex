@@ -18,7 +18,10 @@ const sized = <F extends (...args: never[]) => unknown>(f: F, size: SizeRule, re
 
 /** A value of the domain `Bag`: a domain without a size rule for its op `grow`. */
 class Bag {
-  constructor(readonly items: readonly unknown[]) {}
+  readonly items: readonly unknown[];
+  constructor(items: readonly unknown[]) {
+    this.items = items;
+  }
   grow(): Bag {
     return new Bag([...this.items, ...this.items]);
   }

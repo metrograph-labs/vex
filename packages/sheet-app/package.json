@@ -11,7 +11,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "github:mark1russell7/cue#f2bb6026e14fcfb782eef3e02771ce983d4bff55",
+    "@mark1russell7/cue": "^2.1.5",
     "@mark1russell7/vex-compiler": "workspace:*",
     "@mark1russell7/vex-testkit": "workspace:*",
     "@types/node": "^26.6.4",
