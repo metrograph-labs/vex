@@ -476,7 +476,10 @@ describe("folds: explain, deps, JSON", () => {
   it("IR.JSON V-044: a domain value with toJSON round-trips as a domain value, not as its toJSON form", () => {
     // V-044: JSON.stringify applies toJSON before the replacer, so serialize wrote { x, y } and parse gave a plain object.
     class Tagged {
-      constructor(readonly x: number) {}
+      readonly x: number;
+      constructor(x: number) {
+        this.x = x;
+      }
       toJSON(): unknown {
         return { x: this.x };
       }

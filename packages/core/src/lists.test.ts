@@ -113,11 +113,18 @@ describe("lists as values", () => {
   describe("LIST.SORT.BY: sortBy with the option by", () => {
     /** A band with a start, an end and a name, as the bands of the shapes of ireko. */
     class Band {
+      readonly from: number;
+      readonly to: number;
+      readonly name: string;
       constructor(
-        readonly from: number,
-        readonly to: number,
-        readonly name: string,
-      ) {}
+        from: number,
+        to: number,
+        name: string,
+      ) {
+        this.from = from;
+        this.to = to;
+        this.name = name;
+      }
     }
     let calls = 0;
     const BandD = defineDomain({
