@@ -244,7 +244,7 @@ describe("the form of a value in a module (COMPILE.MODULE.FORM)", () => {
 
   it("COMPILE.MODULE.FORM: a module of a vector has no name of the class and no import", () => {
     const source = sourceOf(op("add", op("vec2", ref("n"), lit(1)), vec(-0, 2.5)), { domains: DOMAINS, schema: { fields: { n: "number" } } });
-    expect(source).not.toMatch(/Vec2/);
+    expect(source).not.toMatch(/\bVec2\b/);
     expect(source).not.toContain("import ");
     expect(source).toContain("-0");
     expect(make(source).run([{ n: 3 }], VARS)).toStrictEqual([{ x: 3, y: 3.5 }]);

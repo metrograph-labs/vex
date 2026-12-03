@@ -50,7 +50,7 @@ function hunt(seed: number): readonly string[] {
   const arb = fc.tuple(fc.integer({ min: -50, max: 50 }), fc.constantFrom(0, 0.25, 0.5, 1)).map(([r, a]) => new OldColor(r, a));
   const details = fc.check(
     fc.property(arb, arb, (x, y) => structuralEqual(add(x, y), add(y, x))),
-    { seed, verbose: 1 },
+    { seed, verbose: fc.VerbosityLevel.Verbose },
   );
   return details.failures.map((f) => {
     const [x, y] = f as readonly [OldColor, OldColor];
