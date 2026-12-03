@@ -182,14 +182,14 @@ importers:
         specifier: ^0.62.1
         version: 0.62.1
       '@mark1russell7/cue':
-        specifier: github:mark1russell7/cue#9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
-        version: https://codeload.github.com/mark1russell7/cue/tar.gz/9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
+        specifier: ^2.1.5
+        version: 2.1.5
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.0
         version: 0.2.4
       '@mark1russell7/ste-lint':
-        specifier: github:mark1russell7/ste-lint#f597d6c1e09bcfcb487bb575825d6d5f29e9e0c7
-        version: https://codeload.github.com/mark1russell7/ste-lint/tar.gz/f597d6c1e09bcfcb487bb575825d6d5f29e9e0c7
+        specifier: ^0.9.0
+        version: 0.9.0
       '@mark1russell7/template-cli':
         specifier: ^0.1.2
         version: 0.1.15
@@ -234,8 +234,8 @@ importers:
         version: 1.9.0
     devDependencies:
       '@mark1russell7/cue':
-        specifier: github:mark1russell7/cue#da04dd56699a2ae806ab64da5b1d677476afe69e
-        version: https://codeload.github.com/mark1russell7/cue/tar.gz/da04dd56699a2ae806ab64da5b1d677476afe69e
+        specifier: ^2.1.5
+        version: 2.1.5
       '@mark1russell7/rigor-bench':
         specifier: ^0.2.63
         version: 0.2.63(esbuild@0.28.2)
@@ -268,11 +268,11 @@ importers:
         version: 0.34.0(zod@4.6.7)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: github:mark1russell7/cue#9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
-        version: https://codeload.github.com/mark1russell7/cue/tar.gz/9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
+        specifier: ^2.1.5
+        version: 2.1.5
       '@mark1russell7/optional':
-        specifier: github:mark1russell7/optional#1c649e1ea49991d1574a74f0c402220502e219a7
-        version: https://codeload.github.com/mark1russell7/optional/tar.gz/1c649e1ea49991d1574a74f0c402220502e219a7
+        specifier: ^1.6.0
+        version: 1.6.0
       '@mark1russell7/rigor-bench':
         specifier: ^0.2.63
         version: 0.2.63(esbuild@0.28.2)
@@ -299,8 +299,8 @@ importers:
         version: link:../core
     devDependencies:
       '@mark1russell7/cue':
-        specifier: github:mark1russell7/cue#9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
-        version: https://codeload.github.com/mark1russell7/cue/tar.gz/9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
+        specifier: ^2.1.5
+        version: 2.1.5
       '@types/node':
         specifier: ^26.6.4
         version: 26.6.11
@@ -321,8 +321,8 @@ importers:
         version: link:../domains
     devDependencies:
       '@mark1russell7/cue':
-        specifier: github:mark1russell7/cue#f2bb6026e14fcfb782eef3e02771ce983d4bff55
-        version: https://codeload.github.com/mark1russell7/cue/tar.gz/f2bb6026e14fcfb782eef3e02771ce983d4bff55
+        specifier: ^2.1.5
+        version: 2.1.5
       '@mark1russell7/vex-testkit':
         specifier: workspace:*
         version: link:../testkit
@@ -364,8 +364,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@mark1russell7/cue':
-        specifier: github:mark1russell7/cue#da04dd56699a2ae806ab64da5b1d677476afe69e
-        version: https://codeload.github.com/mark1russell7/cue/tar.gz/da04dd56699a2ae806ab64da5b1d677476afe69e
+        specifier: ^2.1.5
+        version: 2.1.5
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.1
         version: 1.32.2(@cfworker/json-schema@4.1.6)(supports-color@7.2.0)(zod@4.6.7)
@@ -398,8 +398,8 @@ importers:
         version: link:../formula
     devDependencies:
       '@mark1russell7/cue':
-        specifier: github:mark1russell7/cue#9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
-        version: https://codeload.github.com/mark1russell7/cue/tar.gz/9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
+        specifier: ^2.1.5
+        version: 2.1.5
       '@mark1russell7/rigor-bench':
         specifier: ^0.2.63
         version: 0.2.63(esbuild@0.28.2)
@@ -447,8 +447,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@mark1russell7/cue':
-        specifier: github:mark1russell7/cue#f2bb6026e14fcfb782eef3e02771ce983d4bff55
-        version: https://codeload.github.com/mark1russell7/cue/tar.gz/f2bb6026e14fcfb782eef3e02771ce983d4bff55
+        specifier: ^2.1.5
+        version: 2.1.5
       '@mark1russell7/vex-compiler':
         specifier: workspace:*
         version: link:../compiler
@@ -541,8 +541,8 @@ importers:
         specifier: ^4.13.0
         version: 4.13.0(playwright-core@1.64.1)
       '@mark1russell7/cue':
-        specifier: github:mark1russell7/cue#9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
-        version: https://codeload.github.com/mark1russell7/cue/tar.gz/9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
+        specifier: ^2.1.5
+        version: 2.1.5
       '@mark1russell7/site-pages':
         specifier: ^0.8.0
         version: 0.8.14
@@ -587,8 +587,8 @@ importers:
         version: 4.11.0
     devDependencies:
       '@mark1russell7/cue':
-        specifier: github:mark1russell7/cue#9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
-        version: https://codeload.github.com/mark1russell7/cue/tar.gz/9c99ad65d51cefcba5a8b6dc89358d7a94758ca7
+        specifier: ^2.1.5
+        version: 2.1.5
       '@mark1russell7/vex-domains':
         specifier: workspace:*
         version: link:../domains
@@ -1824,27 +1824,9 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@mark1russell7/cue@2.1.4':
-    resolution: {integrity: sha512-+EEUBpLrTBcJoMIOF3C5XMVpzO7eYrermtdleEvWLGNJK9/HGPT9o6GgbsW+Vl+s3/0QrXksc0qOIUlE70HI9Q==}
+  '@mark1russell7/cue@2.1.5':
+    resolution: {integrity: sha512-mmlHp9mw0YL7NCwF0bZclVclRkycDL7+hPTPyOqvKDjLz5U1ebSKlxb5VMKm5RMZyjGxwzEQdyJ+I15XaP63kQ==}
     engines: {node: '>=22'}
-    hasBin: true
-
-  '@mark1russell7/cue@https://codeload.github.com/mark1russell7/cue/tar.gz/9c99ad65d51cefcba5a8b6dc89358d7a94758ca7':
-    resolution: {gitHosted: true, integrity: sha512-hEpr79iwUOLCP6Pn6m8KHq200u4c2jM1npz+SIJQGrrT1fdUUAwgKCZgwOPiyiH5SA4QPXID7f1wCDz7T9HP7A==, tarball: https://codeload.github.com/mark1russell7/cue/tar.gz/9c99ad65d51cefcba5a8b6dc89358d7a94758ca7}
-    version: 1.0.0
-    engines: {node: '>=25.0.0', npm: '>=11.0.0'}
-    hasBin: true
-
-  '@mark1russell7/cue@https://codeload.github.com/mark1russell7/cue/tar.gz/da04dd56699a2ae806ab64da5b1d677476afe69e':
-    resolution: {gitHosted: true, integrity: sha512-qEi0JRgyXKmNAiLlIKy1mKKeaEc/4AIUh8pNKR+JfMooaq/Ovpztp4tVNY1e23yi6PeuacrrR2e8/j0AA0f0nA==, tarball: https://codeload.github.com/mark1russell7/cue/tar.gz/da04dd56699a2ae806ab64da5b1d677476afe69e}
-    version: 1.0.0
-    engines: {node: '>=22'}
-    hasBin: true
-
-  '@mark1russell7/cue@https://codeload.github.com/mark1russell7/cue/tar.gz/f2bb6026e14fcfb782eef3e02771ce983d4bff55':
-    resolution: {gitHosted: true, integrity: sha512-Gwipz/SuOqJpOOEWbGPrj4dF2q515xjIC7bk+4YXdr0TVpEpZXux9jCYXWaR+0ihzkBsw7Y7CYQrkbr9FMyypA==, tarball: https://codeload.github.com/mark1russell7/cue/tar.gz/f2bb6026e14fcfb782eef3e02771ce983d4bff55}
-    version: 1.0.0
-    engines: {node: '>=25.0.0', npm: '>=11.0.0'}
     hasBin: true
 
   '@mark1russell7/files@0.0.3':
@@ -1855,13 +1837,16 @@ packages:
     resolution: {integrity: sha512-Pb978ZnvlAxzcdWtRtqTGb7mZFCvlNrdKnpZqhxQ7gafzeNGf1JqYFuB4RWiLbJzRuFUWjEoAVG5f2TndCIlSg==}
     engines: {node: '>=22'}
 
+  '@mark1russell7/files@0.0.9':
+    resolution: {integrity: sha512-oW5FtKnNhK9DrpraHSkeFr2XQkGFOihc2smAkoyrFbee8gJUgObmv6DxYSvq1fn8HRjFrbBQl710PrUWLdyojQ==}
+    engines: {node: '>=22'}
+
   '@mark1russell7/optional@1.2.0':
     resolution: {integrity: sha512-vS5jF21WC/VApRv4p8afRZahcMl9cuNp03LxbVngY9nYkzq+S7Oit6ksySt2baML+tp46UF60sxnHxn1jlwtTg==}
     engines: {node: '>=22.12'}
 
-  '@mark1russell7/optional@https://codeload.github.com/mark1russell7/optional/tar.gz/1c649e1ea49991d1574a74f0c402220502e219a7':
-    resolution: {gitHosted: true, integrity: sha512-pcD7KxpWgI9eNlFe9DqCfsQD1PPI/TTT9fQfZ4EVTFK62LaXpJVSKlFm6QNaHHzsNw1k8zJDJr+lNibh0+6JJQ==, tarball: https://codeload.github.com/mark1russell7/optional/tar.gz/1c649e1ea49991d1574a74f0c402220502e219a7}
-    version: 1.0.0
+  '@mark1russell7/optional@1.6.0':
+    resolution: {integrity: sha512-IODICW4PK5rOYNA0WOOhHEWsjauGbEk95zBcq8jJdidoCmzQbORTvOXF2P8YiRW0gaQf2LndeBm5k2lrWc9zKg==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/quantity@0.3.5':
@@ -2028,9 +2013,8 @@ packages:
     resolution: {integrity: sha512-H+dMOGwhOLFvxDfodTJvFjIIQaHcm5YaLCh5HC72NxSIJCZ8xRIoGFVPNMgGjTqe+6KEb71nUU2GE7N7Hw7LPg==}
     engines: {node: '>=22.13'}
 
-  '@mark1russell7/ste-lint@https://codeload.github.com/mark1russell7/ste-lint/tar.gz/f597d6c1e09bcfcb487bb575825d6d5f29e9e0c7':
-    resolution: {gitHosted: true, integrity: sha512-HDxumpWNUeciZKaXbAGFPyoOTrt0trj7L3/koNvWnTN/vEuF0gYzqVJdsgfTQ9bE/DhSxfNMRxtrh4KYnbbimA==, tarball: https://codeload.github.com/mark1russell7/ste-lint/tar.gz/f597d6c1e09bcfcb487bb575825d6d5f29e9e0c7}
-    version: 0.1.0
+  '@mark1russell7/ste-lint@0.9.0':
+    resolution: {integrity: sha512-6ramsnvDmNTcfxOkmUCLb831Of46huDqH8z33Rk1mhiaWaBP9AE5/U0W+8Os0ozuY5RybKzEIjb5ouxvlyEHyg==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -6332,21 +6316,17 @@ snapshots:
       '@mark1russell7/text': 0.0.30
       yaml: 2.9.1
 
-  '@mark1russell7/cue@2.1.4': {}
-
-  '@mark1russell7/cue@https://codeload.github.com/mark1russell7/cue/tar.gz/9c99ad65d51cefcba5a8b6dc89358d7a94758ca7': {}
-
-  '@mark1russell7/cue@https://codeload.github.com/mark1russell7/cue/tar.gz/da04dd56699a2ae806ab64da5b1d677476afe69e': {}
-
-  '@mark1russell7/cue@https://codeload.github.com/mark1russell7/cue/tar.gz/f2bb6026e14fcfb782eef3e02771ce983d4bff55': {}
+  '@mark1russell7/cue@2.1.5': {}
 
   '@mark1russell7/files@0.0.3': {}
 
   '@mark1russell7/files@0.0.4': {}
 
+  '@mark1russell7/files@0.0.9': {}
+
   '@mark1russell7/optional@1.2.0': {}
 
-  '@mark1russell7/optional@https://codeload.github.com/mark1russell7/optional/tar.gz/1c649e1ea49991d1574a74f0c402220502e219a7': {}
+  '@mark1russell7/optional@1.6.0': {}
 
   '@mark1russell7/quantity@0.3.5(zod@4.6.7)':
     dependencies:
@@ -6451,8 +6431,9 @@ snapshots:
 
   '@mark1russell7/sqlite@0.3.9': {}
 
-  '@mark1russell7/ste-lint@https://codeload.github.com/mark1russell7/ste-lint/tar.gz/f597d6c1e09bcfcb487bb575825d6d5f29e9e0c7':
+  '@mark1russell7/ste-lint@0.9.0':
     dependencies:
+      '@mark1russell7/files': 0.0.9
       typescript: 6.0.3
 
   '@mark1russell7/template-cli@0.1.15':
@@ -6759,7 +6740,7 @@ snapshots:
 
   '@procedures/cue@0.66.0(express@5.3.0(supports-color@7.2.0))(mongodb@7.9.0)':
     dependencies:
-      '@mark1russell7/cue': 2.1.4
+      '@mark1russell7/cue': 2.1.5
       '@procedures/client': 0.66.0(express@5.3.0(supports-color@7.2.0))(mongodb@7.9.0)
       '@procedures/fs': 0.66.0(express@5.3.0(supports-color@7.2.0))(mongodb@7.9.0)
       '@procedures/shell': 0.66.0(express@5.3.0(supports-color@7.2.0))(mongodb@7.9.0)
