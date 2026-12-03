@@ -498,8 +498,8 @@ importers:
         specifier: ^5.3.0
         version: 5.3.0
       '@mark1russell7/text':
-        specifier: ^0.0.30
-        version: 0.0.30
+        specifier: ^0.0.32
+        version: 0.0.32
       '@mark1russell7/vex':
         specifier: workspace:*
         version: link:../core
@@ -2033,6 +2033,10 @@ packages:
 
   '@mark1russell7/text@0.0.30':
     resolution: {integrity: sha512-QGryxFTutzBexpnOS/rZFs0fDpTH3XB+Vv+DbN6p87ftvnfNU4NZ/SPY0FXKUYRnoXtvq1mxgYiaCZ7faQaJgA==}
+    engines: {node: '>=22.12'}
+
+  '@mark1russell7/text@0.0.32':
+    resolution: {integrity: sha512-4y7tHHvGDLDIOlhBj+WY0c0PuIPemCiE0wC4bTdjMokrXLHAt69urBLzodHNPOrMUu++fH+0n1o4BITgs3GpNg==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/text@0.0.5':
@@ -6445,6 +6449,8 @@ snapshots:
   '@mark1russell7/text@0.0.2': {}
 
   '@mark1russell7/text@0.0.30': {}
+
+  '@mark1russell7/text@0.0.32': {}
 
   '@mark1russell7/text@0.0.5': {}
 
