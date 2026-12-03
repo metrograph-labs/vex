@@ -180,7 +180,7 @@ importers:
         version: 0.5.31
       '@mark1russell7/conventions':
         specifier: ^0.62.1
-        version: 0.62.1
+        version: 0.62.3
       '@mark1russell7/cue':
         specifier: ^2.1.5
         version: 2.1.5
@@ -1819,8 +1819,8 @@ packages:
     resolution: {integrity: sha512-KKAYIACji5XtOpbE3fIX4D3aVd0oddyM9dU+Pk+lXpgYOh6VTVoa/0yzwDTipZ42RKp+6BG+LSkLjCe/FjCHFA==}
     engines: {node: '>=22.12'}
 
-  '@mark1russell7/conventions@0.62.1':
-    resolution: {integrity: sha512-7U/US46l+Yyqmi3sjhUc69fnc278xtW++FsDm0DC43yRd5c38Wl6xLghc5sTvdGYCiq0Vn4o0RKqbVXw6K9IqA==}
+  '@mark1russell7/conventions@0.62.3':
+    resolution: {integrity: sha512-DAC+cWqZ3PEOQnCLEEjSvWNV9bNJgg/2ZUreYPOpf5ar9kZxAIuQNVZRAHXHuqdmBUYpBDlqnfY1qBOXkgEVWg==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -6261,7 +6261,7 @@ snapshots:
 
   '@mark1russell7/api-report@0.5.31':
     dependencies:
-      '@mark1russell7/conventions': 0.62.1
+      '@mark1russell7/conventions': 0.62.3
 
   '@mark1russell7/code-shape@0.0.2': {}
 
@@ -6310,7 +6310,7 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@mark1russell7/conventions@0.62.1':
+  '@mark1russell7/conventions@0.62.3':
     dependencies:
       '@mark1russell7/code-shape': 0.0.2
       '@mark1russell7/text': 0.0.30
