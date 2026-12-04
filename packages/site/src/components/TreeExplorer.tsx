@@ -86,7 +86,7 @@ export default function TreeExplorer(): ReactElement {
           const isFocus = k === focus;
           const isTarget = targets.has(person.name);
           return (
-            <g key={k} onClick={() => setFocus(k)} style={{ cursor: "pointer" }} role="button" aria-label={`${person.name}, ${person.role}`}>
+            <g key={k} onClick={() => setFocus(k)} style={{ cursor: "pointer" }} role="button" aria-label={`${person.name}, ${person.role}, salary ${person.salary}`}>
               <rect
                 x={POS[k].x - 40}
                 y={POS[k].y - 18}
@@ -100,7 +100,8 @@ export default function TreeExplorer(): ReactElement {
               <text x={POS[k].x} y={POS[k].y - 2} textAnchor="middle" fontSize={12} fontWeight={700} fill={isTarget ? "var(--color-page)" : "currentColor"}>
                 {person.name}
               </text>
-              <text x={POS[k].x} y={POS[k].y + 12} textAnchor="middle" fontSize={10} fill={isTarget ? "var(--color-page)" : "currentColor"}>
+              {/* The accessible name gives the salary, so a screen reader skips this text. Then the visible text is a part of the name (WCAG 2.5.3). */}
+              <text x={POS[k].x} y={POS[k].y + 12} textAnchor="middle" fontSize={10} fill={isTarget ? "var(--color-page)" : "currentColor"} aria-hidden="true">
                 {person.salary}
               </text>
             </g>
