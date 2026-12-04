@@ -17,7 +17,7 @@
     "test:docs": "tsx scripts/doctest.ts && tsc -p tsconfig.doctest.json && vitest run -c vitest.doctest.config.ts"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.13.0",
+    "@axe-core/playwright": "^4.14.1",
     "@mark1russell7/cue": "^2.1.5",
     "@mark1russell7/site-pages": "^0.8.0",
     "@playwright/test": "^1.64.0",

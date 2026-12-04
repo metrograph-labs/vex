@@ -1,10 +1,35 @@
 /**
- * The accessibility check. axe-core examines each page of the built site with the rules of WCAG 2.1 AA, in the light
- * theme and in the dark theme. The list of pages comes from `dist`, so each new page joins the check.
+ * The accessibility check. axe-core examines each page of the built site with the rules of WCAG 2.1 AA. It examines
+ * the light theme and the dark theme. The list of pages comes from `dist`, so each new page joins the check.
  */
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { routes } from "./routes.ts";
+
+/** The result of one axe-core check. */
+type Result = Awaited<ReturnType<AxeBuilder["analyze"]>>;
+
+/**
+ * The findings that the check accepts. Each entry accepts one rule on one element only, and it gives its reason and end.
+ */
+const accepted: readonly { readonly rule: string; readonly target: string; readonly reason: string }[] = [
+  {
+    rule: "label-content-name-mismatch",
+    target: 'button[data-open-modal=""]',
+    // Starlight closed withastro/starlight#4260 as not planned. Remove this entry when Starlight or axe-core changes.
+    reason: "The shortcut hint of the Starlight search button is not a part of its label. aria-keyshortcuts gives the hint.",
+  },
+];
+
+/** This function gives one line for each rule with a violation, with up to 3 elements. It ignores the accepted findings. */
+function found(result: Result): string[] {
+  return result.violations.flatMap((violation) => {
+    const targets = violation.nodes
+      .map((node) => node.target.join(" "))
+      .filter((target) => !accepted.some((entry) => entry.rule === violation.id && entry.target === target));
+    return targets.length === 0 ? [] : [`${violation.impact ?? ""} ${violation.id}: ${targets.slice(0, 3).join(", ")}`];
+  });
+}
 
 for (const scheme of ["light", "dark"] as const) {
   test.describe(`${scheme} theme`, () => {
@@ -14,8 +39,7 @@ for (const scheme of ["light", "dark"] as const) {
         await page.goto(`./${route}`);
         await page.waitForLoadState("networkidle");
         const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-        const found = result.violations.map((v) => `${v.impact ?? ""} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(", ")}`);
-        expect(found).toEqual([]);
+        expect(found(result)).toEqual([]);
       });
     }
     // The chart and the mark of a cell with its own formula show only in some examples, so the check opens them too.
@@ -25,7 +49,7 @@ for (const scheme of ["light", "dark"] as const) {
         await expect(page.getByRole("treegrid")).toBeVisible();
         await expect(page.getByRole("contentinfo")).toContainText("Opened the example");
         const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-        expect(result.violations.map((v) => `${v.impact ?? ""} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(", ")}`)).toEqual([]);
+        expect(found(result)).toEqual([]);
       });
     }
   });
