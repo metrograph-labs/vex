@@ -86,7 +86,7 @@ export default function TreeExplorer(): ReactElement {
           const isFocus = k === focus;
           const isTarget = targets.has(person.name);
           return (
-            <g key={k} onClick={() => setFocus(k)} style={{ cursor: "pointer" }} role="button" aria-label={`${person.name}, ${person.role}, salary ${person.salary}`}>
+            <g key={k} onClick={() => setFocus(k)} style={{ cursor: "pointer" }} role="button" aria-label={`${person.name}, salary ${person.salary}, ${person.role}`}>
               <rect
                 x={POS[k].x - 40}
                 y={POS[k].y - 18}
@@ -100,9 +100,9 @@ export default function TreeExplorer(): ReactElement {
               <text x={POS[k].x} y={POS[k].y - 2} textAnchor="middle" fontSize={12} fontWeight={700} fill={isTarget ? "var(--color-page)" : "currentColor"}>
                 {person.name}
               </text>
-              {/* The accessible name gives the salary, so a screen reader skips this text. Then the visible text is a part of the name (WCAG 2.5.3). */}
-              <text x={POS[k].x} y={POS[k].y + 12} textAnchor="middle" fontSize={10} fill={isTarget ? "var(--color-page)" : "currentColor"} aria-hidden="true">
-                {person.salary}
+              {/* The name starts with the visible text (WCAG 2.5.3). axe joins the two texts with no space, so this text starts with a space. */}
+              <text x={POS[k].x} y={POS[k].y + 12} textAnchor="middle" fontSize={10} fill={isTarget ? "var(--color-page)" : "currentColor"}>
+                {` salary ${person.salary}`}
               </text>
             </g>
           );

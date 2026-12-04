@@ -21,13 +21,13 @@ const accepted: readonly { readonly rule: string; readonly target: string; reado
   },
 ];
 
-/** This function gives one line for each rule with a violation, with up to 3 elements. It ignores the accepted findings. */
+/** This function gives one line for each rule with a violation: the count of elements and the first 3. It ignores the accepted findings. */
 function found(result: Result): string[] {
   return result.violations.flatMap((violation) => {
     const targets = violation.nodes
       .map((node) => node.target.join(" "))
       .filter((target) => !accepted.some((entry) => entry.rule === violation.id && entry.target === target));
-    return targets.length === 0 ? [] : [`${violation.impact ?? ""} ${violation.id}: ${targets.slice(0, 3).join(", ")}`];
+    return targets.length === 0 ? [] : [`${violation.impact ?? ""} ${violation.id} (${targets.length}): ${targets.slice(0, 3).join(" | ")}`];
   });
 }
 
