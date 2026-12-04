@@ -95,7 +95,7 @@ export default function Stepper(props: StepperProps): ReactElement {
           <button type="button" className="vx-button" onClick={() => setStep(0)} disabled={at === 0} aria-label="First step">
             First
           </button>
-          <button type="button" className="vx-button" onClick={() => setStep(Math.max(0, at - 1))} disabled={at === 0} aria-label="Previous step">
+          <button type="button" className="vx-button" onClick={() => setStep(Math.max(0, at - 1))} disabled={at === 0} aria-label="Back one step">
             Back
           </button>
           <input
