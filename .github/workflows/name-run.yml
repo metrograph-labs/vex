@@ -35,7 +35,7 @@ jobs:
       match: ${{ steps.changes.outputs.match }}
     steps:
       - id: changes
-        uses: mark1russell7/template/.github/actions/changes@61d209b344c8ba3828014996ca73f58fbe373cc7 # main
+        uses: mark1russell7/template/.github/actions/changes@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
         with:
           paths: |
             packages/compiler/src/**
