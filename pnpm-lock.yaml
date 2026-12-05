@@ -635,6 +635,9 @@ importers:
       '@mark1russell7/rigor-bench':
         specifier: ^0.2.37
         version: 0.2.46(esbuild@0.28.2)
+      '@mark1russell7/text':
+        specifier: ^0.0.33
+        version: 0.0.33
       '@mark1russell7/vex-domains':
         specifier: workspace:*
         version: link:../../packages/domains
