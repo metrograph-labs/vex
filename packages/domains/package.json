@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@mark1russell7/vex-domains",
-  "version": "0.20.3",
+  "version": "0.20.4",
   "description": "Vex domains: 2D vectors, named-component vectors, colors, angles, numbers, booleans and amounts in units.",
   "keywords": [
     "vex",
