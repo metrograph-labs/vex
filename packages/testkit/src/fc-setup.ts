@@ -15,9 +15,13 @@
  */
 import { appendFileSync, readFileSync } from "node:fs";
 import { cpus } from "node:os";
+import { createPrinter } from "@mark1russell7/text/print";
 import * as fc from "fast-check";
 import { expect, vi } from "vitest";
 import { noReadNote, recordOnlyOf, ungatedNote, verdict, type Gates, type RunRecord } from "./fc-budget.ts";
+
+/** The lines of the setup for the person who reads the test log: the seed, the stops of the time budget and the notes. */
+const printer = createPrinter({ out: process.stdout, err: process.stderr });
 
 const seed = Number(process.env["FC_SEED"] ?? Math.floor(Math.random() * 2 ** 31));
 const numRuns = Number(process.env["FC_NUM_RUNS"] ?? 200);
@@ -40,16 +44,16 @@ function budgetReporter(budget: number): (details: fc.RunDetails<unknown>) => vo
     const record: RunRecord = { key: place === 0 ? test : `${test} #${String(place + 1)}`, runs: details.numRuns, target: numRuns, interrupted: details.interrupted, failed: details.failed, cpu };
     if (out !== undefined) appendFileSync(out, `${JSON.stringify(record)}\n`);
     if (details.failed) throw new Error(fc.defaultReportMessage(details), { cause: details.errorInstance });
-    if (details.interrupted) console.info(`fast-check: the time budget of ${String(budget)} ms stopped "${record.key}" after ${String(details.numRuns)} of ${String(numRuns)} runs`);
+    if (details.interrupted) printer.line(`fast-check: the time budget of ${String(budget)} ms stopped "${record.key}" after ${String(details.numRuns)} of ${String(numRuns)} runs`);
     const note = ungatedNote(record, gates);
     if (note !== undefined) {
-      console.info(`fast-check: ${note}`);
+      printer.line(`fast-check: ${note}`);
       if (summary !== undefined) appendFileSync(summary, `- ${note}
 `);
     }
     const noRead = noReadNote(record, gates, recordOnly);
     if (noRead !== undefined) {
-      console.info(`fast-check: ${noRead}`);
+      printer.line(`fast-check: ${noRead}`);
       if (summary !== undefined) appendFileSync(summary, `- ${noRead}
 `);
     }
@@ -69,4 +73,4 @@ fc.installGlobalPlugin(
     vi.clearAllMocks();
   }),
 );
-console.info(`fast-check seed ${seed}, ${numRuns} runs${limit === undefined ? "" : `, at most ${String(limit)} ms for each property`} (set FC_SEED to repeat)`);
+printer.line(`fast-check seed ${seed}, ${numRuns} runs${limit === undefined ? "" : `, at most ${String(limit)} ms for each property`} (set FC_SEED to repeat)`);
