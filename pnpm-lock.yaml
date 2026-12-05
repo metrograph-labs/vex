@@ -608,6 +608,9 @@ importers:
       '@mark1russell7/cue':
         specifier: ^2.1.5
         version: 2.1.5
+      '@mark1russell7/text':
+        specifier: ^0.0.33
+        version: 0.0.33
       '@mark1russell7/vex-domains':
         specifier: workspace:*
         version: link:../domains

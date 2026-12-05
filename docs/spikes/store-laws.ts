@@ -38,8 +38,13 @@ const pick = () => programs[Math.floor(rnd() * programs.length)];
 const sameStore = <K, A>(a: Store<K, A>, b: Store<K, A>) =>
   a.pos === b.pos && a.keys.length === b.keys.length && a.keys.every((k) => Object.is(a.peek(k), b.peek(k)));
 
+// The spike imports no package, so each line goes to stdout with no printer.
+const say = (...parts: readonly string[]): void => {
+  process.stdout.write(`${parts.join(" ")}\n`);
+};
+
 let failures = 0;
-const law = (name: string, ok: boolean) => { if (!ok) { failures++; console.log("FAIL", name); } };
+const law = (name: string, ok: boolean) => { if (!ok) { failures++; say("FAIL", name); } };
 
 for (let t = 0; t < 2000; t++) {
   const w = genStore(), f = pick(), g = pick();
@@ -62,4 +67,4 @@ for (let t = 0; t < 2000; t++) {
     law("other . other = id (pairs)", sameStore(other(other(w)), w));
   }
 }
-console.log(failures === 0 ? "all laws hold on 2000 random cases" : `${failures} failures`);
+say(failures === 0 ? "all laws hold on 2000 random cases" : `${failures} failures`);

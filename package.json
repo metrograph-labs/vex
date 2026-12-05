@@ -57,6 +57,10 @@
           "tools/mutation/*.mjs"
         ],
         "reason": "The goldens are output of the compiler, compared byte for byte. plugins/vex/mcp.mjs runs on the Node of each user of the plugin, which can be older than 22.18 (no TypeScript). The other scripts and configs become TypeScript in the item TYPED-SCRIPTS (2026-10-30)."
+      },
+      "no-console": {
+        "baseline": 0,
+        "reason": "The source has no console call: output for a person goes to the printer of @mark1russell7/text/print. A baseline of 0 holds it."
       }
     }
   }
