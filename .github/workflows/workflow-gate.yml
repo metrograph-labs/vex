@@ -25,7 +25,7 @@ jobs:
       match: ${{ steps.changes.outputs.match }}
     steps:
       - id: changes
-        uses: mark1russell7/template/.github/actions/changes@730a4be60645dc53941cbf8a37610c22e880a9b3 # main
+        uses: mark1russell7/template/.github/actions/changes@9c0601049ac1c5120cb3195f22a5e467e6c43a6d # main
         with:
           paths: |
             .github/workflows/**
