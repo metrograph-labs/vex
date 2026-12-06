@@ -196,10 +196,10 @@ importers:
         version: 3.1.0
       '@mark1russell7/api-report':
         specifier: ^0.5.0
-        version: 0.5.35
+        version: 0.5.36
       '@mark1russell7/conventions':
-        specifier: ^0.65.0
-        version: 0.65.4
+        specifier: ^0.66.0
+        version: 0.66.0
       '@mark1russell7/cue':
         specifier: ^2.1.5
         version: 2.1.5
@@ -207,8 +207,8 @@ importers:
         specifier: ^0.2.0
         version: 0.2.4
       '@mark1russell7/ste-lint':
-        specifier: ^0.11.0
-        version: 0.11.0
+        specifier: ^0.12.0
+        version: 0.12.0
       '@mark1russell7/template-cli':
         specifier: ^0.1.2
         version: 0.1.16
@@ -564,7 +564,7 @@ importers:
         version: 2.1.5
       '@mark1russell7/site-pages':
         specifier: ^0.9.2
-        version: 0.9.2(@types/react@19.3.3)(react@19.3.1)
+        version: 0.9.3(@types/react@19.3.3)(react@19.3.1)
       '@playwright/test':
         specifier: ^1.64.0
         version: 1.65.2
@@ -1801,8 +1801,8 @@ packages:
       zod:
         optional: true
 
-  '@mark1russell7/api-report@0.5.35':
-    resolution: {integrity: sha512-IZpA0WfmI2EAZqJ9IOA7Rs6M20q3Jhhbo8YTn+0fx16vszDtOgafmcmeORcS3ZjV9eJfuJt3B2RkIg4Mqi4MjQ==}
+  '@mark1russell7/api-report@0.5.36':
+    resolution: {integrity: sha512-e0VWhlqcXn3iH8SzfB15cjT4D6Ro4NW+tdriXb+9u1Atqr4MR7v9VtwbCFVABGiYKLZL5kDORqfXTW5Jp9DrJg==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -1831,8 +1831,8 @@ packages:
     resolution: {integrity: sha512-KKAYIACji5XtOpbE3fIX4D3aVd0oddyM9dU+Pk+lXpgYOh6VTVoa/0yzwDTipZ42RKp+6BG+LSkLjCe/FjCHFA==}
     engines: {node: '>=22.12'}
 
-  '@mark1russell7/conventions@0.65.4':
-    resolution: {integrity: sha512-uP10y2W4wX9GW/1x7YL0L3scst7GLPDVEACA9mnbKY3luGCGun6PpeMzshhUoWW9hRT2MK28BI0SiQgYdDuidQ==}
+  '@mark1russell7/conventions@0.66.0':
+    resolution: {integrity: sha512-a4SuhSqwV9SbD28+EXKYwvS6tpXviGpNsHkVC7fHCOfVpMdeXCnESGoBELFQK9Q0fQvnOMGPuYXxfNJCYmkDSA==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -1841,8 +1841,8 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@mark1russell7/files@0.0.12':
-    resolution: {integrity: sha512-u/aUPKB5CCJNiEskNRLnF004Yf6ykdcQX0SW9lPBPMsb2BcQNUTslKxLMoXrM2GFf65MvAdlNfV34+4IiRM3fg==}
+  '@mark1russell7/files@0.0.13':
+    resolution: {integrity: sha512-i43ZLUa2jfIqz3FHm89S226usUWvgQ2dw7Vf58oGifLDNOWdOZAJ7H6ULKeYPpZItKJQkLn97RKxfC53QTZw9w==}
     engines: {node: '>=22'}
 
   '@mark1russell7/files@0.0.3':
@@ -2016,8 +2016,8 @@ packages:
       zod:
         optional: true
 
-  '@mark1russell7/site-pages@0.9.2':
-    resolution: {integrity: sha512-Ly0KakfgjqgRSPPYDaZtQjUxrnCzQchLK12EuoBGjmZF+Ry7ZKdBSL47RAh24+e/hTM6htYhc2QnF0wyPf7bvA==}
+  '@mark1russell7/site-pages@0.9.3':
+    resolution: {integrity: sha512-gwo2zxCUDB7gQtXfGDrulxbzbFYfkVCKOsuKx4tyUQFmU3kH9ygC6J8V/vlR6W2VXdHXIjQ3HD0/50QIDKuIeg==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -2033,8 +2033,8 @@ packages:
     resolution: {integrity: sha512-H+dMOGwhOLFvxDfodTJvFjIIQaHcm5YaLCh5HC72NxSIJCZ8xRIoGFVPNMgGjTqe+6KEb71nUU2GE7N7Hw7LPg==}
     engines: {node: '>=22.13'}
 
-  '@mark1russell7/ste-lint@0.11.0':
-    resolution: {integrity: sha512-rn5VROHd9sKjWGBDeAzLmE2RO5Dyl1g5rbU8RgNfH9aGmSgxAxt57cq4nerRcI71dhbh3OgmwjZZevAC3HEWng==}
+  '@mark1russell7/ste-lint@0.12.0':
+    resolution: {integrity: sha512-zeD3SmwOtjOyM3BEfL2h1ltyU4BkYcZ4YoFgciHf/CgChaoCO74uUIjho3YKBC4agWrqiuQwrv91AvL3LeKu3g==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -2049,10 +2049,6 @@ packages:
 
   '@mark1russell7/text@0.0.2':
     resolution: {integrity: sha512-m1aIB8X+PDekktzr1fYOp1/7gvlh9iL/2M7ktj/GnmPmVrWin0rTADgTm00dKFdWFRzXraCUYkjyCl3jQZHEVg==}
-    engines: {node: '>=22.12'}
-
-  '@mark1russell7/text@0.0.33':
-    resolution: {integrity: sha512-784yCnN1oA7XnqfE1k0ZEiXG+MeYvLgS8nP05nZxMBdYqIgaKkOKC7DrSmYduWIZYKpbeg9aPUN126nQNvSnUg==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/text@0.0.35':
@@ -6146,9 +6142,9 @@ snapshots:
     optionalDependencies:
       zod: 4.6.7
 
-  '@mark1russell7/api-report@0.5.35':
+  '@mark1russell7/api-report@0.5.36':
     dependencies:
-      '@mark1russell7/conventions': 0.65.4
+      '@mark1russell7/conventions': 0.66.0
 
   '@mark1russell7/code-shape@0.0.2': {}
 
@@ -6197,15 +6193,15 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@mark1russell7/conventions@0.65.4':
+  '@mark1russell7/conventions@0.66.0':
     dependencies:
       '@mark1russell7/code-shape': 0.0.2
-      '@mark1russell7/text': 0.0.33
+      '@mark1russell7/text': 0.0.35
       yaml: 2.9.1
 
   '@mark1russell7/cue@2.1.5': {}
 
-  '@mark1russell7/files@0.0.12': {}
+  '@mark1russell7/files@0.0.13': {}
 
   '@mark1russell7/files@0.0.3': {}
 
@@ -6312,21 +6308,21 @@ snapshots:
       ws: 8.22.0
       zod: 4.6.7
 
-  '@mark1russell7/site-pages@0.9.2(@types/react@19.3.3)(react@19.3.1)':
+  '@mark1russell7/site-pages@0.9.3(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
-      '@mark1russell7/files': 0.0.12
+      '@mark1russell7/files': 0.0.13
       '@mark1russell7/optional': 1.6.0
       '@mark1russell7/rigor-statistics': 0.2.14
-      '@mark1russell7/text': 0.0.33
+      '@mark1russell7/text': 0.0.35
     optionalDependencies:
       '@types/react': 19.3.3
       react: 19.3.1
 
   '@mark1russell7/sqlite@0.3.9': {}
 
-  '@mark1russell7/ste-lint@0.11.0':
+  '@mark1russell7/ste-lint@0.12.0':
     dependencies:
-      '@mark1russell7/files': 0.0.12
+      '@mark1russell7/files': 0.0.13
       typescript: 6.0.3
 
   '@mark1russell7/template-cli@0.1.16':
@@ -6336,8 +6332,6 @@ snapshots:
   '@mark1russell7/text@0.0.13': {}
 
   '@mark1russell7/text@0.0.2': {}
-
-  '@mark1russell7/text@0.0.33': {}
 
   '@mark1russell7/text@0.0.35': {}
 
