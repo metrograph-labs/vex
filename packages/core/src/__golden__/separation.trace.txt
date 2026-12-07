@@ -1,7 +1,0 @@
-      position @A [read A.position] = Pt(0, 0)
-      size @A [read A.size] = Pt(2, 2)
-    add @A = Pt(2, 2)
-    position @A [read B.position] = Pt(3, 4)
-  subtract @A = Pt(-1, -2)
-anyNonPositive @A = true
-result = true
