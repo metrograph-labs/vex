@@ -61,7 +61,7 @@
   },
   "devDependencies": {
     "@mark1russell7/cue": "^2.1.5",
-    "@mark1russell7/text": "^0.0.35",
+    "@mark1russell7/text": "^0.0.36",
     "@mark1russell7/vex-domains": "workspace:*",
     "@types/node": "^26.6.4",
     "typescript": "^7.0.2",
