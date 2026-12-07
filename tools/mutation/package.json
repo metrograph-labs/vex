@@ -17,7 +17,7 @@
     "@mark1russell7/coeval": "^0.34.0",
     "@mark1russell7/quantity": "^0.4.0",
     "@mark1russell7/rigor-bench": "^0.2.37",
-    "@mark1russell7/text": "^0.0.36",
+    "@mark1russell7/text": "^0.0.37",
     "@mark1russell7/vex-domains": "workspace:*",
     "@mark1russell7/vex-testkit": "workspace:*",
     "acorn": "^8.19.0",

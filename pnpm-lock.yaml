@@ -291,7 +291,7 @@ importers:
         version: 2.1.5
       '@mark1russell7/optional':
         specifier: ^1.6.0
-        version: 1.6.0
+        version: 1.7.0
       '@mark1russell7/rigor-bench':
         specifier: ^0.2.63
         version: 0.2.63(esbuild@0.28.2)
@@ -517,8 +517,8 @@ importers:
         specifier: ^5.3.0
         version: 5.3.0
       '@mark1russell7/text':
-        specifier: ^0.0.36
-        version: 0.0.36
+        specifier: ^0.0.37
+        version: 0.0.37
       '@mark1russell7/vex':
         specifier: workspace:*
         version: link:../core
@@ -609,8 +609,8 @@ importers:
         specifier: ^2.1.5
         version: 2.1.5
       '@mark1russell7/text':
-        specifier: ^0.0.36
-        version: 0.0.36
+        specifier: ^0.0.37
+        version: 0.0.37
       '@mark1russell7/vex-domains':
         specifier: workspace:*
         version: link:../domains
@@ -636,8 +636,8 @@ importers:
         specifier: ^0.2.37
         version: 0.2.46(esbuild@0.28.2)
       '@mark1russell7/text':
-        specifier: ^0.0.36
-        version: 0.0.36
+        specifier: ^0.0.37
+        version: 0.0.37
       '@mark1russell7/vex-domains':
         specifier: workspace:*
         version: link:../../packages/domains
@@ -1850,12 +1850,8 @@ packages:
     resolution: {integrity: sha512-Pb978ZnvlAxzcdWtRtqTGb7mZFCvlNrdKnpZqhxQ7gafzeNGf1JqYFuB4RWiLbJzRuFUWjEoAVG5f2TndCIlSg==}
     engines: {node: '>=22'}
 
-  '@mark1russell7/optional@1.2.0':
-    resolution: {integrity: sha512-vS5jF21WC/VApRv4p8afRZahcMl9cuNp03LxbVngY9nYkzq+S7Oit6ksySt2baML+tp46UF60sxnHxn1jlwtTg==}
-    engines: {node: '>=22.12'}
-
-  '@mark1russell7/optional@1.6.0':
-    resolution: {integrity: sha512-IODICW4PK5rOYNA0WOOhHEWsjauGbEk95zBcq8jJdidoCmzQbORTvOXF2P8YiRW0gaQf2LndeBm5k2lrWc9zKg==}
+  '@mark1russell7/optional@1.7.0':
+    resolution: {integrity: sha512-HA4K5DP6Tbdgkz5yNl4aYnLSE5HwLwS1W5u9KV9vo6mzNF570pSs5jf/BaVq4uUl9aPcnzCjB4WKXjJgAjPuGQ==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/quantity@0.3.5':
@@ -2064,8 +2060,8 @@ packages:
     resolution: {integrity: sha512-x6vrJCnxFwesvCGyQGyx0V4Wqcv+fJwSPx9578vIBb+BZo6JDJo5zl5vzWWC0O92lWN166DMHG8d5MCQS8x9mw==}
     engines: {node: '>=22.12'}
 
-  '@mark1russell7/text@0.0.36':
-    resolution: {integrity: sha512-sbIsh2yR80momNH4/fxqo2aY/RuhpanAdxKhSffEABAmtEyM55dJH/CHanL/up/kMFWiZFa+zEZg6zY+DBiI+Q==}
+  '@mark1russell7/text@0.0.37':
+    resolution: {integrity: sha512-6fxRkLsuc6QtBWcCZWrWOLoVrP49TzzB6kRzKx2xaDCbkK5NHjBPMBtI8rLxN98b1Z0oL0vVGQkOOY2jG1OzSg==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/text@0.0.5':
@@ -6166,7 +6162,7 @@ snapshots:
   '@mark1russell7/collections@0.10.0(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.8.4(zod@4.6.7)
-      '@mark1russell7/optional': 1.2.0
+      '@mark1russell7/optional': 1.7.0
       '@mark1russell7/rigor-statistics': 0.1.28
     transitivePeerDependencies:
       - zod
@@ -6174,7 +6170,7 @@ snapshots:
   '@mark1russell7/collections@0.11.0(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.8.9(zod@4.6.7)
-      '@mark1russell7/optional': 1.2.0
+      '@mark1russell7/optional': 1.7.0
       '@mark1russell7/rigor-statistics': 0.2.2
     transitivePeerDependencies:
       - zod
@@ -6182,7 +6178,7 @@ snapshots:
   '@mark1russell7/collections@0.11.3(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.8.10(zod@4.6.7)
-      '@mark1russell7/optional': 1.6.0
+      '@mark1russell7/optional': 1.7.0
       '@mark1russell7/rigor-statistics': 0.2.14
     transitivePeerDependencies:
       - zod
@@ -6201,9 +6197,7 @@ snapshots:
 
   '@mark1russell7/files@0.0.4': {}
 
-  '@mark1russell7/optional@1.2.0': {}
-
-  '@mark1russell7/optional@1.6.0': {}
+  '@mark1russell7/optional@1.7.0': {}
 
   '@mark1russell7/quantity@0.3.5(zod@4.6.7)':
     dependencies:
@@ -6313,7 +6307,7 @@ snapshots:
   '@mark1russell7/site-pages@0.9.3(@types/react@19.3.3)(react@19.3.1)':
     dependencies:
       '@mark1russell7/files': 0.0.13
-      '@mark1russell7/optional': 1.6.0
+      '@mark1russell7/optional': 1.7.0
       '@mark1russell7/rigor-statistics': 0.2.14
       '@mark1russell7/text': 0.0.35
     optionalDependencies:
@@ -6335,7 +6329,7 @@ snapshots:
 
   '@mark1russell7/text@0.0.35': {}
 
-  '@mark1russell7/text@0.0.36': {}
+  '@mark1russell7/text@0.0.37': {}
 
   '@mark1russell7/text@0.0.5': {}
 
