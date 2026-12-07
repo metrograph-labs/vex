@@ -63,14 +63,14 @@
     "@mark1russell7/vex-compiler": "workspace:*",
     "@mark1russell7/vex-domains": "workspace:*",
     "@mark1russell7/service": "^0.8.6",
-    "@procedures/client": "^0.55.0",
-    "@procedures/mcp-server": "^0.55.0",
+    "@procedures/client": "^0.71.1",
+    "@procedures/mcp-server": "^0.71.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@mark1russell7/cue": "^2.1.5",
     "@modelcontextprotocol/sdk": "^1.32.1",
-    "@procedures/mcp-dev-tools": "^0.66.0",
+    "@procedures/mcp-dev-tools": "^0.71.1",
     "@types/node": "^26.6.4",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
