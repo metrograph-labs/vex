@@ -196,8 +196,7 @@ jobs:
     name: typescript@next
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # A failure here is an early warning, not a defect of Vex.
-    continue-on-error: true
+    # A failure here is an early warning, not a defect of Vex. It stays red, and the jobs after it start (if: !cancelled()).
     permissions:
       contents: read
     steps:
