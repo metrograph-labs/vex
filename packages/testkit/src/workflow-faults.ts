@@ -14,6 +14,7 @@
 
 /** The workflows with a run by hand that make no record, each with its reason. An entry with no such workflow is a fault. */
 export const NO_RECORD: Readonly<Record<string, string>> = {
+  "lockfile.yml": "It makes the lockfile of a branch with a reusable workflow, and no report cites it.",
   "pages.yml": "It publishes the site with a reusable workflow, and no report cites it.",
   "release.yml": "It publishes the packages with the standard of the release, and no report cites it.",
   "security.yml": "It starts a reusable scan, and no report cites it.",
