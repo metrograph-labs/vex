@@ -47,7 +47,7 @@ jobs:
           persist-credentials: false
       - uses: mark1russell7/template/.github/actions/setup-pnpm@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main: it installs pnpm with no Node on the runner
         with:
-          package_json_file: vex/package.json
+          package-json-file: vex/package.json
       - run: pnpm install --frozen-lockfile --filter @vex/pilots...
         working-directory: vex
       - name: Compare the bytes
