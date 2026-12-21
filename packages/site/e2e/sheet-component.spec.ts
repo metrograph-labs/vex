@@ -11,8 +11,9 @@ import { build } from "vite";
 
 const at = (path: string): string => fileURLToPath(new URL(`../../sheet-app/${path}`, import.meta.url));
 const HOST = "http://sheet.test";
-const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'";
-const HTML = `<!doctype html><html lang="en"><head><title>A sheet</title><link rel="stylesheet" href="/shared/vex/sheet.css"></head><body><main id="host"></main><script type="module" src="/main.js"></script></body></html>`;
+const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:";
+/** The empty icon stops the request of Firefox for `/favicon.ico`, which the policy blocks with an error. */
+const HTML = `<!doctype html><html lang="en"><head><title>A sheet</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/shared/vex/sheet.css"></head><body><main id="host"></main><script type="module" src="/main.js"></script></body></html>`;
 /** The code of the host. It keeps each event in the attribute `data-events` of its element. */
 const MAIN = `
 import { mountSheet } from "/shared/vex/sheet.js";
