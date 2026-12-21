@@ -8,6 +8,7 @@
  * reader sees the colours of the copy and the caret of the text area. A wavy line marks the position of an error.
  */
 import { domainOf, evaluate, explain, isVexList, serialize, type Expr, type Result } from "@mark1russell7/vex";
+import { followHash } from "@mark1russell7/site-pages/chrome";
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { ChainError, parseChain, programOf, runChain } from "../lib/chain-parser.ts";
 import { errorHref, show, showResult } from "../lib/format.ts";
@@ -55,17 +56,21 @@ export default function Lab(): ReactElement {
   const [origin, setOrigin] = useState<string>("A");
   const [copied, setCopied] = useState(false);
 
-  // A link with "#lab=..." opens its space and its code.
-  useEffect(() => {
-    const m = /#lab=([\w-]+)/.exec(window.location.hash);
-    const state = m?.[1] === undefined ? undefined : decode(m[1]);
-    if (state === undefined) return;
-    const s = labSpace(state.s);
-    setSpaceId(s.id);
-    setCode(state.c);
-    setOrigin(s.make(boxes).space.keys[0] ?? "");
-    // The link is read once, when the Lab opens.
-  }, []);
+  // A link with "#lab=..." opens its space and its code. A second link to the Lab in the same tab changes only the hash.
+  useEffect(
+    () =>
+      followHash((text) => {
+        const m = /^lab=([\w-]+)/.exec(text);
+        const state = m?.[1] === undefined ? undefined : decode(m[1]);
+        if (state === undefined) return;
+        const s = labSpace(state.s);
+        setSpaceId(s.id);
+        setCode(state.c);
+        setOrigin(s.make(boxes).space.keys[0] ?? "");
+      }),
+    // The link is read when the Lab opens and when the hash changes.
+    [],
+  );
 
   const { space: sp, root } = useMemo(() => def.make(boxes), [def, boxes]);
   const keys = sp.keys;
