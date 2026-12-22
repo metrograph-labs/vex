@@ -1,9 +1,9 @@
 /**
  * The limits of the time of a print of each module of ireko (COMPILE.MODULE.COST), and the rule of the gate.
  *
- * The limits are a decision on the cost that the project accepts. The rows of the branch came first, so the limits are
- * not a test that the branch passed. They do not prove that a module costs 1.10 or less. A limit from the cost of
- * today holds the cost of today. The gate reads each module alone, with no average over the modules, because one fast
+ * The target of each module is a median ratio of 1.10 or less. A module whose reads hold that target has no line, and the
+ * limit of its class holds it. A line is the limit of a module whose reads do not hold the target with their spread
+ * (`limitFromReads`). The reads are in `module-cost-reads.json`. A line holds the cost of today. The gate reads each module alone, with no average over the modules, because one fast
  * module can hide a slow module.
  *
  * A fresh process charges the first run of new code to each module, and that charge is largest on a small module. The
@@ -30,8 +30,8 @@ import { median } from "@mark1russell7/rigor-statistics";
 export interface ModuleLimit {
   /** The most that the median of the ratios of the rounds of the branch to the base can be. */
   readonly median: number;
-  /** The most that the second pair of the row can be. With no value, the row prints its second pair and that pair fails nothing. */
-  readonly second?: number;
+  /** The most that the second pair of the row can be. */
+  readonly second: number;
   /** The median limit on a model outside `GAIN_MODELS`. With no value, the row has one median limit on each model. */
   readonly ceiling?: number;
   /** The reason of the limit. */
@@ -55,7 +55,7 @@ export const NOT_SHARED_LIMIT: ModuleLimit = {
 /** The name of the row that prints all the modules with a shared object in one process. */
 export const BUILD_ROW = "build";
 
-/** The name of the row `build` with the module `avoid` left out. */
+/** The name of the row `build` with the module `avoid` left out. Its reads hold the target, so it has no line. */
 export const BUILD_NO_AVOID_ROW = "build-no-avoid";
 
 /**
@@ -71,12 +71,12 @@ export const AA_CAP = 1.18;
 export const GAIN_BASE = "8ae233be3bd54744ae558020e5584975b4dfefee";
 
 /**
- * The models where the reads show the gain of the rows with a limit under 1. The model 9V45 is not here. The median of its
- * 5 reads is 0.946 on `build` and 0.916 on `avoid`. The median of each other model is at most 0.928 on `build` and 0.840 on
- * `avoid`. Those reads do not give a cause.
+ * The models where the reads show the gain of the rows with a limit under 1: each model with a read. The gain on the model
+ * 9V45 is the smallest one, but its 9 reads are far under the limits. A model with no reads reads the ceiling of a row.
  */
 export const GAIN_MODELS: ReadonlySet<string> = new Set([
   "AMD EPYC 7763 64-Core Processor",
+  "AMD EPYC 9V45 96-Core Processor",
   "AMD EPYC 9V74 80-Core Processor",
   "Intel(R) Xeon(R) 6973P-C",
   "Intel(R) Xeon(R) 6975P-C",
@@ -87,54 +87,52 @@ export const GAIN_MODELS: ReadonlySet<string> = new Set([
 /** The words of a row that reads its ceiling. */
 export const CEILING_ONLY = "gain not read on this model, ceiling only";
 
-/** The source of each limit: the standing rule of a limit. The item BOUNDSCOST brings a module with a median over 1.10 under that target. */
-const FROM_READS = "The worst value of 26 reads of tree 03d5a25 against 8ae233b, plus the spread of those reads, rounded up. The gate holds the cost of today.";
+/** The jobs of `module-cost-reads.json` as words. A test holds the count of the jobs and the version of Node.js. */
+const READS = "14 reads of CI on 6 CPU models with Node.js v26.15.0";
 
-/** This function gives the line of a module from its limits. The third value is the median limit of the 6 reads alone: the 26 reads decide, and each figure stays in the record. */
-function lineOf(limit: number, second: number, fromSix: number): ModuleLimit {
-  return { median: limit, second, why: `${FROM_READS} The 6 reads alone give a median limit of ${fromSix.toFixed(2)}.` };
+/** The reason of each line. */
+const FROM_READS = `The worst value of ${READS}, plus the spread of those reads, rounded up. The gate holds the cost of today.`;
+
+/** The source of a limit that holds a gain. The rows have the reads of `jobs` and of `gainJobs` in `module-cost-reads.json`. */
+const GAIN_READS = "It is the worst value of 22 reads of CI on 6 CPU models, plus the spread of those reads, rounded up.";
+
+/**
+ * This function gives a limit from the values of the reads: the worst value plus the spread, rounded up to two decimals.
+ * The spread is the worst value minus the best value.
+ */
+export function limitFromReads(values: readonly number[]): number {
+  const worst = Math.max(...values);
+  return Math.ceil((2 * worst - Math.min(...values)) * 100 - 1e-6) / 100;
 }
 
-/** The limit of each row. Each line states its reason. A limit over 1.25 needs a ruling, and a test holds this cap. */
+/** This function gives the line of a module from its two limits. */
+function lineOf(limit: number, second: number): ModuleLimit {
+  return { median: limit, second, why: FROM_READS };
+}
+
+/**
+ * The limit of each row that does not hold the target of 1.10 with the spread of its reads, and of each row that holds a gain.
+ * Each other row has the limit of its class. A limit over 1.25 needs a ruling, and a test holds this cap.
+ */
 export const MODULE_LINES: Readonly<Record<string, ModuleLimit>> = {
-  grid: lineOf(1.18, 1.22, 1.12),
-  radial: lineOf(1.18, 1.21, 1.16),
-  layers: lineOf(1.1, 1.15, 1.09),
-  tree: lineOf(1.15, 1.2, 1.11),
-  shape: lineOf(1.19, 1.24, 1.15),
-  place: lineOf(1.23, 1.22, 1.14),
-  measure: lineOf(1.22, 1.22, 1.19),
-  straight: lineOf(1.16, 1.21, 1.13),
-  orthogonal: lineOf(1.22, 1.23, 1.14),
+  radial: lineOf(1.11, 1.14),
+  shape: lineOf(1.19, 1.21),
+  measure: lineOf(1.13, 1.19),
+  straight: lineOf(1.15, 1.17),
   avoid: {
-    median: 0.89,
+    median: 0.84,
     ceiling: 1.03,
     second: 1.09,
-    why: "The limit 0.89 holds the gain against 8ae233b on the models of GAIN_MODELS. The ceiling 1.03 comes from 5 reads and no cause, so it holds no gain.",
+    why: `The limit 0.84 holds the gain against 8ae233b on the models of GAIN_MODELS. ${GAIN_READS} The ceiling 1.03 is for a model with no reads, and it holds no gain.`,
   },
-  direction: lineOf(1.14, 1.16, 1.08),
-  label: {
-    median: 1.2,
-    second: 1.25,
-    why: "The median limit is the worst of 5 reads of main 44cc548 (run 43632190156), 1.161, plus their spread, 0.035, rounded up. The old limit 1.13 held until coeval 0.27.2. That release moved strong() to collections, and the print does not use strong(). The second pair sits on the cap of 1.25.",
-  },
-  obstacles: { median: 1.18, second: 1.25, why: "The second pair sits on the cap of 1.25, and the rule gives 1.247. The 6 reads alone give a median limit of 1.11." },
-  overlap: lineOf(1.19, 1.24, 1.18),
-  between: lineOf(1.19, 1.22, 1.13),
-  bounds: {
-    median: 1.25,
-    why: "The median limit is the cap of 1.25, and it ends under the item BOUNDSCOST, due 2026-11-12. The second pair of this row only prints, because a margin of 0.001 under the cap fails by chance. BOUNDSCOST ends that too.",
-  },
+  label: lineOf(1.13, 1.15),
+  bounds: lineOf(1.16, 1.23),
+  between: lineOf(1.18, 1.21),
   [BUILD_ROW]: {
-    median: 0.98,
+    median: 0.92,
     ceiling: 1.04,
     second: 1.19,
-    why: "This row is the cost that a build pays: one process, with the first run of new code once. The limit 0.98 holds the gain against 8ae233b on the models of GAIN_MODELS. The ceiling 1.04 comes from 5 reads and no cause, so it holds no gain.",
-  },
-  [BUILD_NO_AVOID_ROW]: {
-    median: 1.16,
-    second: 1.25,
-    why: "This row is the row build with the module avoid left out. Its second pair sits on the cap of 1.25, and the rule gives 1.356. The 6 reads alone give a median limit of 1.13.",
+    why: `This row is the cost that a build pays: one process, with the first run of new code once. The limit 0.92 holds the gain against 8ae233b on the models of GAIN_MODELS. ${GAIN_READS} The ceiling 1.04 is for a model with no reads, and it holds no gain.`,
   },
 };
 
@@ -305,10 +303,10 @@ export function medianLimit(limit: ModuleLimit, model: string): number {
   return ceilingOnly(limit, model) ? (limit.ceiling ?? limit.median) : limit.median;
 }
 
-/** This function gives the limits of a row for the home rule. A row with no second limit only prints its second pair, so its limit is the largest number. */
+/** This function gives the limits of a row for the home rule. */
 export function tailLimitOf(module: string, shares: boolean, model: string): TailLimit {
   const limit = limitOf(module, shares);
-  return { median: medianLimit(limit, model), tail: limit.second ?? Number.MAX_VALUE };
+  return { median: medianLimit(limit, model), tail: limit.second };
 }
 
 /**

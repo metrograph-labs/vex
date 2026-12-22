@@ -248,7 +248,29 @@ The gate `bench/growth.ts` reads the time and the bytes of tier 2 for each shape
 
 **The bytes hold.** A row prints the count of processes with its bytes. The bytes limit of a shape is the exponent of CI run `42021404905`, with 2.5 % more bytes at the large size, rounded up. So the limit is 2.50 % to 2.71 % over that read at the large size. The gate also reads each row with 5 % more bytes at the large size, and it fails if the limit does not find that. The script `scripts/gate-flip.ts` starts the same fault in a child, and a clean copy passes. A row with different bytes in its processes is report only on its bytes, and the gate names that row. The exponent reads a slope: the same rise at both sizes does not move it.
 
-**The time is report only.** A time exponent over its limit prints a line and fails nothing. A shape with a held limit of its `generate` or `load` time reads that time in pairs, as the growth of a print does. The cause of that time is open, so this section does not call the time of tier 2 fixed. A size with no source still fails the gate.
+**The time holds.** The gate holds the time exponent of `generate` and of `load` for each shape. The limits come from the recorded reads in `test/growth-reads.json`. They are 97 CI jobs of the speed gate from 2026-11-25 to 2026-12-22, on at least five CPU models. A limit is the worst recorded read plus 0.05. This table gives the median and the worst read of each part, with its limit.
+
+| Shape | `generate`: median, worst | Limit | `load`: median, worst | Limit |
+|---|---|---|---|---|
+| `plain` | 0.78, 0.82 | 0.87 | 0.92, 1.04 | 1.10 |
+| `constant` | 0.88, 0.93 | 0.98 | 1.06, 1.10 | 1.16 |
+| `loop` | 0.91, 0.97 | 1.03 | 1.06, 1.10 | 1.16 |
+| `chain` | 0.80, 0.86 | 0.91 | 0.95, 1.00 | 1.06 |
+| `wide` | 0.93, 0.98 | 1.03 | 0.93, 0.95 | 1.00 |
+| `loopchain` | 0.79, 0.85 | 0.91 | 1.15, 1.24 | 1.29 |
+| `wideloop` | 0.80, 0.91 | 0.97 | 1.38, 1.43 | 1.48 |
+| `letchain` | 0.90, 0.96 | 1.02 | 0.81, 0.92 | 0.97 |
+| `letloop` | 0.94, 1.01 | 1.07 | 1.00, 1.08 | 1.14 |
+| `constlet` | 1.00, 1.04 | 1.10 | 1.04, 1.07 | 1.13 |
+| `readchain` | 0.96, 1.07 | 1.12 | 1.07, 1.15 | 1.20 |
+| `origin` | 1.33, 1.44 | 1.49 | 2.32, 2.42 | 2.47 |
+| `wideorigin` | 1.01, 1.05 | 1.10 | 1.29, 1.43 | 1.49 |
+
+An earlier rule held a time only when its small median was over 100 ms. The nesting limit does not let some shapes reach that time: `chain` loads in 13 ms at its largest size. The recorded reads give the noise of each shape directly, so a small time needs no floor. A replay of the 97 jobs gives no fault in 2,522 reads, and 31 of them have no read. With a rise of 0.2 in each exponent, 1,991 reads are faults, and 494 have no read.
+
+**Three shapes stay over a linear `load`.** In `wideloop`, each level is one loop inside the loop of the level around it, so the block depth grows with the levels. The text of `origin` and `wideorigin` also holds key lists that grow with the levels. One local experiment removed the catch names, the labels and the jumps of these sources. No single one of them explains the growth. Their limits hold the times of today, so a worse time fails. A source with a constant depth of its loops needs a different form of nested loops. That change is open.
+
+A size with no source still fails the gate.
 
 Two CI reads, run `42016811553` and run `42021404905`, both on Node 26, give the table. The time and the bytes are the second read.
 
@@ -270,7 +292,7 @@ Two CI reads, run `42016811553` and run `42021404905`, both on Node 26, give the
 
 Before this change, `chain` printed 23 MB at 499 levels and `constlet` printed 266 MB at 240 levels. The text of `origin` stays quadratic, because each memo prints a key tuple with one entry for each level around it. The exponent was 2.76.
 
-The bytes of `wide`, `wideloop` and `constlet` are linear, but their time exponents are over 1.1 in both reads. The collector is not the cause. One job gives 1.25 for `wide` and 1.20 for `constlet` without the time of the collector. The collector is 11.8 % of the time of `wide` at 480 levels and 29.0 % of the time of `plain` at depth 14.
+In those two reads, the bytes of `wide`, `wideloop` and `constlet` are linear, but their time exponents are over 1.1. The collector is not the cause. One job gives 1.25 for `wide` and 1.20 for `constlet` without the time of the collector. The collector is 11.8 % of the time of `wide` at 480 levels and 29.0 % of the time of `plain` at depth 14.
 
 The lowering runs on the call stack. A stack overflow gives tier 1, and the reason of `generate` states "the lowering threw an exception" (V-092). The default stack holds the largest size of each shape, and the gate fails a size with no source. A caller can have less stack than a fresh process. So the gate also prints the last level of `wide` with a source on half of the default stack.
 
@@ -286,32 +308,33 @@ The gate reads each module alone, with no average over the modules. The rule is 
 
 A read has no power if the worst second pair of its A/A arm is over the cap `AA_CAP`. Such a read prints `UNDECIDED`. It is not a pass, and it does not count. The gate takes another read, up to 3 reads, and it fails if no read decides.
 
-Each row has its own limits, with a cap of 1.25. A limit is the worst of 26 reads against the base, plus the spread of those reads, rounded up. These limits are a decision on the cost that the project accepts. The rows of the branch came first, so they are not a test that the branch passed. A limit from the cost of today holds the cost of today, and the reads do not prove 1.10 for each module.
+The target of each module is a median ratio of 1.10 or less, with a second pair of 1.20 or less. The limits come from the reads in `packages/pilots/bench/module-cost-reads.json`: 14 jobs of CI on 6 CPU models, from 2026-12-18 to 2026-12-22. The limit of a module from its reads is the worst read plus the spread of the reads, rounded up. A module with a limit of 1.10 or less from its reads has the target as its limit. Each other module has its own line, with a cap of 1.25. A line holds the cost of today.
 
 A fresh process charges the first run of new code to each module, and that charge is largest on a small module. The row `build` prints the 14 modules with a shared object in one process, in the order of the table. That total is the cost that a build pays. The row `build-no-avoid` leaves out `avoid`, because the total of `build` does not show that each module is cheap.
 
 Each read prints the first row of each round and the times of each row. It also prints the count of false fails: the rule on each A/A arm as a branch, against the A/A arms of the other rows. An A/A pair shows no gain, so a row with a limit under 1 has no read there. The line names those rows.
 
-These rows do not follow that rule:
+The rows `build` and `avoid` have a limit under 1, so they hold a gain against the fixed commit 8ae233b.
 
-- The row `bounds` has the median limit 1.25, the cap. Its second pair only prints, because a margin of 0.001 under the cap fails by chance. The item BOUNDSCOST ends both.
-- The rows `label` and `obstacles` have a second pair limit on the cap.
-- The row `label` has the median limit 1.20 from 5 reads of main 44cc548 (run 43632190156): the worst read 1.161, plus the spread 0.035. With coeval 0.27.2, the median ratio of `label` went from 1.100 to 1.148 in two dispatches of 5 reads. That release moved `strong()` to `@mark1russell7/collections`. The print does not use `strong()`, and the other rows did not move. So no code of the print got slower, and the cost comes with the move of `strong()` to its home.
-- The rows `build` and `avoid` have a limit under 1, so they hold a gain against the fixed commit 8ae233b.
+A limit under 1 holds the gain only on a CPU model of `GAIN_MODELS`. The list has each model with a read of this gate. In 92 jobs from 2026-11-25 to 2026-12-22, the largest median ratio of a job is 0.837 on `build` and 0.751 on `avoid`. The two are reads of the model 9V45.
 
-A limit under 1 holds the gain only on a CPU model of `GAIN_MODELS`. The median of the 5 reads on the model 9V45 is 0.946 on `build` and 0.916 on `avoid`. The median of each other model is at most 0.928 and 0.840. Those reads do not give a cause. So on 9V45 and on a model with no reads, the row uses a ceiling and prints `gain not read on this model, ceiling only`. A pass on such a model does not show that the gain holds. Each gain row also prints the fixed commit, the CPU model and the version of Node.js.
+The model 9V45 was not in the list before. Its first 5 reads had a median of 0.946 on `build` and 0.916 on `avoid`, too near to 1 to hold a limit. A later cut of the print made the gain larger on each model. The 9 reads of today have a median of 0.814 on `build` and 0.730 on `avoid`. The medians of the 4 other models with more than one read are 0.772 to 0.791 and 0.674 to 0.706. So the gain on 9V45 is real, and it is smaller by 0.02 to 0.06. The reads do not give the cause of that difference.
+
+The limits 0.92 and 0.84 come from 22 reads: the 14 jobs of the other limits and 8 older jobs on 9V45. On a model with no reads, the row uses a ceiling and prints `gain not read on this model, ceiling only`. A pass on such a model does not show that the gain holds. Each gain row also prints the fixed commit, the CPU model and the version of Node.js.
 
 The cap `AA_CAP` is 1.18: the third quartile of the 26 reads plus 3 times their interquartile range, rounded up. This formula came after those reads. The rule of the worst read plus the spread gave 1.577, and that value took in the loud read. So `AA_CAP` is a choice from the data, and later reads test it.
 
-The step `The gate fails a known cost` tests the gate. The branch arm adds 20 % of work in `grid` and `shape`, and the step fails if the gate passes either module. The same read adds 11 % in `radial`, which stays under its limit, and it prints that row as a record. The step holds the median clause, and it does not hold the second pair clause. A cost in each round moves the median first.
+The step `The gate fails a known cost` tests the gate. The branch arm adds 20 % of work in `grid` and `shape`, and the step fails if the gate passes either module. The same read adds 11 % in `radial`, near its limit, and it prints that row as a record. The step holds the median clause, and it does not hold the second pair clause. A cost in each round moves the median first.
 
-A pull request reads this step only if it changes a file of the gate. A miss by noise must not block each pull request. A dispatch and the weekly run read it in each rep. At an added 15 %, the gate failed each module on 20 of 20 reads, and the smallest margin at these limits is 0.015. At an added 20 %, the step failed on 5 of 5 reads of run 41985651921. The smallest margin is 0.067 on `grid` and 0.108 on `shape`. `radial` at an added 11 % stayed under its limit on 5 of 5, with a smallest margin of 0.002.
+A pull request reads this step only if it changes a file of the gate. A miss by noise must not block each pull request. A dispatch and the weekly run read it in each rep. With the limits before 2026-12-22, the gate failed each module on 20 of 20 reads at an added 15 %. At an added 20 %, the step failed on 5 of 5 reads of run 41985651921. The limits of today are the same on `shape` and lower on `grid`.
 
 #### What the gate holds
 
-`Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 1.10 to 1.23, `bounds` has 1.25, and the gain rows `build` and `avoid` have 0.98 and 0.89 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`. It passes `radial` at an added 11 % by design.
+`Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 1.10 to 1.19, and the gain rows `build` and `avoid` have 0.92 and 0.84 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`.
 
-A limit set from the cost of today holds the cost of today. The target of 1.10 for each module is not proven, and the item BOUNDSCOST owes it.
+A line holds the cost of today. In the 14 reads, the median read of each module is at most 1.083. Three reads are over 1.10: one of `shape` (1.112), one of `bounds` (1.108) and one of `between` (1.105). Seven modules do not hold the target with their spread, so they have a line. ROADMAP.md has the work that brings them under the target.
+
+**The version of Node.js moves these ratios.** On 2026-12-18, CI went from Node.js v26.13.1 to v26.15.0, with no change of the compiler. On each of the 5 CPU models with reads of both versions, the base arm of `bounds` got slower and the branch arm got faster. The median ratio of `bounds` went from 1.172 (7 reads from 2026-12-08) to 1.079, and that of `label` from 1.151 to 1.034. Thus a part of the cost over the base is a property of the engine. After an update of Node.js, read the limits again from new jobs.
 
 The step `The gate fails a known cost` holds the median clause only. The step `The gate fails a cost in 2 rounds` holds the second pair clause. The branch arm adds 40 % of work in `grid` and `shape` in the first 2 of the 7 rounds. The read of the gate in the same job is the clean copy.
 
@@ -328,30 +351,32 @@ The 57 reads of this step in CI from 2026-11-05 to 2026-11-14 show the reason. T
 
 | Module | Base ms | Branch ms | Ratio | Median limit | Second pair limit |
 | --- | --- | --- | --- | --- | --- |
-| `grid` | 37.89 | 39.84 | 1.051 | 1.18 | 1.22 |
-| `radial` | 56.00 | 57.44 | 1.044 | 1.18 | 1.21 |
-| `layers` | 110.94 | 112.43 | 1.008 | 1.10 | 1.15 |
-| `tree` | 125.44 | 123.63 | 0.986 | 1.15 | 1.20 |
-| `shape` | 72.79 | 79.42 | 1.088 | 1.19 | 1.24 |
-| `place` | 17.49 | 18.88 | 1.080 | 1.23 | 1.22 |
-| `measure` | 36.11 | 39.99 | 1.108 | 1.22 | 1.22 |
-| `straight` | 27.61 | 29.19 | 1.060 | 1.16 | 1.21 |
-| `orthogonal` | 33.64 | 36.81 | 1.094 | 1.22 | 1.23 |
-| `avoid` | 206.09 | 172.48 | 0.833 | 0.89 | 1.09 |
-| `direction` | 15.65 | 15.88 | 1.038 | 1.14 | 1.16 |
-| `label` | 24.51 | 26.14 | 1.061 | 1.20 | 1.25 |
-| `obstacles` | 40.24 | 44.95 | 1.082 | 1.18 | 1.25 |
-| `overlap` | 61.18 | 64.99 | 1.062 | 1.19 | 1.24 |
-| `bounds` | 25.97 | 29.83 | 1.149 | 1.25 | prints only |
-| `between` | 32.23 | 35.26 | 1.068 | 1.19 | 1.22 |
-| `build` | 463.74 | 428.00 | 0.929 | 0.98 | 1.19 |
-| `build-no-avoid` | 310.20 | 318.80 | 1.016 | 1.16 | 1.25 |
+| `grid` | 37.89 | 39.84 | 1.051 | 1.10 | 1.20 |
+| `radial` | 56.00 | 57.44 | 1.044 | 1.11 | 1.14 |
+| `layers` | 110.94 | 112.43 | 1.008 | 1.10 | 1.20 |
+| `tree` | 125.44 | 123.63 | 0.986 | 1.10 | 1.20 |
+| `shape` | 72.79 | 79.42 | 1.088 | 1.19 | 1.21 |
+| `place` | 17.49 | 18.88 | 1.080 | 1.10 | 1.20 |
+| `measure` | 36.11 | 39.99 | 1.108 | 1.13 | 1.19 |
+| `straight` | 27.61 | 29.19 | 1.060 | 1.15 | 1.17 |
+| `orthogonal` | 33.64 | 36.81 | 1.094 | 1.10 | 1.20 |
+| `avoid` | 206.09 | 172.48 | 0.833 | 0.84 | 1.09 |
+| `direction` | 15.65 | 15.88 | 1.038 | 1.10 | 1.20 |
+| `label` | 24.51 | 26.14 | 1.061 | 1.13 | 1.15 |
+| `obstacles` | 40.24 | 44.95 | 1.082 | 1.10 | 1.20 |
+| `overlap` | 61.18 | 64.99 | 1.062 | 1.10 | 1.20 |
+| `bounds` | 25.97 | 29.83 | 1.149 | 1.16 | 1.23 |
+| `between` | 32.23 | 35.26 | 1.068 | 1.18 | 1.21 |
+| `build` | 463.74 | 428.00 | 0.929 | 0.92 | 1.19 |
+| `build-no-avoid` | 310.20 | 318.80 | 1.016 | 1.10 | 1.20 |
 
 5 reads separate 1.0 % to 2.4 %, by row (2.8 x the spread of the A/A arm of the row / sqrt 5). A ratio under that of its row is read against the limit, not as a change. The rows `layers` and `tree` are under their size, and `build-no-avoid` is at its size of 1.6 %. These sizes pool the CPU models.
 
 #### The limit of the places of a program (COMPILE.PLACES)
 
 A place is a node at one position of the tree of a program. A program can use one object at many places, so a small object can have an exponential count of places. The compile takes time at each place, and tier 2 prints code at each place. The count comes first, and its walk visits each object once, so the refusal takes little time at each depth.
+
+A program with shared objects and the same program from JSON have the same places, so tier 2 gives the same source for both. An older read gave 369 ms for the shared form of one doubling program and 460 ms for its JSON form. The program has 8,191 places. That difference is not a gain of the shared form. In nine processes of each form, in turns, the medians are 316 ms and 311 ms. The collector takes the largest part of the time, with the most spread. The older read did not take the forms in turns.
 
 A module and tier 2 refuse a program with more than 32,768 places. The interpreter runs such a program, and `tiered` gives tier 1. This is a stated difference: a module refuses a program that the interpreter runs.
 
@@ -1072,6 +1097,8 @@ The input `alloc` of `profile.yml` measures the allocations of one case, and it 
 - The heap counters give the bytes over a window with no garbage collection. The sampling heap profiler, at an interval of 1 byte, gives the objects, their sizes and the path of functions.
 
 The artifact keeps the JSON record of each process.
+
+An app does not give each program its own process. Thus `bench/in-app.ts` runs all cases of the gate in one process, in the gate order, and repeats that in 11 processes. The record gives the count of slow processes of each case. A process is slow when its ratio is above the slow line of the gate. This is a record, not a gate.
 
 The plan had the kinds (§3.2) and the inline forms (§7.1) in this phase. A spike measured each change: the fast paths and the records by index give the target without them. The kinds are necessary for a module without a runtime, so they move to phase C3. The inline forms change the API of the domains, and they give more speed than the target, so they moved to phase C5. Later they moved to phase C3, after the kinds: a value in its components needs its kind.
 

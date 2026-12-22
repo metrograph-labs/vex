@@ -41,7 +41,7 @@ Each job has one part, so that each job stays in its time limit of 150 minutes. 
 | Part | Files |
 |---|---|
 | `core.kernel.1` and `core.kernel.2` | The modules of the kernel of coeval: `kernel.ts`, `plan.ts`, `same.ts`, `document.ts`, `deps.ts` and `write.ts` |
-| `core.base.1` to `core.base.11` | The other modules of the core |
+| `core.base.1` to `core.base.15` | The other modules of the core |
 | `domains.1` to `domains.3` | The modules of the domains |
 | `testkit` | The test kit |
 | `compiler.module.1` to `compiler.module.7` | `module.ts` |
@@ -50,6 +50,12 @@ Each job has one part, so that each job stays in its time limit of 150 minutes. 
 `layout.ts` gives the parts. It cuts each group by the cost of its lines in `costs.json` (`LANE.CUT`). The files of a group follow one another in the order of their names. A part ends at an end line: the closing line of a method, or the last line of a file. Thus a part holds whole files, and a range of lines of a file at each end. A mutant of the body of a method stays in one part. Of all such cuts, `layout.ts` takes the cut with the smallest largest part, and of these the cut with the smallest sum of squares. A file that no map names has the mean cost of a line of its group. The variable `VEX_MUTATE` names the packages or the parts of a run. It also takes a whole group, for example `core.base`, or one module of the domains, for example `domains.schema`.
 
 The clock limit of one mutant is the net time of the first run, times 1.5, plus 120 s. `coverageAnalysis` is `perTest` on each part. Thus only a static mutant starts all tests. The lane does not ignore static mutants, because a survivor in a static mutant is a real survivor.
+
+## The time-outs of the clock
+
+The two weekly runs of 2026-12-19 read the same mutants. The first run has 121 time-outs of the clock and the second has 140, and 111 of all of them are in `size.ts`. On the same line, 70 of the 121 and 74 of the 140 occur again in the other run. The others are killed, or they survive. So a time-out of the clock is no proof that a test finds the mutant, and the gate counts it as not found. A time-out with a hit limit comes from the counters of Stryker, and it occurs again.
+
+A property that fails searches a smaller counterexample. That search runs the property again, and in a mutant it can take longer than the clock limit. The lane sets `FC_END_ON_FAILURE` to `1`, so a property stops at its first failure (`LANE.FIRST`). The score does not change, because the mutant is dead at the first failure. The next weekly run reads the gain. The maps do not count it.
 
 ## The weekly run and the nights
 
@@ -71,7 +77,18 @@ The plan also gives the 40 tests of the largest cost (`tests`: name, file, time,
 
 A dry run fails when its plan has more static runs in a file than the limit of the file in `STATIC_LIMITS` of `lane-cost.ts` (`LANE.STATIC`). The limits are 600 in `module.ts`, 350 in `kernel.ts` and 200 in `list.ts`. Code outside a test, for example an emit in the body of a `describe` or a table of text at the top of a file, gives a static mutant. A static mutant starts each test, so its cost is the time of all tests. On 2026-11-08 the dry run 42460046693 read 4232 static runs in `module.ts`. After the fix, the dry run 42474174486 read 471. Move such code into a test, a `beforeEach` or a function. The static runs of `kernel.ts` and `list.ts` come from tables that the core exports, so they stay. A regular expression at the top of `module-tidy.ts` gave 160 static runs. Each such expression is now a function.
 
-`costs.json` holds the cost of each segment of each file of the lane from the dry run 42508852104. A file with no mutant has a map with no cost. The script divides the net time of each part by the speed factor of its runner (`LANE.SPEED`). The runners of one dry run differ by a factor of up to 1.8. Start `node tools/mutation/cost-map.ts <run> <folder>...` with the folders of all parts of a dry run, on the commit of that run. Do this after a large change of a file or of its tests, and commit the new maps. A test fails when the estimate of a part is over 100 minutes under the committed maps.
+`costs.json` holds the cost of each segment of each file of the lane from the full run 50460864886. A file with no mutant has a map with no cost. The script divides the net time of each part by the speed factor of its runner (`LANE.SPEED`). The runners of one dry run differ by a factor of up to 1.8. Start `node tools/mutation/cost-map.ts <run> <folder>...` with the folders of all parts of a full run, on the commit of that run. The folders of a dry run also work, with a less exact estimate. Do this after a large change of a file or of its tests, and commit the new maps. A test fails when the estimate of a part is over 85 minutes under the committed maps.
+
+**The maps hold the measured time (`LANE.CLOCK`).** The file `lane-costs.jsonl` of a full run gives the clock at the end of each mutant. The time from one end to the next goes to the line of the next mutant. So a time-out counts with the time that it took, and the sum of the lines is the clock of the part. A part that its stop ended also has mutants with no end. Such a mutant counts with its planned time, at the rate of the mutants that ended.
+
+The weekly runs 50460864886 and 50484284160 of 2026-12-19 read the same sources, so each run checks the maps of the other. The table gives the error of the estimate of each part that ended.
+
+| Maps | Mean error | Largest error |
+|---|---|---|
+| The dry run 42508852104, on the first and on the second run | 19 and 15 minutes | 63 and 37 minutes |
+| The other full run, on the first and on the second run | 9 and 8 minutes | 29 and 23 minutes |
+
+The old maps gave 77 to 83 minutes for `core.base.8`, `core.base.9` and `core.base.10`, and these parts reached their stop of 140 minutes. They hold `size.ts`, where a mutant changes a budget, so its programs run longer than in the plan.
 
 **The clock follows the static runs more than the planned time.** The weekly run 42349252538 against the plans of 42474174486 gives a mean error of 28 minutes for the estimate, the planned net time divided by 9.8. The estimate is low for `domains` by a factor of about 2.4, and for the small parts of `compiler.rest` by 1.2 to 2.2. It is high for the old `core.base.2` and `core.kernel`. The domains have many static runs with a small net time: 249 in `scalars.ts` and 210 in `vec2.ts`. A model of about 7.2 s for each static run, plus the covered net time divided by 7.2, has an error of 17 to 20 minutes when it leaves out each part in turn. The two runs were on different commits, so the lane keeps 9.8 until a full run on one commit gives the plans and the times together.
 

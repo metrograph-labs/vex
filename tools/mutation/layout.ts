@@ -414,10 +414,10 @@ const GROUPS: readonly string[] = ["core.kernel", "core.base", "domains", "testk
 
 /**
  * The count of the parts of each group with more than one part. The parts of a group are the cut with the smallest largest
- * cost under `costs.json` (LANE.CUT). Each count gives an estimate of 100 minutes or less for each part. A dispatch can name
+ * cost under `costs.json` (LANE.CUT). Each count gives an estimate of 85 minutes or less for each part (LANE.CLOCK). A dispatch can name
  * the group as one part.
  */
-const PART_COUNTS: Readonly<Record<string, number>> = { "core.kernel": 2, "core.base": 11, domains: 3, "compiler.module": 7, "compiler.rest": 5 };
+const PART_COUNTS: Readonly<Record<string, number>> = { "core.kernel": 2, "core.base": 15, domains: 3, "compiler.module": 7, "compiler.rest": 5 };
 
 /** A part with a number: `core.base.2`. */
 const NUMBERED = /^(.+)\.(\d+)$/u;
@@ -495,9 +495,12 @@ export function segmentsOf(text: string): Segment[] {
   return segments;
 }
 
-/** The cost map of a file: the planned net time of each segment, in milliseconds, from the plan of a dry run (LANE.COST). */
+/**
+ * The cost map of a file: the planned net time of each segment, in milliseconds. A dry run gives the time of its plan
+ * (LANE.COST). A full run gives the measured time as a planned time with the same clock (LANE.CLOCK).
+ */
 export interface CostMap {
-  /** This is the run of the dry run that gave the plan. */
+  /** This is the run that gave the plan or the measured times. */
   readonly run: string;
   readonly segments: Readonly<Record<string, number>>;
 }
@@ -574,9 +577,13 @@ function lightestCut(candidates: readonly number[], sumTo: (at: number) => numbe
     cuts.push(
       candidates.map((end, k) => {
         let best: CutWeight | undefined;
-        for (let i = part - 1; i < k; i += 1) {
-          const cut = extend(last[i], candidates[i] ?? -1, end, i);
-          if (cut !== undefined && lighter(cut, best)) best = cut;
+        // The last part grows as its start goes back. So the search stops at a last part that alone is too heavy. An equal cut
+        // replaces the one before it, so the cut with the earliest start wins.
+        for (let i = k - 1; i >= part - 1; i -= 1) {
+          const from = candidates[i] ?? -1;
+          if (sumTo(end) - sumTo(from) > (limit ?? best?.max ?? Number.POSITIVE_INFINITY)) break;
+          const cut = extend(last[i], from, end, i);
+          if (cut !== undefined && (best === undefined || !lighter(best, cut))) best = cut;
         }
         return best;
       }),
@@ -753,7 +760,6 @@ export const NOT_READ: Readonly<Record<string, string>> = {
   "packages/core/src/spec-coverage.test.ts": "This test reads the spec by a path from packages/core, so it does not start in the copy.",
   "packages/compiler/src/names-gate.test.ts": "This test reads work/test, and Stryker does not mutate that folder. So this test stops no mutant.",
   "packages/testkit/src/mutation-lane.test.ts": "This test reads the files of the lane in tools/mutation, and Stryker does not mutate them. So this test stops no mutant.",
-  "packages/testkit/src/fc-setup.test.ts": "This test reads the setup fc-setup.ts, and the lane does not mutate it (NOT_MUTATED). So this test stops no mutant.",
   "packages/core/bench/gate-limits.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
   "packages/core/bench/measure.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
   "packages/core/bench/paired.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
@@ -763,6 +769,7 @@ export const NOT_READ: Readonly<Record<string, string>> = {
   "packages/compiler/bench/gate-limits.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
   "packages/compiler/bench/gate-reads.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
   "packages/compiler/bench/gc.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
+  "packages/compiler/bench/in-app.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
   "packages/compiler/bench/limit-walk.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
   "packages/compiler/bench/weekly-reach.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
 };

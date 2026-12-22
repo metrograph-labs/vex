@@ -443,6 +443,9 @@ importers:
       fast-check:
         specifier: ^4.10.2
         version: 4.11.0
+      ireko:
+        specifier: ^0.2.11
+        version: 0.2.11
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -458,6 +461,9 @@ importers:
       '@mark1russell7/vex-domains':
         specifier: workspace:*
         version: link:../domains
+      '@procedures/json':
+        specifier: ^0.71.1
+        version: 0.71.1(express@5.3.0(supports-color@7.2.0))(mongodb@7.9.0)
       '@vex/formula':
         specifier: workspace:*
         version: link:../formula
@@ -3811,6 +3817,18 @@ packages:
   ipaddr.js@1.9.1:
     resolution: {integrity: sha512-0KI/607xoxSToH7GjN1FfSbLoU0+btTicjsQSWQlh/hZykN8KpmMf7uYwPW3R+akZ6R/w18ZlXSHBYXiYUPO3g==}
     engines: {node: '>= 0.10'}
+
+  ireko@0.2.11:
+    resolution: {integrity: sha512-hNk8zUB0myS5UKXi9Pdg7TcPfpflBnKjde6BhOxdScF/f388cmBFWzwJ6g1IJnVTZ0s5rlHuy27eQeWI4r/V2g==}
+    engines: {node: '>=22.12'}
+    peerDependencies:
+      '@xyflow/react': ^12.0.0
+      react: '>=18'
+    peerDependenciesMeta:
+      '@xyflow/react':
+        optional: true
+      react:
+        optional: true
 
   iron-webcrypto@1.2.1:
     resolution: {integrity: sha512-feOM6FaSr6rEABp/eDfVseKyTMDt+KGpeB35SkVn9Tyn0CqvVsY3EwI0v5i8nMHyJnzCIQf7nsy3p41TPkJZhg==}
@@ -8400,6 +8418,8 @@ snapshots:
   ip-address@10.7.4: {}
 
   ipaddr.js@1.9.1: {}
+
+  ireko@0.2.11: {}
 
   iron-webcrypto@1.2.1: {}
 

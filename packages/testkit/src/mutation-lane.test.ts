@@ -620,6 +620,7 @@ interface LaneCost {
   readonly planLine: (part: string, files: Readonly<Record<string, FilePlan>>) => string;
   readonly STATIC_LIMITS: Readonly<Record<string, number>>;
   readonly staticFaults: (files: Readonly<Record<string, FilePlan>>) => string[];
+  readonly MEASURED_TARGET_MINUTES: number;
   readonly TOP_TESTS: number;
   readonly testPlans: (plans: readonly unknown[], tests: readonly { id: string; name: string; fileName?: string; timeSpentMs: number }[], top?: number) => (readonly [string, string, number, number, number])[];
   readonly costOf: (run: { file: string; line: number; static: boolean; netMs: number; limitMs: number } | undefined, status: string) => number | null;
@@ -651,12 +652,26 @@ async function loadCost(): Promise<LaneCost> {
 /** The functions of the script of the cost maps (tools/mutation/cost-map.ts). */
 interface CostMapScript {
   readonly speedFactors: (plans: readonly SpeedPlan[]) => Map<string, number>;
+  readonly measuredFiles: (files: Readonly<Record<string, FilePlan>>, costs: readonly EndedMutant[]) => Map<string, ReadonlyArray<readonly [number, number, number, number]>>;
   readonly planLines: (plans: readonly SpeedPlan[]) => Map<string, ReadonlyArray<readonly [number, number, number, number]>>;
   readonly partMinutes: (root: string, parts: readonly string[], maps: Readonly<Record<string, { readonly run: string; readonly segments: Readonly<Record<string, number>> }>>) => number[];
 }
 
-/** The plan of a dry run of one part, as the script of the cost maps reads it. */
+/** A mutant that ended, as the script of the cost maps reads it. */
+interface EndedMutant {
+  readonly file: string;
+  readonly line: number | null;
+  readonly status: string;
+  readonly netMs: number | null;
+  readonly atMs: number;
+}
+
+/** This function gives a mutant of `work/core/a.ts` that ended `atMs` after the plan, with a planned net time of 100 ms. */
+const end = (line: number, status: string, atMs: number): EndedMutant => ({ file: "work/core/a.ts", line, status, netMs: status === "NoCoverage" ? null : 100, atMs });
+
+/** The plan of one part of a run, as the script of the cost maps reads it. */
 interface SpeedPlan {
+  readonly costs?: readonly EndedMutant[];
   readonly part: string;
   readonly files: Readonly<Record<string, { readonly lines: ReadonlyArray<readonly [number, number, number, number]> }>>;
   readonly tests: ReadonlyArray<readonly [string, string, number, number, number]>;
@@ -710,6 +725,30 @@ describe("the cost of the mutation lane", () => {
     const lines = planLines([speedPlan("g.1", { a: 1000 }, 600), speedPlan("g.2", { a: 3000 }, 600), speedPlan("g.3", { a: 1000 }, 600)]);
     expect(lines.get("work/core/g.1.ts")).toEqual([[1, 1, 0, 600]]);
     expect(lines.get("work/core/g.2.ts")).toEqual([[1, 1, 0, 200]]);
+  });
+
+  it("LANE.CLOCK: the time from the end of one mutant to the next goes to the line of the next, and the sum is the clock of the part", async () => {
+    const { measuredFiles } = await loadCostMap();
+    const files = { "work/core/a.ts": { mutants: 3, runs: 3, static: 0, netMs: 300, limitMs: 0, lines: [[4, 2, 0, 200], [9, 1, 0, 100]] as const } };
+    // The time-out on line 9 took 5000 ms of the clock, and its planned net time is 100 ms. Each value is the clock times 9.8.
+    const lines = measuredFiles(files, [end(4, "Killed", 1000), end(2, "NoCoverage", 1001), end(4, "Killed", 1500), end(9, "Timeout", 6500)]);
+    expect(lines.get("work/core/a.ts")).toEqual([[4, 2, 0, 14_700], [9, 1, 0, 49_000]]);
+  });
+
+  it("LANE.CLOCK: a mutant that a stopped part did not end counts with its planned time, times the ratio of the mutants that ended", async () => {
+    const [{ measuredFiles, planLines }, cost] = await Promise.all([loadCostMap(), loadCost()]);
+    const files = { "work/core/a.ts": { mutants: 3, runs: 3, static: 0, netMs: 400, limitMs: 0, lines: [[4, 2, 0, 200], [9, 1, 0, 200]] as const } };
+    const costs = [{ file: "work/core/a.ts", line: 4, status: "Killed", netMs: 100, atMs: 1000 }];
+    const clock = 1000 * cost.PLAN_PER_CLOCK;
+    const rows = [[4, 2, 0, 2 * clock], [9, 1, 0, 2 * clock]];
+    expect(measuredFiles(files, costs).get("work/core/a.ts")).toEqual(rows);
+    // The maps read the measured time of a full run, and the planned time of a dry run, which ends no mutant.
+    expect(planLines([{ part: "x", files, tests: [], costs }]).get("work/core/a.ts")).toEqual(rows);
+    expect(planLines([{ part: "x", files, tests: [], costs: [] }]).get("work/core/a.ts")).toEqual([[4, 2, 0, 200], [9, 1, 0, 200]]);
+  });
+
+  it("LANE.FIRST: the lane stops a property at its first failure", () => {
+    expect(readFileSync(join(repoRoot(), "tools", "mutation", "vitest.config.ts"), "utf8")).toContain(`env: { FC_END_ON_FAILURE: "1" }`);
   });
 
   it("LANE.COST: a file of Stryker gets its path of the lane, from a path of Linux or of Windows", async () => {
@@ -769,19 +808,21 @@ describe("the cost of the mutation lane", () => {
     }
   });
 
-  it("LANE.COST: under the committed cost maps, the estimate of each part of a full run is at most the target", async () => {
+  it("LANE.COST: under the committed cost maps, the estimate of each part of a full run is at most the target of a measured part", async () => {
     const [layout, cost, script] = await Promise.all([loadLayout(), loadCost(), loadCostMap()]);
     const root = repoRoot();
     const costs = JSON.parse(readFileSync(join(root, "tools", "mutation", "costs.json"), "utf8")) as Record<string, { readonly run: string; readonly segments: Readonly<Record<string, number>> }>;
     // A file with no mutant has a map with no cost, and a refresh keeps its old map. Each map with a cost comes from one run.
     const costly = Object.values(costs).filter((map) => Object.values(map.segments).some((ms) => ms > 0));
-    expect(new Set(costly.map((map) => map.run))).toEqual(new Set(["42508852104"]));
+    expect(new Set(costly.map((map) => map.run))).toEqual(new Set(["50460864886"]));
     // A new file has no map until the next refresh of the maps. The cut gives each of its lines the mean cost of its group,
     // so the file still goes into a part, and the estimate of the part still counts it.
     const parts = layout.laneParts();
     const minutes = script.partMinutes(root, parts, costs);
     expect(minutes).toHaveLength(parts.length);
-    expect(parts.filter((_part, index) => (minutes[index] ?? 0) > cost.TARGET_MINUTES)).toEqual([]);
+    // The slowest runner of the two full runs of 2026-12-19 took 1.33 times the median, and that part must end before its stop.
+    expect(cost.MEASURED_TARGET_MINUTES * 1.33).toBeLessThan(cost.STOP_MINUTES - 20);
+    expect(parts.filter((_part, index) => (minutes[index] ?? 0) > cost.MEASURED_TARGET_MINUTES)).toEqual([]);
   });
 
   it("LANE.STATIC: a plan with more static runs in a file than its limit gives a fault, and a plan at the limit gives none", async () => {

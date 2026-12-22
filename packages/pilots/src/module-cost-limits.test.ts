@@ -7,14 +7,30 @@ import { armOrder } from "@mark1russell7/rigor-bench";
 import { freshRun, type FreshRun } from "@mark1russell7/rigor-bench/fresh";
 import { describe, expect, it } from "vitest";
 import { placesRead } from "../../compiler/src/unshared.ts";
-import { AA_CAP, ARMS, BUILD_NO_AVOID_ROW, BUILD_ROW, CATCH_ADD, catchFaults, CATCH_MUST_FAIL, ceilingOnly, falseFails, GAIN_BASE, GAIN_MODELS, limitOf, medianLimit, MODULE_LINES, moduleCostFaults, moduleTimesOf, moduleVerdict, orderCount, NOT_SHARED_LIMIT, readingOf, recordsOf, ROUND_ADD, roundReads, SHARED_LIMIT, type ModuleTimes, type ReadRow, cpuFacts, gateRecords, readStep, RECORD_FORMAT, recordLines, unreadGains } from "../bench/module-cost-limits.ts";
+import { AA_CAP, ARMS, BUILD_NO_AVOID_ROW, BUILD_ROW, CATCH_ADD, catchFaults, CATCH_MUST_FAIL, ceilingOnly, falseFails, GAIN_BASE, GAIN_MODELS, limitFromReads, limitOf, medianLimit, MODULE_LINES, moduleCostFaults, moduleTimesOf, moduleVerdict, orderCount, NOT_SHARED_LIMIT, readingOf, recordsOf, ROUND_ADD, roundReads, SHARED_LIMIT, type ModuleTimes, type ReadRow, cpuFacts, gateRecords, readStep, RECORD_FORMAT, recordLines, unreadGains } from "../bench/module-cost-limits.ts";
 import { IREKO_MODULES, irekoExprs } from "./ireko-modules.ts";
+
+/** One job of `module-cost-reads.json`: each row is the median ratio and the second pair. */
+interface ReadJob {
+  readonly cpu: string;
+  readonly node: string;
+  readonly rows: Readonly<Record<string, readonly [number, number]>>;
+}
+
+/** The jobs that gave the limits. The jobs of `gainJobs` have the older reads of the model 9V45, for the rows with a gain. */
+const { jobs: JOBS, gainJobs: GAIN_JOBS } = JSON.parse(readFileSync(new URL("../bench/module-cost-reads.json", import.meta.url), "utf8")) as { readonly jobs: readonly ReadJob[]; readonly gainJobs: readonly ReadJob[] };
+
+/** This function gives the two limits of a row from the reads of the jobs. */
+const derived = (module: string, jobs: readonly ReadJob[] = JOBS): readonly [number, number] => {
+  const reads = jobs.map((job) => job.rows[module] ?? [Number.NaN, Number.NaN]);
+  return [limitFromReads(reads.map(([ratio]) => ratio)), limitFromReads(reads.map(([, second]) => second))];
+};
 
 /** A model where the reads show the gain. */
 const HELD = "AMD EPYC 7763 64-Core Processor";
 
-/** The model where the reads do not show the gain. */
-const NOT_HELD = "AMD EPYC 9V45 96-Core Processor";
+/** A model with no reads of the gain. */
+const NOT_HELD = "a model with no reads";
 
 /** This function gives the orders of the arms of the old harness for `rounds` rounds: `armOrder(ARMS, round)`. */
 function oldOrders(rounds: number): readonly (readonly string[])[] {
@@ -75,12 +91,31 @@ describe("COMPILE.MODULE.COST", () => {
     expect(IREKO_MODULES.filter((m) => !placesRead(irekoExprs(m)).shares)).toEqual(["direction", "label"]);
   });
 
-  it("COMPILE.MODULE.COST: each module and the rows of one process have a line, and no other name has one", () => {
-    expect(new Set(Object.keys(MODULE_LINES))).toEqual(new Set([...IREKO_MODULES, BUILD_ROW, BUILD_NO_AVOID_ROW]));
+  it("COMPILE.MODULE.COST: a limit from reads is the worst read plus the spread, rounded up", () => {
+    expect(limitFromReads([1.02, 1.05, 1.03])).toBe(1.08);
+    expect(limitFromReads([1.02, 1.051])).toBe(1.09);
+    expect(limitFromReads([1.1])).toBe(1.1);
+  });
+
+  it("COMPILE.MODULE.COST: a row has a line only when its reads do not hold the target, or when it holds a gain", () => {
+    const over = [...IREKO_MODULES, BUILD_ROW, BUILD_NO_AVOID_ROW].filter((module) => derived(module)[0] > SHARED_LIMIT.median);
+    expect(Object.keys(MODULE_LINES).filter((module) => limitOf(module, true).ceiling === undefined)).toEqual(over);
+  });
+
+  it("COMPILE.MODULE.COST: each line with no gain has the limits of the recorded reads", () => {
+    const lines = Object.entries(MODULE_LINES).filter(([, line]) => line.ceiling === undefined);
+    expect(lines.map(([module, line]) => [module, line.median, line.second])).toEqual(lines.map(([module]) => [module, ...derived(module)]));
+  });
+
+  it("COMPILE.MODULE.COST: each recorded read passes the gate, and the reason of a line names the reads", () => {
+    const failed = JOBS.flatMap((job) => Object.entries(job.rows).filter(([module, [ratio, second]]) => ratio > medianLimit(limitOf(module, true), job.cpu) || second > limitOf(module, true).second).map(([module]) => module));
+    expect(failed).toEqual([]);
+    expect(new Set(JOBS.map((job) => job.node))).toEqual(new Set(["v26.15.0"]));
+    expect(MODULE_LINES["bounds"]?.why).toContain(`${String(JOBS.length)} reads of CI on ${String(new Set(JOBS.map((job) => job.cpu)).size)} CPU models with Node.js v26.15.0`);
   });
 
   it("COMPILE.MODULE.COST: no limit is over the cap of 1.25 without a ruling", () => {
-    expect(Object.entries(MODULE_LINES).filter(([, l]) => Math.max(l.median, l.second ?? 0, l.ceiling ?? 0) > 1.25)).toEqual([]);
+    expect(Object.entries(MODULE_LINES).filter(([, l]) => Math.max(l.median, l.second, l.ceiling ?? 0) > 1.25)).toEqual([]);
   });
 
   it("COMPILE.MODULE.COST: a line of a module comes first, and the program of a new module picks its limit", () => {
@@ -180,10 +215,6 @@ describe("COMPILE.MODULE.COST", () => {
     ]);
   });
 
-  it("COMPILE.MODULE.COST: each module of the rounds read has a second pair limit, so its rounds can set up the case", () => {
-    for (const module of Object.keys(ROUND_ADD)) expect(limitOf(module, true).second).toBeDefined();
-  });
-
   it("COMPILE.MODULE.COST: a row prints the count of each order of each pair, because 7 rounds cannot give equal counts", () => {
     expect([orderCount(row(1), "branch"), orderCount(row(1), "aa")]).toEqual(["4:3", "4:3"]);
   });
@@ -252,43 +283,47 @@ describe("COMPILE.MODULE.COST", () => {
     expect(CATCH_MUST_FAIL.filter((module) => !Object.hasOwn(CATCH_ADD, module))).toEqual([]);
   });
 
-  it("COMPILE.MODULE.COST: a case of 1.17 on a limit of 1.18 passes, and that is what the limit lets through", () => {
-    expect(limitOf("radial", true).median).toBe(1.18);
-    expect(faultsOf([row(1.17, "radial")])).toEqual([]);
+  it("COMPILE.MODULE.COST: a case of 1.12 on a limit of 1.13 passes, and that is what the limit lets through", () => {
+    expect(limitOf("measure", true).median).toBe(1.13);
+    expect(faultsOf([row(1.12, "measure")])).toEqual([]);
   });
 
   it("COMPILE.MODULE.COST: the limits read each module alone, so a fast module hides no slow module", () => {
-    expect(moduleVerdict([row(0.5, "avoid"), row(1.23, "measure")], HELD).cases.map((c) => c.outcome)).toEqual(["within", "beyond"]);
+    expect(moduleVerdict([row(0.5, "avoid"), row(1.14, "measure")], HELD).cases.map((c) => c.outcome)).toEqual(["within", "beyond"]);
   });
 
   it("COMPILE.MODULE.COST: a line of a module sets its limit", () => {
     expect(faultsOf([row(1.16, "bounds")])).toEqual([]);
-    expect(faultsOf([row(1.26, "bounds")])).toEqual(["bounds: the median ratio 1.260 is over the limit 1.250"]);
+    expect(faultsOf([row(1.17, "bounds")])).toEqual(["bounds: the median ratio 1.170 is over the limit 1.160"]);
   });
 
-  it("COMPILE.MODULE.COST: a line with no limit of the second pair fails nothing on that pair, and each other line fails on it", () => {
-    expect(limitOf("bounds", true).second).toBeUndefined();
-    expect(faultsOf([tail(1.9, "bounds")])).toEqual([]);
-    expect(Object.keys(MODULE_LINES).filter((module) => faultsOf([tail(1.9, module)]).length === 0)).toEqual(["bounds"]);
+  it("COMPILE.MODULE.COST: each row fails on its second pair", () => {
+    expect([...IREKO_MODULES, BUILD_ROW, BUILD_NO_AVOID_ROW].filter((module) => faultsOf([tail(1.9, module)]).length === 0)).toEqual([]);
   });
 
   it("COMPILE.MODULE.COST: the line of the row of one process holds the gain", () => {
-    expect(faultsOf([row(0.979, BUILD_ROW)])).toEqual([]);
-    expect(faultsOf([row(0.99, BUILD_ROW)])).toEqual(["build: the median ratio 0.990 is over the limit 0.980"]);
+    expect(faultsOf([row(0.919, BUILD_ROW)])).toEqual([]);
+    expect(faultsOf([row(0.93, BUILD_ROW)])).toEqual(["build: the median ratio 0.930 is over the limit 0.920"]);
+  });
+
+  it("COMPILE.MODULE.COST: the reads of each model hold the gain, and they give the limits of the two gain rows", () => {
+    const jobs = [...JOBS, ...GAIN_JOBS];
+    expect([derived("avoid", jobs)[0], derived(BUILD_ROW, jobs)[0]]).toEqual([limitOf("avoid", true).median, limitOf(BUILD_ROW, true).median]);
+    expect(jobs.filter((job) => !GAIN_MODELS.has(job.cpu))).toEqual([]);
+    expect(jobs.filter((job) => job.cpu.includes("9V45"))).toHaveLength(9);
+    expect(limitOf("avoid", true).why).toContain(`${String(jobs.length)} reads of CI on ${String(new Set(jobs.map((job) => job.cpu)).size)} CPU models`);
   });
 
   it("COMPILE.MODULE.COST: a model outside the list reads the ceiling of a gain row, and that row does not read the gain", () => {
     expect(GAIN_MODELS.has(NOT_HELD)).toBe(false);
-    for (const model of [NOT_HELD, "a model with no reads"]) {
-      expect(faultsOf([row(1.039, BUILD_ROW)], model)).toEqual([]);
-      expect(faultsOf([row(1.05, BUILD_ROW)], model)).toEqual(["build: the median ratio 1.050 is over the limit 1.040"]);
-      expect(faultsOf([row(1.029, "avoid")], model)).toEqual([]);
-      expect(faultsOf([row(1.04, "avoid")], model)).toEqual(["avoid: the median ratio 1.040 is over the limit 1.030"]);
-      expect(ceilingOnly(limitOf(BUILD_ROW, true), model)).toBe(true);
-      expect(medianLimit(limitOf("avoid", true), model)).toBe(1.03);
-    }
+    expect(faultsOf([row(1.039, BUILD_ROW)], NOT_HELD)).toEqual([]);
+    expect(faultsOf([row(1.05, BUILD_ROW)], NOT_HELD)).toEqual(["build: the median ratio 1.050 is over the limit 1.040"]);
+    expect(faultsOf([row(1.029, "avoid")], NOT_HELD)).toEqual([]);
+    expect(faultsOf([row(1.04, "avoid")], NOT_HELD)).toEqual(["avoid: the median ratio 1.040 is over the limit 1.030"]);
+    expect(ceilingOnly(limitOf(BUILD_ROW, true), NOT_HELD)).toBe(true);
+    expect(medianLimit(limitOf("avoid", true), NOT_HELD)).toBe(1.03);
     expect(ceilingOnly(limitOf(BUILD_ROW, true), HELD)).toBe(false);
-    expect(medianLimit(limitOf("avoid", true), HELD)).toBe(0.89);
+    expect(medianLimit(limitOf("avoid", true), HELD)).toBe(0.84);
   });
 
   it("COMPILE.MODULE.COST: the rows that do not read their gain give one line of a no read, and a model of the list gives none", () => {
@@ -300,9 +335,9 @@ describe("COMPILE.MODULE.COST", () => {
 
   it("COMPILE.MODULE.COST: a row with no ceiling has one limit on each model", () => {
     expect(Object.keys(MODULE_LINES).filter((module) => limitOf(module, true).ceiling !== undefined)).toEqual(["avoid", BUILD_ROW]);
-    expect(ceilingOnly(limitOf("grid", true), NOT_HELD)).toBe(false);
-    expect(medianLimit(limitOf("grid", true), NOT_HELD)).toBe(1.18);
-    expect(faultsOf([row(1.19, "grid")], NOT_HELD)).toEqual(["grid: the median ratio 1.190 is over the limit 1.180"]);
+    expect(ceilingOnly(limitOf("shape", true), NOT_HELD)).toBe(false);
+    expect(medianLimit(limitOf("shape", true), NOT_HELD)).toBe(1.19);
+    expect(faultsOf([row(1.2, "shape")], NOT_HELD)).toEqual(["shape: the median ratio 1.200 is over the limit 1.190"]);
   });
 
   it("COMPILE.MODULE.COST: the fixed commit of the limits is the commit that the job of the gate checks out", () => {
