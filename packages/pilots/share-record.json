@@ -11,7 +11,19 @@
       "valueRuns": 34656,
       "tier2ValueRuns": 34508,
       "valueShare": 0.9957294552169899,
-      "tier1Reasons": []
+      "tier1Reasons": [],
+      "fallbackSites": [
+        {
+          "reason": "a list that is not empty, in an item of a list op",
+          "count": 137
+        },
+        {
+          "reason": "an exception: tier 1 gives the axis list over an error item, at the top of the program",
+          "count": 11
+        }
+      ],
+      "defaultTier2Runs": 8951,
+      "defaultShare": 0.22475267413247627
     },
     {
       "source": "example sheets",
@@ -22,7 +34,10 @@
       "valueRuns": 434,
       "tier2ValueRuns": 434,
       "valueShare": 1,
-      "tier1Reasons": []
+      "tier1Reasons": [],
+      "fallbackSites": [],
+      "defaultTier2Runs": 0,
+      "defaultShare": 0
     },
     {
       "source": "vex sessions",
@@ -33,7 +48,10 @@
       "valueRuns": 23,
       "tier2ValueRuns": 23,
       "valueShare": 1,
-      "tier1Reasons": []
+      "tier1Reasons": [],
+      "fallbackSites": [],
+      "defaultTier2Runs": 0,
+      "defaultShare": 0
     },
     {
       "source": "a private app",

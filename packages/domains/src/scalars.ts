@@ -1,4 +1,4 @@
-import { defineDomain, type Domain, type FnOp } from "@mark1russell7/vex";
+import { app, defineDomain, lit, type Domain, type Expr, type FnOp, type PartialSlope } from "@mark1russell7/vex";
 import { LocalDate } from "./date.ts";
 import type { Insets } from "./insets.ts";
 import { Vec2 } from "./vec2.ts";
@@ -8,6 +8,56 @@ type NumFn1 = (a: number) => number;
 type NumFn2 = (a: number, b: number) => number;
 type NumFn3 = (a: number, b: number, c: number) => number;
 type NumTest = (a: number, b: number) => boolean;
+
+const ZERO: Expr = lit(0);
+const ONE: Expr = lit(1);
+const neg = (a: Expr): Expr => app("negate", a);
+const over = (a: Expr, b: Expr): Expr => app("divide", a, b);
+/** The number 1 or 0 from a test. */
+const when = (test: Expr): Expr => app("if", test, ONE, ZERO);
+const unless = (test: Expr): Expr => app("if", test, ZERO, ONE);
+
+/** The partial derivative of `pow` for the base. The exponent 0 gives 0, also at the base 0. */
+const powBase: PartialSlope = (a, b) => {
+  if (b.tag !== "lit" || typeof b.value !== "number") return app("if", app("eq", b, ZERO), ZERO, app("multiply", b, app("pow", a, app("subtract", b, ONE))));
+  if (b.value === 0) return ZERO;
+  if (b.value === 1) return ONE;
+  return app("multiply", b, b.value === 2 ? a : app("pow", a, lit(b.value - 1)));
+};
+
+/** The partial derivative of `hypot` for one argument. The length has no direction at 0, so the guard value there is 0. */
+const hypotOf = (a: Expr, b: Expr, own: Expr): Expr => app("if", app("eq", app("hypot", a, b), ZERO), ZERO, over(own, app("hypot", a, b)));
+
+/**
+ * The partial derivatives of the number ops (SLOPE.NUM). A corner has two slopes. `min` and `max` take the slope of the
+ * first argument at a tie, and `clamp` takes the slope of the limit at a limit. `abs` has the slope 0 at 0.
+ */
+const NUM_SLOPES = {
+  add: [() => ONE, () => ONE],
+  subtract: [() => ONE, () => lit(-1)],
+  multiply: [(_, b) => b, (a) => a],
+  divide: [(_, b) => over(ONE, b), (a, b) => neg(over(over(a, b), b))],
+  mod: [() => ONE, (a, b) => over(app("subtract", app("mod", a, b), a), b)],
+  pow: [powBase, (a, b) => app("if", app("eq", a, ZERO), ZERO, app("multiply", app("pow", a, b), app("ln", a)))],
+  min: [(a, b) => when(app("lte", a, b)), (a, b) => unless(app("lte", a, b))],
+  max: [(a, b) => when(app("gte", a, b)), (a, b) => unless(app("gte", a, b))],
+  clamp: [
+    (a, lo, hi) => when(app("and", app("gt", a, lo), app("lt", a, hi))),
+    (a, lo, hi) => when(app("and", app("lte", a, lo), app("lt", lo, hi))),
+    (a, lo, hi) => when(app("lte", hi, app("max", lo, a))),
+  ],
+  abs: [(a) => app("sign", a)],
+  negate: [() => lit(-1)],
+  step: [() => ZERO],
+  sqrt: [(a) => over(lit(0.5), app("sqrt", a))],
+  ln: [(a) => over(ONE, a)],
+  exp: [(a) => app("exp", a)],
+  log10: [(a) => over(lit(Math.LOG10E), a)],
+  sin: [(a) => app("cos", a)],
+  cos: [(a) => neg(app("sin", a))],
+  asin: [(a) => over(ONE, app("sqrt", app("subtract", ONE, app("multiply", a, a))))],
+  hypot: [(a, b) => hypotOf(a, b, a), (a, b) => hypotOf(a, b, b)],
+} as const satisfies Readonly<Record<string, readonly PartialSlope[]>>;
 
 /** The ops of `NumDomain`. */
 export type NumOps = {
@@ -57,28 +107,28 @@ export const NumDomain: Domain<"Num", number, NumOps> = defineDomain<"Num", numb
   valid: (n: number): boolean => Number.isFinite(n),
   show: (n: number): string => String(n),
   ops: {
-    add: { fn: (a: number, b: number): number => a + b, laws: ["commutative", "associative"], identity: (): number => 0, params: ["number"], returns: "number", monotone: ["up", "up"] },
-    subtract: { fn: (a: number, b: number): number => a - b, params: ["number"], returns: "number", monotone: ["up", "down"] },
-    multiply: { fn: (a: number, b: number): number => a * b, laws: ["commutative", "associative"], identity: (): number => 1, params: ["number"], returns: "number" },
-    divide: { fn: (a: number, b: number): number => a / b, params: ["number"], returns: "number" },
-    mod: { fn: (a: number, b: number): number => a % b, params: ["number"], returns: "number" },
-    pow: { fn: (a: number, b: number): number => a ** b, params: ["number"], returns: "number" },
-    min: { fn: (a: number, b: number): number => Math.min(a, b), laws: ["commutative", "associative", "idempotent"], params: ["number"], returns: "number", monotone: ["up", "up"] },
-    max: { fn: (a: number, b: number): number => Math.max(a, b), laws: ["commutative", "associative", "idempotent"], params: ["number"], returns: "number", monotone: ["up", "up"] },
-    clamp: { fn: (a: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, a)), params: ["number", "number"], returns: "number", monotone: ["up", "up", "up"] },
-    abs: { fn: (a: number): number => Math.abs(a), returns: "number" },
-    negate: { fn: (a: number): number => -a, returns: "number", monotone: ["down"] },
+    add: { fn: (a: number, b: number): number => a + b, laws: ["commutative", "associative"], identity: (): number => 0, params: ["number"], returns: "number", monotone: ["up", "up"], slopes: NUM_SLOPES.add },
+    subtract: { fn: (a: number, b: number): number => a - b, params: ["number"], returns: "number", monotone: ["up", "down"], slopes: NUM_SLOPES.subtract },
+    multiply: { fn: (a: number, b: number): number => a * b, laws: ["commutative", "associative"], identity: (): number => 1, params: ["number"], returns: "number", slopes: NUM_SLOPES.multiply },
+    divide: { fn: (a: number, b: number): number => a / b, params: ["number"], returns: "number", slopes: NUM_SLOPES.divide },
+    mod: { fn: (a: number, b: number): number => a % b, params: ["number"], returns: "number", slopes: NUM_SLOPES.mod },
+    pow: { fn: (a: number, b: number): number => a ** b, params: ["number"], returns: "number", slopes: NUM_SLOPES.pow },
+    min: { fn: (a: number, b: number): number => Math.min(a, b), laws: ["commutative", "associative", "idempotent"], params: ["number"], returns: "number", monotone: ["up", "up"], slopes: NUM_SLOPES.min },
+    max: { fn: (a: number, b: number): number => Math.max(a, b), laws: ["commutative", "associative", "idempotent"], params: ["number"], returns: "number", monotone: ["up", "up"], slopes: NUM_SLOPES.max },
+    clamp: { fn: (a: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, a)), params: ["number", "number"], returns: "number", monotone: ["up", "up", "up"], slopes: NUM_SLOPES.clamp },
+    abs: { fn: (a: number): number => Math.abs(a), returns: "number", slopes: NUM_SLOPES.abs },
+    negate: { fn: (a: number): number => -a, returns: "number", monotone: ["down"], slopes: NUM_SLOPES.negate },
     // NUM.SIGN: the check of the result turns NaN into #NUM!, and an infinite number has a sign.
-    sign: { fn: (a: number): number => Math.sign(a), returns: "number", monotone: ["up"] },
-    sqrt: { fn: (a: number): number => Math.sqrt(a), returns: "number" },
-    ln: { fn: (a: number): number => Math.log(a), returns: "number" },
-    exp: { fn: (a: number): number => Math.exp(a), returns: "number" },
-    log10: { fn: (a: number): number => Math.log10(a), returns: "number" },
+    sign: { fn: (a: number): number => Math.sign(a), returns: "number", monotone: ["up"], slopes: NUM_SLOPES.step },
+    sqrt: { fn: (a: number): number => Math.sqrt(a), returns: "number", slopes: NUM_SLOPES.sqrt },
+    ln: { fn: (a: number): number => Math.log(a), returns: "number", slopes: NUM_SLOPES.ln },
+    exp: { fn: (a: number): number => Math.exp(a), returns: "number", slopes: NUM_SLOPES.exp },
+    log10: { fn: (a: number): number => Math.log10(a), returns: "number", slopes: NUM_SLOPES.log10 },
     // The angles of sin, cos and asin are in radians.
-    sin: { fn: (a: number): number => Math.sin(a), returns: "number" },
-    cos: { fn: (a: number): number => Math.cos(a), returns: "number" },
-    asin: { fn: (a: number): number => Math.asin(a), returns: "number" },
-    hypot: { fn: (a: number, b: number): number => Math.hypot(a, b), laws: ["commutative"], params: ["number"], returns: "number" },
+    sin: { fn: (a: number): number => Math.sin(a), returns: "number", slopes: NUM_SLOPES.sin },
+    cos: { fn: (a: number): number => Math.cos(a), returns: "number", slopes: NUM_SLOPES.cos },
+    asin: { fn: (a: number): number => Math.asin(a), returns: "number", slopes: NUM_SLOPES.asin },
+    hypot: { fn: (a: number, b: number): number => Math.hypot(a, b), laws: ["commutative"], params: ["number"], returns: "number", slopes: NUM_SLOPES.hypot },
     // The year is the receiver: date(year, month, day). The result is a LocalDate, so a chain continues in DateDomain.
     date: { fn: (year: number, month: number, day: number): LocalDate => LocalDate.of(year, month, day), params: ["number", "number"] },
     // The x component is the receiver: vec2(x, y). The result is a Vec2, so a chain continues in Vec2Domain.
@@ -87,9 +137,9 @@ export const NumDomain: Domain<"Num", number, NumOps> = defineDomain<"Num", numb
     xy: { fn: (x: number, y: number): XY => ({ x, y }), params: ["number"], returns: "domain:XY" },
     // The leading sides, then the trailing sides: insets(startX, startY, endX, endY). The result is a value of InsetsDomain.
     insets: { fn: (startX: number, startY: number, endX: number, endY: number): Insets => ({ startX, startY, endX, endY }), params: ["number", "number", "number"], returns: "domain:Insets" },
-    floor: { fn: (a: number): number => Math.floor(a), returns: "number", monotone: ["up"] },
-    ceil: { fn: (a: number): number => Math.ceil(a), returns: "number", monotone: ["up"] },
-    round: { fn: (a: number): number => Math.round(a), returns: "number", monotone: ["up"] },
+    floor: { fn: (a: number): number => Math.floor(a), returns: "number", monotone: ["up"], slopes: NUM_SLOPES.step },
+    ceil: { fn: (a: number): number => Math.ceil(a), returns: "number", monotone: ["up"], slopes: NUM_SLOPES.step },
+    round: { fn: (a: number): number => Math.round(a), returns: "number", monotone: ["up"], slopes: NUM_SLOPES.step },
     gt: { fn: (a: number, b: number): boolean => a > b, params: ["number"], returns: "boolean" },
     gte: { fn: (a: number, b: number): boolean => a >= b, params: ["number"], returns: "boolean" },
     lt: { fn: (a: number, b: number): boolean => a < b, params: ["number"], returns: "boolean" },

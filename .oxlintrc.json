@@ -62,7 +62,8 @@
     "packages/site/scripts/**",
     "packages/site/src/content.config.ts",
     "packages/site/.astro/**",
-    "scripts/release/**"
+    "scripts/release/**",
+    "plugins/vex/mcp.mjs"
   ],
   "overrides": [
     {

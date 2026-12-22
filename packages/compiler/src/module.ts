@@ -31,7 +31,7 @@
  * starts the search of `SheetRun`. Thus each cell on a cycle gives the error of Vex. A cell can hold a list, and a
  * formula reads it with the list ops (COMPILE.MODULE.SHEET.LIST).
  */
-import { addrExprs, type AnyDomain, app, type Axis, axisExprs, CELL_KIND, type CellFormulas, children, columnOrder, type Envelope, evaluate, type Expr, type ExprOf, fromDocument, isCellRef, isDocument, isFieldName, isListOp, isStackOverflow, isVexList, type ItemNames, joinKind, limitAxis, listOf, lit, MAX_ITERATIONS, monotoneError, type Move, moveExpr, type Names, nestingError, nestingOf, type PrimitiveKind, readsOf, rec, shapeError, sizeError, space as spaces, splitLimit, stepError, vexList, type VexList, type VexStep } from "@mark1russell7/vex";
+import { addrExprs, type AnyDomain, app, type Axis, axisExprs, CELL_KIND, type CellFormulas, children, columnOrder, type Envelope, evaluate, type Expr, type ExprOf, fromDocument, isCellRef, isDocument, isFieldName, isListOp, isStackOverflow, isVexList, type ItemNames, joinKind, limitAxis, listOf, lit, MAX_ITERATIONS, monotoneError, type Move, moveExpr, type Names, nestingError, nestingOf, readsOf, rec, shapeError, sizeError, space as spaces, splitLimit, stepError, vexList, type VexList, type VexStep } from "@mark1russell7/vex";
 import { factsOf, kindOfDomain, primitiveOf, type Facts, type Kind, type ListKind, type Schema } from "./facts.ts";
 import { functionText } from "./fn-text.ts";
 import { memoNodes } from "./memo.ts";
@@ -40,14 +40,21 @@ import { canonical, type KeyScope, KeyTable, keyText, NotStandalone } from "./sc
 import { keyOrderOf, readsFinished } from "./sheet-order.ts";
 import { LOWERING_STACK } from "./stack.ts";
 import { originalOf, placesRead, unsharedAll } from "./unshared.ts";
-// This import is the last one. Before the import of `@mark1russell7/vex`, it cost 2 to 6 % on two rows of the module bench (V-093).
-import { sameValue } from "@mark1russell7/coeval";
+import { printDispatched } from "./module-dispatch.ts";
+// This import is the last one, because it loads `sameValue` of coeval. Before the import of `@mark1russell7/vex`, it cost 2 to 6 % on two rows of the module bench (V-093).
+import { copied, ERROR_NOTE, formOf, innerName, nameReason, SAMPLES } from "./module-copy.ts";
 
 /** The options of a standalone module. */
 export interface ModuleOptions {
   readonly domains?: readonly AnyDomain[];
   /** The kinds of the fields of the records and of the variables. A module reads only the names of its schema. */
   readonly schema: Schema;
+  /**
+   * The time when the domain of each op site is known (COMPILE.MODULE.DISPATCH). The default `print` takes the domain
+   * from the kinds of the schema, and a site without one domain gives a reason. The options with `run` are
+   * `DispatchModuleOptions`.
+   */
+  readonly dispatch?: "print";
   /**
    * The name of the function that the module exports. The default is `run`. A reserved word, `VEX_ERROR` and
    * `VexContractError` are not names of the run (V-060). Each other name hides nothing from the code (COMPILE.MODULE.NAME).
@@ -90,6 +97,22 @@ export interface ModuleOptions {
    * of the printed code does not become a value. An exception of a function of a domain stays an error of Vex.
    */
   readonly faults?: "value" | "throw";
+}
+
+/**
+ * The options of a module that finds the domain of each op in the run (COMPILE.MODULE.DISPATCH). The module takes the
+ * domain from the value, as the interpreter does. Thus an op can give a value of each kind, a list or a record.
+ */
+export interface DispatchModuleOptions extends Omit<ModuleOptions, "dispatch" | "schema"> {
+  /** The kinds of the fields and of the variables. The kind `any` takes each value (COMPILE.MODULE.DISPATCH.ANY). */
+  readonly schema: ModuleSchema;
+  readonly dispatch: "run";
+}
+
+/** The schema of a module: the kinds of `Schema`, and the kind `any` for a value of each kind (COMPILE.MODULE.DISPATCH.ANY). */
+export interface ModuleSchema {
+  readonly fields?: Readonly<Record<string, Kind | ListKind | "any">>;
+  readonly vars?: Readonly<Record<string, Kind | ListKind | "any">>;
 }
 
 /** The options of a module of a sheet (COMPILE.MODULE.SHEET): the options of a module, and the parts of a sheet. */
@@ -2033,16 +2056,6 @@ const plainValue = (code: string, kind: Kind | undefined): Value => ({ code, kin
 /** This function gives the code of a value with no statements. */
 const bare = (v: Value): Code => ({ s: [], v });
 
-/**
- * This function gives a domain in the form of a module (COMPILE.MODULE.FORM). Each part of the form replaces the part of
- * the domain, so the printer reads one domain of plain data. A domain without a form stays the same object.
- */
-function formOf(d: AnyDomain): AnyDomain {
-  const form = d.moduleForm;
-  if (form === undefined) return d;
-  return { ...d, ...form, ops: Object.fromEntries(Object.entries(d.ops).map(([name, spec]) => [name, { ...spec, ...form.ops?.[name] }])) } as AnyDomain;
-}
-
 /** This function gives the code of a literal. A value that is not a finite number, a text, a boolean or null has no code. */
 function literal(value: unknown): Value {
   if (typeof value === "number") {
@@ -2053,84 +2066,6 @@ function literal(value: unknown): Value {
   if (typeof value === "boolean") return plainValue(String(value), "boolean");
   if (value === null) return plainValue("null", undefined);
   throw new NotStandalone("a literal is not a number, a text, a boolean or null");
-}
-
-/** The values of each kind that `copied` gives to a function and to its copy. */
-const SAMPLES: Readonly<Record<PrimitiveKind, readonly unknown[]>> = {
-  number: [0, 1, -1, 2.5, -0, 1e300, -7],
-  string: ["", "a", "ab c"],
-  boolean: [true, false],
-};
-
-/** This function gives each list of arguments with one sample of each parameter, from the samples of each parameter. */
-function samples(each: readonly (readonly unknown[])[]): readonly (readonly unknown[])[] {
-  return each.reduce<readonly (readonly unknown[])[]>((acc, values) => acc.flatMap((xs) => values.map((x) => [...xs, x])), [[]]);
-}
-
-/** This function tells if a value is an object. A function is not one here. */
-const isObject = (x: unknown): x is object => typeof x === "object" && x !== null;
-
-/** This function gives the parts of a value of a class: the items of a `Map` or of a `Set`, or else the own fields. */
-const partsOfInstance = (x: object): unknown => (x instanceof Map || x instanceof Set ? [...x] : { ...x });
-
-/**
- * This function is the rule of `same` for two objects. Two objects with different prototypes differ. Two values of a
- * class compare by their parts. The rules of `sameValue` compare each list and each plain record.
- */
-function sameObjects(a: unknown, b: unknown): boolean | undefined {
-  if (!isObject(a) || !isObject(b)) return undefined;
-  const proto: unknown = Object.getPrototypeOf(a);
-  if (proto !== Object.getPrototypeOf(b)) return false;
-  if (proto === null || proto === Object.prototype || Array.isArray(a)) return undefined;
-  return sameValue(partsOfInstance(a), partsOfInstance(b), sameObjects);
-}
-
-/**
- * This function tells if two values are the same. The walk of `sameValue` sees each leaf with `Object.is`, so
- * `Infinity`, `NaN` and `undefined` differ from `null`, and `-0` differs from `0` (V-093). The JSON text sees the order of
- * the fields and the result of a `toJSON` function. A value that has no JSON text compares by the walk only.
- */
-function same(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (!isObject(a) || !isObject(b)) return false;
-  return call(() => JSON.stringify(a)).value === call(() => JSON.stringify(b)).value && sameValue(a, b, sameObjects);
-}
-
-/** This function gives the value of a call, or that it threw. */
-function call(f: () => unknown): { readonly threw: boolean; readonly value?: unknown } {
-  try {
-    return { threw: false, value: f() };
-  } catch {
-    return { threw: true };
-  }
-}
-
-/** This function tells if two calls give the same: the same value, or an exception in both. */
-function sameCall(a: () => unknown, b: () => unknown): boolean {
-  const x = call(a);
-  const y = call(b);
-  return x.threw === y.threw && same(x.value, y.value);
-}
-
-/**
- * This function gives the source of a function of a domain, for a copy in a module. The source must be an expression:
- * the source of a native function or of a method does not compile as one. A copy must give the values of the function:
- * a function that reads a name outside itself gives an exception in the copy. Thus the copy and the function must give
- * the same for the samples of their kinds.
- */
-function copied(f: (...a: never[]) => unknown, each: readonly (readonly unknown[])[], what: string): string {
-  const src = functionText(f);
-  let copy: (...a: unknown[]) => unknown;
-  try {
-    // oxlint-disable-next-line typescript/no-implied-eval -- the source is the source of a function of a domain.
-    const make = new Function(`"use strict"; return (${src});`) as () => (...a: unknown[]) => unknown;
-    copy = make();
-  } catch {
-    throw new NotStandalone(`${what} has no source that a module can copy`);
-  }
-  const fn = f as (...a: unknown[]) => unknown;
-  if (!samples(each).every((xs) => sameCall(() => fn(...xs), () => copy(...xs)))) throw new NotStandalone(`${what} reads a name outside itself, so a module cannot copy it`);
-  return src;
 }
 
 /** The functions that an inline form can use. They do not throw for numbers. */
@@ -2270,34 +2205,6 @@ function refuses(valid: (x: never) => boolean, value: unknown): boolean {
   }
 }
 
-/** The reserved words of the strict code of a module, and the two names that strict code does not bind. */
-const RESERVED: ReadonlySet<string> = new Set(
-  "await break case catch class const continue debugger default delete do else enum export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield arguments eval".split(" "),
-);
-
-/** The names that each module exports. A run with such a name is a second export, and the module does not parse. */
-const MODULE_EXPORTS: ReadonlySet<string> = new Set(["VEX_ERROR", "VexContractError"]);
-
-/** The comment of the class of a contract error in each module. */
-const ERROR_NOTE = "/** The error of a run whose input does not keep the schema of the program. */";
-
-/** This function gives the reason that a name cannot be the name of the run, or `undefined` for a good name (V-060). */
-function nameReason(name: string): string | undefined {
-  if (RESERVED.has(name)) return `the name "${name}" is a reserved word of JavaScript`;
-  return MODULE_EXPORTS.has(name) ? `the name "${name}" is a name of the module` : undefined;
-}
-
-/**
- * This function gives the name of the function of the run (COMPILE.MODULE.NAME). A function with a name of the code hides
- * that name from the code. Thus the run of such a module has an internal name that the code does not have.
- */
-function innerName(name: string, code: ReadonlySet<string>): string {
-  if (!code.has(name)) return name;
-  let at = 0;
-  while (code.has(`run$${String(at)}`)) at += 1;
-  return `run$${String(at)}`;
-}
-
 class Printer {
   readonly #facts: Facts;
   readonly #domains: readonly AnyDomain[];
@@ -2424,6 +2331,7 @@ class Printer {
     this.#starts = starts;
     this.#domains = (options.domains ?? []).map(formOf);
     this.#facts = factsOf({ domains: this.#domains });
+    // runOf refuses the kind any for this printer.
     this.#schema = options.schema;
     this.#memo = memoOf(expr);
     this.#tree = options.space === "tree";
@@ -5287,7 +5195,7 @@ export function listFactsOf(emit: () => Emitted): { readonly emitted: Emitted; r
 }
 
 /** This function gives the name of the function of a module, and its space, or the reason that the options are not valid. */
-function runOf(options: ModuleOptions): Run | { readonly reason: string } {
+function runOf(options: ModuleOptions | DispatchModuleOptions): Run | { readonly reason: string } {
   const name = options.name ?? "run";
   if (!/^[A-Za-z_$][\w$]*$/.test(name)) return { reason: `the name "${name}" is not a JavaScript name` };
   const space = options.space ?? "array";
@@ -5299,6 +5207,10 @@ function runOf(options: ModuleOptions): Run | { readonly reason: string } {
   if (lists !== "envelope" && lists !== "plain") return { reason: `the option "lists" is ${String(lists)}, not "envelope" or "plain"` };
   const keys: unknown = options.keys ?? false;
   if (typeof keys !== "boolean") return { reason: `the option "keys" is ${String(keys)}, not true or false` };
+  const dispatch: unknown = options.dispatch ?? "print";
+  if (dispatch !== "print" && dispatch !== "run") return { reason: `the option "dispatch" is ${String(dispatch)}, not "print" or "run"` };
+  const open = Object.entries({ ...options.schema.fields, ...options.schema.vars }).find(([, k]) => k === "any");
+  if (dispatch === "print" && open !== undefined) return { reason: `the schema gives "${open[0]}" the kind any, which needs the option "dispatch" at "run"` };
   return { name, tree: space === "tree", graph: space === "graph", plain: lists === "plain" };
 }
 
@@ -5361,8 +5273,9 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
     for (const x of NEEDS[h]) add(x);
     helpers.add(h);
   };
-  const fields = Object.entries(options.schema.fields ?? {});
-  const vars = Object.entries(options.schema.vars ?? {});
+  const { schema } = options;
+  const fields = Object.entries(schema.fields ?? {});
+  const vars = Object.entries(schema.vars ?? {});
   // With no other depth, the list helpers have no argument for the depth (COMPILE.MODULE.SIZE.FLAT).
   const flat = options.fuse !== false && !p.opList && [...fields, ...vars].every(([, k]) => typeof k !== "object" || depthOf(listOfKind(k)) === 0);
   let fieldChecks: string;
@@ -5465,14 +5378,20 @@ function copiesOf(program: object, exprs: readonly Expr[], starts: EmptyStarts, 
 
 /**
  * This function prints a module. With the option `keys`, it prints again with the keys of the run when the first print
- * reads a key (COMPILE.MODULE.KEYS). Thus a program that reads no key keeps its text. A print that fills the call stack
- * gives the reason, as `generate` does (COMPILE.STACK).
+ * reads a key (COMPILE.MODULE.KEYS). Thus a program that reads no key keeps its text.
  */
 function keyedPrint(options: ModuleOptions, print: (keys: KeyPrint) => Emitted): Emitted {
   const keys = { keyed: false, read: false };
-  try {
+  return stackSafe(() => {
     const first = print(keys);
     return keys.read && options.keys === true ? print({ keyed: true, read: true }) : first;
+  });
+}
+
+/** This function prints a module. A print that fills the call stack gives the reason, as `generate` does (COMPILE.STACK). */
+function stackSafe(print: () => Emitted): Emitted {
+  try {
+    return print();
   } catch (thrown) {
     if (isStackOverflow(thrown)) return { ok: false, reason: LOWERING_STACK };
     throw thrown;
@@ -5490,28 +5409,52 @@ function keyedPrint(options: ModuleOptions, print: (keys: KeyPrint) => Emitted):
  * limit of that gate holds the cost of today. The target of 1.10 for each module is not proven. A caller on a request
  * path keeps the printed module, and it does not print for each request.
  */
-export function emitModule(source: Expr | Envelope, options: ModuleOptions): Emitted {
+export function emitModule(source: Expr | Envelope, options: ModuleOptions | DispatchModuleOptions): Emitted {
+  if (options.dispatch === "run") return stackSafe(() => printWithDispatch(source, options));
   return keyedPrint(options, (keys) => settledPrint((starts) => printProgram(source, options, keys, starts)));
+}
+
+/** The expression of a program that the interpreter accepts, and true when two places of it hold one object. */
+interface Accepted {
+  readonly expr: Expr;
+  readonly shares: boolean;
+}
+
+/** This function gives the expression of a program, or the reason that the interpreter refuses the program. */
+function acceptedOf(source: Expr | Envelope, options: ModuleOptions | DispatchModuleOptions): Accepted | { readonly reason: string } {
+  // DOC.ENTRY: a document gives its expression first, or the reason that it is not valid.
+  const read = isDocument(source) ? fromDocument(source, options.domains) : { ok: true as const, value: source };
+  if (!read.ok) return { reason: read.error.message };
+  const expr = read.value;
+  // COMPILE.PLACES: the walks below take the time of the places, so the count comes first.
+  const places = placesRead([expr]);
+  // EVAL.SHAPE: a module of an expression that is not valid has no use, so the printer gives the reason.
+  // COMPILE.MODULE.NESTING, LOOP.SIZE, STEP.MAX: a module refuses the programs that the interpreter refuses.
+  const reason = places.error ?? shapeError(expr) ?? nestingError(expr) ?? sizeError(expr, options) ?? stepError(expr, options) ?? monotoneError(expr, options);
+  return reason === undefined ? { expr, shares: places.shares } : { reason };
+}
+
+/** This function prints a program with the option `dispatch` at `run` (COMPILE.MODULE.DISPATCH). */
+function printWithDispatch(source: Expr | Envelope, options: DispatchModuleOptions): Emitted {
+  const run = runOf(options);
+  if ("reason" in run) return { ok: false, reason: run.reason };
+  const program = acceptedOf(source, options);
+  if ("reason" in program) return { ok: false, reason: program.reason };
+  try {
+    return { ok: true, source: printDispatched(unsharedAll([program.expr], program.shares)[0] as Expr, options, run.name) };
+  } catch (thrown) {
+    return reasonOf(thrown);
+  }
 }
 
 /** This function prints a program for one state of the keys, with the facts `starts`, for `emitModule`. */
 function printProgram(source: Expr | Envelope, options: ModuleOptions, keys: KeyPrint, starts: EmptyStarts): Emitted {
   const run = runOf(options);
   if ("reason" in run) return { ok: false, reason: run.reason };
-  // DOC.ENTRY: a document gives its expression first, or the reason that it is not valid.
-  const read = isDocument(source) ? fromDocument(source, options.domains) : { ok: true as const, value: source };
-  if (!read.ok) return { ok: false, reason: read.error.message };
-  const expr = read.value;
-  // COMPILE.PLACES: the walks below take the time of the places, so the count comes first.
-  const places = placesRead([expr]);
-  if (places.error !== undefined) return { ok: false, reason: places.error };
-  // EVAL.SHAPE: a module of an expression that is not valid has no use, so the printer gives the reason.
-  const shape = shapeError(expr);
-  if (shape !== undefined) return { ok: false, reason: shape };
-  // COMPILE.MODULE.NESTING, LOOP.SIZE, STEP.MAX: a module refuses the programs that the interpreter refuses.
-  const size = nestingError(expr) ?? sizeError(expr, options) ?? stepError(expr, options) ?? monotoneError(expr, options);
-  if (size !== undefined) return { ok: false, reason: size };
-  const plain = copiesOf(expr, [expr], starts, places.shares)[0] as Expr;
+  const program = acceptedOf(source, options);
+  if ("reason" in program) return { ok: false, reason: program.reason };
+  const { expr, shares } = program;
+  const plain = copiesOf(expr, [expr], starts, shares)[0] as Expr;
   const p = new Printer(plain, options, keys, starts);
   let value: Code;
   try {
@@ -5577,6 +5520,7 @@ export function emitSheetModule(columns: ReadonlyMap<string, Expr>, options: She
 function printSheet(columns: ReadonlyMap<string, Expr>, options: SheetModuleOptions, keyPrint: KeyPrint, starts: EmptyStarts): Emitted {
   const run = runOf(options);
   if ("reason" in run) return { ok: false, reason: run.reason };
+  if ((options.dispatch as unknown) === "run") return { ok: false, reason: 'the option "dispatch" at "run" in a module of a sheet' };
   const budget = options.budget ?? SHEET_BUDGET;
   if (!Number.isSafeInteger(budget) || budget < 0) return { ok: false, reason: `the budget ${String(budget)} is not a whole number of 0 or more` };
   const cells: CellFormulas = options.cells ?? new Map();

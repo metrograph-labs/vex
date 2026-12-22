@@ -2,6 +2,7 @@ import { compile, space, type Expr, type Result, type Space } from "@mark1russel
 import { tiered, type Schema } from "@mark1russell7/vex-compiler";
 import { emitModule } from "@mark1russell7/vex-compiler/module";
 import * as fc from "fast-check";
+import { borderPoint, centerOf, contains } from "ireko";
 import { describe, expect, it } from "vitest";
 import { directedEdge, routeLattice, routeNodes, routerEdge } from "./inputs.ts";
 import {
@@ -46,26 +47,9 @@ function at<T>(list: ArrayLike<T>, i: number): T {
 }
 
 const r = (x: number, y: number, width: number, height: number): RouteRect => ({ x, y, width, height });
-const centerOf = (b: RouteRect): RoutePoint => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
-
-/** The copy of `contains` of ireko, with a tolerance of 0. */
-const contains = (outer: RouteRect, inner: RouteRect): boolean =>
-  inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width && inner.y + inner.height <= outer.y + outer.height;
 
 /** The copy of `nestedPair` of ireko. */
 const nestedPair = (a: RouteRect, b: RouteRect): boolean => contains(a, b) || contains(b, a);
-
-/** The copy of `borderPoint` of ireko. */
-function borderPoint(box: RouteRect, toward: RoutePoint): RoutePoint {
-  const c = centerOf(box);
-  const dx = toward.x - c.x;
-  const dy = toward.y - c.y;
-  if (dx === 0 && dy === 0) return c;
-  const tx = dx === 0 ? Infinity : box.width / 2 / Math.abs(dx);
-  const ty = dy === 0 ? Infinity : box.height / 2 / Math.abs(dy);
-  const t = Math.min(tx, ty);
-  return { x: c.x + dx * t, y: c.y + dy * t };
-}
 
 /** The copy of the router `straight` of ireko. */
 function straight({ source, target }: RouterEdge): RoutePoint[] {

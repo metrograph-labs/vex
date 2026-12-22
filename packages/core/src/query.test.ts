@@ -11,6 +11,9 @@ import { serialize } from "./json.ts";
 import {
   compileView,
   fieldCatalog,
+  groupFilter,
+  groupKey,
+  groupValues,
   ISO_DATE,
   ISO_TIME,
   isActive,
@@ -281,6 +284,38 @@ describe("sortIds", () => {
   });
 });
 
+describe("the groups of a view", () => {
+  const long: Expr = app("contains", ref1("text"), lit("name"));
+
+  it("QUERY.GROUP: the key of the groups is the group formula, else the field, and a view with no group has none", () => {
+    expect(groupKey({})).toBeNull();
+    expect(groupKey({ group: "" })).toBeNull();
+    expect(groupKey({ group: "a.b" })).toEqual(ref1("a.b"));
+    expect(groupKey({ group: "kind", groupFormula: long })).toBe(long);
+  });
+
+  it("QUERY.GROUP: gives the group of each record with its type, and leaves out a record with an error or with another value", () => {
+    expect([...groupValues({ groupFormula: long }, records, { domains: DOMAINS })]).toEqual([["a", true], ["b", false], ["c", false], ["d", true]]);
+    // The record d has no state and no score, so the reference gives an error there.
+    expect([...groupValues({ group: "score" }, records, { domains: DOMAINS })]).toEqual([["a", 3], ["b", 1], ["c", 2.5]]);
+    expect(groupValues({ groupFormula: lit([1]) }, records, { domains: DOMAINS }).size).toBe(0);
+    expect(groupValues({ groupFormula: lit(Number.NaN) }, records, { domains: DOMAINS }).size).toBe(0);
+    expect(groupValues({}, records, { domains: DOMAINS }).size).toBe(0);
+  });
+
+  it("QUERY.GROUP.FILTER: the filter of a group matches the records of the group and no other record", () => {
+    for (const view of [{ groupFormula: long }, { group: "kind" }, { group: "score" }] satisfies RecordView[]) {
+      const groups = groupValues(view, records, { domains: DOMAINS });
+      for (const value of new Set(groups.values())) {
+        const formula = groupFilter(view, value);
+        expect(formula).toEqual(app("eq", groupKey(view)!, lit(value)));
+        expect(matchView({ formula: formula! }, records, { domains: DOMAINS }).matches).toEqual([...groups].filter(([, v]) => v === value).map(([id]) => id));
+      }
+    }
+    expect(groupFilter({}, "ask")).toBeNull();
+  });
+});
+
 describe("sameFilter", () => {
   it("QUERY.SAME: compares the words, the values of each field in any order, the formula and the sort, and not the group, the show or the box", () => {
     const a: RecordView = { text: "Pick  name", where: { kind: ["ask", "request"], state: [] }, formula: lit(true), sort: { field: "at", dir: "desc" }, group: "kind", show: "only", box: "a" };
@@ -329,9 +364,9 @@ describe("viewToQuery and viewFromQuery", () => {
     expect(viewFromQuery(`?${query}`, facets).view).toEqual(view);
   });
 
-  it("QUERY.LINK: writes each part in its order: the search, the facets, the sort, the group, the show, the box, the formula and the rest", () => {
-    const view: RecordView = { box: "b", show: "glow", group: "g", sort: { field: "s", dir: "asc" }, where: { state: ["open"], kind: ["ask"], done: [] }, text: "t", formula: lit(true) };
-    expect(viewToQuery(view, ["zz=1"]).split("&").map((part) => part.split("=")[0])).toEqual(["q", "kind", "state", "sort", "group", "show", "box", "vex", "zz"]);
+  it("QUERY.LINK: writes each part in its order: the search, the facets, the sort, the group, the show, the box, the formula, the group formula and the rest", () => {
+    const view: RecordView = { box: "b", show: "glow", group: "g", sort: { field: "s", dir: "asc" }, where: { state: ["open"], kind: ["ask"], done: [] }, text: "t", groupFormula: lit("x"), formula: lit(true) };
+    expect(viewToQuery(view, ["zz=1"]).split("&").map((part) => part.split("=")[0])).toEqual(["q", "kind", "state", "sort", "group", "show", "box", "vex", "gvex", "zz"]);
     // An empty text, sort field, group or box is not in the link, and a value of a facet is in it one time.
     expect(viewToQuery({ text: "", group: "", box: "", sort: { field: "", dir: "desc" } })).toBe("");
     expect(viewToQuery({ where: { kind: ["ask", "ask", "note"] } })).toBe("kind=ask,note");
@@ -349,6 +384,18 @@ describe("viewToQuery and viewFromQuery", () => {
     expect(read.view).toEqual({});
     expect(read.problems).toHaveLength(1);
     expect(read.problems[0]).toMatch(/^The formula of the link is not a Vex program: ./);
+  });
+
+  it("QUERY.LINK.FORMULA: writes and reads the group formula as gvex, with its own problem and its own error", () => {
+    const view: RecordView = { groupFormula: app("eq", ref1("p"), lit(new Pt(1, 2))) };
+    const query = viewToQuery(view, [], { domains: [PtDomain] });
+    expect(query.startsWith("gvex=")).toBe(true);
+    expect(viewFromQuery(query, [], { domains: [PtDomain] })).toEqual({ view, rest: [], problems: [] });
+    expect(() => viewToQuery(view)).toThrow(/^The group formula of the view has no JSON form: /);
+    const bad = viewFromQuery("gvex=nope&f.gvex=a", []);
+    expect(bad.view).toEqual({ where: { gvex: ["a"] } });
+    expect(bad.problems).toHaveLength(1);
+    expect(bad.problems[0]).toMatch(/^The group formula of the link is not a Vex program: /);
   });
 
   it("QUERY.LINK.READ: keeps each part that the view does not use, in its order, and reads a plus as a space", () => {

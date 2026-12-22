@@ -75,6 +75,59 @@ describe("the scheduler of a sheet run with two tables (SHEET.TABLES)", () => {
   });
 });
 
+/** The changes of a random sheet: the position of a row and its new value. A position after the last row changes nothing. */
+const arbChanges = fc.array(fc.tuple(fc.nat(7), fc.integer({ min: -3, max: 3 })), { minLength: 1, maxLength: 3 });
+
+/** This function gives the rows after a change. */
+const changedRows = (rows: readonly number[], [at, to]: readonly [number, number]): readonly number[] => rows.map((x, i) => (i === at ? to : x));
+
+describe("a sheet run after a change of records (SHEET.CHANGE)", () => {
+  it("SHEET.CHANGE SHEET.CHANGE.REACH: each run of a chain of changes gives the results of the recursive search", () => {
+    fc.assert(
+      fc.property(arbSheet, arbChanges, fc.nat(24), ({ formulas, own, rows, reads }, changes, before) => {
+        const columns = sheetColumnsOf(formulas);
+        const opts = (vs: readonly number[]): SheetOptions => ({ space: sheetRowsOf(vs), domains: [NumDomain], cells: sheetCellsOf(own) });
+        for (const budget of [undefined, 1]) {
+          let now = rows;
+          let run = new SheetRun(columns, opts(now), budget);
+          for (const change of changes) {
+            // The host reads some cells before the change, so the change keeps the results of a part of the sheet.
+            for (const [c, k] of reads.slice(0, before)) run.cell(c, k);
+            now = changedRows(now, change);
+            run = run.change(sheetRowsOf(now));
+            const reference = new ReferenceSheetRun(columns, opts(now));
+            expect(reads.map(([c, k]) => located(run.cell(c, k)))).toEqual(reads.map(([c, k]) => located(reference.cell(c, k))));
+          }
+        }
+      }),
+    );
+  });
+
+  it("SHEET.CHANGE SHEET.TABLES: a change of each of two tables gives the results of the recursive search", () => {
+    fc.assert(
+      fc.property(arbTwoTables, arbChanges, (t, changes) => {
+        const opts = (main: readonly number[], other: readonly number[]): SheetOptions => ({
+          space: sheetRowsOf(main),
+          domains: [NumDomain],
+          name: "main",
+          tables: new Map([["other", { space: sheetRowsOf(other), columns: sheetColumnsOf(t.other) }]]),
+        });
+        const rows = { main: t.mainRows, other: t.otherRows };
+        let run = new SheetRun(sheetColumnsOf(t.main), opts(rows.main, rows.other));
+        for (const [i, change] of changes.entries()) {
+          run.fill();
+          run.fill("other");
+          const table = i % 2 === 0 ? "other" : "main";
+          rows[table] = changedRows(rows[table], change);
+          run = run.change(sheetRowsOf(rows[table]), table);
+          const reference = new ReferenceSheetRun(sheetColumnsOf(t.main), opts(rows.main, rows.other));
+          expect(t.reads.map(([n, c, k]) => located(run.cell(c, k, n)))).toEqual(t.reads.map(([n, c, k]) => located(reference.cell(c, k, n))));
+        }
+      }),
+    );
+  });
+});
+
 describe("the reference of a sheet run", () => {
   it("SHEET.CYCLE SHEET.CELL.FORMULA: the reference gives the whole results of SheetRun, with the messages of the errors", () => {
     fc.assert(

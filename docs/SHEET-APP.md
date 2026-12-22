@@ -42,6 +42,7 @@ Vex is the semantics of a spreadsheet without the grid on the screen. The sheet 
 - The document is JSON: the tables, the columns, the rows and the formulas.
 - The formula language is a new front end that gives the IR (§6). The builder and the Lab reader are the other front ends.
 - A worker evaluates a large table, so the page stays fast.
+- The chart, the CSV code and the Vex chain of a formula load at their first use. When one of them does not load, the app tells the reader, and the sheet still works.
 
 ## 6. The formula language
 

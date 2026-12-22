@@ -53,8 +53,23 @@ describe("the compiler on a small call stack", () => {
     }
   });
 
+  it("COMPILE.STACK COMPILE.ADAPT: an adaptive program that loads on a small call stack has the reason, and tells it [COMPILE.STACK]", () => {
+    const told: (string | undefined)[] = [];
+    const programs = fromEachStack(() => {
+      const p = tiered(deep, { ...OPTIONS, after: 0, onTier: (x) => told.push(x.reason) });
+      p.run(RUN);
+      return p;
+    });
+    expect(new Set(programs.map((p) => p.reason))).toEqual(new Set([undefined, LOWERING_STACK]));
+    expect(new Set(told)).toEqual(new Set([undefined, LOWERING_STACK]));
+    for (const p of programs) {
+      expect(p.tier).toBe(p.reason === undefined ? 2 : 1);
+      expect(p.run(RUN)).toEqual(evaluate(deep, { ...OPTIONS, ...RUN }));
+    }
+  });
+
   it("COMPILE.STACK V-092: a printer of a module gives the reason and does not throw [COMPILE.STACK]", () => {
-    for (const print of [(): Emitted => emitModule(deep, OPTIONS), (): Emitted => emitSheetModule(new Map([["a", deep]]), OPTIONS)]) {
+    for (const print of [(): Emitted => emitModule(deep, OPTIONS), (): Emitted => emitModule(deep, { ...OPTIONS, dispatch: "run" }), (): Emitted => emitSheetModule(new Map([["a", deep]]), OPTIONS)]) {
       const printed = fromEachStack(print);
       expect(new Set(printed.map(reasonOf))).toEqual(new Set(["code", LOWERING_STACK]));
       // A small stack changes only the reason. It does not change the text of a module.
@@ -66,10 +81,11 @@ describe("the compiler on a small call stack", () => {
     vi.stubGlobal("Function", function Full() {
       throw new RangeError("Maximum call stack size exceeded");
     });
-    const p = tiered(ref("n"), OPTIONS);
+    const programs = [tiered(ref("n"), OPTIONS), tiered(ref("n"), { ...OPTIONS, after: 0 })];
+    // The adaptive program loads at its first run.
+    for (const p of programs) expect(p.run(RUN)).toEqual({ ok: true, value: 1 });
     vi.unstubAllGlobals();
-    expect([p.tier, p.reason]).toEqual([1, LOAD_STACK]);
-    expect(p.run(RUN)).toEqual({ ok: true, value: 1 });
+    expect(programs.map((p) => [p.tier, p.reason])).toEqual([[1, LOAD_STACK], [1, LOAD_STACK]]);
   });
 
   it("COMPILE.STACK: a printer throws each exception that is not a full call stack [COMPILE.STACK]", () => {

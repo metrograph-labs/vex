@@ -74,6 +74,9 @@ function sourceOf(e: Expr, options: ModuleOptions = OPTIONS): string {
   return m.source;
 }
 
+/** This function gives two times a number. A copy of an op that calls it does not have it. */
+const twice = (a: number): number => a * 2;
+
 /** This function gives the reason that a program cannot be a module, or "" for a module. */
 function reasonOf(e: Expr, options: ModuleOptions = OPTIONS): string {
   const m = emitModule(e, options);
@@ -453,10 +456,13 @@ describe("COMPILE.MODULE: a standalone module", () => {
   it("copies only a function whose source is an expression that reads no name outside itself", () => {
     const outside = "reads a name outside itself, so a module cannot copy it";
     const none = "has no source that a module can copy";
-    // The op concat of TextDomain calls a function of its module, so its copy would throw.
-    expect(reasonOf(op("concat", ref("s"), v("t")))).toBe('the op "concat" of the domain Text reads a name outside itself, so a module cannot copy it');
+    // The op probe calls a function of this file, so its copy would throw.
+    const calls = defineDomain({ name: "Calls", is: (u: unknown): u is number => typeof u === "number", primitive: "number", ops: { probe: { fn: (a: number, b: unknown): number => twice(a) + Number(b === null), params: ["any"], returns: "number" } } });
+    expect(reasonOf(op("probe", n, w), { domains: [calls], schema: SCHEMA })).toBe('the op "probe" of the domain Calls reads a name outside itself, so a module cannot copy it');
     // Only the values of a known kind are samples, and a value of another kind is not one.
-    expect(reasonOf(op("concat", ref("s"), op("if", ref("b"), n, ref("s"))))).toBe('the op "concat" of the domain Text reads a name outside itself, so a module cannot copy it');
+    expect(reasonOf(op("probe", n, op("if", ref("b"), n, ref("s"))), { domains: [calls], schema: SCHEMA })).toBe('the op "probe" of the domain Calls reads a name outside itself, so a module cannot copy it');
+    // The op concat of TextDomain has the text of each value in its own function, so a module can copy it.
+    expect(reasonOf(op("concat", ref("s"), v("t")))).toBe("");
     const native = defineDomain({ name: "Native", is: (u: unknown): u is number => typeof u === "number", primitive: "number", ops: { probe: { fn: Math.hypot, returns: "number" } } });
     expect(reasonOf(op("probe", n, w), { domains: [native], schema: SCHEMA })).toBe(copy("Native", none));
     // An arrow function with super has a source, but the source does not compile alone.

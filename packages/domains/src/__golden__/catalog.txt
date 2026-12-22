@@ -1,31 +1,31 @@
 Num (fromScalar -, valid yes, encode -, methods -)
-  add(number) | no lift | laws [commutative, associative] | identity 0 | moves [up, up] | fn
-  subtract(number) | no lift | no laws | no identity | moves [up, down] | fn
-  multiply(number) | no lift | laws [commutative, associative] | identity 1 | fn
-  divide(number) | no lift | no laws | no identity | fn
-  mod(number) | no lift | no laws | no identity | fn
-  pow(number) | no lift | no laws | no identity | fn
-  min(number) | no lift | laws [commutative, associative, idempotent] | no identity | moves [up, up] | fn
-  max(number) | no lift | laws [commutative, associative, idempotent] | no identity | moves [up, up] | fn
-  clamp(number, number) | no lift | no laws | no identity | moves [up, up, up] | fn
-  abs(?) | no lift | no laws | no identity | fn
-  negate(?) | no lift | no laws | no identity | moves [down] | fn
-  sign(?) | no lift | no laws | no identity | moves [up] | fn
-  sqrt(?) | no lift | no laws | no identity | fn
-  ln(?) | no lift | no laws | no identity | fn
-  exp(?) | no lift | no laws | no identity | fn
-  log10(?) | no lift | no laws | no identity | fn
-  sin(?) | no lift | no laws | no identity | fn
-  cos(?) | no lift | no laws | no identity | fn
-  asin(?) | no lift | no laws | no identity | fn
-  hypot(number) | no lift | laws [commutative] | no identity | fn
+  add(number) | no lift | laws [commutative, associative] | identity 0 | moves [up, up] | slopes 2 | fn
+  subtract(number) | no lift | no laws | no identity | moves [up, down] | slopes 2 | fn
+  multiply(number) | no lift | laws [commutative, associative] | identity 1 | slopes 2 | fn
+  divide(number) | no lift | no laws | no identity | slopes 2 | fn
+  mod(number) | no lift | no laws | no identity | slopes 2 | fn
+  pow(number) | no lift | no laws | no identity | slopes 2 | fn
+  min(number) | no lift | laws [commutative, associative, idempotent] | no identity | moves [up, up] | slopes 2 | fn
+  max(number) | no lift | laws [commutative, associative, idempotent] | no identity | moves [up, up] | slopes 2 | fn
+  clamp(number, number) | no lift | no laws | no identity | moves [up, up, up] | slopes 3 | fn
+  abs(?) | no lift | no laws | no identity | slopes 1 | fn
+  negate(?) | no lift | no laws | no identity | moves [down] | slopes 1 | fn
+  sign(?) | no lift | no laws | no identity | moves [up] | slopes 1 | fn
+  sqrt(?) | no lift | no laws | no identity | slopes 1 | fn
+  ln(?) | no lift | no laws | no identity | slopes 1 | fn
+  exp(?) | no lift | no laws | no identity | slopes 1 | fn
+  log10(?) | no lift | no laws | no identity | slopes 1 | fn
+  sin(?) | no lift | no laws | no identity | slopes 1 | fn
+  cos(?) | no lift | no laws | no identity | slopes 1 | fn
+  asin(?) | no lift | no laws | no identity | slopes 1 | fn
+  hypot(number) | no lift | laws [commutative] | no identity | slopes 2 | fn
   date(number, number) | no lift | no laws | no identity | fn
   vec2(number) | no lift | no laws | no identity | fn
   xy(number) | no lift | no laws | no identity | fn
   insets(number, number, number) | no lift | no laws | no identity | fn
-  floor(?) | no lift | no laws | no identity | moves [up] | fn
-  ceil(?) | no lift | no laws | no identity | moves [up] | fn
-  round(?) | no lift | no laws | no identity | moves [up] | fn
+  floor(?) | no lift | no laws | no identity | moves [up] | slopes 1 | fn
+  ceil(?) | no lift | no laws | no identity | moves [up] | slopes 1 | fn
+  round(?) | no lift | no laws | no identity | moves [up] | slopes 1 | fn
   gt(number) | no lift | no laws | no identity | fn
   gte(number) | no lift | no laws | no identity | fn
   lt(number) | no lift | no laws | no identity | fn
@@ -256,3 +256,10 @@ Quantity (fromScalar -, valid yes, encode yes, methods -)
   gt(domain) | no lift | no laws | no identity | fn
   gte(domain) | no lift | no laws | no identity | fn
   eq(domain) | no lift | no laws | no identity | fn
+
+Digraph (fromScalar -, valid -, encode -, methods -)
+  from(number) | no lift | no laws | no identity | fn
+  to(number) | no lift | no laws | no identity | fn
+  cost(number) | no lift | no laws | no identity | fn
+  depthFirst(string) | no lift | no laws | no identity | fn
+  aStar(number, number, any) | no lift | no laws | no identity | fn

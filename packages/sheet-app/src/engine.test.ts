@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { bookOf } from "./book.ts";
 import { addRow, emptyDoc, isSheetDoc, setCell, setCellFormula, updateColumn, type SheetDoc } from "./doc.ts";
 import { evaluateDoc, type Compiler } from "./engine.ts";
-import { exportCsv, importCsv, importJson, exportJson, parseCsv, toCsv, encodeShare, decodeShare } from "./io.ts";
+import { exportCsv, importCsv } from "./csv.ts";
+import { importJson, exportJson, encodeShare, decodeShare } from "./io.ts";
 import { commit, historyOf, redo, undo } from "./history.ts";
 import { formatValue, parseValue } from "./values.ts";
 
@@ -142,12 +143,6 @@ describe("values", () => {
 });
 
 describe("import and export", () => {
-  it("reads and writes CSV with quotes, commas and line breaks", () => {
-    const rows = [["a", "b,c"], ['say "hi"', "line\nbreak"]];
-    expect(parseCsv(toCsv(rows))).toEqual(rows);
-    expect(parseCsv("x,y\r\n1,2\r\n")).toEqual([["x", "y"], ["1", "2"]]);
-  });
-
   it("keeps the tree and the value columns through CSV, and gives the values of formula columns", () => {
     const d = doc();
     const csv = exportCsv(d, evaluateDoc(d, json));

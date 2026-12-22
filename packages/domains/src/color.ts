@@ -1,5 +1,10 @@
 import { defineDomain, type Domain, type OpTable } from "@mark1russell7/vex";
 
+/** The two hex digits of a color channel. The channel is rounded and limited to the range from 0 to 255. */
+function hexPart(channel: number): string {
+  return Math.min(255, Math.max(0, Math.round(channel))).toString(16).padStart(2, "0");
+}
+
 /** The linear value of an sRGB channel from 0 to 255, with the sRGB transfer function of WCAG 2.1. */
 function linear(channel: number): number {
   const s = Math.min(1, Math.max(0, channel / 255));
@@ -30,6 +35,18 @@ export class Color {
   }
   /** The black color with alpha 0: the identity of `add`. */
   static readonly none: Color = new Color(0, 0, 0, 0);
+  /**
+   * This function reads a hex color of the form `#rgb` or `#rrggbb`, in upper or lower case. It ignores spaces at the
+   * ends. The alpha is 1. It gives `undefined` for any other text.
+   */
+  static fromHex(text: string): Color | undefined {
+    const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text.trim());
+    if (match === null) return undefined;
+    const digits = match[1] as string;
+    const hex = digits.length === 3 ? digits.replace(/./g, "$&$&") : digits;
+    const part = (i: number): number => Number.parseInt(hex.slice(i, i + 2), 16);
+    return new Color(part(0), part(2), part(4), 1);
+  }
 
   /** The channel sum. The alpha is the larger alpha. */
   add(o: Color): Color {
@@ -65,6 +82,22 @@ export class Color {
     const a = this.relativeLuminance();
     const b = o.relativeLuminance();
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  }
+  /**
+   * The candidate with the highest WCAG 2.1 contrast on this color, for text on a colored fill. The first candidate
+   * wins a tie. An empty list gives opaque black.
+   */
+  readableOn(candidates: readonly Color[]): Color {
+    let best = candidates[0] ?? new Color(0, 0, 0);
+    for (const candidate of candidates) if (candidate.contrast(this) > best.contrast(this)) best = candidate;
+    return best;
+  }
+  /**
+   * The opaque hex text `#rrggbb` of the color. Each channel is rounded and limited to the range from 0 to 255. The
+   * alpha is not in the text.
+   */
+  toHex(): string {
+    return `#${hexPart(this.r)}${hexPart(this.g)}${hexPart(this.b)}`;
   }
   equals(o: Color): boolean {
     return this.r === o.r && this.g === o.g && this.b === o.b && this.a === o.a;

@@ -27,6 +27,7 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./default": "./src/default-entry.ts",
     "./module": "./src/module-entry.ts",
     "./package.json": "./package.json"
   },
@@ -45,6 +46,10 @@
         "types": "./build/index.d.ts",
         "default": "./build/index.js"
       },
+      "./default": {
+        "types": "./build/default-entry.d.ts",
+        "default": "./build/default-entry.js"
+      },
       "./module": {
         "types": "./build/module-entry.d.ts",
         "default": "./build/module-entry.js"
@@ -57,6 +62,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "bench:gate": "node bench/gate-processes.ts",
+    "bench:in-app": "node bench/in-app.ts",
     "bench:places": "node bench/places.ts",
     "bench:growth": "node bench/growth.ts",
     "bench:growth:gates": "node bench/growth.ts gates",

@@ -19,6 +19,8 @@ interface Layout {
   readonly plainFaults: (root: string) => readonly string[];
   readonly plainFlip: (root: string) => { readonly lines: readonly string[]; readonly failed: number };
   readonly laneParts: () => readonly string[];
+  readonly minutesOfPart: (root: string, part: string) => number;
+  readonly cutOfLane: (root: string, parts: readonly (readonly [part: string, entries: readonly string[]])[]) => FileCuts;
   readonly PACKAGES: readonly string[];
   readonly mutateOf: (root: string, part: string) => readonly string[];
   readonly cutByCost: (files: readonly { readonly path: string; readonly lines: readonly string[]; readonly weights: readonly number[] }[], count: number) => readonly (readonly string[])[];
@@ -33,6 +35,33 @@ interface Layout {
   readonly testFilesOnDisk: (root: string) => readonly string[];
   readonly unreadTests: (root: string, read: ReadonlySet<string>) => readonly string[];
   readonly staleEntries: (root: string, read: ReadonlySet<string>) => readonly string[];
+}
+
+/** The parts of each file, each with the key of the last segment that it holds. */
+type FileCuts = Readonly<Record<string, readonly (readonly [part: string, lastSegment: string])[]>>;
+
+/** The full runs on one cut of the lane. */
+interface CutTimes {
+  readonly files: FileCuts;
+  readonly runs: Readonly<Record<string, Readonly<Record<string, number>>>>;
+}
+
+/** A file of a group with the planned cost of each line. */
+interface CostedFile {
+  readonly path: string;
+  readonly segments: readonly { readonly key: string; readonly start: number; readonly end: number }[];
+  readonly weights: readonly number[];
+}
+
+/** The functions of the measured times of the lane (tools/mutation/times.ts and time-map.ts). */
+interface LaneTimes {
+  readonly KEPT_RUNS: number;
+  readonly laneTimes: (root: string) => readonly CutTimes[];
+  readonly readMinutes: (minutes: number) => number;
+  readonly minutesOfLines: (files: readonly CostedFile[], times: readonly CutTimes[]) => number[][];
+  readonly partCount: (minutes: readonly number[], isEnd: (at: number) => boolean, limit: number) => number;
+  readonly withRun: (times: readonly CutTimes[], files: FileCuts, run: string, minutes: Readonly<Record<string, number>>) => CutTimes[];
+  readonly partTimes: (jobs: readonly { readonly name: string; readonly conclusion: string | null; readonly started_at: string; readonly completed_at: string | null }[]) => Record<string, number>;
 }
 
 /** The status of a mutant of a report. */
@@ -54,7 +83,8 @@ interface Checks {
   readonly planned?: readonly { readonly part: string; readonly old: number; readonly new: number; readonly pr: string }[];
   readonly unread?: (read: ReadonlySet<string>) => readonly string[];
   readonly selection?: readonly string[] | undefined;
-  readonly partials?: Readonly<Record<string, PartialRead>>;
+  readonly partials?: Readonly<Record<string, PartialRead>> | undefined;
+  readonly lastStops?: readonly string[] | undefined;
 }
 
 /** The partial read of a part that reached its stop. */
@@ -78,11 +108,12 @@ interface LaneRead {
   readonly laneVerdict: (reports: ReadonlyMap<string, LaneReport | undefined>, checks?: Checks) => {
     readonly tests: Readonly<Record<string, number>>;
     readonly files: Readonly<Record<string, readonly string[]>>;
+    readonly stops: readonly string[];
     readonly failed: boolean;
     readonly lines: readonly string[];
     readonly packages: readonly { readonly name: string; readonly outcome: string; readonly score: number; readonly scoreWithClock: number }[];
   };
-  readonly flipCases: (expected?: readonly string[]) => readonly { readonly name: string; readonly reports: ReadonlyMap<string, LaneReport | undefined>; readonly core: string; readonly lastTests?: Readonly<Record<string, number>>; readonly lastFiles?: Readonly<Record<string, readonly string[]>>; readonly selection: readonly string[] }[];
+  readonly flipCases: (expected?: readonly string[]) => readonly { readonly name: string; readonly reports: ReadonlyMap<string, LaneReport | undefined>; readonly core: string; readonly lastTests?: Readonly<Record<string, number>>; readonly lastFiles?: Readonly<Record<string, readonly string[]>>; readonly selection: readonly string[]; readonly partials?: Readonly<Record<string, PartialRead>>; readonly lastStops?: readonly string[] }[];
   readonly staticLine: (read: unknown) => string;
   readonly partialRead: (part: string, stopMinutes: number, lines: readonly { readonly status: string; readonly reason: string | null }[], planned: number) => PartialRead;
   readonly partialLine: (p: PartialRead) => string;
@@ -100,6 +131,13 @@ async function loadLayout(): Promise<Layout> {
 /** This function loads the script of the gate of the lane. */
 async function loadRead(): Promise<LaneRead> {
   return (await import(pathToFileURL(join(repoRoot(), "tools", "mutation", "lane-read.ts")).href)) as LaneRead;
+}
+
+/** This function loads the scripts of the measured times of the lane. */
+async function loadTimes(): Promise<LaneTimes> {
+  const folder = join(repoRoot(), "tools", "mutation");
+  const [times, map] = await Promise.all(["times.ts", "time-map.ts"].map(async (file) => (await import(pathToFileURL(join(folder, file)).href)) as Partial<LaneTimes>));
+  return { ...times, ...map } as LaneTimes;
 }
 
 /** This function gives the file of an entry of `mutate`. */
@@ -277,7 +315,7 @@ describe("the parts of the mutation lane", () => {
     const layout = await loadLayout();
     const root = repoRoot();
     const parts = moduleParts(layout);
-    expect(parts).toHaveLength(7);
+    expect(parts.length).toBeGreaterThan(1);
     const ranges = parts.map((part) => /:(\d+)-(\d+)$/u.exec(layout.mutateOf(root, part)[0] ?? "")?.slice(1).map(Number) ?? []);
     const lines = readFileSync(join(root, "packages", "compiler", "src", "module.ts"), "utf8").split(/\r?\n/u);
     expect(ranges[0]?.[0]).toBe(1);
@@ -372,7 +410,7 @@ describe("the parts of the mutation lane", () => {
     for (const part of holders) expect(part).toMatch(/^core\.base\.\d+$/u);
   });
 
-  it("LANE.DELAY: a change of module.ts selects both of its parts", async () => {
+  it("LANE.DELAY: a change of module.ts selects each of its parts", async () => {
     const layout = await loadLayout();
     const selected = layout.changedParts(repoRoot(), ["packages/compiler/src/module.ts"]);
     expect(selected).toEqual({ parts: moduleParts(layout), files: [lanePath("compiler", "module.ts")] });
@@ -408,7 +446,7 @@ describe("the gate of the mutation lane", () => {
     const file = "work/core/a.test.ts";
     const unread = (names: ReadonlySet<string>): readonly string[] => (names.has(file) ? [] : ["packages/core/src/a.test.ts"]);
     const outcomes = read.flipCases([file]).map((c) => {
-      const verdict = read.laneVerdict(c.reports, { lastTests: c.lastTests, lastFiles: c.lastFiles, unread, selection: c.selection });
+      const verdict = read.laneVerdict(c.reports, { lastTests: c.lastTests, lastFiles: c.lastFiles, unread, selection: c.selection, partials: c.partials, lastStops: c.lastStops });
       return [verdict.packages.find((p) => p.name === "core")?.outcome, verdict.failed];
     });
     expect(outcomes).toEqual([
@@ -419,6 +457,9 @@ describe("the gate of the mutation lane", () => {
       ["no read", true],
       ["no read", true],
       ["no read", true],
+      ["no read", true],
+      ["no read", true],
+      ["pass", false],
       ["no read", true],
       ["no read", true],
     ]);
@@ -620,6 +661,7 @@ interface LaneCost {
   readonly planLine: (part: string, files: Readonly<Record<string, FilePlan>>) => string;
   readonly STATIC_LIMITS: Readonly<Record<string, number>>;
   readonly staticFaults: (files: Readonly<Record<string, FilePlan>>) => string[];
+  readonly MEASURED_TARGET_MINUTES: number;
   readonly TOP_TESTS: number;
   readonly testPlans: (plans: readonly unknown[], tests: readonly { id: string; name: string; fileName?: string; timeSpentMs: number }[], top?: number) => (readonly [string, string, number, number, number])[];
   readonly costOf: (run: { file: string; line: number; static: boolean; netMs: number; limitMs: number } | undefined, status: string) => number | null;
@@ -651,12 +693,26 @@ async function loadCost(): Promise<LaneCost> {
 /** The functions of the script of the cost maps (tools/mutation/cost-map.ts). */
 interface CostMapScript {
   readonly speedFactors: (plans: readonly SpeedPlan[]) => Map<string, number>;
+  readonly measuredFiles: (files: Readonly<Record<string, FilePlan>>, costs: readonly EndedMutant[]) => Map<string, ReadonlyArray<readonly [number, number, number, number]>>;
   readonly planLines: (plans: readonly SpeedPlan[]) => Map<string, ReadonlyArray<readonly [number, number, number, number]>>;
   readonly partMinutes: (root: string, parts: readonly string[], maps: Readonly<Record<string, { readonly run: string; readonly segments: Readonly<Record<string, number>> }>>) => number[];
 }
 
-/** The plan of a dry run of one part, as the script of the cost maps reads it. */
+/** A mutant that ended, as the script of the cost maps reads it. */
+interface EndedMutant {
+  readonly file: string;
+  readonly line: number | null;
+  readonly status: string;
+  readonly netMs: number | null;
+  readonly atMs: number;
+}
+
+/** This function gives a mutant of `work/core/a.ts` that ended `atMs` after the plan, with a planned net time of 100 ms. */
+const end = (line: number, status: string, atMs: number): EndedMutant => ({ file: "work/core/a.ts", line, status, netMs: status === "NoCoverage" ? null : 100, atMs });
+
+/** The plan of one part of a run, as the script of the cost maps reads it. */
 interface SpeedPlan {
+  readonly costs?: readonly EndedMutant[];
   readonly part: string;
   readonly files: Readonly<Record<string, { readonly lines: ReadonlyArray<readonly [number, number, number, number]> }>>;
   readonly tests: ReadonlyArray<readonly [string, string, number, number, number]>;
@@ -710,6 +766,30 @@ describe("the cost of the mutation lane", () => {
     const lines = planLines([speedPlan("g.1", { a: 1000 }, 600), speedPlan("g.2", { a: 3000 }, 600), speedPlan("g.3", { a: 1000 }, 600)]);
     expect(lines.get("work/core/g.1.ts")).toEqual([[1, 1, 0, 600]]);
     expect(lines.get("work/core/g.2.ts")).toEqual([[1, 1, 0, 200]]);
+  });
+
+  it("LANE.CLOCK: the time from the end of one mutant to the next goes to the line of the next, and the sum is the clock of the part", async () => {
+    const { measuredFiles } = await loadCostMap();
+    const files = { "work/core/a.ts": { mutants: 3, runs: 3, static: 0, netMs: 300, limitMs: 0, lines: [[4, 2, 0, 200], [9, 1, 0, 100]] as const } };
+    // The time-out on line 9 took 5000 ms of the clock, and its planned net time is 100 ms. Each value is the clock times 9.8.
+    const lines = measuredFiles(files, [end(4, "Killed", 1000), end(2, "NoCoverage", 1001), end(4, "Killed", 1500), end(9, "Timeout", 6500)]);
+    expect(lines.get("work/core/a.ts")).toEqual([[4, 2, 0, 14_700], [9, 1, 0, 49_000]]);
+  });
+
+  it("LANE.CLOCK: a mutant that a stopped part did not end counts with its planned time, times the ratio of the mutants that ended", async () => {
+    const [{ measuredFiles, planLines }, cost] = await Promise.all([loadCostMap(), loadCost()]);
+    const files = { "work/core/a.ts": { mutants: 3, runs: 3, static: 0, netMs: 400, limitMs: 0, lines: [[4, 2, 0, 200], [9, 1, 0, 200]] as const } };
+    const costs = [{ file: "work/core/a.ts", line: 4, status: "Killed", netMs: 100, atMs: 1000 }];
+    const clock = 1000 * cost.PLAN_PER_CLOCK;
+    const rows = [[4, 2, 0, 2 * clock], [9, 1, 0, 2 * clock]];
+    expect(measuredFiles(files, costs).get("work/core/a.ts")).toEqual(rows);
+    // The maps read the measured time of a full run, and the planned time of a dry run, which ends no mutant.
+    expect(planLines([{ part: "x", files, tests: [], costs }]).get("work/core/a.ts")).toEqual(rows);
+    expect(planLines([{ part: "x", files, tests: [], costs: [] }]).get("work/core/a.ts")).toEqual([[4, 2, 0, 200], [9, 1, 0, 200]]);
+  });
+
+  it("LANE.FIRST: the lane stops a property at its first failure", () => {
+    expect(readFileSync(join(repoRoot(), "tools", "mutation", "vitest.config.ts"), "utf8")).toContain(`env: { FC_END_ON_FAILURE: "1" }`);
   });
 
   it("LANE.COST: a file of Stryker gets its path of the lane, from a path of Linux or of Windows", async () => {
@@ -769,19 +849,21 @@ describe("the cost of the mutation lane", () => {
     }
   });
 
-  it("LANE.COST: under the committed cost maps, the estimate of each part of a full run is at most the target", async () => {
+  it("LANE.COST: under the committed cost maps, the estimate of each part of a full run is at most the target of a measured part", async () => {
     const [layout, cost, script] = await Promise.all([loadLayout(), loadCost(), loadCostMap()]);
     const root = repoRoot();
     const costs = JSON.parse(readFileSync(join(root, "tools", "mutation", "costs.json"), "utf8")) as Record<string, { readonly run: string; readonly segments: Readonly<Record<string, number>> }>;
     // A file with no mutant has a map with no cost, and a refresh keeps its old map. Each map with a cost comes from one run.
     const costly = Object.values(costs).filter((map) => Object.values(map.segments).some((ms) => ms > 0));
-    expect(new Set(costly.map((map) => map.run))).toEqual(new Set(["42508852104"]));
+    expect(new Set(costly.map((map) => map.run))).toEqual(new Set(["50460864886"]));
     // A new file has no map until the next refresh of the maps. The cut gives each of its lines the mean cost of its group,
     // so the file still goes into a part, and the estimate of the part still counts it.
     const parts = layout.laneParts();
     const minutes = script.partMinutes(root, parts, costs);
     expect(minutes).toHaveLength(parts.length);
-    expect(parts.filter((_part, index) => (minutes[index] ?? 0) > cost.TARGET_MINUTES)).toEqual([]);
+    // The slowest runner of the two full runs of 2026-12-19 took 1.33 times the median, and that part must end before its stop.
+    expect(cost.MEASURED_TARGET_MINUTES * 1.33).toBeLessThan(cost.STOP_MINUTES - 20);
+    expect(parts.filter((_part, index) => (minutes[index] ?? 0) > cost.MEASURED_TARGET_MINUTES)).toEqual([]);
   });
 
   it("LANE.STATIC: a plan with more static runs in a file than its limit gives a fault, and a plan at the limit gives none", async () => {
@@ -873,27 +955,133 @@ describe("the partial read of a part that reached its stop", () => {
     const partial = read.partialRead("compiler.module.2", 140, lines, 40);
     expect(partial).toEqual({ part: "compiler.module.2", stopMinutes: 140, ended: 14, planned: 40, counts: { killed: 8, hitLimit: 1, clock: 1, survived: 2, disabled: 1 }, score: 75, scoreWithClock: (100 * 10) / 12 });
     expect(read.partialLine(partial)).toBe(
-      "PARTIAL: the part compiler.module.2 reached its stop of 140 minutes. Of the 40 mutants of its plan, 14 ended, with the partial score 75.00 % (9 of 12: stopped 8, hit limit 1, clock time-outs 1, survived 2, disabled 1). The mutants that ended are not a random sample, so this is not a score of the part. The gate reads the part as no read (LANE.PARTIAL).",
+      "PARTIAL: the part compiler.module.2 reached its stop of 140 minutes. Of the 40 mutants of its plan, 14 ended, with the partial score 75.00 % (9 of 12: stopped 8, hit limit 1, clock time-outs 1, survived 2, disabled 1). The mutants that ended are not a random sample, so this is not a score of the part. The gate reads no mutant of the part (LANE.PARTIAL).",
     );
   });
 
-  it("LANE.PARTIAL: the gate prints the partial read of a part with no report, and the part stays no read", async () => {
+  it("LANE.PARTIAL: a part at its stop has no read for its mutants, and the other parts give the score of the package", async () => {
     const read = await loadRead();
-    const partial = read.partialRead("core.kernel", 140, [{ status: "Killed", reason: null }], 9);
-    const reports = new Map([["core.kernel", undefined], ["testkit", read.fixtureReport("testkit", 99, { status: "Survived" })]]);
-    const verdict = read.laneVerdict(reports, { partials: { "core.kernel": partial } });
-    expect(verdict.packages.map((p) => [p.name, p.outcome])).toEqual([["core", "no read"], ["testkit", "pass"]]);
-    expect(verdict.failed).toBe(true);
+    const survived = { status: "Survived" };
+    const partial = read.partialRead("core.kernel.1", 140, [{ status: "Survived", reason: null }], 9);
+    const reports = new Map([["core.kernel.1", undefined], ["core.kernel.2", read.fixtureReport("core.kernel.2", 96, survived)], ["testkit", read.fixtureReport("testkit", 99, survived)]]);
+    const verdict = read.laneVerdict(reports, { partials: { "core.kernel.1": partial } });
+    expect(verdict.packages.map((p) => [p.name, p.outcome, p.score])).toEqual([["core", "pass", 96], ["testkit", "pass", 99]]);
+    expect([verdict.failed, verdict.stops]).toEqual([false, ["core.kernel.1"]]);
+    expect(verdict.lines.filter((line) => line.includes("have no read"))).toEqual(["core: the 9 mutants of the part core.kernel.1 have no read. The score of this package leaves them out."]);
     expect(verdict.lines.filter((line) => line.startsWith("PARTIAL: "))).toEqual([read.partialLine(partial)]);
-    expect(read.laneVerdict(reports).lines.some((line) => line.startsWith("PARTIAL: "))).toBe(false);
+    // A survivor of the other parts still fails the package, with its name.
+    const low = read.laneVerdict(new Map(reports).set("core.kernel.2", read.fixtureReport("core.kernel.2", 90, survived)), { partials: { "core.kernel.1": partial } });
+    expect(low.packages[0]?.outcome).toBe("under the line");
+    expect(low.lines.filter((line) => line.startsWith("  survived: core/"))).toHaveLength(10);
   });
 
-  it("LANE.PARTIAL: a part that reaches its stop writes its partial read beside its report, and the job still fails", async () => {
+  it("LANE.PARTIAL: a part with no report and no partial read still fails the gate", async () => {
+    const read = await loadRead();
+    const survived = { status: "Survived" };
+    const partial = read.partialRead("core.kernel.1", 140, [{ status: "Killed", reason: null }], 9);
+    const reports = new Map([["core.kernel.1", undefined], ["core.kernel.2", undefined], ["core.base.1", read.fixtureReport("core.base.1", 99, survived)]]);
+    for (const partials of [{}, { "core.kernel.1": partial }]) {
+      const verdict = read.laneVerdict(reports, { partials });
+      expect([verdict.packages[0]?.outcome, verdict.failed]).toEqual(["no read", true]);
+      expect(verdict.lines[0]).toContain("core.kernel.2 gave no report");
+    }
+  });
+
+  it("LANE.PARTIAL: a package with a stop in two full runs in a row, or with a stop of each part, is no read", async () => {
+    const read = await loadRead();
+    const partial = read.partialRead("core.kernel.1", 140, [{ status: "Killed", reason: null }], 9);
+    const reports = new Map([["core.kernel.1", undefined], ["core.kernel.2", read.fixtureReport("core.kernel.2", 99, { status: "Survived" })]]);
+    const outcome = (lastStops: readonly string[], from = reports): unknown => read.laneVerdict(from, { partials: { "core.kernel.1": partial }, lastStops }).packages[0]?.outcome;
+    // A new cut gives a part another name, so the compare reads the package.
+    expect([outcome([]), outcome(["testkit"]), outcome(["core.kernel.1"]), outcome(["core.base.8"])]).toEqual(["pass", "pass", "no read", "no read"]);
+    expect(outcome([], new Map([["core.kernel.1", undefined]]))).toBe("no read");
+    // A run with no stop does not fail for the stop of the run before it.
+    expect(read.laneVerdict(new Map([["core.kernel.2", reports.get("core.kernel.2")]]), { lastStops: ["core.kernel.1"] }).failed).toBe(false);
+  });
+
+  it("LANE.PARTIAL: a part that reaches its stop passes its job only when it wrote its partial read", async () => {
     const read = await loadRead();
     expect(read.PARTIAL_FILE).toBe("partial.json");
     const action = readFileSync(join(repoRoot(), ".github", "actions", "mutation-part", "action.yml"), "utf8");
     const stop = action.slice(action.indexOf("if [[ $status -eq 124"));
-    expect(stop.slice(0, stop.indexOf("fi\n"))).toContain(`node tools/mutation/lane-read.ts --partial "$VEX_MUTATE" "$STOP_MINUTES" || true`);
+    expect(stop.slice(0, stop.indexOf("        fi\n"))).toContain(`if node tools/mutation/lane-read.ts --partial "$VEX_MUTATE" "$STOP_MINUTES"; then status=0; fi`);
     expect(stop).toContain("exit $status");
+  });
+});
+
+/** This function gives a file with one segment for each entry: its key, and the planned cost of each of its lines. */
+function costedFile(path: string, rows: readonly (readonly [key: string, weights: readonly number[]])[]): CostedFile {
+  let next = 0;
+  const segments = rows.map(([key, weights]) => ({ key, start: next, end: (next += weights.length) }));
+  return { path, segments, weights: rows.flatMap(([, weights]) => [...weights]) };
+}
+
+/** This function tells that a part can end on each line. */
+const each = (): boolean => true;
+
+/** This function gives an ended job of a run that took `minutes`. */
+const job = (name: string, conclusion: string, minutes: number): { name: string; conclusion: string; started_at: string; completed_at: string } => ({ name, conclusion, started_at: "2026-12-19T00:00:00Z", completed_at: new Date(Date.UTC(2026, 11, 19, 0, minutes)).toISOString() });
+
+// The three full runs of 2026-12-05 to 2026-12-19 used one fixed count of 11 parts for the base of the core. Its parts 8, 9
+// and 10 had an estimate under 100 minutes, and each of them reached the stop of 140 minutes.
+describe("the measured times of the parts", () => {
+  it("LANE.TIMES: the minutes of a part go to its lines by their planned cost, and the slowest run counts", async () => {
+    const times = await loadTimes();
+    const files = [costedFile("work/core/a.ts", [["f", [1, 3]], ["g", [4]]]), costedFile("work/core/b.ts", [["h", [2]]])];
+    const cut: FileCuts = { "work/core/a.ts": [["p.1", "f"], ["p.2", "g"]], "work/core/b.ts": [["p.2", "h"]] };
+    expect(times.minutesOfLines(files, [{ files: cut, runs: { "1": { "p.1": 40, "p.2": 60 }, "2": { "p.1": 80, "p.2": 30 } } }])).toEqual([[20, 60, 40], [20]]);
+  });
+
+  it("LANE.TIMES: a part at its stop counts as longer than its stop", async () => {
+    const [times, cost] = await Promise.all([loadTimes(), loadCost()]);
+    expect(times.readMinutes(cost.STOP_MINUTES - 1)).toBe(cost.STOP_MINUTES - 1);
+    expect(times.readMinutes(cost.STOP_MINUTES)).toBe(cost.STOP_MINUTES * 1.5);
+  });
+
+  it("LANE.TIMES: a new segment takes the factor of its part, a new file takes the mean factor, and no measure gives the plan", async () => {
+    const [times, cost] = await Promise.all([loadTimes(), loadCost()]);
+    const files = [costedFile("work/core/a.ts", [["f", [1]], ["new", [1]], ["g", [1]]]), costedFile("work/core/new.ts", [["h", [1]]])];
+    const cut: FileCuts = { "work/core/a.ts": [["p.1", "f"], ["p.2", "g"]] };
+    expect(times.minutesOfLines(files, [{ files: cut, runs: { "1": { "p.1": 10, "p.2": 80 } } }])).toEqual([[10, 40, 40], [30]]);
+    expect(times.minutesOfLines(files, [])).toEqual([[1, 1, 1].map(cost.clockMinutes), [cost.clockMinutes(1)]]);
+    expect(times.minutesOfLines(files, [{ files: {}, runs: { "1": { other: 5 } } }])).toEqual(times.minutesOfLines(files, []));
+  });
+
+  it("LANE.TIMES: the count of the parts is the smallest count with no part over the limit, and a part ends only on an end line", async () => {
+    const { partCount } = await loadTimes();
+    expect([partCount([50, 50], each, 100), partCount([50, 51], each, 100), partCount([60, 60, 60], each, 100), partCount([], each, 100)]).toEqual([1, 2, 3, 1]);
+    // The lines 0 and 1 are one piece of 110 minutes, so they are one part over the limit.
+    expect(partCount([60, 50, 10], (at) => at === 1, 100)).toBe(2);
+  });
+
+  it("LANE.TIMES: the file keeps the last 5 runs, and the runs of one cut stay together", async () => {
+    const { withRun, KEPT_RUNS } = await loadTimes();
+    const [a, b]: FileCuts[] = [{ "a.ts": [["p.1", "f"]] }, { "a.ts": [["p.1", "g"]] }];
+    let kept: CutTimes[] = [];
+    for (const run of ["1", "2", "3"]) kept = withRun(kept, a ?? {}, run, { "p.1": Number(run) });
+    expect(kept).toEqual([{ files: a, runs: { "1": { "p.1": 1 }, "2": { "p.1": 2 }, "3": { "p.1": 3 } } }]);
+    for (const run of ["4", "5", "6", "6"]) kept = withRun(kept, b ?? {}, run, { "p.1": Number(run) });
+    expect(kept.map((cut) => [cut.files, Object.keys(cut.runs)])).toEqual([[b, ["4", "5", "6"]], [a, ["2", "3"]]]);
+    expect(KEPT_RUNS).toBe(5);
+  });
+
+  it("LANE.TIMES: the jobs of a run give the minutes of each part, and a part that failed before its stop gives none", async () => {
+    const { partTimes } = await loadTimes();
+    expect(partTimes([job("mutation (core.base.1)", "success", 97), job("mutation (core.base.8)", "failure", 141), job("mutation (testkit)", "failure", 3), job("The gate of the lane", "success", 1), { name: "mutation (domains.1)", conclusion: null, started_at: "2026-12-19T00:00:00Z", completed_at: null }])).toEqual({ "core.base.1": 97, "core.base.8": 141 });
+  });
+
+  it("LANE.TIMES: the committed times hold parts that reached their stop, and the cut gives each part 100 minutes or less", async () => {
+    const [layout, times, cost] = await Promise.all([loadLayout(), loadTimes(), loadCost()]);
+    const root = repoRoot();
+    const runs = times.laneTimes(root).flatMap((cut) => Object.values(cut.runs));
+    expect(runs.length).toBeGreaterThan(0);
+    expect(runs.length).toBeLessThanOrEqual(times.KEPT_RUNS);
+    const parts = layout.laneParts();
+    // A piece with no end line inside it is one part. No file of the lane has such a piece over the target.
+    expect(parts.filter((part) => layout.minutesOfPart(root, part) > cost.TARGET_MINUTES)).toEqual([]);
+    // The names of the cut find the end of each part again, so the next full run can add its times.
+    const cuts = layout.cutOfLane(root, parts.map((part) => [part, layout.mutateOf(root, part)]));
+    expect([...new Set(Object.values(cuts).flatMap((file) => file.map(([part]) => part)))].toSorted()).toEqual([...parts].toSorted());
+    expect(Object.values(cuts).flatMap((file) => file.filter(([, key]) => key === ""))).toEqual([]);
   });
 });

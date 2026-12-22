@@ -1,7 +1,8 @@
 import { CHECKED } from "./checked.ts";
 import { fromDocument, isDocument, type Envelope } from "./document.ts";
+import { defaultCompiler } from "./default-compiler.ts";
 import { fixRounds, fixValueError, joinValues, worstRow } from "./fix.ts";
-import { findMethod, isOpName, liftsAt, resolveOp, type AnyDomain, type Monotone, type OpSpec, type ParamKind, type PrimitiveKind, type ResolvedOp, type ReturnKind, type SizeRule } from "./domain.ts";
+import { findMethod, isOpName, liftsAt, resolveOp, type AnyDomain, type Monotone, type PartialSlope, type OpSpec, type ParamKind, type PrimitiveKind, type ResolvedOp, type ReturnKind, type SizeRule } from "./domain.ts";
 import { describeType, errorAt, errorText, type ErrorExtra, type ErrorText } from "./error-text.ts";
 import { formatError, isDepthError, isStackOverflow, vexError, type ErrorKind, type VexError } from "./errors.ts";
 import { limitError, overLimitMessage, worstError } from "./limit-error.ts";
@@ -23,7 +24,7 @@ export { describeType };
  * (LOOP.SIZE.OPS). Without it, a step of a loop cannot use its result in the size of a list name. The property
  * `returns` is the kind of its result, as in `OpSpec`. The interpreter does not examine it.
  */
-export type FreeFn = ((...args: readonly unknown[]) => unknown) & { readonly size?: SizeRule; readonly returns?: ReturnKind; readonly monotone?: readonly Monotone[] };
+export type FreeFn = ((...args: readonly unknown[]) => unknown) & { readonly size?: SizeRule; readonly returns?: ReturnKind; readonly monotone?: readonly Monotone[]; readonly slopes?: readonly PartialSlope[] };
 
 /** The context of an extension handler. */
 export interface ExtContext {
@@ -177,10 +178,6 @@ export function nestingError(e: Expr): string | undefined {
 }
 
 /**
- * This function compiles an expression or a document (DOC.ENTRY). The result gives the same results and the same traces
- * as `evaluate`, because `evaluate` uses it too.
- */
-/**
  * The list ops of `compile` for the values of a host (LIST.OPS). A result has the rules of the interpreter. An error of
  * the op has the position and the path of the call, and an error of an item keeps its own.
  */
@@ -204,7 +201,17 @@ export function listOps(opts: CompileOptions = {}): ListOps {
   };
 }
 
+/**
+ * This function compiles an expression or a document (DOC.ENTRY). The result gives the same results and the same traces
+ * as `evaluate`, because `evaluate` uses it too. The default compiler makes the program, if a host set one
+ * (EVAL.COMPILER). Else the program is of tier 1.
+ */
 export function compile(source: Expr | Envelope, opts: CompileOptions = {}): Program {
+  return (defaultCompiler() ?? compileTier1)(source, opts);
+}
+
+/** This function compiles an expression or a document into tier 1: a tree of functions, with no generated code. */
+export function compileTier1(source: Expr | Envelope, opts: CompileOptions = {}): Program {
   // DOC.ENTRY: a document gives its expression first. A document that is not valid gives the error of fromDocument.
   const read = isDocument(source) ? fromDocument(source, opts.domains) : ok(source);
   const expr = read.ok ? read.value : (source as unknown as Expr);
@@ -250,23 +257,27 @@ export function compile(source: Expr | Envelope, opts: CompileOptions = {}): Pro
   };
 }
 
-// The cache of compiled programs: one entry for each expression object or document, for the last options.
-const CACHE = new WeakMap<Expr | Envelope, { readonly domains: unknown; readonly fns: unknown; readonly extensions: unknown; readonly maxStep: unknown; readonly program: Program }>();
+// The cache of compiled programs: one entry for each expression object or document, for the last compiler and options.
+const CACHE = new WeakMap<Expr | Envelope, { readonly compiler: unknown; readonly domains: unknown; readonly fns: unknown; readonly extensions: unknown; readonly maxStep: unknown; readonly program: Program }>();
 
 function compiled(expr: Expr | Envelope, opts: CompileOptions): Program {
   // V-056: a program that is not an object cannot be a key of the cache. Its compilation gives #VALUE! (EVAL.SHAPE).
   if (typeof expr !== "object" || expr === null) return compile(expr, opts);
+  const compiler = defaultCompiler();
   const hit = CACHE.get(expr);
   // Without the cache, each evaluation compiles again: the result is the same, so a mutant that removes a hit is
   // equivalent. A false hit changes results, and the tests find it.
   // Stryker disable next-line ConditionalExpression: a missed hit only compiles again
-  if (hit !== undefined && hit.domains === opts.domains && hit.fns === opts.fns && hit.extensions === opts.extensions && hit.maxStep === opts.maxStep) return hit.program;
+  if (hit !== undefined && hit.compiler === compiler && hit.domains === opts.domains && hit.fns === opts.fns && hit.extensions === opts.extensions && hit.maxStep === opts.maxStep) return hit.program;
   const program = compile(expr, opts);
-  CACHE.set(expr, { domains: opts.domains, fns: opts.fns, extensions: opts.extensions, maxStep: opts.maxStep, program });
+  CACHE.set(expr, { compiler, domains: opts.domains, fns: opts.fns, extensions: opts.extensions, maxStep: opts.maxStep, program });
   return program;
 }
 
-/** This function evaluates an expression or a document at the origin of a space. It does not throw. */
+/**
+ * This function evaluates an expression or a document at the origin of a space. It does not throw. It keeps the compiled
+ * program for the object `expr`, so a host does not change `expr` after the call (EVAL.FIXED).
+ */
 export function evaluate(expr: Expr | Envelope, opts: EvalOptions): Result<unknown> {
   return compiled(expr, opts).run(opts);
 }

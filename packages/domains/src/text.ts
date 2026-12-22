@@ -21,12 +21,6 @@ export type TextOps = {
   readonly eq: FnOp<string, (a: string, b: string) => boolean>;
 };
 
-/**
- * This function gives the text of a value for `concat`. A text stays. A plain record gives its JSON text. Another
- * value, for example a number or a `Vec2`, gives its own text.
- */
-const textOf = (u: unknown): string => (typeof u === "object" && u !== null && Object.getPrototypeOf(u) === Object.prototype ? JSON.stringify(u) : String(u));
-
 /** The domain of texts. */
 export const TextDomain: Domain<"Text", string, TextOps> = defineDomain<"Text", string, TextOps>({
   name: "Text",
@@ -37,7 +31,9 @@ export const TextDomain: Domain<"Text", string, TextOps> = defineDomain<"Text", 
   // longer, for example "ß" becomes "SS". The new letters do not change again, so a text grows at most three times in
   // total, and not at each step.
   ops: {
-    concat: { fn: (a: string, b: unknown): string => a + textOf(b), params: ["any"], returns: "string", size: { size: [1, "text"] } },
+    // A text stays, and a plain record gives its JSON text. Another value, for example a number or a `Vec2`, gives its
+    // own text. The function reads no name outside itself, so a module can copy it.
+    concat: { fn: (a: string, b: unknown): string => a + (typeof b === "object" && b !== null && Object.getPrototypeOf(b) === Object.prototype ? JSON.stringify(b) : String(b)), params: ["any"], returns: "string", size: { size: [1, "text"] } },
     // The length counts UTF-16 code units, like the function LEN of a spreadsheet.
     length: { fn: (a: string): number => a.length, returns: "number" },
     // The list has one item for each code point, so a pair of surrogates is one item, and a lone surrogate is an item

@@ -4,7 +4,10 @@
  * turns around the edges that close a cycle. The longest path gives the layer of each child. Eight passes order each
  * layer by the mean place of the neighbors. Then the depths and the lengths of the layers give the offsets.
  *
- * `layersArrange` follows the code of ireko step by step. `LAYERS_PROGRAM` is one Vex program that evaluates at each
+ * `layersArrange` follows the code of an earlier ireko step by step. Since then, ireko has a different order in a layer:
+ * it keeps the order with the fewest crossings. The layers and the depths are the same (`ireko-parity.test.ts`).
+ *
+ * `LAYERS_PROGRAM` is one Vex program that evaluates at each
  * child. The search and the passes are `iterate` loops with lists as names. The tests compare the two, with the same
  * bits. ireko has the MIT license and the same author.
  *
@@ -53,7 +56,7 @@ export interface LayersOutput {
   readonly offsets: readonly { readonly x: number; readonly y: number }[];
 }
 
-/** The number of passes of the barycenter ordering, as `SWEEPS` of ireko. */
+/** The number of passes of the barycenter ordering, as `SWEEPS` of the earlier ireko. */
 export const LAYER_SWEEPS = 8;
 
 /** The item at an index that exists by construction. */
@@ -108,7 +111,7 @@ export function layersOf(k: number, edges: readonly LayersEdge[]): number[] {
   return layer;
 }
 
-/** This function gives the children of each layer, in order, as `orderOf` of ireko. */
+/** This function gives the children of each layer, in order, as `orderOf` of the earlier ireko. */
 export function orderOf(k: number, layer: readonly number[], edges: readonly LayersEdge[]): number[][] {
   const count = Math.max(0, ...layer) + 1;
   const order: number[][] = Array.from({ length: count }, () => []);

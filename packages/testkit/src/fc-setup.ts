@@ -10,6 +10,9 @@
  * `scripts/weekly-summary.ts` counts these records for the job summary.
  * A counterexample is a failure, as without a budget.
  *
+ * With the variable `FC_END_ON_FAILURE` set to `1`, a property stops at its first failure and searches no smaller
+ * counterexample. The mutation lane sets it: a mutant dies at the first failure, so the search only costs time (LANE.FIRST).
+ *
  * Before each run of each property, the setup clears the records of each spy (V-095). A spy keeps each argument and
  * each result of each call, and Vitest clears them only between tests. So one million runs filled the heap of a worker.
  */
@@ -52,6 +55,7 @@ function budgetReporter(budget: number): (details: fc.RunDetails<unknown>) => vo
 fc.configureGlobal({
   seed,
   numRuns,
+  endOnFailure: process.env["FC_END_ON_FAILURE"] === "1",
   ...(limit === undefined ? {} : { interruptAfterTimeLimit: limit, markInterruptAsFailure: false, reporter: budgetReporter(limit) }),
 });
 // A spy keeps each call. This hook clears the records before each run, so the heap of a run does not grow with the count of runs (V-095).

@@ -20,7 +20,7 @@ describe("the MCP server of Vex", () => {
   it("lists its tools, each with a description, and each tool is read-only, idempotent and closed", async () => {
     const client = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name)).toEqual(["vex_catalog", "vex_check", "vex_evaluate", "vex_explain", "vex_module"]);
+    expect(tools.map((t) => t.name)).toEqual(["vex_catalog", "vex_check", "vex_evaluate", "vex_explain", "vex_slope", "vex_module"]);
     expect(tools.every((t) => (t.description ?? "").length > 40 && (t.title ?? "").length > 10)).toBe(true);
     for (const t of tools) expect(t.annotations).toMatchObject({ readOnlyHint: true, openWorldHint: false });
     expect(client.getServerVersion()?.name).toBe("vex");
@@ -46,6 +46,7 @@ describe("the MCP server of Vex", () => {
     expect(JSON.parse(textOf(await client.callTool({ name: "vex_check", arguments: { program } })))).toMatchObject({ ok: true, nodes: 3 });
     expect(textOf(await client.callTool({ name: "vex_explain", arguments: { program, space, origin: "1" } }))).toContain("8");
     expect(textOf(await client.callTool({ name: "vex_module", arguments: { program, domains: ["NumDomain"], schema: { fields: { n: "number" } } } }))).toContain("export function run(");
+    expect(JSON.parse(textOf(await client.callTool({ name: "vex_slope", arguments: { program, fields: { n: 1 } } })))).toMatchObject({ ok: true, program: { tag: "app" } });
     const bad = await client.callTool({ name: "vex_check", arguments: { program: { tag: "loop" } } });
     expect([bad.isError, textOf(bad)]).toEqual([true, expect.stringContaining("this version of Vex does not know it") as unknown]);
     // The host checks the input against the schema of the tool.
@@ -59,6 +60,6 @@ describe("the MCP server of Vex", () => {
     await host.start();
     stdin.end();
     await host.closed;
-    expect(host.tools().map((t) => t.name)).toHaveLength(5);
+    expect(host.tools().map((t) => t.name)).toHaveLength(6);
   });
 });

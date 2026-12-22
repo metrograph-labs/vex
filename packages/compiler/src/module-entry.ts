@@ -4,4 +4,4 @@
  * tiers does not load it.
  */
 export { functionText } from "./fn-text.ts";
-export { emitModule, emitSheetModule, type Emitted, type ListKind, type ModuleOptions, type SheetModuleOptions } from "./module.ts";
+export { type DispatchModuleOptions, emitModule, emitSheetModule, type Emitted, type ListKind, type ModuleOptions, type ModuleSchema, type SheetModuleOptions } from "./module.ts";

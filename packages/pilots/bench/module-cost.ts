@@ -68,7 +68,7 @@ function printRead(times: readonly ModuleTimes[], verdict: TailLimitVerdict, pre
     if (read === undefined) throw new Error(`module-cost: the verdict has no row ${row.module}.`);
     const faults = moduleCostFaults(read, verdict.aaTail);
     const limit = limitOf(row.module, row.shares);
-    const lines = `${medianLimit(limit, machine.cpu).toFixed(3)}/${limit.second?.toFixed(3) ?? "report"}`;
+    const lines = `${medianLimit(limit, machine.cpu).toFixed(3)}/${limit.second.toFixed(3)}`;
     const r = readingOf(row);
     console.info(`${prefix}times module=${row.module} base=${list(row.base)} branch=${list(row.branch)} aa=${list(row.aa)} orders=${row.orders.map((o) => o.join("/")).join(",")}`);
     console.info(

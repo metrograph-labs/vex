@@ -12,6 +12,9 @@ const items = <T>(...results: readonly [string, T | "error"][]): readonly Traver
 
 const some = <T>(o: Optional<T>): T | "none" => getOr(o, "none" as const);
 
+/** This function joins two texts. */
+const join = (a: string, b: string): string => `${a}${b}`;
+
 describe("traversals", () => {
   it("get, values, keys and errors split the items by their result", () => {
     const t = traversal(items<number>(["A", 1], ["B", "error"], ["C", 3]), env);
@@ -68,6 +71,27 @@ describe("traversals", () => {
     expect(b.fold(monoids.all, (x) => x)).toBe(false);
     expect(b.fold(monoids.any, (x) => x)).toBe(true);
     expect(traversal(items<boolean>(), env).fold(monoids.all, (x) => x)).toBe(true);
+  });
+
+  it("fold reads a monoid with the function combine or concat, from the left", () => {
+    const t = traversal(items<string>(["A", "a"], ["B", "b"], ["C", "error"]), env);
+    expect(t.fold({ empty: "-", combine: join }, (x) => x)).toBe("-ab");
+    expect(t.fold({ empty: "-", concat: join }, (x) => x)).toBe("-ab");
+    // A monoid with the two names uses `combine`, and it keeps its own receiver.
+    const counted = {
+      empty: 0,
+      step: 1,
+      combine(this: { readonly step: number }, a: number): number {
+        return a + this.step;
+      },
+      concat: (): number => Number.NaN,
+    };
+    expect(t.fold(counted, () => 0)).toBe(2);
+  });
+
+  it("each standard monoid has one function under the names combine and concat", () => {
+    for (const monoid of Object.values(monoids)) expect(monoid.concat).toBe(monoid.combine);
+    expect([monoids.sum.combine(2, 3), monoids.product.combine(2, 3), monoids.all.combine(true, false), monoids.any.combine(true, false)]).toEqual([5, 6, false, true]);
   });
 
   it("a traversal keeps the free functions of the options, and reduce needs a domain op", () => {

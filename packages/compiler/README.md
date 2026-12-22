@@ -39,6 +39,24 @@ A list op skips an error item, as the interpreter does, and `ifError` gives its 
 
 `program.stats` counts the runs and the fallbacks. `program.reason` tells why a program has no generated code.
 
+## Tier 2 by default
+
+One import gives tier 2 to each program of `@mark1russell7/vex`. `compile`, `evaluate`, the builder and `SheetRun` then use it, and your other code stays the same.
+
+```ts
+import "@mark1russell7/vex-compiler/default";
+```
+
+A program starts in tier 1, and it loads tier 2 after 64 runs. It goes back to tier 1 when most of its runs in tier 2 are fallbacks. To set the count of runs, or to see the tier of each program, call `installTier2`:
+
+```ts
+import { installTier2 } from "@mark1russell7/vex-compiler";
+
+const stop = installTier2({ after: 10, onTier: (program) => console.log(program.tier, program.reason) });
+```
+
+`stop()` puts the earlier compiler back. The two packages must use the same copy of `@mark1russell7/vex`. Do not use the import on a page with a content security policy that forbids `new Function`.
+
 ## The same results
 
 Property P17 compares `tiered` with `evaluate` on random programs, random spaces and the programs of the builder. The property also measures the share of the values that tier 2 gives. Thus a fallback cannot hide a gap.
@@ -62,6 +80,7 @@ The source has no name and no literal of the program. It reads each one from a l
 | Function | What it does |
 |---|---|
 | `tiered(expr, options)` | A program of tier 2 if it can, and else of tier 1 |
+| `installTier2(options)` | Tier 2 for each program of the core. It gives a function that puts the earlier compiler back. |
 | `generate(expr, options)` | The loop IR and the source of a program for the options, or the reason that it has none |
 | `load(generated)` | The function of tier 2. It gives the value, or `FALLBACK`. |
 | `emitModule(expr, options)` | The source of a standalone ES module of a program over an array or a tree, or the reason that it has none |

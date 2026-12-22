@@ -3,7 +3,39 @@
  * file, as it runs before each file of tests of the packages that name it.
  */
 import * as fc from "fast-check";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+/** This function starts the setup again with a value of `FC_END_ON_FAILURE`, and it gives the calls of a property that fails. */
+async function failWith(value: string): Promise<{ readonly calls: number; readonly shrinks: number }> {
+  vi.stubEnv("FC_END_ON_FAILURE", value);
+  vi.resetModules();
+  await import("./fc-setup.ts");
+  let calls = 0;
+  const details = fc.check(
+    fc.property(fc.integer({ min: 1000, max: 9000 }), () => {
+      calls += 1;
+      return false;
+    }),
+    { seed: 7 },
+  );
+  expect(details.failed).toBe(true);
+  return { calls, shrinks: details.numShrinks };
+}
+
+describe("the stop at the first failure", () => {
+  const before = fc.readConfigureGlobal();
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    fc.configureGlobal(before);
+  });
+
+  it("LANE.FIRST: with FC_END_ON_FAILURE at 1, a property that fails does one run, and without it the property searches a smaller case", async () => {
+    expect(await failWith("1")).toEqual({ calls: 1, shrinks: 0 });
+    const search = await failWith("");
+    expect(search.shrinks).toBeGreaterThan(0);
+    expect(search.calls).toBeGreaterThan(1);
+  });
+});
 
 describe("the global settings of fast-check", () => {
   it("V-095: the setup clears the records of each spy before each run of a property", () => {

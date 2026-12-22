@@ -6,7 +6,9 @@
  * check of steps (STEPS) added 918 B of used code to the chunk of the sheet. The script of `/gallery/audit/` went to
  * 164511 B, over the old budget of 160 kB. Thus the budget became 164 kB (164511 B plus 2 % is 167801 B). On 2026-11-04
  * the construct `fix` (FIXPOINT) took the same script to 168736 B. Thus the budget became 169 kB (168736 B plus 2 % is
- * 172111 B).
+ * 172111 B). On 2026-12-22 the slopes of the number ops added 2945 B, and the script of `/app/` went over this budget. The
+ * chart, the CSV code and the Vex chain of a formula now load at their first use. The script is 170733 B, so the
+ * budget stays.
  */
 import { expect, test } from "@playwright/test";
 import { gzipSync } from "node:zlib";

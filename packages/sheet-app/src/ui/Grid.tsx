@@ -8,7 +8,7 @@ import { Color } from "@mark1russell7/vex-domains";
 import { useEffect, useMemo, useRef, type KeyboardEvent, type ReactElement } from "react";
 import type { Column, SheetDoc } from "../doc.ts";
 import type { Evaluation } from "../engine.ts";
-import { colorHex, formatValue } from "../values.ts";
+import { formatValue } from "../values.ts";
 import type { View, VisibleRow } from "../view.ts";
 
 /** A cell: a row id and a column id. */
@@ -54,7 +54,7 @@ function CellView(props: { readonly r: Result<unknown> | undefined }): ReactElem
     );
   }
   if (r.value instanceof Color) {
-    const hex = colorHex(r.value);
+    const hex = r.value.toHex();
     return (
       <span className="vs-color">
         <span className="vs-swatch" style={{ background: hex }} aria-hidden="true" />
@@ -96,7 +96,7 @@ export function Grid(props: GridProps): ReactElement {
     return (
       <th key={c.id} role="columnheader" scope="col" aria-sort={sorted === 1 ? "ascending" : sorted === -1 ? "descending" : "none"} className={c.kind === "formula" ? "vs-formula-col" : undefined}>
         <span className="vs-colhead">
-          <span className="vs-colmark" aria-hidden="true">
+          <span className={c.kind === "formula" ? "vs-colmark vs-fn" : "vs-colmark"} aria-hidden="true">
             {c.kind === "formula" ? "ƒ" : (TYPE_MARK[c.type] ?? "")}
           </span>
           <button type="button" className="vs-colname" onClick={() => props.onSelect({ row: sel.row, col: c.id })}>
@@ -130,7 +130,7 @@ export function Grid(props: GridProps): ReactElement {
                   <button type="button" className="vs-addcol" aria-label="Add a value column" title="Add a value column" onClick={() => props.onAddColumn("value")}>
                     +
                   </button>
-                  <button type="button" className="vs-addcol vs-addcol-f" aria-label="Add a formula column" title="Add a formula column" onClick={() => props.onAddColumn("formula")}>
+                  <button type="button" className="vs-addcol vs-addcol-f vs-fn" aria-label="Add a formula column" title="Add a formula column" onClick={() => props.onAddColumn("formula")}>
                     ƒ
                   </button>
                 </span>

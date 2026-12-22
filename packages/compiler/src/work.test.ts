@@ -19,4 +19,14 @@ describe("the limit of the work in tier 2", () => {
     expect("work" in program.run({ space: rows, origin: "A" })).toBe(false);
     expect(program.stats).toMatchObject({ runs: 8, fallbacks: 0 });
   });
+
+  it("WORK.TIERS COMPILE.ADAPT: a run with maxWork does not load tier 2 of an adaptive program [WORK.TIERS] [COMPILE.ADAPT]", () => {
+    const program = tiered(e, { domains: [NumDomain], after: 1 });
+    for (let i = 0; i < 3; i++) expect(program.run({ space: rows, origin: "A", maxWork: 8 })).toMatchObject({ ok: true, work: 8 });
+    program.run({ space: rows, origin: "A" });
+    expect(program.tier).toBe(1);
+    program.run({ space: rows, origin: "A" });
+    expect(program.tier).toBe(2);
+    expect(program.run({ space: rows, origin: "A", maxWork: 7 })).toMatchObject({ ok: false, error: { code: "#WORK!" }, work: 7 });
+  });
 });

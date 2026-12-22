@@ -1,5 +1,6 @@
+// This file is the build of mcp.ts. Do not edit it.
 // The start of the MCP server of Vex for the plugin. The one procedures server of `@procedures/mcp-dev-tools` with the
-// module entry of `@mark1russell7/vex-mcp` (`MCP_BUNDLES`) and the own server of the package give the same five tools,
+// module entry of `@mark1russell7/vex-mcp` (`MCP_BUNDLES`) and the own server of the package give the same six tools,
 // results and instructions (packages/mcp/src/one-server.test.ts).
 //
 // In a working copy of the repository with its packages installed, the launcher starts the one server, and the one
@@ -15,6 +16,7 @@
 // gateway through the bridge of headroom, in this process, so the launcher is the only process of the session. Without
 // the bridge, or when the gateway does not serve vex, the launcher starts its own server. The launcher looks for
 // `bridge.ts`, then `bridge.mjs`. HEADROOM_BRIDGE names another bridge file. A path that does not exist turns the gateway off.
+
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -27,21 +29,17 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 /**
  * The environment of the one server: the module entry of the tools of Vex, and the name and the version of the server.
- * The version is the version of the package, as the own server gives it.
- *
- * @param {string} pkg The folder of the package `packages/mcp`.
+ * The version is the version of the package `packages/mcp` in the folder `pkg`, as the own server gives it.
  */
 function oneServerEnv(pkg) {
-  const { version } = /** @type {{ readonly version: string }} */ (JSON.parse(readFileSync(join(pkg, "package.json"), "utf8")));
+  const { version } = JSON.parse(readFileSync(join(pkg, "package.json"), "utf8"));
   return { ...process.env, MCP_BUNDLES: join(pkg, "src", "module.ts"), MCP_SERVER_NAME: "vex", MCP_SERVER_VERSION: version };
 }
 
 /**
  * This function gives the bin of the one server in a working copy with its packages installed, and else undefined. The
  * package `packages/mcp` has `@procedures/mcp-dev-tools` as a dev dependency. The package gives only its main entry, so
- * the bin is next to it.
- *
- * @param {string} pkg The folder of the package `packages/mcp`.
+ * the bin is next to it. The parameter `pkg` is the folder of the package `packages/mcp`.
  */
 function localBin(pkg) {
   if (!existsSync(join(pkg, "node_modules")) || !existsSync(join(pkg, "src", "module.ts"))) return undefined;
@@ -70,6 +68,8 @@ function startLocal() {
   child.on("exit", (code) => process.exit(code ?? 0));
 }
 
+/** The part of the bridge of headroom that the launcher calls. */
+
 /** This function gives the bridge of the gateway when the gateway serves vex, and else undefined. */
 async function gateway() {
   // The bridge of headroom is a TypeScript file since headroom #125, and Node.js imports it directly. Older working
@@ -78,7 +78,7 @@ async function gateway() {
   const file = process.env["HEADROOM_BRIDGE"] ?? [join(src, "bridge.ts"), join(src, "bridge.mjs")].find((f) => existsSync(f));
   if (file === undefined || !existsSync(file)) return undefined;
   try {
-    const bridge = /** @type {{ gatewayServes(name: string): Promise<boolean>, runBridge(name: string): void }} */ (await import(pathToFileURL(file).href));
+    const bridge = (await import(pathToFileURL(file).href));
     return (await bridge.gatewayServes("vex")) ? bridge : undefined;
   } catch {
     // A bridge that does not load leaves the own server of the session.

@@ -7,7 +7,8 @@
  * `shapesTree` follows the code of ireko step by step. It copies `boxShape`, `moveShape`, `joinShapes`, `mergeBands`
  * and `coarsen` of `engine/shape.ts`, and the shapes part of `engine/measure.ts`. `SHAPE_COLUMNS` is a sheet over the
  * tree with the same pass. The column `need` goes down the tree. The column `shape` holds the two lists of bands, and it
- * goes up the tree. The columns `rows` and `cols` read its lists. The tests compare the two, with the same bits. ireko has the MIT license and the same author.
+ * goes up the tree. The columns `rows` and `cols` read its lists. The tests compare the two, with the same bits.
+ * `ireko-parity.test.ts` compares `shapesTree` with the published ireko. ireko has the MIT license and the same author.
  *
  * A band of a box that overflows has an infinite end, and ireko keeps it. An op that gives an infinite number gives
  * `#NUM!` (CALL.RESULT). Thus the program compares the ends only with the ops of `BandDomain`, and it keeps such a band.

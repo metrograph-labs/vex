@@ -5,7 +5,7 @@
 import { MAX_NESTING, nestingOf } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain, TextDomain } from "@mark1russell7/vex-domains";
 import { describe, expect, it, vi } from "vitest";
-import { BYTES_LIMIT, bytesFlipReadsRed, bytesUnread, exponent, exponentsOf, GENERATE_FLOOR_MS, GROWTH_SHAPES, LOAD_FLOOR_MS, loadExponentOf, shapeVerdict, SOURCE_TIME_LIMIT, sourceVerdict, TIME_LIMIT, timeRead, timeText, type GrowthRow, type GrowthShape } from "../test/growth.ts";
+import { BYTES_LIMIT, bytesFlipReadsRed, bytesUnread, exponent, exponentsOf, GROWTH_READS, GROWTH_SHAPES, loadExponentOf, READ_MARGIN, shapeVerdict, SOURCE_TIME_LIMIT, sourceVerdict, TIME_LIMIT, timeRead, timeText, worstRead, type GrowthRow, type GrowthShape } from "../test/growth.ts";
 import type * as Module from "./module.ts";
 import { emitModule } from "./module.ts";
 import { MAX_PLACES, placesOf } from "./unshared.ts";
@@ -16,7 +16,10 @@ const row = (places: number, ms: number | undefined, bytes: number | undefined):
 /** A row of the source: `ms` is the time of `generate`, and `loadMs` is the time of `load`. */
 const sourceRow = (places: number, ms: number, loadMs: number, bytes: number): GrowthRow => ({ ...row(places, ms, bytes), loadMs });
 const HELD: GrowthShape = { ...SHAPE, source: { bytes: 1.04, generate: 1.1, why: "a reason" } };
-const LOAD_HELD: GrowthShape = { ...SHAPE, source: { bytes: 1.04, load: 1.1, loadSmallMs: 120, why: "a reason" } };
+const LOAD_HELD: GrowthShape = { ...SHAPE, source: { bytes: 1.04, load: 1.1, why: "a reason" } };
+
+/** This function gives the count of the repeats of `generate` in the flip of the gate: one for each 8 levels. */
+const repeats = (levels: number): number => Math.max(1, Math.floor(levels / 8));
 
 describe("COMPILE.GROWTH", () => {
   it.each(GROWTH_SHAPES.map((s) => [s.name, s] as const))("COMPILE.GROWTH: the sizes of %s are legal, and they print", async (_name, shape) => {
@@ -166,15 +169,33 @@ describe("COMPILE.SOURCE.SIZE", () => {
     });
   });
 
-  it.each(GROWTH_SHAPES.filter((s) => s.source.generate !== undefined).map((s) => [s.name, s] as const))("COMPILE.SOURCE.SIZE: the flip of the gate reads red on the time of generate of %s", (_name, shape) => {
-    // The clean row has the exponent of the CI read: the limit less the spread 0.12. The rows give the levels as the places, and the bytes stay.
+  it.each(GROWTH_SHAPES.flatMap((s) => (["generate", "load"] as const).map((part) => [part, s.name, s] as const)))("COMPILE.SOURCE.SIZE: the time limit of %s of %s passes the worst recorded read, and it fails a rise of 0.1", (part, name, shape) => {
+    const worst = worstRead(part, name) ?? Number.NaN;
+    const small = sourceRow(100, 100, 100, 1000);
+    const large = (rise: number): GrowthRow => {
+      const time = 100 * 4 ** (worst + rise);
+      return sourceRow(400, part === "generate" ? time : 100, part === "load" ? time : 100, 1000);
+    };
+    expect(sourceVerdict(shape, small, large(0))).toStrictEqual({ faults: [], notes: [], unread: [] });
+    expect(sourceVerdict(shape, small, large(0.1)).faults).toStrictEqual([expect.stringContaining(`source of ${name} has a ${part} time exponent of`)]);
+  });
+
+  it.each(GROWTH_SHAPES.map((s) => [s.name, s] as const))("COMPILE.SOURCE.SIZE: the flip of the gate reads red on the time of generate of %s", (name, shape) => {
+    // The clean row has the worst recorded read. The rows give the levels as the places, and the bytes stay.
     // The fault of the flip repeats `generate` once for each 8 levels, so the time of the large size grows by the ratio of the repeats.
-    const read = (shape.source.generate ?? 0) - 0.12;
     const small = sourceRow(shape.small, 100, 100, 1000);
-    const clean = sourceRow(shape.large, 100 * (shape.large / shape.small) ** read, 100, 1000);
-    const faulted = { ...clean, ms: ((clean.ms ?? 0) * Math.floor(shape.large / 8)) / Math.floor(shape.small / 8) };
+    const clean = sourceRow(shape.large, 100 * (shape.large / shape.small) ** (worstRead("generate", name) ?? Number.NaN), 100, 1000);
+    const faulted = { ...clean, ms: ((clean.ms ?? 0) * repeats(shape.large)) / repeats(shape.small) };
     expect(sourceVerdict(shape, small, clean).faults).toStrictEqual([]);
-    expect(sourceVerdict(shape, small, faulted).faults).toHaveLength(1);
+    // The doubling shapes have 14 levels at most, so the repeats of the flip do not change them.
+    expect(sourceVerdict(shape, small, faulted).faults).toHaveLength(shape.large < 16 ? 0 : 1);
+  });
+
+  it("COMPILE.SOURCE.SIZE: the load limits find the growth of the parse of nested blocks", () => {
+    // Before the depth of the blocks was constant, CI run 42464464092 gave a load exponent of 1.51 to 1.53 for these shapes.
+    const limits = GROWTH_SHAPES.filter((s) => ["wide", "constlet", "chain", "letchain", "letloop"].includes(s.name)).map((s) => s.source.load ?? Number.NaN);
+    expect(limits).toHaveLength(5);
+    expect(Math.max(...limits)).toBeLessThan(1.2);
   });
 
   it("COMPILE.SOURCE.SIZE: a size with no source is a fault", () => {
@@ -204,11 +225,19 @@ describe("COMPILE.SOURCE.SIZE", () => {
     expect(bytesFlipReadsRed(loose, row(100, 10, 1000), { ...row(400, 40, 4000), sameBytes: false })).toBe(true);
   });
 
-  it.each(GROWTH_SHAPES.map((s) => [s.name, s] as const))("COMPILE.SOURCE.SIZE: a generate or load limit of %s states its CI run, and its small median is at least the floor", (_name, shape) => {
-    expect(shape.source.generate === undefined || shape.source.why?.includes("42464464092") === true).toBe(true);
-    expect(shape.source.generate === undefined || (shape.source.generateSmallMs ?? 0) >= GENERATE_FLOOR_MS).toBe(true);
-    expect(shape.source.load === undefined || shape.source.why?.includes("42478066584") === true).toBe(true);
-    expect(shape.source.load === undefined || (shape.source.loadSmallMs ?? 0) >= LOAD_FLOOR_MS).toBe(true);
-    expect(shape.source.bytes).toBeGreaterThan(0.5);
+  it("COMPILE.SOURCE.SIZE: each job of growth-reads.json has a read of each part for each shape", () => {
+    expect(GROWTH_READS.shapes).toStrictEqual(GROWTH_SHAPES.map((s) => s.name));
+    expect(GROWTH_READS.jobs.length).toBeGreaterThanOrEqual(97);
+    expect(new Set(GROWTH_READS.jobs.map((x) => x.job)).size).toBe(GROWTH_READS.jobs.length);
+    expect(GROWTH_READS.jobs.filter((x) => [x.generate, x.load].some((reads) => reads.length !== GROWTH_SHAPES.length || !reads.every((e) => e > 0.5 && e < 3)))).toStrictEqual([]);
+    expect(worstRead("load", "no shape")).toBeUndefined();
+  });
+
+  it.each(GROWTH_SHAPES.map((s) => [s.name, s] as const))("COMPILE.SOURCE.SIZE: the time limits of %s are the worst read and the margin, rounded up", (name, shape) => {
+    for (const part of ["generate", "load"] as const) {
+      const over = (shape.source[part] ?? Number.NaN) - (worstRead(part, name) ?? Number.NaN) - READ_MARGIN;
+      expect(over).toBeGreaterThan(-1e-9);
+      expect(over).toBeLessThan(0.01);
+    }
   });
 });

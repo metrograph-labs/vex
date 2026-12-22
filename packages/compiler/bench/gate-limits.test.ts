@@ -1,51 +1,24 @@
-import { cpuEntry, processLimits, processNoiseCap, processVerdict, type JobReads, type ProcessLimits } from "@mark1russell7/rigor-bench";
-import { readFileSync } from "node:fs";
+import { cpuEntry, processVerdict, type ProcessLimits } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
-import { LIMITS, RULE_CASES, type LimitCase } from "./gate-limits.ts";
+import { MINIMUM } from "../../core/bench/limit-rows.ts";
+import { compilerJob, deriveCase, DERIVED as derived, K, readJobs, readsOf, type LimitJob } from "./derive-limits.ts";
+import { LIMITS, RULE_CASES } from "./gate-limits.ts";
+import { readLine } from "./gate-reads.ts";
 
-/** One read of `limit-jobs.json`: the process number, the ratio, and the low and the high end of the A/A band. */
-type Read = readonly [number, number, number, number];
-
-/** One CI job of `limit-jobs.json`, with the reads of each case in the order of its processes. */
-interface LimitJob {
-  readonly job: string;
-  readonly run: string;
-  readonly at: string;
-  readonly cpu: string;
-  readonly node: string;
-  readonly lines: "read" | "text";
-  /** With this mark, the job gives its reads to the entry of its CPU model only, and not to `other`. */
-  readonly only?: "model";
-  readonly cases: Readonly<Record<string, readonly Read[]>>;
-}
-
-const { jobs } = JSON.parse(readFileSync(new URL("limit-jobs.json", import.meta.url), "utf8")) as { readonly jobs: readonly LimitJob[] };
-/** The count of valid processes that decides a case, as in `gate-processes.ts`. */
-const K = 11;
-/** The fewest jobs of a CPU model that give it its own limits. */
-const MINIMUM = 5;
-/** The smallest decide rate of a noise cap. With a lower rate, too many quiet jobs give `no read`. */
-const DECIDE = 0.95;
-
-const derived = (Object.keys(LIMITS) as LimitCase[]).filter((c) => !RULE_CASES.includes(c));
+const jobs = readJobs();
 /** The jobs of each CPU name. */
-const byCpu = new Map<string, LimitJob[]>();
-for (const j of jobs) byCpu.set(j.cpu, [...(byCpu.get(j.cpu) ?? []), j]);
+const byCpu = Map.groupBy(jobs, (j) => j.cpu);
 
-/** This function gives the reads of one case of one job in the form of rigor-bench. */
-const readsOf = (job: LimitJob, c: string): JobReads => ({
-  job: job.job,
-  reads: (job.cases[c] ?? []).map(([p, ratio, low, high]) => ({ process: `p${String(p)}`, case: c, ratio, aa: [low, high] as const })),
+/** This function gives a job with the same ratio in each process of the case `nearest`. */
+const job = (n: number, cpu: string, ratio: number): LimitJob => ({
+  job: String(n),
+  run: "1",
+  at: "2026-01-01T00:00:00Z",
+  cpu,
+  node: "v26.0.0",
+  lines: "read",
+  cases: { nearest: Array.from({ length: K }, (_, p) => [p + 1, ratio, 0.99, 1.01] as const) },
 });
-
-/** This function gives the limits of one case from its jobs: the noise cap first, then the limits with that cap. */
-function derive(c: string, group: readonly LimitJob[]): ProcessLimits | string {
-  const reads = group.map((j) => readsOf(j, c));
-  const cap = processNoiseCap(reads, { k: K, bootstrap: { runs: 200 } });
-  const noiseCap = cap.source === "jobs" && cap.decideRate >= DECIDE ? cap.cap : undefined;
-  const fit = processLimits(reads, { k: K, digits: 2, ...(noiseCap === undefined ? {} : { noiseCap }) });
-  return fit.source === "jobs" ? fit.limits : `${String(group.length)} jobs are too few`;
-}
 
 /** This function gives the outcome of the share case with the limits `limits` in each job of the Intel Xeon 6973P-C. */
 const outcomes = (limits: ProcessLimits): readonly (string | undefined)[] =>
@@ -77,19 +50,13 @@ describe("the limits of the compiler gate", () => {
   });
 
   it("gives each entry from its jobs: the noise cap, the limit, the slow line and the largest slow count", () => {
-    for (const c of derived) {
-      const table: Readonly<Record<string, ProcessLimits>> = LIMITS[c];
-      for (const [key, limits] of Object.entries(table)) {
-        const group = key === "other" ? jobs.filter((j) => j.only !== "model") : jobs.filter((j) => cpuEntry<ProcessLimits>(LIMITS[c], j.cpu).model === key);
-        expect({ c, key, limits }).toEqual({ c, key, limits: derive(c, group) });
-      }
-    }
+    for (const c of derived) expect({ c, table: LIMITS[c] }).toEqual({ c, table: deriveCase(jobs, c) });
   });
 
   it("keeps a job out of `other` only when its CPU model has its own entry", () => {
     const marked = jobs.filter((j) => j.only === "model");
     expect(marked.length).toBeGreaterThan(0);
-    for (const j of marked) for (const c of derived) expect({ c, job: j.job, model: cpuEntry<ProcessLimits>(LIMITS[c], j.cpu).model }).not.toMatchObject({ model: "other" });
+    for (const j of marked) expect({ job: j.job, model: cpuEntry<ProcessLimits>(LIMITS.nearest, j.cpu).model }).not.toEqual({ job: j.job, model: "other" });
   });
 
   it("decides the share case in each job of the Intel Xeon 6973P-C, and the noise cap of `other` does not", () => {
@@ -97,7 +64,32 @@ describe("the limits of the compiler gate", () => {
     expect(outcomes(LIMITS.share.other).filter((o) => o !== "within")).toHaveLength(2);
   });
 
-  it("keeps the rule of each case with no jobs: the limit 1, and check (b) as a record only", () => {
-    for (const c of RULE_CASES) expect(LIMITS[c]).toEqual({ other: { limit: 1, slow: 1 } });
+  it("does not let the difference between two models make the limit of `other` higher", () => {
+    // One group of jobs is 1.5 times slower than the other. In each group, the medians are the same.
+    const two = [1, 2, 3, 4, 5].flatMap((n) => [job(n, "AMD EPYC 7763 64-Core Processor", 1), job(n + 5, "AMD EPYC 9V45 96-Core Processor", 1.5)]);
+    const table = deriveCase(two, "nearest");
+    expect(Object.keys(table).toSorted()).toEqual(["7763", "9V45", "other"]);
+    expect([table["7763"]?.limit, table["9V45"]?.limit, table["other"]?.limit]).toEqual([1, 1.5, 1.5]);
+  });
+
+  it("reads a job from the lines of its log, and refuses a log with too few reads", () => {
+    const limits = { model: "other", value: { limit: 2 } };
+    const read = (c: number, p: number): string => `  c${String(c)} p${String(p)} ${readLine({ case: derived[c] ?? "", ratio: 1.25, aa: [0.98, 1.02], tier: 2, fallbacks: 0, limits })}`;
+    const lines = derived.flatMap((_, c) => Array.from({ length: K }, (__, p) => read(c, p + 1)));
+    const facts = { job: "2", run: "1", at: "2026-01-01T00:00:00Z", cpu: "AMD EPYC 7763 64-Core Processor", node: "v26.0.0" };
+    const made = compilerJob({ ...facts, lines: ["a line of another step", ...lines] });
+    expect(made).toMatchObject(facts);
+    expect(Object.keys(made?.cases ?? {})).toEqual([...derived]);
+    expect(made?.cases["life"]?.[1]).toEqual([2, 1.25, 0.98, 1.02]);
+    expect(compilerJob({ ...facts, lines: lines.slice(1) })).toBeUndefined();
+  });
+
+  it("COMPILE.MODULE.DISPATCH.SPEED COMPILE.DEFAULT.SPEED: keeps the rule of each case with no jobs, and its check (b) as a record only", () => {
+    expect(RULE_CASES).toEqual(["walk", "schema", "default"]);
+    expect(LIMITS.walk).toEqual({ other: { limit: 1, slow: 1 } });
+    // The module of the schema roll-up takes at most 0.6 of the time of the interpreter.
+    expect(LIMITS.schema).toEqual({ other: { limit: 0.6, slow: 0.6 } });
+    // An evaluation on the default path takes at most 0.25 of the time of tier 1.
+    expect(LIMITS.default).toEqual({ other: { limit: 0.25, slow: 0.25 } });
   });
 });

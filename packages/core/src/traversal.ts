@@ -6,23 +6,36 @@ import { vexList, type ListItem } from "./list.ts";
 import { fail, none, ok, toOptional, type Optional, type Result } from "./result.ts";
 import { space as spaces, type Space } from "./space.ts";
 
-/** A monoid: an associative `concat` with an identity element `empty`. */
+/** A monoid: an associative `combine` with an identity element `empty`. */
 export interface Monoid<M> {
+  readonly empty: M;
+  readonly combine: (a: M, b: M) => M;
+}
+
+/**
+ * A monoid with the earlier name of its function, `concat`.
+ *
+ * @deprecated Use {@link Monoid}, which has the name `combine`. `fold` accepts the two forms.
+ */
+export interface ConcatMonoid<M> {
   readonly empty: M;
   readonly concat: (a: M, b: M) => M;
 }
 
-/** Standard monoids. */
+/** This function gives a monoid with its function under the two names, so a reader of `concat` keeps its result. */
+const both = <M>(empty: M, combine: (a: M, b: M) => M): Monoid<M> & ConcatMonoid<M> => ({ empty, combine, concat: combine });
+
+/** Standard monoids. Each one has its function as `combine`, and as `concat` for code that uses the earlier name. */
 export const monoids: {
-  readonly sum: Monoid<number>;
-  readonly product: Monoid<number>;
-  readonly all: Monoid<boolean>;
-  readonly any: Monoid<boolean>;
+  readonly sum: Monoid<number> & ConcatMonoid<number>;
+  readonly product: Monoid<number> & ConcatMonoid<number>;
+  readonly all: Monoid<boolean> & ConcatMonoid<boolean>;
+  readonly any: Monoid<boolean> & ConcatMonoid<boolean>;
 } = {
-  sum: { empty: 0, concat: (a, b) => a + b },
-  product: { empty: 1, concat: (a, b) => a * b },
-  all: { empty: true, concat: (a, b) => a && b },
-  any: { empty: false, concat: (a, b) => a || b },
+  sum: both(0, (a, b) => a + b),
+  product: both(1, (a, b) => a * b),
+  all: both(true, (a, b) => a && b),
+  any: both(false, (a, b) => a || b),
 };
 
 /** One item of a traversal: the start key and the result there. */
@@ -61,8 +74,8 @@ export interface Traversal<K extends string, T> {
   reduceResult(op: "count" | "sum" | "mean" | "min" | "max" | "any" | "all" | "none" | "reduce", reduceOp?: string): Result<unknown>;
   /** This method maps each value with `f`. If `f` throws, the item has the error `#CALC!`. */
   map<U>(f: (value: T, key: K) => U): Traversal<K, U>;
-  /** This method folds the values with a monoid. */
-  fold<M>(monoid: Monoid<M>, f: (value: T) => M): M;
+  /** This method folds the values with a monoid, from the left. */
+  fold<M>(monoid: Monoid<M> | ConcatMonoid<M>, f: (value: T) => M): M;
 }
 
 interface TraversalEnv {
@@ -119,7 +132,8 @@ export function traversal<K extends string, T>(items: readonly TraversalItem<K, 
         env,
         isStrict,
       ),
-    fold: <M>(monoid: Monoid<M>, f: (value: T) => M): M => t.values().reduce((acc, x) => monoid.concat(acc, f(x)), monoid.empty),
+    fold: <M>(monoid: Monoid<M> | ConcatMonoid<M>, f: (value: T) => M): M =>
+      t.values().reduce((acc, x) => ("combine" in monoid ? monoid.combine(acc, f(x)) : monoid.concat(acc, f(x))), monoid.empty),
   };
   return t;
 }

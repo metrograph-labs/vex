@@ -1,5 +1,5 @@
 import { defineDomain, vexList, type OpTable } from "@mark1russell7/vex";
-import { Angle, AngleDomain, BoolDomain, Color, ColorDomain, DateDomain, InsetsDomain, JsonDomain, LocalDate, NDVector, NDVectorDomain, NumDomain, TextDomain, Vec2, Vec2Domain, XYDomain } from "@mark1russell7/vex-domains";
+import { Angle, AngleDomain, BoolDomain, Color, ColorDomain, DateDomain, DigraphDomain, InsetsDomain, JsonDomain, LocalDate, NDVector, NDVectorDomain, NumDomain, TextDomain, Vec2, Vec2Domain, XYDomain } from "@mark1russell7/vex-domains";
 import { QuantityDomain } from "@mark1russell7/vex-domains/quantity";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -48,6 +48,13 @@ describe("P4 DOMAIN.LAWS: each declared law of each domain holds", () => {
     const r = checkLaws(QuantityDomain, { arb });
     expect(r.filter((x) => !x.ok)).toEqual([]);
     expect(r.map((x) => x.name)).toEqual(expect.arrayContaining(["Quantity fields value unit", "Quantity.lte returns boolean", "Quantity.add returns domain"]));
+  });
+  it("Digraph", () => {
+    const node = fc.integer({ min: 0, max: 3 });
+    const arb = fc.array(fc.tuple(node, node), { maxLength: 6 }).map((arcs) => ({ nodes: 4, froms: arcs.map((a) => a[0]), tos: arcs.map((a) => a[1]) }));
+    const r = checkLaws(DigraphDomain, { arb });
+    expect(r.filter((x) => !x.ok)).toEqual([]);
+    expect(r.map((x) => x.name)).toEqual(expect.arrayContaining(["Digraph.cost returns number", "Digraph.depthFirst returns list:number"]));
   });
   it("NDVector", () => {
     const arb = fc.record({ x: small, y: small, z: small }, { requiredKeys: [] }).map((c) => new NDVector(c as Readonly<Record<string, number>>));

@@ -1,5 +1,5 @@
 // This script renders scripts/og-card.html to public/og.png (1200 by 630), the share card of the site.
-// Start it after a change of the card: node scripts/og-image.mjs
+// Start it after a change of the card: node scripts/og-image.ts
 import { chromium } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 

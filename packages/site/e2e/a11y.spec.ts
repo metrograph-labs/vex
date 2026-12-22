@@ -48,6 +48,8 @@ for (const scheme of ["light", "dark"] as const) {
         await page.goto(`./app/#example=${example}`);
         await expect(page.getByRole("treegrid")).toBeVisible();
         await expect(page.getByRole("contentinfo")).toContainText("Opened the example");
+        // The code of the chart loads with the first document that has a chart.
+        await expect(page.locator("[aria-busy=true]")).toHaveCount(0);
         const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
         expect(found(result)).toEqual([]);
       });

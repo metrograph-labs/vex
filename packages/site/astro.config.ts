@@ -3,19 +3,21 @@ import react from "@astrojs/react";
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 
-const base = process.env.SITE_BASE ?? "/vex";
+const base = process.env["SITE_BASE"] ?? "/vex";
 const site = "https://mark1russell7.github.io";
-// The share card of each page (Open Graph and Twitter). scripts/og-image.mjs renders it.
+// The share card of each page (Open Graph and Twitter). scripts/og-image.ts renders it.
 const card = `${site}${base}/og.png`;
 
-/** @typedef {{ type: string, tagName?: string, properties?: Record<string, unknown>, children?: HastNode[] }} HastNode */
+/** A node of the tree that Expressive Code gives to a plugin. */
+interface HastNode {
+  readonly type: string;
+  readonly tagName?: string;
+  properties?: Record<string, unknown>;
+  readonly children?: readonly HastNode[];
+}
 
-/**
- * This function makes each pre element in the tree focusable.
- * @param {HastNode} node
- * @returns {void}
- */
-function focusPre(node) {
+/** This function makes each pre element in the tree focusable. */
+function focusPre(node: HastNode): void {
   if (node.type === "element" && node.tagName === "pre") node.properties = { ...node.properties, tabIndex: 0 };
   for (const child of node.children ?? []) focusPre(child);
 }
@@ -24,8 +26,7 @@ function focusPre(node) {
 const focusablePre = {
   name: "vex-focusable-pre",
   hooks: {
-    /** @param {{ renderData: { blockAst: HastNode } }} context */
-    postprocessRenderedBlock: (context) => focusPre(context.renderData.blockAst),
+    postprocessRenderedBlock: (context: { readonly renderData: { readonly blockAst: HastNode } }): void => focusPre(context.renderData.blockAst),
   },
 };
 

@@ -33,8 +33,9 @@ runs:
     - name: The disabled mutants
       shell: bash
       run: node tools/mutation/disables.mjs | tee -a "$GITHUB_STEP_SUMMARY"
-    # A job that reaches its limit skips each step after it, the upload too. So the part stops itself first, and it fails
-    # with the costs of the mutants that ended (tools/mutation/lane-cost.ts, LANE.COST).
+    # A job that reaches its limit skips each step after it, the upload too. So the part stops itself first, with the costs
+    # of the mutants that ended (tools/mutation/lane-cost.ts, LANE.COST). A stop with a partial read is a warning, and the
+    # gate reads that file. A stop before the plan of the part fails the job.
     - run: |
         if [[ -n "$STOP_MINUTES" && ! "$STOP_MINUTES" =~ ^[0-9]+$ ]]; then echo "The minutes '$STOP_MINUTES' are not a whole number." >&2; exit 1; fi
         if [[ -z "$STOP_MINUTES" ]]; then exec pnpm --filter @vex/mutation run mutation; fi
@@ -43,7 +44,7 @@ runs:
         if [[ $status -eq 124 || $status -eq 137 ]]; then
           echo "The part $VEX_MUTATE reached its stop of $STOP_MINUTES minutes, so it gives no score. The artifact keeps the cost of each mutant that ended." | tee -a "$GITHUB_STEP_SUMMARY" >&2
           # The partial score of the mutants that ended, with its mark, goes into the artifact and the summary (LANE.PARTIAL).
-          node tools/mutation/lane-read.ts --partial "$VEX_MUTATE" "$STOP_MINUTES" || true
+          if node tools/mutation/lane-read.ts --partial "$VEX_MUTATE" "$STOP_MINUTES"; then status=0; fi
         fi
         exit $status
       shell: bash

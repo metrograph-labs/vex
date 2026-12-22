@@ -163,3 +163,47 @@ describe("SHEET.COMPILE SHEET.DEEP: deep sheets with the compiler", { timeout: 3
     expect(programs[0]?.stats).toEqual({ runs: n, fallbacks: 0 });
   });
 });
+
+describe("a sheet with the compiler after a change of records", () => {
+  it("SHEET.CHANGE SHEET.COMPILE: a changed run gives the results of the reference, and it compiles no formula again", () => {
+    const change = fc.tuple(fc.nat(7), fc.integer({ min: -3, max: 3 }));
+    fc.assert(
+      fc.property(arbSheet, change, ({ formulas, own, rows, reads }, [at, to]) => {
+        const columns = sheetColumnsOf(formulas);
+        const { compile, programs } = keeping();
+        const next = sheetRowsOf(rows.map((x, i) => (i === at ? to : x)));
+        const opts = { domains: [NumDomain], cells: sheetCellsOf(own) };
+        const run = new SheetRun(columns, { ...opts, space: sheetRowsOf(rows), compile });
+        for (const [c, k] of reads) run.cell(c, k);
+        const compiled = programs.length;
+        const after = run.change(next);
+        const reference = new ReferenceSheetRun(columns, { ...opts, space: next });
+        expect(reads.map(([c, k]) => plain(after.cell(c, k)))).toEqual(reads.map(([c, k]) => plain(reference.cell(c, k))));
+        expect(programs).toHaveLength(compiled);
+      }),
+    );
+  });
+
+  it("SHEET.CHANGE.REACH SHEET.COMPILE: after a change of one row, the compiled programs run only at the cells that the change reaches", () => {
+    let runs = 0;
+    const compile = (e: Expr, o: CompileOptions): TieredProgram => {
+      const p = tiered(e, o);
+      return { ...p, run: (r) => (runs++, p.run(r)) };
+    };
+    const columns = new Map<string, Expr>([
+      ["total", app("add", app("ifError", cell("total", [offset(-1)]), lit(0)), ref("v"))],
+      ["double", app("multiply", cell("total"), lit(2))],
+      ["last", cell("double", [index(99)])],
+    ]);
+    const rows = Array.from({ length: 100 }, (_x, i) => i);
+    const run = new SheetRun(columns, { space: sheetRowsOf(rows), domains: [NumDomain], compile });
+    run.fill();
+    expect(runs).toBe(300);
+    runs = 0;
+    const after = run.change(sheetRowsOf(rows.map((x, i) => (i === 97 ? 0 : x))));
+    after.fill();
+    // The totals and the doubles at 97, 98 and 99, and the last total at each row.
+    expect(runs).toBe(106);
+    expect(plain(after.cell("last", "0"))).toBe(2 * (4950 - 97));
+  });
+});

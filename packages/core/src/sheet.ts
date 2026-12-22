@@ -9,24 +9,18 @@
  * A cell can have its own formula. That formula replaces the formula of the column at the key of the cell. A
  * spreadsheet has the same thing: a cell with a formula that is different from the other formulas of its column.
  */
+import { nodeLayers, type GraphEdge } from "@mark1russell7/coeval";
+import { CELL_KIND, isCellRef, type CellRef } from "./cell-ref.ts";
+import { defaultCompiler } from "./default-compiler.ts";
 import { vexError } from "./errors.ts";
 import { evaluate, explain, nestingOf, type CompileOptions, type EvalOptions, type ExtHandler, type Program } from "./evaluate.ts";
-import { addrExprs, app, axes, children, each, ext, isFixedAddr, isMove, listOf, lit, moveExpr, shapeError, splitLimit, type Addr, type Axis, type Expr, type FixedMove, type Move } from "./ir.ts";
+import { addrExprs, app, axes, children, each, ext, isFixedAddr, listOf, lit, shapeError, splitLimit, type Addr, type Axis, type Expr, type FixedMove, type Move } from "./ir.ts";
 import { fail, type Result } from "./result.ts";
+import { reachedCells, sameShape } from "./sheet-change.ts";
 import { resolveAddr, type Space } from "./space.ts";
 import type { Trace } from "./trace.ts";
 
-/** The extension kind of a cell reference. */
-export const CELL_KIND = "vex.cell";
-
-/**
- * The data of a cell reference: the column, and the address from the focus. The data of an extension is not an
- * expression, so the address has only fixed moves. `cell` takes computed moves in another form.
- */
-export interface CellRef {
-  readonly column: string;
-  readonly at: readonly FixedMove[];
-}
+export * from "./cell-ref.ts";
 
 /** This function makes the extension node of a cell reference. */
 const cellRef = (column: string, at: readonly FixedMove[]): Expr => ext(CELL_KIND, { column, at } satisfies CellRef);
@@ -37,14 +31,6 @@ const cellRef = (column: string, at: readonly FixedMove[]): Expr => ext(CELL_KIN
  * axis `window(0, 0)`, and the read is the one item of that axis. Each tier and the JSON form have this form.
  */
 export const cell = (column: string, at: Addr = []): Expr => (isFixedAddr(at) ? cellRef(column, at) : app("first", each(axes.window(0, 0), cellRef(column, []), at), lit({ strict: true })));
-
-/** This function tells if the data of an extension is a cell reference: a column, and an address of fixed moves. */
-export const isCellRef = (u: unknown): u is CellRef =>
-  typeof u === "object" &&
-  u !== null &&
-  typeof (u as { column?: unknown }).column === "string" &&
-  Array.isArray((u as { at?: unknown }).at) &&
-  (u as { at: readonly unknown[] }).at.every((m) => isMove(m) && moveExpr(m) === undefined);
 
 /** The formulas of single cells: for each column, the formula of each key that has its own formula. */
 export type CellFormulas = ReadonlyMap<string, ReadonlyMap<string, Expr>>;
@@ -66,8 +52,8 @@ export type SheetOptions = Omit<EvalOptions, "origin" | "trace" | "tables"> & {
   readonly tables?: ReadonlyMap<string, SheetTable>;
   /**
    * The compiler of the formulas of the columns (SHEET.COMPILE), for example `tiered` of `@mark1russell7/vex-compiler`.
-   * Without a compiler, the interpreter evaluates each formula. The compiled program must give the results of the
-   * interpreter.
+   * Without it, the run uses the default compiler (EVAL.COMPILER), or else the interpreter. The compiled program must
+   * give the results of the interpreter.
    */
   readonly compile?: CompileFn;
 };
@@ -79,7 +65,7 @@ export type CompileFn = (expr: Expr, options: CompileOptions) => Program;
  * The compiled programs of the formulas of the columns: one entry for each formula, for the last compiler and options.
  * A compiled program reads the cells of the active run, so each run with the same compiler and options can use it.
  */
-const PROGRAMS = new WeakMap<Expr, { readonly compile: CompileFn; readonly domains: unknown; readonly fns: unknown; readonly extensions: unknown; readonly program: Program }>();
+const PROGRAMS = new WeakMap<Expr, { readonly compile: CompileFn; readonly domains: unknown; readonly fns: unknown; readonly extensions: unknown; readonly maxStep: unknown; readonly program: Program }>();
 
 /** The key of the options without extensions, for the extensions of the compiled programs. */
 const NO_EXTENSIONS = {};
@@ -195,24 +181,13 @@ export function readsOf(columns: ReadonlyMap<string, Expr>, cells: CellFormulas,
 
 /**
  * This function gives the columns of a sheet in an order where each column comes after the columns that it reads.
- * The columns of a cycle keep their order. The columns with formulas of cells only come last.
+ * The columns of a cycle keep their order. The layers of coeval give the order (GRAPH.LAYERS). The columns that read no
+ * other column come first, and then the columns that read only them.
  */
 export function columnOrder(columns: ReadonlyMap<string, Expr>, cells: CellFormulas): readonly string[] {
   const names = new Set([...columns.keys(), ...cells.keys()]);
-  let left = [...names].map((c) => ({ c, needs: [...readsOf(columns, cells, c).columns].filter((x) => x !== c && names.has(x)) }));
-  const order: string[] = [];
-  const placed = new Set<string>();
-  // Each pass places each column whose reads are placed. A pass that places no column leaves a cycle, so it places
-  // the first column that is left.
-  while (left.length > 0) {
-    const ready = left.filter((x) => x.needs.every((n) => placed.has(n)));
-    for (const x of ready.length > 0 ? ready : left.slice(0, 1)) {
-      order.push(x.c);
-      placed.add(x.c);
-    }
-    left = left.filter((x) => !placed.has(x.c));
-  }
-  return order;
+  const edges = (c: string): readonly GraphEdge<string>[] => [...readsOf(columns, cells, c).columns].map((to) => ({ to, lazy: false }));
+  return nodeLayers(new Map([...names].map((c) => [c, { edges: edges(c) }]))).flat();
 }
 
 /**
@@ -282,6 +257,9 @@ const STACK_BUDGET = 3000;
  * the tables. Thus a cycle across tables gives `#CYCLE!` too.
  */
 export class SheetRun {
+  // The columns and the options of the constructor, for the run after a change of records (SHEET.CHANGE).
+  readonly #columns: ReadonlyMap<string, Expr>;
+  readonly #given: SheetOptions;
   readonly #main: Table;
   // The tables by name and by space. A cell reference reads the table of the space where it evaluates.
   readonly #byName = new Map<string, Table>();
@@ -313,6 +291,8 @@ export class SheetRun {
   /** `budget` is the budget of the stack in estimated frames. A test can make it small, so the run pauses often. */
   constructor(columns: ReadonlyMap<string, Expr>, opts: SheetOptions, budget: number = STACK_BUDGET) {
     const { cells, name, tables, space, compile, ...rest } = opts;
+    this.#columns = columns;
+    this.#given = opts;
     this.#main = { where: "the sheet", tag: "0", space, columns, cells: cells ?? new Map(), warmed: new Map(), index: undefined, done: new Map() };
     this.#bySpace.set(space, this.#main);
     if (name !== undefined) this.#byName.set(name, this.#main);
@@ -456,15 +436,15 @@ export class SheetRun {
    * compiles once for each compiler and options, also across runs.
    */
   #compiled(t: Table, column: string, program: Expr): Program | undefined {
-    const compile = this.#compile;
+    const compile = this.#compile ?? defaultCompiler();
     // The formula of a cell evaluates once in a run, so the run compiles only the formulas of the columns.
     // V-056: a formula that is not an object cannot be a key of the cache, so the interpreter gives its error.
     if (compile === undefined || t.columns.get(column) !== program || typeof program !== "object" || program === null) return undefined;
-    const { domains, fns, extensions } = this.#compileOptions;
+    const { domains, fns, extensions, maxStep } = this.#compileOptions;
     const hit = PROGRAMS.get(program);
-    if (hit !== undefined && hit.compile === compile && hit.domains === domains && hit.fns === fns && hit.extensions === extensions) return hit.program;
+    if (hit !== undefined && hit.compile === compile && hit.domains === domains && hit.fns === fns && hit.extensions === extensions && hit.maxStep === maxStep) return hit.program;
     const compiled = compile(program, this.#compileOptions);
-    PROGRAMS.set(program, { compile, domains, fns, extensions, program: compiled });
+    PROGRAMS.set(program, { compile, domains, fns, extensions, maxStep, program: compiled });
     return compiled;
   }
 
@@ -593,5 +573,47 @@ export class SheetRun {
     const t = this.#named(table, key);
     // Stryker disable next-line all: a warm-up changes no result, only the depth of the recursion (SHEET.ORDER)
     if ("space" in t) this.#warmTo(t, column, key);
+  }
+  /**
+   * This method gives the run after a change of the records of a table: the main table, or the table `table`. The space
+   * `space` replaces the space of that table, and the space of each other table with the same space. This run does not
+   * change.
+   *
+   * The new run keeps the result of each finished cell that the change does not reach (SHEET.CHANGE.REACH), and that
+   * result is the same object. Thus a host can compare two results with `===`. A space with other keys, positions or
+   * edges keeps no result (SHEET.CHANGE.SHAPE). An unknown table throws a `TypeError`.
+   */
+  change(space: Space, table?: string): SheetRun {
+    const changed = table === undefined ? this.#main : this.#byName.get(table);
+    if (changed === undefined) throw new TypeError(`the run has no table "${table}"`);
+    const old = changed.space;
+    if (space === old) return this;
+    const { tables } = this.#given;
+    const next = new SheetRun(
+      this.#columns,
+      {
+        ...this.#given,
+        space: this.#main.space === old ? space : this.#main.space,
+        ...(tables === undefined ? {} : { tables: new Map([...tables].map(([n, t]) => [n, t.space === old ? { ...t, space } : t])) }),
+      },
+      this.#budget,
+    );
+    // The space of another table changes the table that a cell reference reads, so the run keeps no result.
+    if (this.#bySpace.has(space) || !sameShape(old, space)) return next;
+    const reached = reachedCells({ tables: this.#tables(), tableNamed: (n) => this.#byName.get(n), tableOf: (s) => this.#bySpace.get(s) }, old, space);
+    const after = next.#tables();
+    for (const [i, t] of this.#tables().entries()) {
+      for (const [column, results] of t.done) {
+        const again = reached.get(t)?.get(column);
+        // Both runs have the same results in a column that the change does not reach, so they share its map.
+        after[i]?.done.set(column, again === undefined ? results : new Map([...results].filter(([k]) => !again.has(k))));
+      }
+    }
+    return next;
+  }
+
+  /** This method gives each table of the run once, the main table first. */
+  #tables(): readonly Table[] {
+    return [...new Set([this.#main, ...this.#byName.values()])];
   }
 }
