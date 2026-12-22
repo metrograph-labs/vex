@@ -1,5 +1,33 @@
 # @mark1russell7/vex-domains
 
+## 0.22.0
+
+### Minor Changes
+
+- fd6c2fe: A run can have a limit of work. The option `maxWork` of `evaluate`, of `run` of a program and of a plan of the kernel sets the most points of the run. One point is one application of a body, for example a call, a target of an axis or a step of `iterate`. A row of a round of `fix` and an item of `fill` are one point too. A run that needs more points gives the new code `#WORK!` of the new kind `work`, and `ifError` does not hide it. The result of a run with the option has the field `work`, so `maxWork: Infinity` measures a program. A run without the option has no limit, as before.
+  
+  MINOR: `ErrorCode` and `ErrorKind` have a new member. A `switch` or a record over each code needs a new case.
+
+### Patch Changes
+
+- 05ab1a5: `Color` has three new functions. `Color.fromHex` reads `#rgb` and `#rrggbb`. `toHex` writes `#rrggbb`. `readableOn` gives the candidate with the highest WCAG 2.1 contrast on a color. The other functions do not change.
+- 05ab1a5: The new domain `DigraphDomain` runs a depth-first search and the A* search over a directed graph as plain data. `depthFirst(g, part)` gives the order, the finish order, the parents or the back arcs. `aStar(g, start, goal, estimates)` gives the arcs of the cheapest path. The specification fixes the order of ties, and a standalone module can copy the ops. The tools of `vex-mcp` accept the name `DigraphDomain`.
+  
+  PATCH before 1.0.0: a new export and a new accepted name, with no change to the other exports.
+- 05ab1a5: `slopeOf(expr, { vars, fields, domains, fns })` gives the derivative of a program as a second program. The options name the inputs that move, and the host can give a value with its own slope. The ops of `NumDomain` have their partial derivatives in the new optional property `slopes`, and a function of the host can state it too. A part without a rule gives a reason, not a wrong slope. The new tool `vex_slope` gives the same program as JSON.
+  
+  PATCH before 1.0.0: a new export, a new optional property and a new tool, with no change to the other exports.
+- 05ab1a5: `emitModule` has the option `dispatch: "run"`. The module then finds the domain of each op from its value, as the interpreter does. Thus an op can give a list, a record or a value of each kind, and the schema can have the kind `any`. The default `dispatch: "print"` prints the same modules as before. A module can also copy the op `concat` of `TextDomain`.
+- Updated dependencies [05ab1a5]
+- Updated dependencies [fd6c2fe]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+  - @mark1russell7/vex@0.22.0
+
 ## 0.21.0
 
 ### Patch Changes

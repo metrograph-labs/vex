@@ -1,5 +1,31 @@
 # @mark1russell7/vex-compiler
 
+## 0.22.0
+
+### Minor Changes
+
+- fd6c2fe: A run can have a limit of work. The option `maxWork` of `evaluate`, of `run` of a program and of a plan of the kernel sets the most points of the run. One point is one application of a body, for example a call, a target of an axis or a step of `iterate`. A row of a round of `fix` and an item of `fill` are one point too. A run that needs more points gives the new code `#WORK!` of the new kind `work`, and `ifError` does not hide it. The result of a run with the option has the field `work`, so `maxWork: Infinity` measures a program. A run without the option has no limit, as before.
+  
+  MINOR: `ErrorCode` and `ErrorKind` have a new member. A `switch` or a record over each code needs a new case.
+
+### Patch Changes
+
+- 05ab1a5: The print of a module does less work. The module `bounds` of the speed gate makes 9 % fewer calls and uses 16 % fewer heap bytes. The module `shape` uses 40 % fewer heap bytes. The check of the copy of an op makes no list of its samples first, and it compares two flat records field by field. The size check of an op takes a bound of zero as it is. The text of each module is the same.
+  
+  PATCH: no change of the exports.
+- fd6c2fe: A caller with too little of the call stack gets the true reason. The `reason` of `generate` and `tiered` was "the lowering threw an exception" for each overflow. It names the call stack, and a call with more stack can get code. A load that fills the stack no longer blames the page. `emitModule` and `emitSheetModule` give this reason and do not throw a `RangeError`.
+- 05ab1a5: Tier 2 by default: `import "@mark1russell7/vex-compiler/default"` gives generated code to `compile`, `evaluate`, the builder and `SheetRun`. `installTier2` does the same with options. The core has a place for one compiler (`setDefaultCompiler`), and it gets no new dependency. `tiered` has the options `after` and `onTier`. A sheet run with another `maxStep` no longer takes the program of an earlier run.
+- 05ab1a5: `emitModule` has the option `dispatch: "run"`. The module then finds the domain of each op from its value, as the interpreter does. Thus an op can give a list, a record or a value of each kind, and the schema can have the kind `any`. The default `dispatch: "print"` prints the same modules as before. A module can also copy the op `concat` of `TextDomain`.
+- Updated dependencies [05ab1a5]
+- Updated dependencies [fd6c2fe]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+  - @mark1russell7/vex@0.22.0
+
 ## 0.21.0
 
 ### Patch Changes

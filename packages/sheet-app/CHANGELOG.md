@@ -1,5 +1,25 @@
 # @vex/sheet-app
 
+## 0.2.33
+
+### Patch Changes
+
+- 05ab1a5: The sheet reads and writes CSV with `@procedures/json`. An import removes the byte order mark of a file. A file with a quote that has no closing quote gives a message with its line. Before, the rest of such a file went into one cell.
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [fd6c2fe]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+  - @mark1russell7/vex@0.22.0
+  - @mark1russell7/vex-domains@0.22.0
+  - @vex/formula@0.2.32
+
 ## 0.2.32
 
 ### Patch Changes
