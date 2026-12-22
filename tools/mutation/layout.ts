@@ -102,6 +102,7 @@ const COMPUTED_IMPORTS: Readonly<Record<string, string>> = {
   "module.test.ts": "a module that the test prints to a temporary folder",
   "module-run-name.test.ts": "a module that the test prints to a temporary folder",
   "program-fixed.test.ts": "a module that the test prints to a temporary folder",
+  "slope.test.ts": "a module that the test prints to a temporary folder",
 };
 
 /** A computed import: the argument of `import(` does not start with a quote. */

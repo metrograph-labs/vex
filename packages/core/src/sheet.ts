@@ -9,24 +9,16 @@
  * A cell can have its own formula. That formula replaces the formula of the column at the key of the cell. A
  * spreadsheet has the same thing: a cell with a formula that is different from the other formulas of its column.
  */
+import { CELL_KIND, isCellRef, type CellRef } from "./cell-ref.ts";
 import { vexError } from "./errors.ts";
 import { evaluate, explain, nestingOf, type CompileOptions, type EvalOptions, type ExtHandler, type Program } from "./evaluate.ts";
-import { addrExprs, app, axes, children, each, ext, isFixedAddr, isMove, listOf, lit, moveExpr, shapeError, splitLimit, type Addr, type Axis, type Expr, type FixedMove, type Move } from "./ir.ts";
+import { addrExprs, app, axes, children, each, ext, isFixedAddr, listOf, lit, shapeError, splitLimit, type Addr, type Axis, type Expr, type FixedMove, type Move } from "./ir.ts";
 import { fail, type Result } from "./result.ts";
+import { reachedCells, sameShape } from "./sheet-change.ts";
 import { resolveAddr, type Space } from "./space.ts";
 import type { Trace } from "./trace.ts";
 
-/** The extension kind of a cell reference. */
-export const CELL_KIND = "vex.cell";
-
-/**
- * The data of a cell reference: the column, and the address from the focus. The data of an extension is not an
- * expression, so the address has only fixed moves. `cell` takes computed moves in another form.
- */
-export interface CellRef {
-  readonly column: string;
-  readonly at: readonly FixedMove[];
-}
+export * from "./cell-ref.ts";
 
 /** This function makes the extension node of a cell reference. */
 const cellRef = (column: string, at: readonly FixedMove[]): Expr => ext(CELL_KIND, { column, at } satisfies CellRef);
@@ -37,14 +29,6 @@ const cellRef = (column: string, at: readonly FixedMove[]): Expr => ext(CELL_KIN
  * axis `window(0, 0)`, and the read is the one item of that axis. Each tier and the JSON form have this form.
  */
 export const cell = (column: string, at: Addr = []): Expr => (isFixedAddr(at) ? cellRef(column, at) : app("first", each(axes.window(0, 0), cellRef(column, []), at), lit({ strict: true })));
-
-/** This function tells if the data of an extension is a cell reference: a column, and an address of fixed moves. */
-export const isCellRef = (u: unknown): u is CellRef =>
-  typeof u === "object" &&
-  u !== null &&
-  typeof (u as { column?: unknown }).column === "string" &&
-  Array.isArray((u as { at?: unknown }).at) &&
-  (u as { at: readonly unknown[] }).at.every((m) => isMove(m) && moveExpr(m) === undefined);
 
 /** The formulas of single cells: for each column, the formula of each key that has its own formula. */
 export type CellFormulas = ReadonlyMap<string, ReadonlyMap<string, Expr>>;
@@ -282,6 +266,9 @@ const STACK_BUDGET = 3000;
  * the tables. Thus a cycle across tables gives `#CYCLE!` too.
  */
 export class SheetRun {
+  // The columns and the options of the constructor, for the run after a change of records (SHEET.CHANGE).
+  readonly #columns: ReadonlyMap<string, Expr>;
+  readonly #given: SheetOptions;
   readonly #main: Table;
   // The tables by name and by space. A cell reference reads the table of the space where it evaluates.
   readonly #byName = new Map<string, Table>();
@@ -313,6 +300,8 @@ export class SheetRun {
   /** `budget` is the budget of the stack in estimated frames. A test can make it small, so the run pauses often. */
   constructor(columns: ReadonlyMap<string, Expr>, opts: SheetOptions, budget: number = STACK_BUDGET) {
     const { cells, name, tables, space, compile, ...rest } = opts;
+    this.#columns = columns;
+    this.#given = opts;
     this.#main = { where: "the sheet", tag: "0", space, columns, cells: cells ?? new Map(), warmed: new Map(), index: undefined, done: new Map() };
     this.#bySpace.set(space, this.#main);
     if (name !== undefined) this.#byName.set(name, this.#main);
@@ -593,5 +582,47 @@ export class SheetRun {
     const t = this.#named(table, key);
     // Stryker disable next-line all: a warm-up changes no result, only the depth of the recursion (SHEET.ORDER)
     if ("space" in t) this.#warmTo(t, column, key);
+  }
+  /**
+   * This method gives the run after a change of the records of a table: the main table, or the table `table`. The space
+   * `space` replaces the space of that table, and the space of each other table with the same space. This run does not
+   * change.
+   *
+   * The new run keeps the result of each finished cell that the change does not reach (SHEET.CHANGE.REACH), and that
+   * result is the same object. Thus a host can compare two results with `===`. A space with other keys, positions or
+   * edges keeps no result (SHEET.CHANGE.SHAPE). An unknown table throws a `TypeError`.
+   */
+  change(space: Space, table?: string): SheetRun {
+    const changed = table === undefined ? this.#main : this.#byName.get(table);
+    if (changed === undefined) throw new TypeError(`the run has no table "${table}"`);
+    const old = changed.space;
+    if (space === old) return this;
+    const { tables } = this.#given;
+    const next = new SheetRun(
+      this.#columns,
+      {
+        ...this.#given,
+        space: this.#main.space === old ? space : this.#main.space,
+        ...(tables === undefined ? {} : { tables: new Map([...tables].map(([n, t]) => [n, t.space === old ? { ...t, space } : t])) }),
+      },
+      this.#budget,
+    );
+    // The space of another table changes the table that a cell reference reads, so the run keeps no result.
+    if (this.#bySpace.has(space) || !sameShape(old, space)) return next;
+    const reached = reachedCells({ tables: this.#tables(), tableNamed: (n) => this.#byName.get(n), tableOf: (s) => this.#bySpace.get(s) }, old, space);
+    const after = next.#tables();
+    for (const [i, t] of this.#tables().entries()) {
+      for (const [column, results] of t.done) {
+        const again = reached.get(t)?.get(column);
+        // Both runs have the same results in a column that the change does not reach, so they share its map.
+        after[i]?.done.set(column, again === undefined ? results : new Map([...results].filter(([k]) => !again.has(k))));
+      }
+    }
+    return next;
+  }
+
+  /** This method gives each table of the run once, the main table first. */
+  #tables(): readonly Table[] {
+    return [...new Set([this.#main, ...this.#byName.values()])];
   }
 }

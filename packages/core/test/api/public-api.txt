@@ -1219,6 +1219,7 @@ export declare class SheetRun {
   explain(column: string, key: string, table?: string): Trace;
   fill(table?: string): void;
   warm(column: string, key: string, table?: string): void;
+  change(space: Space, table?: string): SheetRun;
 }
 
 ### build/index.d.ts#SheetTable

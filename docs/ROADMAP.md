@@ -60,5 +60,5 @@ Mark chose a ladder of steps with a setting.
 | XEONLINE | A speed line for a Xeon from 5 runs of main. | ci | P2 | later | |
 | GXY | The frame ops and `swap` in the XY domain. | domains | P2 | later | |
 | DDCODEC | One encoding of the literals, the same as in coeval. | kernel | P2 | later | coeval |
-| C5 | The later phase of the compiler. | compiler | P3 | later | |
+| C5 | The later phase of the compiler: a `SheetRun` with `compile` reads its cells without the extension, a module of a sheet updates only the cells that a change reaches, and a second back end. Each part waits for a consumer that needs it. | compiler | P3 | later | |
 | DDSYNTAX | The formula syntax of Vex as a syntax profile of coeval. | kernel | P3 | later | DDCODEC |

@@ -59,5 +59,6 @@ The four packages `vex`, `vex-domains`, `vex-testkit` and `vex-compiler` have on
 | `includes(list, value)`: a test of a value against the items of a list, by the op `eq` of the domain of the value, in the interpreter, the reference tier and tier 2 | the next release |
 | `epochMillis` of `TextDomain`: the milliseconds since 1970 of an ISO 8601 time, in each tier and in a module | the next release |
 | The derivative of a program: `slopeOf(expr, { vars, fields, domains })`, the property `slopes` on an op or a function of the host, and the tool `vex_slope` | the next release |
+| `change(space, table)` of a `SheetRun`: the run after a change of records, with the results of the cells that the change does not reach | the next release |
 
 A feature of the main branch that is not on npm yet has the version "the next release". Until it is on npm, a project can use it only from a local copy of the repository, for example with `pnpm link`. Do not write a workaround for a missing feature without a note. Tell the user which version has it.

@@ -489,7 +489,11 @@ The first form of this is done (§13.2). `SheetRun.fill` evaluates the cells in 
 
 ### 7.5 Recalculation
 
-A run knows which cell reads which cell. After a change of one record, only the cells that depend on it change. This is for the live editor of ireko and for the drag of a box.
+After a change of one record, only the cells that depend on it change. This is for a live editor and for the drag of a box.
+
+The first form of this is done for a sheet run (`SHEET.CHANGE`). `SheetRun.change` takes the new space and gives a new run. The new run keeps the result of each cell that the change does not reach. The search reads the formulas, not the evaluations. Thus it is the same for each tier, and a run without a change pays nothing. It goes back along each read: from a changed key to its children for a read of the parent, for example. A cell of an extension of the host evaluates after each change, because its reads are not known.
+
+A module of a sheet still evaluates each cell in each run. A change of a formula, of the keys or of the edges also makes a new run without results.
 
 ### 7.6 Fusion of list ops
 
