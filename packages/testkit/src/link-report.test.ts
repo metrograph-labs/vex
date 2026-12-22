@@ -79,7 +79,8 @@ describe("the links to the pages of this repository", () => {
     const files = [join(root, "README.md"), ...["spec", "docs", "packages/site/src/content", "plugins"].flatMap(inFolder), ...readdirSync(join(root, "packages")).flatMap((p) => readdirSync(join(root, "packages", p)).filter((f) => f === "README.md").map((f) => join(root, "packages", p, f)))];
     const texts = files.map((f) => [relative(root, f), readFileSync(f, "utf8")] as const);
     // The docs have such links, so an empty list of faults is a check.
-    expect(texts.filter(([, text]) => text.includes("https://github.com/metrograph-labs/vex/blob/main/")).length).toBeGreaterThan(0);
+    const own = texts.flatMap(([, text]) => [...text.matchAll(/https:\/\/[^\s)>"`]+/gu)].map(([url]) => new URL(url))).filter((url) => url.host === "github.com" && url.pathname.startsWith("/metrograph-labs/vex/blob/main/"));
+    expect(own.length).toBeGreaterThan(0);
     expect(texts.flatMap(([f, text]) => brokenOwnLinks(root, text).map((fault) => `${f}: ${fault}`))).toStrictEqual([]);
   });
 });
