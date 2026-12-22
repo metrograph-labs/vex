@@ -1,12 +1,12 @@
 /**
  * The limits of the speed gate of the compiler (`gate.ts`). This module has no side effects, so a test can read the limits.
  *
- * The limits come from the CI jobs of `gate-processes.ts` in `limit-jobs.json`: 32 jobs, all with a fresh process for each
+ * The limits come from the CI jobs of `gate-processes.ts` in `limit-jobs.json`: 40 jobs, all with a fresh process for each
  * case. `derive-limits.ts` gives the table from these jobs, and `gate-limits.test.ts` keeps the table and its jobs the same.
  *
- * - A CPU model with 5 jobs or more has its own limits: the AMD EPYC 7763, 9V45 and 9V74, and the Intel Xeon 6975P-C and
- *   8573C.
- * - `other` serves each model with no row, for example the Intel Xeon 8370C. It comes from the 20 jobs of 2026-11-18. The 12
+ * - A CPU model with 5 jobs or more has its own limits: the AMD EPYC 7763, 9V45 and 9V74, and the Intel Xeon 6973P-C,
+ *   6975P-C and 8573C.
+ * - `other` serves each model with no row, for example the Intel Xeon 8370C. It comes from the 20 jobs of 2026-11-18. The 20
  *   later jobs have the mark `"only": "model"`, so they give their reads to the row of their model only.
  * - The noise cap is the cap of `processNoiseCap` when its decide rate is 0.95 or more. Else the entry has no cap. A model
  *   with marked jobs has at least the cap of `other`.
@@ -26,6 +26,7 @@ import type { ProcessLimits } from "@mark1russell7/rigor-bench";
 export const LIMITS = {
   nearest: {
     "7763": { limit: 1.67, slow: 1.67, maxSlow: 5 },
+    "6973P-C": { limit: 1.44, slow: 1.44, maxSlow: 2, noiseCap: 0.0564 },
     "6975P-C": { limit: 1.39, slow: 1.39, maxSlow: 2, noiseCap: 0.0513 },
     "8573C": { limit: 1.52, slow: 1.52, maxSlow: 3, noiseCap: 0.0513 },
     "9V45": { limit: 1.52, slow: 1.52, maxSlow: 4, noiseCap: 0.0559 },
@@ -34,6 +35,7 @@ export const LIMITS = {
   },
   life: {
     "7763": { limit: 1.25, slow: 1.25, maxSlow: 3 },
+    "6973P-C": { limit: 1.26, slow: 1.26, maxSlow: 2, noiseCap: 0.0785 },
     "6975P-C": { limit: 1.19, slow: 1.19, maxSlow: 4, noiseCap: 0.0579 },
     "8573C": { limit: 1.56, slow: 1.56, maxSlow: 3, noiseCap: 0.0579 },
     "9V45": { limit: 1.29, slow: 1.29, maxSlow: 3, noiseCap: 0.061 },
@@ -42,6 +44,7 @@ export const LIMITS = {
   },
   linked: {
     "7763": { limit: 1.75, slow: 1.75, maxSlow: 4, noiseCap: 0.0733 },
+    "6973P-C": { limit: 1.94, slow: 1.94, maxSlow: 2, noiseCap: 0.0993 },
     "6975P-C": { limit: 1.95, slow: 1.95, maxSlow: 2, noiseCap: 0.0944 },
     "8573C": { limit: 1.98, slow: 1.98, maxSlow: 3, noiseCap: 0.0944 },
     "9V45": { limit: 1.73, slow: 1.73, maxSlow: 3, noiseCap: 0.0835 },
@@ -50,6 +53,7 @@ export const LIMITS = {
   },
   nested: {
     "7763": { limit: 1.79, slow: 1.79, maxSlow: 7, noiseCap: 0.0929 },
+    "6973P-C": { limit: 1.7, slow: 1.7, maxSlow: 3, noiseCap: 0.1197 },
     "6975P-C": { limit: 1.7, slow: 1.7, maxSlow: 3, noiseCap: 0.1061 },
     "8573C": { limit: 1.7, slow: 1.7, maxSlow: 5, noiseCap: 0.1186 },
     "9V45": { limit: 1.75, slow: 1.75, maxSlow: 4, noiseCap: 0.147 },
@@ -58,6 +62,7 @@ export const LIMITS = {
   },
   tree: {
     "7763": { limit: 0.58, slow: 0.58, maxSlow: 4, noiseCap: 0.1166 },
+    "6973P-C": { limit: 0.73, slow: 0.73, maxSlow: 2, noiseCap: 0.1169 },
     "6975P-C": { limit: 0.62, slow: 0.62, maxSlow: 2, noiseCap: 0.1054 },
     "8573C": { limit: 0.64, slow: 0.64, maxSlow: 3, noiseCap: 0.1378 },
     "9V45": { limit: 0.61, slow: 0.61, maxSlow: 3, noiseCap: 0.1138 },
@@ -66,6 +71,7 @@ export const LIMITS = {
   },
   shapes: {
     "7763": { limit: 1.67, slow: 1.67, maxSlow: 7, noiseCap: 0.6529 },
+    "6973P-C": { limit: 1.99, slow: 1.99, maxSlow: 2, noiseCap: 0.5378 },
     "6975P-C": { limit: 1.84, slow: 1.84, maxSlow: 3, noiseCap: 0.5378 },
     "8573C": { limit: 2.02, slow: 2.02, maxSlow: 3, noiseCap: 0.5469 },
     "9V45": { limit: 1.68, slow: 1.68, maxSlow: 5, noiseCap: 0.2605 },
@@ -74,6 +80,7 @@ export const LIMITS = {
   },
   share: {
     "7763": { limit: 2.02, slow: 2.02, maxSlow: 6 },
+    "6973P-C": { limit: 2.02, slow: 2.02, maxSlow: 5, noiseCap: 0.0761 },
     "6975P-C": { limit: 2.02, slow: 2.02, maxSlow: 4, noiseCap: 0.0409 },
     "8573C": { limit: 2.03, slow: 2.03, maxSlow: 6, noiseCap: 0.0576 },
     "9V45": { limit: 2.03, slow: 2.03, maxSlow: 5, noiseCap: 0.1113 },

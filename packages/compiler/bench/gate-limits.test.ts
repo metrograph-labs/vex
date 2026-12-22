@@ -1,7 +1,7 @@
-import { cpuEntry, type ProcessLimits } from "@mark1russell7/rigor-bench";
+import { cpuEntry, processVerdict, type ProcessLimits } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
 import { MINIMUM } from "../../core/bench/limit-rows.ts";
-import { compilerJob, deriveCase, DERIVED as derived, K, readJobs, type LimitJob } from "./derive-limits.ts";
+import { compilerJob, deriveCase, DERIVED as derived, K, readJobs, readsOf, type LimitJob } from "./derive-limits.ts";
 import { LIMITS, RULE_CASES } from "./gate-limits.ts";
 import { readLine } from "./gate-reads.ts";
 
@@ -19,6 +19,10 @@ const job = (n: number, cpu: string, ratio: number): LimitJob => ({
   lines: "read",
   cases: { nearest: Array.from({ length: K }, (_, p) => [p + 1, ratio, 0.99, 1.01] as const) },
 });
+
+/** This function gives the outcome of the share case with the limits `limits` in each job of the Intel Xeon 6973P-C. */
+const outcomes = (limits: ProcessLimits): readonly (string | undefined)[] =>
+  jobs.filter((j) => j.cpu.includes("6973P-C")).map((j) => processVerdict(readsOf(j, "share").reads, { k: K, limits }).cases[0]?.outcome);
 
 describe("the limits of the compiler gate", () => {
   it("has the reads of each derived case in each job", () => {
@@ -53,6 +57,11 @@ describe("the limits of the compiler gate", () => {
     const marked = jobs.filter((j) => j.only === "model");
     expect(marked.length).toBeGreaterThan(0);
     for (const j of marked) expect({ job: j.job, model: cpuEntry<ProcessLimits>(LIMITS.nearest, j.cpu).model }).not.toEqual({ job: j.job, model: "other" });
+  });
+
+  it("decides the share case in each job of the Intel Xeon 6973P-C, and the noise cap of `other` does not", () => {
+    expect(outcomes(LIMITS.share["6973P-C"]).filter((o) => o !== "within")).toEqual([]);
+    expect(outcomes(LIMITS.share.other).filter((o) => o !== "within")).toHaveLength(2);
   });
 
   it("does not let the difference between two models make the limit of `other` higher", () => {
