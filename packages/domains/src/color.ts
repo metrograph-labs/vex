@@ -1,5 +1,10 @@
 import { defineDomain, type Domain, type OpTable } from "@mark1russell7/vex";
 
+/** The two hex digits of a color channel. The channel is rounded and limited to the range from 0 to 255. */
+function hexPart(channel: number): string {
+  return Math.min(255, Math.max(0, Math.round(channel))).toString(16).padStart(2, "0");
+}
+
 /** The linear value of an sRGB channel from 0 to 255, with the sRGB transfer function of WCAG 2.1. */
 function linear(channel: number): number {
   const s = Math.min(1, Math.max(0, channel / 255));
@@ -38,7 +43,7 @@ export class Color {
     const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text.trim());
     if (match === null) return undefined;
     const digits = match[1] as string;
-    const hex = digits.length === 3 ? [...digits].map((d) => d + d).join("") : digits;
+    const hex = digits.length === 3 ? digits.replace(/./g, "$&$&") : digits;
     const part = (i: number): number => Number.parseInt(hex.slice(i, i + 2), 16);
     return new Color(part(0), part(2), part(4), 1);
   }
@@ -92,8 +97,7 @@ export class Color {
    * alpha is not in the text.
    */
   toHex(): string {
-    const part = (x: number): string => Math.min(255, Math.max(0, Math.round(x))).toString(16).padStart(2, "0");
-    return `#${part(this.r)}${part(this.g)}${part(this.b)}`;
+    return `#${hexPart(this.r)}${hexPart(this.g)}${hexPart(this.b)}`;
   }
   equals(o: Color): boolean {
     return this.r === o.r && this.g === o.g && this.b === o.b && this.a === o.a;

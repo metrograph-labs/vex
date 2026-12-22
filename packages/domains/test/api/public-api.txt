@@ -113,6 +113,7 @@ export declare class Color {
   constructor(r: number, g: number, b: number, a?: number);
   static gray(n: number): Color;
   static readonly none: Color;
+  static fromHex(text: string): Color | undefined;
   add(o: Color): Color;
   multiply(factor: number): Color;
   clamp(lo?: number, hi?: number): Color;
@@ -120,6 +121,8 @@ export declare class Color {
   luminance(): number;
   relativeLuminance(): number;
   contrast(o: Color): number;
+  readableOn(candidates: readonly Color[]): Color;
+  toHex(): string;
   equals(o: Color): boolean;
   toArray(): readonly [number, number, number, number];
   toString(): string;
