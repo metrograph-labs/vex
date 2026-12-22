@@ -239,6 +239,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
+      - run: node scripts/workflow-gate.ts
       # The links to the pages of this repository have a check with no network (packages/testkit/src/link-report.test.ts).
       # Only the web links: the relative links of the site pages resolve at build time.
       # The journal LMCS does not answer the runners of GitHub: two nights of timeouts, but 200 from a local check.
