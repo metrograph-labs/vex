@@ -31,9 +31,11 @@ tiered: build/index.d.ts#tiered
 
 ## ./module (build/module-entry.d.ts): names
 
+type DispatchModuleOptions: build/module-entry.d.ts#DispatchModuleOptions
 type Emitted: build/module-entry.d.ts#Emitted
 type ListKind: build/facts.chunk.d.ts#ListKind
 type ModuleOptions: build/module-entry.d.ts#ModuleOptions
+type ModuleSchema: build/module-entry.d.ts#ModuleSchema
 type SheetModuleOptions: build/module-entry.d.ts#SheetModuleOptions
 emitModule: build/module-entry.d.ts#emitModule
 emitSheetModule: build/module-entry.d.ts#emitSheetModule
@@ -360,6 +362,12 @@ export declare function load(generated: Extract<Generated, {
 ### build/index.d.ts#tiered
 export declare function tiered(source: Expr | Envelope, options?: GenerateOptions): TieredProgram;
 
+### build/module-entry.d.ts#DispatchModuleOptions
+interface DispatchModuleOptions extends Omit<ModuleOptions, "dispatch" | "schema"> {
+  readonly schema: ModuleSchema;
+  readonly dispatch: "run";
+}
+
 ### build/module-entry.d.ts#Emitted
 type Emitted = {
   readonly ok: true;
@@ -373,6 +381,7 @@ type Emitted = {
 interface ModuleOptions {
   readonly domains?: readonly AnyDomain[];
   readonly schema: Schema;
+  readonly dispatch?: "print";
   readonly name?: string;
   readonly space?: "array" | "tree" | "graph";
   readonly maxStep?: VexStep;
@@ -380,6 +389,12 @@ interface ModuleOptions {
   readonly lists?: "envelope" | "plain";
   readonly keys?: boolean;
   readonly faults?: "value" | "throw";
+}
+
+### build/module-entry.d.ts#ModuleSchema
+interface ModuleSchema {
+  readonly fields?: Readonly<Record<string, Kind | ListKind | "any">>;
+  readonly vars?: Readonly<Record<string, Kind | ListKind | "any">>;
 }
 
 ### build/module-entry.d.ts#SheetModuleOptions
@@ -390,7 +405,7 @@ interface SheetModuleOptions extends ModuleOptions {
 }
 
 ### build/module-entry.d.ts#emitModule
-export declare function emitModule(source: Expr | Envelope, options: ModuleOptions): Emitted;
+export declare function emitModule(source: Expr | Envelope, options: ModuleOptions | DispatchModuleOptions): Emitted;
 
 ### build/module-entry.d.ts#emitSheetModule
 export declare function emitSheetModule(columns: ReadonlyMap<string, Expr>, options: SheetModuleOptions): Emitted;

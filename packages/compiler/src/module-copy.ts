@@ -1,0 +1,125 @@
+/**
+ * The parts that the two printers of a module share (docs/COMPILER.md §4.4). They are the copy of a function of a
+ * domain with its check, and the names of a module. `module.ts` prints an op from the kinds, and `module-dispatch.ts` finds the domain
+ * of an op in the run. The root and `./module` of this package do not export this file.
+ */
+import type { AnyDomain, PrimitiveKind } from "@mark1russell7/vex";
+import { functionText } from "./fn-text.ts";
+import { NotStandalone } from "./scope-key.ts";
+import { sameValue } from "@mark1russell7/coeval";
+
+/**
+ * This function gives a domain in the form of a module (COMPILE.MODULE.FORM). Each part of the form replaces the part of
+ * the domain, so the printer reads one domain of plain data. A domain without a form stays the same object.
+ */
+export function formOf(d: AnyDomain): AnyDomain {
+  const form = d.moduleForm;
+  if (form === undefined) return d;
+  return { ...d, ...form, ops: Object.fromEntries(Object.entries(d.ops).map(([name, spec]) => [name, { ...spec, ...form.ops?.[name] }])) } as AnyDomain;
+}
+
+/** The values of each kind that `copied` gives to a function and to its copy. */
+export const SAMPLES: Readonly<Record<PrimitiveKind, readonly unknown[]>> = {
+  number: [0, 1, -1, 2.5, -0, 1e300, -7],
+  string: ["", "a", "ab c"],
+  boolean: [true, false],
+};
+
+/** This function gives each list of arguments with one sample of each parameter, from the samples of each parameter. */
+function samples(each: readonly (readonly unknown[])[]): readonly (readonly unknown[])[] {
+  return each.reduce<readonly (readonly unknown[])[]>((acc, values) => acc.flatMap((xs) => values.map((x) => [...xs, x])), [[]]);
+}
+
+/** This function tells if a value is an object. A function is not one here. */
+const isObject = (x: unknown): x is object => typeof x === "object" && x !== null;
+
+/** This function gives the parts of a value of a class: the items of a `Map` or of a `Set`, or else the own fields. */
+const partsOfInstance = (x: object): unknown => (x instanceof Map || x instanceof Set ? [...x] : { ...x });
+
+/**
+ * This function is the rule of `same` for two objects. Two objects with different prototypes differ. Two values of a
+ * class compare by their parts. The rules of `sameValue` compare each list and each plain record.
+ */
+function sameObjects(a: unknown, b: unknown): boolean | undefined {
+  if (!isObject(a) || !isObject(b)) return undefined;
+  const proto: unknown = Object.getPrototypeOf(a);
+  if (proto !== Object.getPrototypeOf(b)) return false;
+  if (proto === null || proto === Object.prototype || Array.isArray(a)) return undefined;
+  return sameValue(partsOfInstance(a), partsOfInstance(b), sameObjects);
+}
+
+/**
+ * This function tells if two values are the same. The walk of `sameValue` sees each leaf with `Object.is`, so
+ * `Infinity`, `NaN` and `undefined` differ from `null`, and `-0` differs from `0` (V-093). The JSON text sees the order of
+ * the fields and the result of a `toJSON` function. A value that has no JSON text compares by the walk only.
+ */
+function same(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!isObject(a) || !isObject(b)) return false;
+  return call(() => JSON.stringify(a)).value === call(() => JSON.stringify(b)).value && sameValue(a, b, sameObjects);
+}
+
+/** This function gives the value of a call, or that it threw. */
+function call(f: () => unknown): { readonly threw: boolean; readonly value?: unknown } {
+  try {
+    return { threw: false, value: f() };
+  } catch {
+    return { threw: true };
+  }
+}
+
+/** This function tells if two calls give the same: the same value, or an exception in both. */
+function sameCall(a: () => unknown, b: () => unknown): boolean {
+  const x = call(a);
+  const y = call(b);
+  return x.threw === y.threw && same(x.value, y.value);
+}
+
+/**
+ * This function gives the source of a function of a domain, for a copy in a module. The source must be an expression:
+ * the source of a native function or of a method does not compile as one. A copy must give the values of the function:
+ * a function that reads a name outside itself gives an exception in the copy. Thus the copy and the function must give
+ * the same for the samples of their kinds.
+ */
+export function copied(f: (...a: never[]) => unknown, each: readonly (readonly unknown[])[], what: string): string {
+  const src = functionText(f);
+  let copy: (...a: unknown[]) => unknown;
+  try {
+    // oxlint-disable-next-line typescript/no-implied-eval -- the source is the source of a function of a domain.
+    const make = new Function(`"use strict"; return (${src});`) as () => (...a: unknown[]) => unknown;
+    copy = make();
+  } catch {
+    throw new NotStandalone(`${what} has no source that a module can copy`);
+  }
+  const fn = f as (...a: unknown[]) => unknown;
+  if (!samples(each).every((xs) => sameCall(() => fn(...xs), () => copy(...xs)))) throw new NotStandalone(`${what} reads a name outside itself, so a module cannot copy it`);
+  return src;
+}
+
+/** The reserved words of the strict code of a module, and the two names that strict code does not bind. */
+const RESERVED: ReadonlySet<string> = new Set(
+  "await break case catch class const continue debugger default delete do else enum export extends false finally for function if implements import in instanceof interface let new null package private protected public return static super switch this throw true try typeof var void while with yield arguments eval".split(" "),
+);
+
+/** The names that each module exports. A run with such a name is a second export, and the module does not parse. */
+const MODULE_EXPORTS: ReadonlySet<string> = new Set(["VEX_ERROR", "VexContractError"]);
+
+/** The comment of the class of a contract error in each module. */
+export const ERROR_NOTE = "/** The error of a run whose input does not keep the schema of the program. */";
+
+/** This function gives the reason that a name cannot be the name of the run, or `undefined` for a good name (V-060). */
+export function nameReason(name: string): string | undefined {
+  if (RESERVED.has(name)) return `the name "${name}" is a reserved word of JavaScript`;
+  return MODULE_EXPORTS.has(name) ? `the name "${name}" is a name of the module` : undefined;
+}
+
+/**
+ * This function gives the name of the function of the run (COMPILE.MODULE.NAME). A function with a name of the code hides
+ * that name from the code. Thus the run of such a module has an internal name that the code does not have.
+ */
+export function innerName(name: string, code: ReadonlySet<string>): string {
+  if (!code.has(name)) return name;
+  let at = 0;
+  while (code.has(`run$${String(at)}`)) at += 1;
+  return `run$${String(at)}`;
+}

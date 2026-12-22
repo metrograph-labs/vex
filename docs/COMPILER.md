@@ -1159,7 +1159,7 @@ The source of tier 2 has approximately seven lines for each node: the checks of 
 
 - A binding is a variable, and a list op is a `for` loop with a running value.
 - An error of Vex is a thrown sentinel. A binding, `ifError` and an item of a list op catch it, as in the interpreter. A key with an error gives `VEX_ERROR`.
-- Each op is the text of the function of its domain. Thus the module has the bits of the interpreter. The printer gives samples of their kinds to each function and to its copy. A function that reads a name outside itself, for example `concat` of `TextDomain`, gives a reason, not code.
+- Each op is the text of the function of its domain. Thus the module has the bits of the interpreter. The printer gives samples of their kinds to each function and to its copy. A function that reads a name outside itself gives a reason, not code.
 - An op whose function is one expression of operators, numbers, its parameters and the functions of `Math` is inline, with no call. An assignment, a call of a value and a quote stop the inline form.
 - A part that depends on no key of the space is a constant of the run. It evaluates once, before the loop over the keys.
 - A node of the memo with a loop of its own is one function of its keys. Two nodes with the same expression share the function.
@@ -1730,7 +1730,7 @@ The shapes pass of ireko gives shapes to ops, and a shape keeps two lists of ban
 
 The module keeps only the sentinel of an error. Thus an error item of such a list has the error `VEX_ERROR`, as in a list of the value of the run. An op that reads the error of an item gets `VEX_ERROR`, not the error of the interpreter.
 
-These parts are not in a module yet:
+These parts are not in a module with the default `dispatch: "print"`. The first three, other than the list op `errors`, are in a module with `dispatch: "run"` (COMPILE.MODULE.DISPATCH):
 
 - A list as the receiver of an op that is not a list op of the module gives a reason. The list ops `keys`, `values` and `errors` give a reason too.
 - The value of an op of a domain is not a list in a module. The kind of a result cannot tell a list, so the module does not know the facts of its items. Such an op gives the reason "the op "spread" does not declare the kind of its result", with the name of the op.
@@ -2006,6 +2006,37 @@ In a module, the key of a record is the text of its position. A host keys its no
 The order of the keys is the order of the records. `Object.entries` puts a key that is a whole number first. Thus a test with such keys needs a space that keeps its order.
 
 The test `module-keys.test.ts` compares each form with the interpreter over a space with the same keys (P17). It also pins the text of the programs that read no key.
+
+#### The domain of an op in the run (COMPILE.MODULE.DISPATCH)
+
+The printer above needs the kind of each value, because it selects the domain of each op when it prints. The value of a field of a JSON document has no kind at that time. Thus the schema roll-up of a set of documents had no module. Its ops give lists of records, and `field` gives a value of each kind.
+
+With `dispatch: "run"`, a second printer makes the module (`module-dispatch.ts`). It asks for no kinds.
+
+```ts
+const m = emitModule(SCHEMA_PROGRAM, {
+  domains: SCHEMA_DOMAINS,
+  schema: { vars: { docs: "any" } },
+  dispatch: "run",
+});
+```
+
+- The module has one function for each op and each count of arguments. The function reads the first argument. A list goes to the list op. Then the first domain with the op that accepts the value gives the result. An array goes to the list op after the domains (LIST.ARRAY).
+- The function of a domain keeps the lift, the checks of its parameters and the check of its result, also `valid`. Each copy of a function passes the check of the samples, as in the other modules.
+- A list is an object with an array of keys and an array of values. A domain, a record and the host get a `vex.list`. The module keeps the pair of the two forms in a map for the run. Thus a list that goes into a record and comes back costs no new list.
+- The kind `any` in the schema takes each value (COMPILE.MODULE.DISPATCH.ANY). A record is a value too (COMPILE.MODULE.DISPATCH.RECORD).
+- The op of `reduce` and the option `by` of `sortBy` are literals, because the printer prints a function for each op.
+- An error item has the error `VEX_ERROR`. Thus the text that `concat` makes from a list with an error item is not the text of the interpreter. This is the one known difference of a value.
+
+| The schema roll-up of 20 documents of 30 fields | Time for each run |
+|---|---|
+| The interpreter | 4.5 ms |
+| The module, 15.4 kB with no minifier | 0.77 ms |
+| The hand-written walk | 0.11 ms |
+
+These times are from one local process on 2026-12-22. A case of the speed gate holds the module at 0.6 of the time of the interpreter or less (COMPILE.MODULE.DISPATCH.SPEED). Use the default `print` where the kinds are known. Its module has no search of a domain and no object for a list.
+
+The option does not have trees, graphs, sheets, the option `keys`, plain lists, `errors` or `fix`. Each of them gives a reason (COMPILE.MODULE.DISPATCH.REASON). The test `module-dispatch.test.ts` compares random programs over values of each kind with the interpreter. The test `schema-module.test.ts` of the pilots compares the schema roll-up.
 
 #### The names of the items (COMPILE.MODULE.LIST.ITEM)
 

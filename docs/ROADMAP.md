@@ -60,7 +60,6 @@ Mark chose a ladder of steps with a setting.
 | MODELLIMITS | A script derives the gate limits from the recorded gate runs, with a row for each CPU model with 5 runs. The limit of other models is the worst run plus the largest spread in one model. | ci | P2 | later | |
 | TYPED-SCRIPTS | The JavaScript scripts become TypeScript, and the plugin launcher gets a TypeScript source. | ci | P2 | later | |
 | LISTWHERE | The `where` test of a list loop can read the names of the item. | core | P2 | later | |
-| MODULE-VALUES | Standalone modules for ops that give lists, for values of each kind and for records. | compiler | P2 | later | |
 | GATEPERCPU | A limit of the speed gate for each CPU model. | ci | P2 | later | |
 | XEONLINE | A speed line for a Xeon from 5 runs of main. | ci | P2 | later | |
 | GXY | The frame ops and `swap` in the XY domain. | domains | P2 | later | |

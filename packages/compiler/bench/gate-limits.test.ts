@@ -80,7 +80,10 @@ describe("the limits of the compiler gate", () => {
     }
   });
 
-  it("keeps the rule of each case with no jobs: the limit 1, and check (b) as a record only", () => {
-    for (const c of RULE_CASES) expect(LIMITS[c]).toEqual({ other: { limit: 1, slow: 1 } });
+  it("COMPILE.MODULE.DISPATCH.SPEED: keeps the rule of each case with no jobs, and its check (b) as a record only", () => {
+    expect(RULE_CASES).toEqual(["walk", "schema"]);
+    expect(LIMITS.walk).toEqual({ other: { limit: 1, slow: 1 } });
+    // The module of the schema roll-up takes at most 0.6 of the time of the interpreter.
+    expect(LIMITS.schema).toEqual({ other: { limit: 0.6, slow: 0.6 } });
   });
 });

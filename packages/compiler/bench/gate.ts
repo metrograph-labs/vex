@@ -20,11 +20,14 @@
  * With `GATE_LIMIT_WALK=1`, the walk of a data limit gives two more cases (limit-walk.ts, LIMITCOST). Their second arm is
  * the module with a count at each key, not hand-written loops. Their limit is 1: the fix must not cost time. Check (b)
  * is a record only. No pull request starts these cases.
+ * The last case before the growth case is the schema module against the interpreter (COMPILE.MODULE.DISPATCH.SPEED).
  * Start: node packages/compiler/bench/gate.ts
  */
 import type { Space } from "@mark1russell7/vex";
 import { LIFE, NEAREST } from "../../core/bench/programs.ts";
 import { PtDomain } from "../../core/src/test-support.ts";
+import { schemaSample } from "../../pilots/src/inputs.ts";
+import { SCHEMA_DOMAINS, SCHEMA_PROGRAM, schemaOf } from "../../pilots/src/schema.ts";
 import { radialArrange, radialRun } from "../../pilots/src/ireko-radial.ts";
 import { handBoth, handPairs, handSum, loadRadial, ringOf } from "./ablation.ts";
 import { countAtEachKey, loadWalk, walkRecords } from "./limit-walk.ts";
@@ -179,6 +182,18 @@ const walkCase = (branch: number, depth: number): Case => {
   return { title: `the walk of a data limit, a tree of ${String(records.length)} nodes, against a count at each key`, compiled: { run: () => after(records, {}), tier: 2, fallbacks: () => 0 }, hand: () => before(records, {}), limits: limitsOf("walk") };
 };
 
+// The schema roll-up as a module that finds the domain of each op in the run (COMPILE.MODULE.DISPATCH.SPEED). The second
+// arm is the interpreter, because tier 2 has no list of records. The module must give the records of the interpreter.
+const schemaCase = (): Case => {
+  const m = emitModule(SCHEMA_PROGRAM, { domains: SCHEMA_DOMAINS, schema: { vars: { docs: "any" } }, dispatch: "run" });
+  if (!m.ok) throw new Error(m.reason);
+  // oxlint-disable-next-line typescript/no-implied-eval -- the source comes from emitModule, as in a build.
+  const run = (new Function(`${m.source.replaceAll(/^export /gm, "")}\nreturn run;`) as () => (records: unknown, vars: unknown) => readonly unknown[])();
+  const docs = schemaSample();
+  if (JSON.stringify(run([{}], { docs })) !== JSON.stringify([schemaOf(docs)])) throw new Error("gate: the schema module gives another result.");
+  return { title: "the schema roll-up of 20 documents of 30 fields, against the interpreter", compiled: { run: () => run([{}], { docs }), tier: 2, fallbacks: () => 0 }, hand: () => schemaOf(docs), limits: limitsOf("schema") };
+};
+
 // Each case is a function that makes the case, so a process makes only its own case (MODELLIMITS). When each process made
 // all cases, the three ablation variants ran in the process of the shapes case too. Its ratio on the 7763 went from 1.58
 // to 1.66 (7 runs) to 1.67 to 1.77 (6 runs with GATE_ABLATE=1).
@@ -202,7 +217,7 @@ const CASES_BASE: readonly (() => Case)[] = [
 ];
 const CASES_ABLATE: readonly (() => Case)[] = process.env["GATE_ABLATE"] === "1" ? [() => ablationCase("hand sum", handSum), () => ablationCase("hand pairs", handPairs), () => ablationCase("hand both", handBoth)] : [];
 const CASES_WALK: readonly (() => Case)[] = process.env["GATE_LIMIT_WALK"] === "1" ? [() => walkCase(10, 3), () => walkCase(10, 4)] : [];
-const CASES: readonly (() => Case)[] = [...CASES_BASE, ...CASES_ABLATE, ...CASES_WALK];
+const CASES: readonly (() => Case)[] = [...CASES_BASE, ...CASES_ABLATE, ...CASES_WALK, schemaCase];
 
 // With the case n as the first argument, or else GATE_CASE=n, the process measures only case n (from 0, and CASES.length
 // is the growth case), so no other case changes its heap. gate-processes.ts gives the argument, and a person can give either. Measured cases before the tree case made V8 tenure an allocation site in 9 of 40 processes (run
