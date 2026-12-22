@@ -5,6 +5,7 @@
  * `scripts/weekly-summary.ts` starts this read, and `scripts/weekly-probes.ts` writes the file of the times.
  */
 import { runCost, type CostProbe } from "@mark1russell7/rigor-bench";
+import { mean } from "@mark1russell7/rigor-statistics";
 import { faultOf, needOf, rarestFault, sharedKeys, type Needs, type RunRecord } from "../../testkit/src/fc-budget.ts";
 import { PROPERTY_BUDGET_MS } from "../../testkit/src/fc-timeout.ts";
 
@@ -88,7 +89,7 @@ export function reachLines(reaches: readonly Reach[], needs: Needs, budgetMs: nu
 }
 
 /** This function gives the mean of some times, with 6 digits. */
-const mean = (xs: readonly number[]): number => Number((xs.reduce((a, b) => a + b, 0) / xs.length).toPrecision(6));
+const meanTime = (xs: readonly number[]): number => Number(mean(xs).toPrecision(6));
 
 /** This function gives the entries in the order of their names. */
 function byName<T>(entries: Iterable<readonly [string, T]>): (readonly [string, T])[] {
@@ -110,6 +111,6 @@ export function probeFileOf(sets: Readonly<Record<string, readonly RunRecord[]>>
       values.set(job, models.set(model, [...(models.get(model) ?? []), ms]));
     }
   }
-  const times = Object.fromEntries(byName(values).map(([key, models]) => [key, Object.fromEntries(byName(models).map(([model, xs]) => [model, mean(xs)]))]));
+  const times = Object.fromEntries(byName(values).map(([key, models]) => [key, Object.fromEntries(byName(models).map(([model, xs]) => [model, meanTime(xs)]))]));
   return { schema: "weekly-probes/1", sources: Object.keys(sets), times };
 }

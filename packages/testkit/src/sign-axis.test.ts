@@ -20,8 +20,8 @@ const run = (domains: readonly AnyDomain[], self: unknown, op: string, ...args: 
 /** This function gives the components of a vector of either domain, or the code of an error. */
 const parts = (r: Result<unknown>): unknown => (r.ok ? [(r.value as XY).x, (r.value as XY).y] : r.error.code);
 
-/** This function gives the number of a result, or the code of an error. */
-const numberOf = (r: Result<unknown>): unknown => (r.ok ? r.value : r.error.code);
+/** This function gives the value of a result, or the code of an error. */
+const valueOrCode = (r: Result<unknown>): unknown => (r.ok ? r.value : r.error.code);
 
 /**
  * The push of a force separation in plain code. The push goes along the axis of the smallest overlap, by that overlap,
@@ -95,7 +95,7 @@ describe("the axes of plain data", () => {
   it("XY.AXES: along and across of XYDomain give the numbers of Vec2Domain at each edge", () => {
     fc.assert(
       fc.property(pair, pair, fc.constantFrom("along", "across"), ([x, y], [dx, dy], op) => {
-        expect(numberOf(run([XYDomain], { x, y }, op, { x: dx, y: dy }))).toEqual(numberOf(run([Vec2Domain], new Vec2(x, y), op, new Vec2(dx, dy))));
+        expect(valueOrCode(run([XYDomain], { x, y }, op, { x: dx, y: dy }))).toEqual(valueOrCode(run([Vec2Domain], new Vec2(x, y), op, new Vec2(dx, dy))));
       }),
     );
   });
