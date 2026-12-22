@@ -354,6 +354,8 @@ The 57 reads of this step in CI from 2026-11-05 to 2026-11-14 show the reason. T
 
 A place is a node at one position of the tree of a program. A program can use one object at many places, so a small object can have an exponential count of places. The compile takes time at each place, and tier 2 prints code at each place. The count comes first, and its walk visits each object once, so the refusal takes little time at each depth.
 
+A program with shared objects and the same program from JSON have the same places, so tier 2 gives the same source for both. An older read gave 369 ms for the shared form of one doubling program and 460 ms for its JSON form. The program has 8,191 places. That difference is not a gain of the shared form. In nine processes of each form, in turns, the medians are 316 ms and 311 ms. The collector takes the largest part of the time, with the most spread. The older read did not take the forms in turns.
+
 A module and tier 2 refuse a program with more than 32,768 places. The interpreter runs such a program, and `tiered` gives tier 1. This is a stated difference: a module refuses a program that the interpreter runs.
 
 The limit comes from a measure of doubling programs on a CI runner, with a heap of 2,048 MB. The rule counts places, because the limit counts places. The largest program of each shape under the limit stays under 1,024 MB, half of the heap. At 4 times the places, at least one shape goes over that line.

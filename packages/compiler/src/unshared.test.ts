@@ -1,8 +1,10 @@
 /** One object at each place of a program: the printer and the lowering hold facts of a place by the object of its node. */
 import { app, axes, type AnyDomain, each, ext, fold, iterate, let_, lit, MAX_NESTING, rec, ref, v, vexList, type Expr } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain, TextDomain } from "@mark1russell7/vex-domains";
+import { doubling } from "@mark1russell7/vex-testkit";
 import { describe, expect, it } from "vitest";
 import { emitModule, emitSheetModule, listFactsOf, type ModuleOptions } from "./module.ts";
+import { generate } from "./tiers.ts";
 import { originalOf, placesRead, unshared, unsharedAll } from "./unshared.ts";
 
 const DOMAINS: readonly AnyDomain[] = [NumDomain, BoolDomain, TextDomain];
@@ -74,6 +76,13 @@ describe("V-080 UNSHARED: each place of a program has its own object", () => {
     const read = JSON.parse(JSON.stringify(e)) as Expr;
     expect(unshared(read)).toBe(read);
     expect(read).toStrictEqual(e);
+  });
+
+  it("V-080: tier 2 gives one source for a program with shared objects and for the same program from JSON", () => {
+    const shared = doubling(ref("n"), 6);
+    const [one, two] = [shared, JSON.parse(JSON.stringify(shared)) as Expr].map((e) => generate(e, OPTIONS));
+    if (one?.ok !== true || two?.ok !== true) throw new Error("tier 2 gives no source");
+    expect(one.source).toBe(two.source);
   });
 
   it("V-080: a shared object has a copy at each place, with the same structure", () => {
