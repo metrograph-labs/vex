@@ -1,7 +1,8 @@
 import { compileFormula, FORMULA_DOMAINS, FUNCTIONS, highlightFormula, toVexChain } from "@vex/formula";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { axisColumns, chartColumns, chartData, chartTitle, defaultChart, describeChart, frameOf, LIMIT, niceAxis, pointLabel, toPixel, xText, type ChartData } from "./chart.ts";
+import { axisColumns, chartColumns, defaultChart } from "./chart-columns.ts";
+import { chartData, chartTitle, describeChart, frameOf, LIMIT, niceAxis, pointLabel, toPixel, xText, type ChartData } from "./chart.ts";
 import { deleteColumn, emptyDoc, isSheetDoc, setChart, type SheetDoc } from "./doc.ts";
 import { evaluateDoc, type Compiler } from "./engine.ts";
 import { EXAMPLES } from "./examples.ts";

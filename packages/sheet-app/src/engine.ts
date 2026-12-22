@@ -110,7 +110,8 @@ export interface Compiler {
    */
   readonly compileProgram?: SheetOptions["compile"];
   readonly compile: (text: string, ctx: FormulaContext) => CompileResult;
-  readonly toVexChain: (expr: Expr) => string;
+  /** The text of a program as a Vex chain. The code that makes it can load at the first use, so it can be a promise. */
+  readonly toVexChain: (expr: Expr) => string | Promise<string>;
   readonly highlight?: (text: string) => readonly FormulaPiece[];
   readonly functions?: readonly FunctionInfo[];
 }

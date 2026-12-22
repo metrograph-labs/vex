@@ -5,20 +5,66 @@
  *
  * A book has one or more tables, and the screen shows one of them. Each edit changes the table on the screen.
  */
-import { JsonError } from "@procedures/json/csv";
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
+import type { Expr } from "@mark1russell7/vex";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import { activeOf, addTable, bookOf, removeTable, showTable, withActive, type Book } from "../book.ts";
-import { defaultChart } from "../chart.ts";
+import { defaultChart } from "../chart-columns.ts";
+import type * as Csv from "../csv.ts";
 import { addColumn, addRow, cellFormulaOf, cellTextOf, convertColumn, deleteColumn, deleteRow, emptyDoc, freeLetter, indentRow, moveColumn, moveRow, outdentRow, setCellFormula, setCellText, setChart, updateColumn, type SheetDoc, type ValueType } from "../doc.ts";
 import { evaluateBook, type Compiler } from "../engine.ts";
 import { EXAMPLES, exampleBook } from "../examples.ts";
 import { commit, historyOf, redo, undo, type History } from "../history.ts";
-import { decodeShare, encodeShare, exportCsv, exportJson, importCsv, importJson, loadLocal, saveLocal } from "../io.ts";
+import { decodeShare, encodeShare, exportJson, importJson, loadLocal, saveLocal } from "../io.ts";
 import { PLAIN_VIEW, visibleRows, type View } from "../view.ts";
-import { Chart } from "./Chart.tsx";
+import type { ChartProps } from "./Chart.tsx";
 import { FormulaEditor } from "./FormulaEditor.tsx";
 import { Grid, type CellRef } from "./Grid.tsx";
 import { Inspector, type RowAction } from "./Inspector.tsx";
+
+/** The program of a formula as a Vex chain. */
+function VexChain({ expr, textOf }: { readonly expr: Expr; readonly textOf: Compiler["toVexChain"] }): ReactElement {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    let shown = true;
+    const show = async (): Promise<void> => {
+      let next = "The chain did not load. Load the page again to see it.";
+      try {
+        next = await textOf(expr);
+      } catch {
+        // The text above tells the reader. The sheet still works.
+      }
+      // The reader can change the formula before its text arrives. Then only the text of the new formula shows.
+      if (shown) setText(next);
+    };
+    void show();
+    return () => {
+      shown = false;
+    };
+  }, [expr, textOf]);
+  return (
+    <pre className="vs-vex" aria-label="The formula as a Vex chain" tabIndex={0}>
+      {text}
+    </pre>
+  );
+}
+
+/** The place of the chart when its code did not load, for example because the network failed. The sheet still works. */
+function NoChart(): ReactElement {
+  return (
+    <section className="vs-chart" aria-label="The chart">
+      <p className="vs-chart-empty">The chart did not load. Load the page again to see it.</p>
+    </section>
+  );
+}
+
+/** The chart. Its code loads when a document with a chart is on the screen, so the first load of the page is smaller. */
+const Chart = lazy(async (): Promise<{ readonly default: (props: ChartProps) => ReactElement }> => {
+  try {
+    return { default: (await import("./Chart.tsx")).Chart };
+  } catch {
+    return { default: NoChart };
+  }
+});
 
 /** The properties of the app. */
 export interface SheetAppProps {
@@ -269,6 +315,15 @@ export function SheetApp(props: SheetAppProps): ReactElement {
       setNote("The link is in the address bar.");
     }
   };
+  // The code of the CSV loads at its first use. Without it, the note tells the reason, and the sheet stays as it is.
+  const loadCsv = async (): Promise<typeof Csv | undefined> => {
+    try {
+      return await import("../csv.ts");
+    } catch {
+      setNote("The code for CSV files did not load. Load the page again.");
+      return undefined;
+    }
+  };
   const onFile = async (f: File): Promise<void> => {
     const text = await f.text();
     if (f.name.toLowerCase().endsWith(".json")) {
@@ -277,12 +332,14 @@ export function SheetApp(props: SheetAppProps): ReactElement {
       else load(d, `Opened "${f.name}".`);
       return;
     }
-    try {
-      load(bookOf(importCsv(text, f.name.replace(/\.[^.]*$/, ""))), `Imported "${f.name}".`);
-    } catch (error) {
-      if (!(error instanceof JsonError)) throw error;
-      setNote(`"${f.name}" is not a valid CSV file. ${error.message}`);
-    }
+    const d = (await loadCsv())?.readCsvFile(text, f.name);
+    if (d === undefined) return;
+    if (typeof d === "string") setNote(d);
+    else load(bookOf(d), `Imported "${f.name}".`);
+  };
+  const saveCsv = async (): Promise<void> => {
+    const csv = await loadCsv();
+    if (csv !== undefined) download(`${doc.title || "sheet"}.csv`, "text/csv", csv.exportCsv(doc, ev));
   };
 
   return (
@@ -332,7 +389,7 @@ export function SheetApp(props: SheetAppProps): ReactElement {
             if (f !== undefined) void onFile(f);
             e.target.value = "";
           }} />
-          <button type="button" className="vs-btn" onClick={() => download(`${doc.title || "sheet"}.csv`, "text/csv", exportCsv(doc, ev))}>
+          <button type="button" className="vs-btn" onClick={() => void saveCsv()}>
             CSV
           </button>
           <button type="button" className="vs-btn" onClick={() => download(`${doc.title || "sheet"}.json`, "application/json", exportJson(book))}>
@@ -382,9 +439,7 @@ export function SheetApp(props: SheetAppProps): ReactElement {
               Vex
             </button>
             {showVex && compiled?.ok === true ? (
-              <pre className="vs-vex" aria-label="The formula as a Vex chain" tabIndex={0}>
-                {compiler.toVexChain(compiled.expr)}
-              </pre>
+              <VexChain expr={compiled.expr} textOf={compiler.toVexChain} />
             ) : null}
           </div>
         ) : (
@@ -420,15 +475,17 @@ export function SheetApp(props: SheetAppProps): ReactElement {
             )}
           </div>
           {shown.chart === undefined ? null : (
-            <Chart
-              doc={shown}
-              ev={ev}
-              rows={rowIds}
-              spec={shown.chart}
-              selected={row}
-              onChange={(spec) => apply((d) => setChart(d, spec))}
-              onSelectRow={(r) => setSel({ row: r, col })}
-            />
+            <Suspense fallback={<section className="vs-chart" aria-label="The chart" aria-busy="true" />}>
+              <Chart
+                doc={shown}
+                ev={ev}
+                rows={rowIds}
+                spec={shown.chart}
+                selected={row}
+                onChange={(spec) => apply((d) => setChart(d, spec))}
+                onSelectRow={(r) => setSel({ row: r, col })}
+              />
+            </Suspense>
           )}
           <Grid
             grid={grid}

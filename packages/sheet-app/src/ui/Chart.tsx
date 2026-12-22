@@ -3,7 +3,8 @@
  * chooses the columns and the horizontal axis. A click on a point selects its row, and the selected row has a ring.
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from "react";
-import { axisColumns, chartColumns, chartData, chartTitle, describeChart, frameOf, pointLabel, toPixel, xText, type ChartSeries, type Frame } from "../chart.ts";
+import { axisColumns, chartColumns } from "../chart-columns.ts";
+import { chartData, chartTitle, describeChart, frameOf, pointLabel, toPixel, xText, type ChartSeries, type Frame } from "../chart.ts";
 import type { ChartSpec, SheetDoc } from "../doc.ts";
 import type { Evaluation } from "../engine.ts";
 import { formatValue } from "../values.ts";

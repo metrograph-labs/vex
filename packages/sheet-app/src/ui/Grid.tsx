@@ -8,7 +8,7 @@ import { Color } from "@mark1russell7/vex-domains";
 import { useEffect, useMemo, useRef, type KeyboardEvent, type ReactElement } from "react";
 import type { Column, SheetDoc } from "../doc.ts";
 import type { Evaluation } from "../engine.ts";
-import { colorHex, formatValue } from "../values.ts";
+import { formatValue } from "../values.ts";
 import type { View, VisibleRow } from "../view.ts";
 
 /** A cell: a row id and a column id. */
@@ -54,7 +54,7 @@ function CellView(props: { readonly r: Result<unknown> | undefined }): ReactElem
     );
   }
   if (r.value instanceof Color) {
-    const hex = colorHex(r.value);
+    const hex = r.value.toHex();
     return (
       <span className="vs-color">
         <span className="vs-swatch" style={{ background: hex }} aria-hidden="true" />

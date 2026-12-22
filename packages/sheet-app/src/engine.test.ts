@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { bookOf } from "./book.ts";
 import { addRow, emptyDoc, isSheetDoc, setCell, setCellFormula, updateColumn, type SheetDoc } from "./doc.ts";
 import { evaluateDoc, type Compiler } from "./engine.ts";
-import { exportCsv, importCsv, importJson, exportJson, encodeShare, decodeShare } from "./io.ts";
+import { exportCsv, importCsv } from "./csv.ts";
+import { importJson, exportJson, encodeShare, decodeShare } from "./io.ts";
 import { commit, historyOf, redo, undo } from "./history.ts";
 import { formatValue, parseValue } from "./values.ts";
 

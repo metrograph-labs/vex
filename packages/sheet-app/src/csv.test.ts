@@ -5,7 +5,7 @@
 import { JsonError, parseCsv, stringifyCsv } from "@procedures/json/csv";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { importCsv } from "./io.ts";
+import { importCsv, readCsvFile } from "./csv.ts";
 
 /** The reader of CSV text that the app had before the reader of `@procedures/json`. */
 function earlierReader(text: string): string[][] {
@@ -68,6 +68,11 @@ describe("the CSV of the import and the export", () => {
 
   it("removes the byte order mark, so the first column keeps its name", () => {
     expect(importCsv("\uFEFFid,Cost\nx,1\n").rows.map((r) => r.id)).toStrictEqual(["x"]);
+  });
+
+  it("names the table by the file without its ending, and tells why a file is not valid", () => {
+    expect(readCsvFile("a\n1\n", "costs.2026.csv")).toMatchObject({ title: "costs.2026", rows: [{ cells: { c1: "1" } }] });
+    expect(readCsvFile("a\n\"1\n", "costs.csv")).toMatch(/^"costs.csv" is not a valid CSV file\. .*line 2/);
   });
 
   it("refuses a text with a quote that has no end, and names its line", () => {
