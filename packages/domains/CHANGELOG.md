@@ -1,5 +1,14 @@
 # @mark1russell7/vex-domains
 
+## 0.21.0
+
+### Patch Changes
+
+- 33c59c2: `XYDomain` has the ops of the axes: `swap`, `along`, `across`, `compose` and `select` (XY.AXES). They give the components of the same ops of `Vec2Domain`, on plain data. Thus a standalone module with `XYDomain` can use one program for a row and for a column. No op of `XYDomain` lifts a number.
+- 33c59c2: `TextDomain` has the ops `startsWith(text, prefix)` (TEXT.STARTSWITH) and `slice(text, start, end)` (TEXT.SLICE), in each tier and in a module. `startsWith` tests the start of a text, for example the month of a day in the form `YYYY-MM-DD`. `slice` gives a part of a text. `end` is optional, and a negative position counts back from the end. The catalog of the tools lists the two ops.
+- Updated dependencies [33c59c2]
+  - @mark1russell7/vex@0.21.0
+
 ## 0.20.5
 
 ### Patch Changes

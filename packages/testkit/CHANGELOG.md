@@ -1,5 +1,12 @@
 # @mark1russell7/vex-testkit
 
+## 0.21.0
+
+### Patch Changes
+
+- Updated dependencies [33c59c2]
+  - @mark1russell7/vex@0.21.0
+
 ## 0.20.5
 
 ### Patch Changes
