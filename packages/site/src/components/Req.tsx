@@ -1,6 +1,6 @@
 /**
  * A requirement chip: the ID of a requirement and the status of its tests. The status comes from the test
- * report that `scripts/test-report.mjs` writes before the build. Without a report, the status is "unknown".
+ * report that `scripts/test-report.ts` writes before the build. Without a report, the status is "unknown".
  */
 import type { ReactElement } from "react";
 import { escapeRegExp as escape } from "@mark1russell7/text";

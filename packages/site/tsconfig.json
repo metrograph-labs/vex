@@ -19,6 +19,7 @@
     "src/**/*.ts",
     "src/**/*.tsx",
     "e2e/**/*.ts",
+    "astro.config.ts",
     "playwright.config.ts",
     "vitest.config.ts",
     "vitest.doctest.config.ts",

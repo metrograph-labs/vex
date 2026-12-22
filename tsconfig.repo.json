@@ -9,7 +9,8 @@
   "include": [
     "vitest.config.ts",
     "tools/mutation/*.ts",
-    "scripts/*.ts"
+    "scripts/*.ts",
+    "plugins/vex/*.ts"
   ],
   "exclude": []
 }

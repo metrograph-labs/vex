@@ -11,7 +11,7 @@
     "package": "template package",
     "template": "template repo",
     "build": "pnpm --filter @mark1russell7/vex --filter @mark1russell7/vex-domains --filter @mark1russell7/vex-testkit --filter @mark1russell7/vex-compiler --filter @mark1russell7/vex-mcp run build",
-    "check:packages": "pnpm build && node scripts/check-packages.mjs",
+    "check:packages": "pnpm build && node scripts/check-packages.ts",
     "changeset": "changeset",
     "typecheck": "pnpm -r run typecheck && tsc -p tsconfig.repo.json && tsc -p docs/spikes/tsconfig.json",
     "test": "pnpm -r run test",
@@ -50,13 +50,10 @@
       "typed-scripts": {
         "ignore": [
           "packages/compiler/src/__golden__/*.js",
-          "packages/site/astro.config.mjs",
-          "packages/site/scripts/*.mjs",
           "plugins/vex/mcp.mjs",
-          "scripts/check-packages.mjs",
           "tools/mutation/*.mjs"
         ],
-        "reason": "The goldens are output of the compiler, compared byte for byte. plugins/vex/mcp.mjs runs on the Node of each user of the plugin, which can be older than 22.18 (no TypeScript). The other scripts and configs become TypeScript in the item TYPED-SCRIPTS (2026-10-30)."
+        "reason": "The goldens are output of the compiler, compared byte for byte. plugins/vex/mcp.mjs is the build of plugins/vex/mcp.ts, because the Node of a user of the plugin can be older than 22.18 (no TypeScript), and a test compares the two. The files of tools/mutation move to the shared package of the mutation lane."
       },
       "no-console": {
         "baseline": 0,
