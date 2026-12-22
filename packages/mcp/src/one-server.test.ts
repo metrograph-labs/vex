@@ -81,7 +81,7 @@ afterAll(async () => {
 describe("the tools of Vex in the one procedures server", () => {
   it("lists the same five tools, with the same descriptions, input schemas and hints", async () => {
     const ownTools = shape((await own.listTools()).tools);
-    expect(ownTools.map((t) => t.name)).toEqual(["vex_catalog", "vex_check", "vex_evaluate", "vex_explain", "vex_module"]);
+    expect(ownTools.map((t) => t.name)).toEqual(["vex_catalog", "vex_check", "vex_evaluate", "vex_explain", "vex_slope", "vex_module"]);
     expect(shape((await one.listTools()).tools)).toEqual(ownTools);
   });
 

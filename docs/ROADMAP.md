@@ -42,17 +42,11 @@ Mark chose a ladder of steps with a setting.
 
 | ID | Item | Area | Priority | Status | Needs |
 |---|---|---|---|---|---|
-| PLACESSPREAD | Find the cause of the spread of the rows of the places gate. | compiler | P3 | later | |
-| SHARE49 | Find the cause of the share job that stopped after 49 minutes on 11-04. The cause stays open. | compiler | P3 | later | |
 | BOUNDSCOST | Bring the print of the seven modules with a line in the gate under the target of 1.10, and remove the line: `shape`, `between`, `bounds`, `straight`, `measure`, `label` and `radial`. Find the cause of the 1.3 ms of `bounds` outside `emitModule`. A timed run needs a dispatch in CI. | compiler | P1 | in progress | |
 | ROUNDCOST | Let the bench add a cost in chosen rounds, as the control of the second pair clause. | compiler | P2 | later | |
-| GRADIENT | The derivative of a program against a variable, as a transform of the program. | core | P3 | later: #270 | |
-| DFSOP | A kernel op for a depth-first search, with the order of ties in the spec. | domains | P2 | later | |
-| ASTAROP | A kernel op for the A* search, with the order of ties in the spec. It gives the `avoid` router of ireko after 0.18.0. Its prediction has a target ratio over the same 4000 seeded edges, with hand code and an A/A arm. | domains | P2 | later | 0.18.0 |
 | STEPC | Step C: functions that call themselves, with a budget of steps. Vex builds it only when a real consumer needs it. | core | P3 | later | |
 | COLUMNSCOPE | A column of a sheet can apply to some rows of a tree. At this time, a column runs at each row, and the user pays for cells that nobody reads. | core | P2 | later | |
 | LISTWHERE | The `where` test of a list loop can read the names of the item. | core | P2 | later | |
 | XEONLINE | A speed line for a Xeon from 5 runs of main. | ci | P2 | later | |
-| TIER2L | Lists in tier 2. | compiler | P3 | later | |
-| C5 | The later phase of the compiler. | compiler | P3 | later | |
+| C5 | The later phase of the compiler: a `SheetRun` with `compile` reads its cells without the extension, a module of a sheet updates only the cells that a change reaches, and a second back end. Each part waits for a consumer that needs it. | compiler | P3 | later | |
 | DDSYNTAX | The formula syntax of Vex as a syntax profile of coeval. | kernel | P3 | later | |

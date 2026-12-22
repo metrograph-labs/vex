@@ -35,6 +35,17 @@ LocalDate.of(2026, 13, 1).toString(); // => "2027-01-01"
 
 `QuantityDomain` of the entry `@mark1russell7/vex-domains/quantity` reads amounts in units as plain data, for example `{ value: 155, unit: "mm" }`. The package `@mark1russell7/quantity` converts each amount exactly. Thus `lte` of 155 mm and 16 cm is `true`, and a sum of 0.1 m and 0.2 m is 0.3 m. `add`, `subtract`, `min` and `max` give the result in the unit of the receiver. Two amounts of different kinds give `#CALC!` with the reason. Put `QuantityDomain` before `JsonDomain`.
 
+## Searches over a graph
+
+`DigraphDomain` keeps a directed graph as plain data: the number of nodes, and the start, the end and the cost of each arc in arrays. `depthFirst(g, part)` gives one part of a depth-first search. The part `"back"` has the arcs that close a cycle. `aStar(g, start, goal, estimates)` gives the arcs of the cheapest path. The [specification](https://github.com/metrograph-labs/vex/blob/main/spec/README.md) tells the order of ties of the two searches.
+
+```ts doctest
+const roads = space.record({ map: { g: { nodes: 4, froms: [0, 0, 1, 2], tos: [1, 2, 3, 3], costs: [5, 1, 1, 2] }, estimates: [0, 0, 0, 0] } });
+const route = vex(NumDomain, DigraphDomain).over(roads).from("g")._.aStar(0, 3, roads.get("map").estimates);
+
+route._.count().at("map"); // => { tag: "some", value: 2 }
+```
+
 ## JSON values
 
 `JsonDomain` reads JSON data, for example the documents of a database. It accepts texts, finite numbers, booleans, arrays and plain objects. Put it last in the list of domains. Then `add` and `eq` go to the domains of numbers and texts first. `kind` gives the kind of a value. `kinds` gives the kind of each item or field, with `"null"` for `null`. `fields` gives the keys of an object, and `field` gives the value of one key.

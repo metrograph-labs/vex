@@ -364,6 +364,18 @@ Amounts in units as plain data: `{ value, unit }`, from the entry `@mark1russell
 | `gte` | `gte(Quantity, Quantity)` | boolean |  |  |  |  |
 | `eq` | `eq(Quantity, Quantity)` | boolean |  |  |  |  |
 
+## `DigraphDomain`
+
+A directed graph as plain data: `{ nodes, froms, tos, costs }`, with arcs in arrays and nodes as numbers from 0. `depthFirst(part)` gives the part `order`, `finished`, `parents` or `back` of a depth-first search. `aStar(start, goal, estimates)` gives the arcs of the cheapest path. Use them in place of a search with `iterate`: a module can copy them. Wrong data and a goal with no path give `#CALC!`. Put it before `JsonDomain`. The values are of the type `Digraph`.
+
+| Op | Call | Result | Lifts numbers | Laws | Identity | Moves |
+|---|---|---|---|---|---|---|
+| `from` | `from(Digraph, number)` | number |  |  |  |  |
+| `to` | `to(Digraph, number)` | number |  |  |  |  |
+| `cost` | `cost(Digraph, number)` | number |  |  |  |  |
+| `depthFirst` | `depthFirst(Digraph, string)` | list of number |  |  |  |  |
+| `aStar` | `aStar(Digraph, number, number, value)` | list of number |  |  |  |  |
+
 ## `JsonDomain`
 
 JSON data: texts, finite numbers, booleans, arrays and plain objects, for example the documents of a database. Each op is a function, so a standalone module can copy the domain. Put it last, so that `add`, `eq` and the other ops of `NumDomain`, `TextDomain` and `BoolDomain` come first. `kinds` gives `"null"` for a `null` item. `field` of a missing key or of a `null` field gives `#CALC!`. The values are of the type `JSON value`.

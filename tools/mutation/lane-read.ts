@@ -4,7 +4,8 @@
 // With no argument, the script reads the report of one job of the lane and prints it. One part is not a package, so a part
 // under the line fails nothing, and a run over the changed files is report only.
 // With --gate <folder>, the script reads the report of each part of a full run from <folder>/mutation-report-<part>/ and
-// applies the line of 95 % to each package (LANE.GATE). A part with no report is no read, and a no read fails the gate.
+// applies the line of 95 % to each package (LANE.GATE). A part with no report is no read, and a no read fails the gate. A
+// part that stopped itself gives its partial read, and the other parts of its package then give the score (LANE.PARTIAL).
 // With --flip, the script shows that the gate can fail, in one job: a report with a score fall and a missing part fail,
 // and a clean copy passes.
 //
@@ -75,6 +76,8 @@ export interface LaneChecks {
   readonly selection?: readonly string[] | undefined;
   /** The partial read of each part that reached its stop (LANE.PARTIAL). */
   readonly partials?: Readonly<Record<string, PartialRead>>;
+  /** The parts that reached their stop in the last full run (LANE.PARTIAL). */
+  readonly lastStops?: readonly string[];
 }
 
 /** The read of the mutants that ended in a part that reached its stop. It is not a read of the part (LANE.PARTIAL). */
@@ -129,6 +132,8 @@ export interface LaneVerdict {
   readonly tests: Readonly<Record<string, number>>;
   /** The mutated files of the read of each count of `tests`. */
   readonly files: Readonly<Record<string, readonly string[]>>;
+  /** The parts that reached their stop in this run. The next full run fails when their package has a stop again. */
+  readonly stops: readonly string[];
 }
 
 /** This value is the line of the gate, in percent. */
@@ -192,7 +197,7 @@ export function partialLine(p: PartialRead): string {
   const c = p.counts;
   const figures = `${p.score.toFixed(2)} % (${String(c.killed + c.hitLimit)} of ${String(valid(c))}: stopped ${String(c.killed)}, hit limit ${String(c.hitLimit)}, clock time-outs ${String(c.clock)}, survived ${String(c.survived)}, disabled ${String(c.disabled)})`;
   const head = `PARTIAL: the part ${p.part} reached its stop of ${String(p.stopMinutes)} minutes. Of the ${String(p.planned)} mutants of its plan, ${String(p.ended)} ended, with the partial score ${figures}.`;
-  return `${head} The mutants that ended are not a random sample, so this is not a score of the part. The gate reads the part as no read (LANE.PARTIAL).`;
+  return `${head} The mutants that ended are not a random sample, so this is not a score of the part. The gate reads no mutant of the part (LANE.PARTIAL).`;
 }
 
 /** This function adds one mutant to the counts. */
@@ -302,11 +307,17 @@ function readsDiffer(selection: readonly string[], names: ReadonlySet<string>): 
 /**
  * This function gives the verdict of the gate on a full run (LANE.GATE). The map has one entry for each part of the run, and
  * `undefined` is a part with no report. A package with such a part is no read, and a no read fails the gate.
+ *
+ * A part that stopped itself and gave its partial read is different: its mutants have no read, and the other parts give the
+ * score of the package. A stop comes from the clock, so it names no survivor and no fault of the tests. Two full runs in a
+ * row with a stop in one package are no read, because the package then has mutants that no run reads (LANE.PARTIAL).
  */
 export function laneVerdict(reports: ReadonlyMap<string, Report | undefined>, checks: LaneChecks = {}): LaneVerdict {
   const present = [...reports.values()].filter((r) => r !== undefined);
   const empty = (r: Report | undefined): boolean => r === undefined || Object.values(r.files).every((f) => f.mutants.length === 0);
   const missing = [...reports].filter(([, r]) => empty(r)).map(([part]) => part);
+  const stops = missing.filter((part) => checks.partials?.[part] !== undefined);
+  const stoppedBefore = new Set((checks.lastStops ?? []).map(packageOfPart));
   const reads = readReports(present);
   const lines: string[] = [];
   const noReads = new Map<string, string[]>();
@@ -352,14 +363,17 @@ export function laneVerdict(reports: ReadonlyMap<string, Report | undefined>, ch
     const read = reads.find((r) => r.name === name);
     const counts = read?.counts ?? { killed: 0, hitLimit: 0, clock: 0, survived: 0, disabled: 0 };
     const score = gateScore(counts);
-    const noReport = missing.filter((part) => packageOfPart(part) === name);
-    const other = noReads.get(name) ?? [];
+    const stopped = stops.filter((part) => packageOfPart(part) === name);
+    const noReport = missing.filter((part) => packageOfPart(part) === name && !stopped.includes(part));
+    const other = [...(noReads.get(name) ?? [])];
+    if (stopped.length > 0 && stoppedBefore.has(name)) other.push(`${name}: no read: two full runs in a row have a part of this package at its stop. Add the times of the runs to times.json, so that the cut gives smaller parts (LANE.TIMES).`);
+    if (stopped.length > 0 && noReport.length === 0 && valid(counts) === 0) other.push(`${name}: no read: each part of this package reached its stop.`);
     const outcome = noReport.length > 0 || other.length > 0 ? "no read" : score < LINE ? "under the line" : "pass";
     packages.push({ name, outcome, score, scoreWithClock: scoreWithClock(counts) });
     if (noReport.length > 0) lines.push(`${name}: no read. The part ${noReport.join(", ")} gave no report, so any figure of this package is not a score.`);
-    for (const part of noReport) {
+    for (const part of stopped) {
       const partial = checks.partials?.[part];
-      if (partial !== undefined) lines.push(partialLine(partial));
+      if (partial !== undefined) lines.push(`${name}: the ${String(partial.planned)} mutants of the part ${part} have no read. The score of this package leaves them out.`, partialLine(partial));
     }
     lines.push(...other);
     if (read !== undefined) lines.push(...packageLines(read), staticLine(read));
@@ -368,7 +382,7 @@ export function laneVerdict(reports: ReadonlyMap<string, Report | undefined>, ch
     }
     if (outcome === "under the line" && read !== undefined) lines.push(`${name}: under ${LINE} %.`, ...survivorLines(read));
   }
-  return { failed: packages.some((p) => p.outcome !== "pass"), lines, packages, tests, files };
+  return { failed: packages.some((p) => p.outcome !== "pass"), lines, packages, tests, files, stops };
 }
 
 /** This function reads the report of each part of a full run from a folder. */
@@ -442,6 +456,8 @@ export interface FlipCase {
   readonly lastFiles?: Readonly<Record<string, readonly string[]>>;
   /** The selection of the load check that this case reads. An empty list is a run that saved no selection. */
   readonly selection: readonly string[];
+  readonly partials?: Readonly<Record<string, PartialRead>>;
+  readonly lastStops?: readonly string[];
 }
 
 /** A test file of the flip that one of the two reads holds and the other does not. */
@@ -450,6 +466,9 @@ const ONE_READ = "work/core/one-read-flip.test.ts";
 /** The count of the tests of compiler.rest at the fault of 2026-11-05, and the count of the next read with no fault. */
 const FAULT_TESTS = 1029;
 const CLEAN_TESTS = 1990;
+
+/** This function gives the partial read of a part of the flip that reached its stop: 1 of its 100 mutants ended. */
+const stop = (part: string): PartialRead => partialRead(part, STOP_MINUTES, [{ status: "Killed", reason: null }], 100);
 
 /**
  * This function gives the cases of the flip of the gate. The first part of the core changes in each case with a fault. The
@@ -471,6 +490,7 @@ export function flipCases(expected: readonly string[] = []): readonly FlipCase[]
   const firstReport = clean().get(first);
   const readsMore = firstReport === undefined ? undefined : { ...firstReport, testFiles: { ...firstReport.testFiles, [ONE_READ]: { tests: [] } } };
   const lastFiles = Object.fromEntries(parts.map((part) => [part, mutatedFiles(fixtureReport(part, CLEAN, SURVIVED))]));
+  const core = parts.filter((part) => packageOfPart(part) === "core");
   const cases: FlipCase[] = [
     { name: "no fault", reports: clean(), core: "pass", lastTests, selection },
     { name: `a score fall in ${first}`, reports: clean().set(first, { ...clean().get(first), files: fixtureReport(first, fallen, SURVIVED).files }), core: "under the line", selection },
@@ -481,6 +501,9 @@ export function flipCases(expected: readonly string[] = []): readonly FlipCase[]
     { name: "a report reads a file that the load check does not select", reports: clean().set(first, readsMore), core: "no read", word: "A report of the run read", lastTests, selection },
     { name: "the load check selects a file that no report read", reports: clean(), core: "no read", word: "The load check selects", lastTests, selection: [...selection, ONE_READ] },
     { name: "no part saved the selection", reports: clean(), core: "no read", word: "no read: no selection", lastTests, selection: [] },
+    { name: `${first} reached its stop`, reports: clean().set(first, undefined), core: "pass", word: `the part ${first} have no read`, lastTests, selection, partials: { [first]: stop(first) } },
+    { name: "a part of the core reached its stop in two runs", reports: clean().set(first, undefined), core: "no read", word: "core: no read: two full runs in a row", lastTests, selection, partials: { [first]: stop(first) }, lastStops: core.slice(-1) },
+    { name: "each part of the core reached its stop", reports: new Map([...clean()].map(([part, report]) => [part, core.includes(part) ? undefined : report])), core: "no read", word: "core: no read: each part", lastTests, selection, partials: Object.fromEntries(core.map((part) => [part, stop(part)])) },
   ];
   return cases.map((c) => (c.lastTests === undefined ? c : { ...c, lastFiles }));
 }
@@ -502,10 +525,13 @@ function flip(script: string): number {
   for (const c of flipCases(coreFirst)) {
     const folder = mkdtempSync(join(tmpdir(), "vex-lane-flip-"));
     const last = join(folder, "last-tests.json");
-    if (c.lastTests !== undefined) writeFileSync(last, JSON.stringify({ parts: c.lastTests, files: c.lastFiles }));
+    if (c.lastTests !== undefined) writeFileSync(last, JSON.stringify({ parts: c.lastTests, files: c.lastFiles, stops: c.lastStops }));
     for (const [part, report] of c.reports) {
-      if (report === undefined) continue;
+      const partial = c.partials?.[part];
+      if (report === undefined && partial === undefined) continue;
       mkdirSync(join(folder, `mutation-report-${part}`));
+      if (partial !== undefined) writeFileSync(join(folder, `mutation-report-${part}`, PARTIAL_FILE), JSON.stringify(partial));
+      if (report === undefined) continue;
       writeFileSync(join(folder, `mutation-report-${part}`, "mutation.json"), JSON.stringify(report));
       if (c.selection.length > 0) writeFileSync(join(folder, `mutation-report-${part}`, "load-selection.json"), JSON.stringify(c.selection));
     }
@@ -531,10 +557,10 @@ const DOMAINS_METHOD = "The method of `domains` changed for the read of 2026-11-
  * This function reads the last good read of the tests. A first run has no such file. A read with no record of its files
  * gives an empty record, so no count compares with it.
  */
-function readLast(file: string | undefined): Pick<LaneChecks, "lastTests" | "lastFiles"> {
+function readLast(file: string | undefined): Pick<LaneChecks, "lastTests" | "lastFiles" | "lastStops"> {
   if (file === undefined || !existsSync(file)) return {};
-  const last = JSON.parse(readFileSync(file, "utf8")) as { readonly parts: Readonly<Record<string, number>>; readonly files?: Readonly<Record<string, readonly string[]>> };
-  return { lastTests: last.parts, lastFiles: last.files ?? {} };
+  const last = JSON.parse(readFileSync(file, "utf8")) as { readonly parts: Readonly<Record<string, number>>; readonly files?: Readonly<Record<string, readonly string[]>>; readonly stops?: readonly string[] };
+  return { lastTests: last.parts, lastFiles: last.files ?? {}, lastStops: last.stops ?? [] };
 }
 
 /** This function applies the gate to a folder, and it gives the exit code. */
@@ -549,7 +575,7 @@ function gate(folder: string, lastFile: string | undefined): number {
   writeFileSync(join("reports", "lane-read.json"), `${JSON.stringify({ date: new Date().toISOString(), sha: process.env["GITHUB_SHA"], packages: verdict.packages }, null, 2)}\n`);
   const runners = readRunners(folder);
   console.info(`The runner of the lane: ${runners.length === 0 ? "no record" : runners.join(", ")}.`);
-  writeFileSync(join("reports", "lane-tests.json"), `${JSON.stringify({ date: new Date().toISOString(), sha: process.env["GITHUB_SHA"], runners, parts: verdict.tests, files: verdict.files }, null, 2)}\n`);
+  writeFileSync(join("reports", "lane-tests.json"), `${JSON.stringify({ date: new Date().toISOString(), sha: process.env["GITHUB_SHA"], runners, parts: verdict.tests, files: verdict.files, stops: verdict.stops }, null, 2)}\n`);
   const summary = process.env["GITHUB_STEP_SUMMARY"];
   if (summary !== undefined) appendFileSync(summary, `${[head, "", "```", ...verdict.lines, "```"].join("\n")}\n`);
   if (verdict.failed) console.error(`The gate failed: a package is under ${LINE} % or has no read.`);
@@ -561,7 +587,8 @@ export const PARTIAL_FILE = "partial.json";
 
 /**
  * This function writes and prints the partial read of a part that reached its stop, from the plan and the costs that the
- * part wrote. It gives the exit code 1: a stop is no read, also with a partial score.
+ * part wrote. It gives the exit code 0 with a partial read, because the gate reads that file. A part that stopped before its
+ * plan has no such file, so the exit code is 1.
  */
 function writePartial(part: string, stopMinutes: number): number {
   const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -580,7 +607,7 @@ function writePartial(part: string, stopMinutes: number): number {
   console.info(`::warning title=Partial score of ${part}::${text}`);
   const summary = process.env["GITHUB_STEP_SUMMARY"];
   if (summary !== undefined) appendFileSync(summary, `${text}\n`);
-  return 1;
+  return 0;
 }
 
 /** This function prints the report of one job of the lane, and it gives the exit code. A score does not fail a job. */

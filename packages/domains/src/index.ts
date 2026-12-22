@@ -12,6 +12,7 @@ export * from "./text.ts";
 export * from "./color.ts";
 export * from "./angle.ts";
 export * from "./date.ts";
+export * from "./digraph.ts";
 export * from "./json.ts";
 export * from "./schema.ts";
 export * from "./wrappers.ts";

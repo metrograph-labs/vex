@@ -2,7 +2,7 @@ import { CHECKED } from "./checked.ts";
 import { fromDocument, isDocument, type Envelope } from "./document.ts";
 import { defaultCompiler } from "./default-compiler.ts";
 import { fixRounds, fixValueError, joinValues, worstRow } from "./fix.ts";
-import { findMethod, isOpName, liftsAt, resolveOp, type AnyDomain, type Monotone, type OpSpec, type ParamKind, type PrimitiveKind, type ResolvedOp, type ReturnKind, type SizeRule } from "./domain.ts";
+import { findMethod, isOpName, liftsAt, resolveOp, type AnyDomain, type Monotone, type PartialSlope, type OpSpec, type ParamKind, type PrimitiveKind, type ResolvedOp, type ReturnKind, type SizeRule } from "./domain.ts";
 import { describeType, errorAt, errorText, type ErrorExtra, type ErrorText } from "./error-text.ts";
 import { formatError, isDepthError, isStackOverflow, vexError, type ErrorKind, type VexError } from "./errors.ts";
 import { limitError, overLimitMessage, worstError } from "./limit-error.ts";
@@ -23,7 +23,7 @@ export { describeType };
  * (LOOP.SIZE.OPS). Without it, a step of a loop cannot use its result in the size of a list name. The property
  * `returns` is the kind of its result, as in `OpSpec`. The interpreter does not examine it.
  */
-export type FreeFn = ((...args: readonly unknown[]) => unknown) & { readonly size?: SizeRule; readonly returns?: ReturnKind; readonly monotone?: readonly Monotone[] };
+export type FreeFn = ((...args: readonly unknown[]) => unknown) & { readonly size?: SizeRule; readonly returns?: ReturnKind; readonly monotone?: readonly Monotone[]; readonly slopes?: readonly PartialSlope[] };
 
 /** The context of an extension handler. */
 export interface ExtContext {
@@ -258,7 +258,10 @@ function compiled(expr: Expr | Envelope, opts: CompileOptions): Program {
   return program;
 }
 
-/** This function evaluates an expression or a document at the origin of a space. It does not throw. */
+/**
+ * This function evaluates an expression or a document at the origin of a space. It does not throw. It keeps the compiled
+ * program for the object `expr`, so a host does not change `expr` after the call (EVAL.FIXED).
+ */
 export function evaluate(expr: Expr | Envelope, opts: EvalOptions): Result<unknown> {
   return compiled(expr, opts).run(opts);
 }

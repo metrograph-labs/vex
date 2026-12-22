@@ -99,6 +99,24 @@ run.cell("total", "2"); // => ok(8)
 
 The sheet app and `table()` of a sheet use `fill()`. A fill of 20000 rows takes 13 to 26 milliseconds.
 
+## A change of the records
+
+The records of a run do not change. `change(space)` gives a new run for the new records, for example after an edit of one row. The new run keeps the result of each cell that the change does not reach (rules `SHEET.CHANGE` and `SHEET.CHANGE.REACH`). A kept result is the same object, so a view can compare it with `===` and draw only the other cells.
+
+```ts doctest
+import { app, cell, lit, offset, ref, SheetRun, space } from "@mark1russell7/vex";
+import { NumDomain } from "@mark1russell7/vex-domains";
+
+const total = app("add", app("ifError", cell("total", [offset(-1)]), lit(0)), ref("v"));
+const run = new SheetRun(new Map([["total", total]]), { space: space.array([{ v: 4 }, { v: 1 }, { v: 3 }]), domains: [NumDomain] });
+run.fill();
+const next = run.change(space.array([{ v: 4 }, { v: 1 }, { v: 30 }]));
+next.cell("total", "2"); // => ok(35)
+next.cell("total", "1") === run.cell("total", "1"); // => true
+```
+
+The new space has the same keys and edges. A space with other keys starts again, with no kept result (rule `SHEET.CHANGE.SHAPE`). A second parameter gives the name of another table: `change(space, "prices")`.
+
 ## Try it
 
 Each column adds its own number and the cells that it reads. Select the reads in the grid. A red column is on a cycle. Select "ifError" for a column to catch the errors of its reads, and see which cells change.

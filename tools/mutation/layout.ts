@@ -5,6 +5,9 @@
 // fell to 93.34 % (V-072). Thus the function unresolvedImports finds each relative import that the copy breaks.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { clockMinutes, MEASURED_TARGET_MINUTES, TARGET_MINUTES } from "./lane-cost.ts";
+import { type CutTimes, type FileCut, laneTimes, minutesOfLines, partCount } from "./times.ts";
 
 /** A copy of the lane. */
 export interface Copy {
@@ -119,6 +122,8 @@ export function printsModule(file: string): boolean {
 const COMPUTED_IMPORTS: Readonly<Record<string, string>> = {
   "module.test.ts": "a module that the test prints to a temporary folder",
   "module-run-name.test.ts": "a module that the test prints to a temporary folder",
+  "program-fixed.test.ts": "a module that the test prints to a temporary folder",
+  "slope.test.ts": "a module that the test prints to a temporary folder",
 };
 
 /** A computed import: the argument of `import(` does not start with a quote. */
@@ -412,12 +417,8 @@ const NOT_MUTATED: ReadonlySet<string> = new Set(["core/test-support.ts", "testk
 /** The groups of files of a full run, in the order of the jobs. */
 const GROUPS: readonly string[] = ["core.kernel", "core.base", "domains", "testkit", "compiler.module", "compiler.rest"];
 
-/**
- * The count of the parts of each group with more than one part. The parts of a group are the cut with the smallest largest
- * cost under `costs.json` (LANE.CUT). Each count gives an estimate of 85 minutes or less for each part (LANE.CLOCK). A dispatch can name
- * the group as one part.
- */
-const PART_COUNTS: Readonly<Record<string, number>> = { "core.kernel": 2, "core.base": 15, domains: 3, "compiler.module": 7, "compiler.rest": 5 };
+/** The root of the repository. */
+const REPO = fileURLToPath(new URL("../../", import.meta.url));
 
 /** A part with a number: `core.base.2`. */
 const NUMBERED = /^(.+)\.(\d+)$/u;
@@ -428,15 +429,50 @@ const DOMAIN_FILE = /^domains\.([a-z][\w-]*)$/u;
 /** The closing line of a method of a class, or of a function at the top of a file. */
 const CLOSING_LINE = /^ {0,2}\}$/u;
 
+/** This function tells for each line of the files of a group if a part can end there: a closing line, or the last line of a file. */
+function endOfPart(files: readonly WeightedFile[]): (at: number) => boolean {
+  const ends = files.flatMap((file) => file.lines.map((line, at) => at === file.lines.length - 1 || CLOSING_LINE.test(line)));
+  return (at) => ends[at] === true;
+}
+
+/** This function gives the files of a group, with the minutes of each line in the slowest of the last full runs (LANE.TIMES). */
+function timedFiles(root: string, group: string, maps?: Readonly<Record<string, CostMap>>): WeightedFile[] {
+  const files = weightedFiles(root, groupFiles(root, group), maps);
+  const minutes = minutesOfLines(files.map((file) => ({ path: file.path, segments: segmentsOf(file.lines.join("\n")), weights: file.weights })), laneTimes(root));
+  return files.map((file, index) => ({ ...file, weights: minutes[index] ?? [] }));
+}
+
+/**
+ * This function gives the files of a group with the weight of each line in the cut: its share of the target of a part.
+ * Two measures give a share, and the larger one counts. The slowest of the last full runs has the target `TARGET_MINUTES`
+ * (LANE.TIMES). The cost maps hold the median runner, so they have the smaller target `MEASURED_TARGET_MINUTES`
+ * (LANE.CLOCK). A part with a weight of 1 or less thus holds both targets.
+ */
+function sharedFiles(root: string, group: string): WeightedFile[] {
+  const timed = timedFiles(root, group);
+  return weightedFiles(root, groupFiles(root, group)).map((file, index) => ({
+    ...file,
+    weights: file.weights.map((netMs, at) => Math.max((timed[index]?.weights[at] ?? 0) / TARGET_MINUTES, clockMinutes(netMs) / MEASURED_TARGET_MINUTES)),
+  }));
+}
+
+/**
+ * This function gives the count of the parts of a group: the smallest count with at most the target for each part. The
+ * count is not a fixed number, because a group with new code or a slower test needs one more part (LANE.TIMES).
+ */
+function countOf(files: readonly WeightedFile[]): number {
+  return partCount(files.flatMap((file) => file.weights), endOfPart(files), 1);
+}
+
 /** This function gives the parts of a group: the group itself, or its numbered parts. */
-function partsOfGroup(group: string): string[] {
-  const count = PART_COUNTS[group] ?? 1;
-  return count === 1 ? [group] : Array.from({ length: count }, (_unused, index) => `${group}.${index + 1}`);
+function partsOfGroup(root: string, group: string): string[] {
+  const count = countOf(sharedFiles(root, group));
+  return count === 1 ? [group] : Array.from({ length: count }, (_unused, index) => `${group}.${String(index + 1)}`);
 }
 
 /** This function gives each part of a full run of the lane, in the order of the jobs. */
-export function laneParts(): string[] {
-  return GROUPS.flatMap(partsOfGroup);
+export function laneParts(root: string = REPO): string[] {
+  return GROUPS.flatMap((group) => partsOfGroup(root, group));
 }
 
 /** This function gives the package of a part: `core.base.2` is `core`. */
@@ -714,14 +750,15 @@ export function weightedFiles(root: string, paths: readonly string[], maps: Read
   });
 }
 
-/** This function gives the group, the count and the index from 0 of a numbered part. A part that the lane does not have stops the run. */
-function numberedPart(part: string): { readonly group: string; readonly count: number; readonly index: number } | undefined {
+/** This function gives the files, the count of the parts and the index from 0 of a numbered part. A part that the lane does not have stops the run. */
+function numberedPart(root: string, part: string): { readonly files: readonly WeightedFile[]; readonly count: number; readonly index: number } | undefined {
   const [, group, number] = NUMBERED.exec(part) ?? [];
   if (group === undefined || number === undefined) return undefined;
-  const count = PART_COUNTS[group];
+  const files = GROUPS.includes(group) ? sharedFiles(root, group) : [];
+  const count = files.length === 0 ? 0 : countOf(files);
   const index = Number(number) - 1;
-  if (count === undefined || index < 0 || index >= count) throw new Error(`The lane does not have the part ${part}.`);
-  return { group, count, index };
+  if (index < 0 || index >= count) throw new Error(`The lane does not have the part ${part}.`);
+  return { files, count, index };
 }
 
 /**
@@ -730,26 +767,54 @@ function numberedPart(part: string): { readonly group: string; readonly count: n
  * file, its entry adds the range of these lines.
  */
 export function mutateOf(root: string, part: string): string[] {
-  const numbered = numberedPart(part);
-  if (numbered !== undefined) return cutByCost(weightedFiles(root, groupFiles(root, numbered.group)), numbered.count)[numbered.index] ?? [];
+  const numbered = numberedPart(root, part);
+  if (numbered !== undefined) return cutByCost(numbered.files, numbered.count)[numbered.index] ?? [];
   const domainFile = DOMAIN_FILE.exec(part)?.[1];
   if (domainFile !== undefined) return [`work/domains/${domainFile}.ts`];
   return groupFiles(root, part);
 }
 
-/**
- * This function gives the planned net time of a part in milliseconds under the cost maps: the sum of the weights of the
- * lines of its entries (LANE.COST).
- */
-export function plannedMs(root: string, part: string, maps: Readonly<Record<string, CostMap>> = costMaps(root)): number {
-  const group = numberedPart(part)?.group ?? (DOMAIN_FILE.test(part) ? "domains" : part);
-  const files = new Map(weightedFiles(root, groupFiles(root, group), maps).map((file) => [file.path, file]));
+/** This function gives the sum of the weights of the lines of the entries of a part. The files are all files of its group. */
+function weightOfPart(root: string, part: string, filesOf: (group: string) => readonly WeightedFile[]): number {
+  const group = GROUPS.find((name) => part === name || part.startsWith(`${name}.`)) ?? part;
+  const files = new Map(filesOf(group).map((file) => [file.path, file]));
   return mutateOf(root, part).reduce((sum, entry) => {
     const [path = entry, range] = entry.split(":");
     const weights = files.get(path)?.weights ?? [];
     const [first = 1, last = weights.length] = range === undefined ? [] : range.split("-").map(Number);
     return sum + weights.slice(first - 1, last).reduce((n, w) => n + w, 0);
   }, 0);
+}
+
+/**
+ * This function gives the minutes of a part in the slowest of the last full runs (LANE.TIMES). With no measured time of its
+ * group, this is the estimate of the cost maps.
+ */
+export function minutesOfPart(root: string, part: string, maps: Readonly<Record<string, CostMap>> = costMaps(root)): number {
+  return weightOfPart(root, part, (group) => timedFiles(root, group, maps));
+}
+
+/** This function gives the planned net time of a part in milliseconds under the cost maps (LANE.COST, LANE.CLOCK). */
+export function plannedMs(root: string, part: string, maps: Readonly<Record<string, CostMap>> = costMaps(root)): number {
+  return weightOfPart(root, part, (group) => weightedFiles(root, groupFiles(root, group), maps));
+}
+
+/**
+ * This function gives the cut of a full run by the names of the segments, from the entries of each part: for each file,
+ * each part and the last segment that it holds. The file `times.json` keeps it beside the minutes of the parts (LANE.TIMES).
+ */
+export function cutOfLane(root: string, parts: readonly (readonly [part: string, entries: readonly string[]])[]): CutTimes["files"] {
+  const out: Record<string, FileCut> = {};
+  for (const [part, entries] of parts) {
+    for (const entry of entries) {
+      const [path = entry, range] = entry.split(":");
+      const segments = segmentsOf(readFileSync(sourcePath(root, path), "utf8"));
+      const last = range === undefined ? undefined : Number(range.split("-")[1]);
+      const key = (last === undefined ? segments.at(-1) : segments.find((s) => s.end === last))?.key ?? "";
+      out[path] = [...(out[path] ?? []), [part, key]];
+    }
+  }
+  return out;
 }
 
 /**
@@ -839,7 +904,7 @@ export function entriesIn(entries: readonly string[], files: readonly string[]):
  */
 export function changedParts(root: string, changed: readonly string[]): { readonly parts: string[]; readonly files: string[] } {
   const selected = [...new Set(changed.map(selectedBy))].filter((file) => file !== undefined);
-  const parts = laneParts().filter((part) => entriesIn(mutateOf(root, part), selected).length > 0);
+  const parts = laneParts(root).filter((part) => entriesIn(mutateOf(root, part), selected).length > 0);
   const known = new Set(parts.flatMap((part) => entriesIn(mutateOf(root, part), selected)).map((entry) => entry.split(":")[0] ?? entry));
   return { parts, files: selected.filter((file) => known.has(file)).toSorted() };
 }

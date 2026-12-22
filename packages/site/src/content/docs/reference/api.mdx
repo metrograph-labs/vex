@@ -160,7 +160,7 @@ rows.from("n").functions({ scaled }, (c, call) => call.scaled(c)).at("1"); // =>
 | `any()`, `all()`, `none()` | A boolean, as an `Optional` |
 | `reduce(op)` | The left fold with a domain op |
 | `map(f)` | A new traversal. If `f` throws, the item gets the error `#CALC!`. |
-| `fold(monoid, f)` | The fold of the values with a monoid |
+| `fold(monoid, f)` | The fold of the values with a monoid: `{ empty, combine }` |
 | `strict()` | A traversal whose reductions give the first error |
 
 ### Sheets
@@ -240,6 +240,7 @@ Under `isolatedDeclarations`, give a domain an explicit type. `OpTable<D, Names,
 | `kernelPlan(source, { domains, fns, extensions })` | The reference tier: a plan of the kernel of coeval. `run({ space, origin, vars, tables })` gives a result of Vex, and `evaluate` gives the result of the kernel. `reference` reads the document with the reference interpreter of the kernel, which compiles nothing. `agree(options, tier)` compares the tiers of the kernel and your tier (`EVAL.AGREE`). |
 | `VEX_WORLD`, `vexMachine(options)`, `vexChecker()`, `vexDefinitions(options)`, `vexSelf(space, origin, tables)` | The contracts of the kinds of Vex as data, the machine of the kernel that evaluates the documents of Vex, and the machine of the checks, without the code of the evaluators. Also the definitions of the formula kit for the reference interpreter of the kernel, and the position that is the root `self` of an evaluation. |
 | `toVexError(error)`, `toKernelError(error)`, `toVexResult(result)` | The conversions between the errors of the kernel and the errors of Vex |
+| `slopeOf(expr, options)` | The program of the derivative of a program, or the reason that a part has no slope (SLOPE.RESULT) |
 | `monotoneError(expr, options)` | The reason that the check of `fix` refuses a program, or `undefined` (FIX.MONOTONE) |
 
 ## The IR
