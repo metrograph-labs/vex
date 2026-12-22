@@ -57,6 +57,24 @@ describe("SHEET.FILL: the reads of a column and their directions", () => {
 });
 
 describe("SHEET.FILL: the order of the columns", () => {
+  it("SHEET.FILL: a read of the column itself and a read of a column that is not in the sheet change no order", () => {
+    const columns = new Map<string, Expr>([
+      ["a", app("add", cell("b"), cell("none"))],
+      ["b", cell("b", [offset(-1)])],
+    ]);
+    expect(columnOrder(columns, NO_CELLS)).toStrictEqual(["b", "a"]);
+  });
+
+  it("SHEET.FILL: the columns of a cycle keep their order, and a column that reads the cycle comes after it", () => {
+    const columns = new Map<string, Expr>([
+      ["d", cell("a")],
+      ["a", cell("c")],
+      ["b", cell("a")],
+      ["c", cell("b")],
+    ]);
+    expect(columnOrder(columns, NO_CELLS)).toStrictEqual(["a", "b", "c", "d"]);
+  });
+
   it("SHEET.FILL: each column comes after the columns that it reads", () => {
     const columns = new Map<string, Expr>([
       ["a", cell("b")],

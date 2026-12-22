@@ -9,6 +9,7 @@
  * A cell can have its own formula. That formula replaces the formula of the column at the key of the cell. A
  * spreadsheet has the same thing: a cell with a formula that is different from the other formulas of its column.
  */
+import { nodeLayers, type GraphEdge } from "@mark1russell7/coeval";
 import { vexError } from "./errors.ts";
 import { evaluate, explain, nestingOf, type CompileOptions, type EvalOptions, type ExtHandler, type Program } from "./evaluate.ts";
 import { addrExprs, app, axes, children, each, ext, isFixedAddr, isMove, listOf, lit, moveExpr, shapeError, splitLimit, type Addr, type Axis, type Expr, type FixedMove, type Move } from "./ir.ts";
@@ -195,24 +196,13 @@ export function readsOf(columns: ReadonlyMap<string, Expr>, cells: CellFormulas,
 
 /**
  * This function gives the columns of a sheet in an order where each column comes after the columns that it reads.
- * The columns of a cycle keep their order. The columns with formulas of cells only come last.
+ * The columns of a cycle keep their order. The layers of coeval give the order (GRAPH.LAYERS): first the columns that
+ * read no other column, then the columns that read only them, and so on.
  */
 export function columnOrder(columns: ReadonlyMap<string, Expr>, cells: CellFormulas): readonly string[] {
   const names = new Set([...columns.keys(), ...cells.keys()]);
-  let left = [...names].map((c) => ({ c, needs: [...readsOf(columns, cells, c).columns].filter((x) => x !== c && names.has(x)) }));
-  const order: string[] = [];
-  const placed = new Set<string>();
-  // Each pass places each column whose reads are placed. A pass that places no column leaves a cycle, so it places
-  // the first column that is left.
-  while (left.length > 0) {
-    const ready = left.filter((x) => x.needs.every((n) => placed.has(n)));
-    for (const x of ready.length > 0 ? ready : left.slice(0, 1)) {
-      order.push(x.c);
-      placed.add(x.c);
-    }
-    left = left.filter((x) => !placed.has(x.c));
-  }
-  return order;
+  const edges = (c: string): readonly GraphEdge<string>[] => [...readsOf(columns, cells, c).columns].map((to) => ({ to, lazy: false }));
+  return nodeLayers(new Map([...names].map((c) => [c, { edges: edges(c) }]))).flat();
 }
 
 /**
