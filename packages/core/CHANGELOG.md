@@ -1,5 +1,31 @@
 # @mark1russell7/vex
 
+## 0.22.0
+
+### Minor Changes
+
+- fd6c2fe: A run can have a limit of work. The option `maxWork` of `evaluate`, of `run` of a program and of a plan of the kernel sets the most points of the run. One point is one application of a body, for example a call, a target of an axis or a step of `iterate`. A row of a round of `fix` and an item of `fill` are one point too. A run that needs more points gives the new code `#WORK!` of the new kind `work`, and `ifError` does not hide it. The result of a run with the option has the field `work`, so `maxWork: Infinity` measures a program. A run without the option has no limit, as before.
+  
+  MINOR: `ErrorCode` and `ErrorKind` have a new member. A `switch` or a record over each code needs a new case.
+- 05ab1a5: A `Monoid` has the function `combine`, which is the shape of the shared interface of the algebra packages. `fold` of a traversal still accepts a monoid with `concat`, and the type of that form is `ConcatMonoid` (deprecated). Each monoid of `monoids` has its function under the two names, so a call of `monoids.sum.concat` gives the same result.
+  
+  Breaking: the type `Monoid` has no member `concat`. Code that declares a value as `Monoid` with `concat`, or that reads `concat` from a `Monoid`, uses `ConcatMonoid` or changes the name to `combine`.
+
+### Patch Changes
+
+- 05ab1a5: The layers of coeval give the order in which a sheet fills its columns. The order of a sheet with no cycle is the same. A column that reads a cycle comes after the columns of the cycle. The order of a long chain of columns takes linear time.
+- 05ab1a5: The print of a module does less work. The module `bounds` of the speed gate makes 9 % fewer calls and uses 16 % fewer heap bytes. The module `shape` uses 40 % fewer heap bytes. The check of the copy of an op makes no list of its samples first, and it compares two flat records field by field. The size check of an op takes a bound of zero as it is. The text of each module is the same.
+  
+  PATCH: no change of the exports.
+- 05ab1a5: `SheetRun` has the new method `change(space, table)`. It gives the run after a change of the records of a table. The new run keeps the result of each cell that the change does not reach, so only the other cells evaluate again. A kept result is the same object, so a host can compare two results with `===`.
+  
+  PATCH before 1.0.0: a new method, with no change to the other methods.
+- 05ab1a5: `slopeOf(expr, { vars, fields, domains, fns })` gives the derivative of a program as a second program. The options name the inputs that move, and the host can give a value with its own slope. The ops of `NumDomain` have their partial derivatives in the new optional property `slopes`, and a function of the host can state it too. A part without a rule gives a reason, not a wrong slope. The new tool `vex_slope` gives the same program as JSON.
+  
+  PATCH before 1.0.0: a new export, a new optional property and a new tool, with no change to the other exports.
+- 05ab1a5: Tier 2 by default: `import "@mark1russell7/vex-compiler/default"` gives generated code to `compile`, `evaluate`, the builder and `SheetRun`. `installTier2` does the same with options. The core has a place for one compiler (`setDefaultCompiler`), and it gets no new dependency. `tiered` has the options `after` and `onTier`. A sheet run with another `maxStep` no longer takes the program of an earlier run.
+- 05ab1a5: `RecordView` of the entry `/query` has the field `groupFormula`: a program that gives the group of each record. The link of a view holds it as `gvex`. `groupValues` gives the group of each record, `groupFilter` gives the filter of one group, and `groupKey` gives the program of the key. A facet with the name `gvex` has the key `f.gvex` in a link.
+
 ## 0.21.0
 
 ### Minor Changes

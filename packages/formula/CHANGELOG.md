@@ -1,5 +1,23 @@
 # @vex/formula
 
+## 0.2.32
+
+### Patch Changes
+
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [fd6c2fe]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+- Updated dependencies [05ab1a5]
+  - @mark1russell7/vex@0.22.0
+  - @mark1russell7/vex-domains@0.22.0
+
 ## 0.2.31
 
 ### Patch Changes
