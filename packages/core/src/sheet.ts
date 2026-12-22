@@ -196,8 +196,8 @@ export function readsOf(columns: ReadonlyMap<string, Expr>, cells: CellFormulas,
 
 /**
  * This function gives the columns of a sheet in an order where each column comes after the columns that it reads.
- * The columns of a cycle keep their order. The layers of coeval give the order (GRAPH.LAYERS): first the columns that
- * read no other column, then the columns that read only them, and so on.
+ * The columns of a cycle keep their order. The layers of coeval give the order (GRAPH.LAYERS). The columns that read no
+ * other column come first, and then the columns that read only them.
  */
 export function columnOrder(columns: ReadonlyMap<string, Expr>, cells: CellFormulas): readonly string[] {
   const names = new Set([...columns.keys(), ...cells.keys()]);
