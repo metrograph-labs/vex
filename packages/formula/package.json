@@ -18,6 +18,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
   },
   "dependencies": {
+    "@mark1russell7/coeval": "^0.41.0",
     "@mark1russell7/vex": "workspace:*",
     "@mark1russell7/vex-domains": "workspace:*"
   },

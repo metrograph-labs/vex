@@ -48,4 +48,4 @@ Mark chose a ladder of steps with a setting.
 | LISTWHERE | The `where` test of a list loop can read the names of the item. | core | P2 | later | |
 | XEONLINE | A speed line for a Xeon from 5 runs of main. | ci | P2 | later | |
 | C5 | The later phase of the compiler: a `SheetRun` with `compile` reads its cells without the extension, a module of a sheet updates only the cells that a change reaches, and a second back end. Each part waits for a consumer that needs it. | compiler | P3 | later | |
-| DDSYNTAX | The formula syntax of Vex as a syntax profile of coeval. | kernel | P3 | later | |
+| DDSYNTAX | The formula syntax of Vex as a syntax profile of coeval. | kernel | P3 | in progress | `FORMULA_SYNTAX` of `@vex/formula` waits for the npm release of coeval with `parseSpans` |

@@ -1,7 +1,8 @@
-import { app, axes, cell, dataLimit, each, fix, fold, index, iterate, key, last, lit, offset, origin, parent, ref, SheetRun, space, v, type Expr, type Result } from "@mark1russell7/vex";
+import { checkSyntax, parse, print } from "@mark1russell7/coeval";
+import { app, axes, cell, dataLimit, each, fix, fold, index, iterate, key, last, lit, MAX_NESTING, offset, origin, parent, ref, SheetRun, space, v, type Expr, type Result } from "@mark1russell7/vex";
 import { Vec2 } from "@mark1russell7/vex-domains";
 import { describe, expect, it } from "vitest";
-import { BUILT_IN_NAMES, compileFormula, FORMULA_DOMAINS, FUNCTIONS, highlightFormula, MAX_LENGTH, OP_NAMES, toVexChain, type FormulaContext, type GridCellKind, type GridContext } from "./index.ts";
+import { BUILT_IN_NAMES, compileFormula, FORMULA_DOMAINS, FORMULA_SYNTAX, FUNCTIONS, highlightFormula, MAX_LENGTH, OP_NAMES, toVexChain, type FormulaContext, type GridCellKind, type GridContext } from "./index.ts";
 
 // fruit ─┬─ apple
 //        └─ pear
@@ -117,15 +118,15 @@ describe("the text of a formula", () => {
   });
 
   it("FORMULA.ERROR: an error has a message and a span, and the compiler does not throw", () => {
-    expect(error("cost +")).toEqual({ message: "a value is necessary here, not the end of the formula", span: { start: 6, end: 6 } });
+    expect(error("cost +")).toEqual({ message: "a term is missing at the end of the text", span: { start: 6, end: 6 } });
     expect(error('"open').span).toEqual({ start: 0, end: 5 });
     expect(error("nope + 1").span).toEqual({ start: 0, end: 4 });
-    expect(error("cost qty").message).toMatch(/"qty" is not expected here/);
-    expect(error("(cost").message).toMatch(/"\)" is necessary/);
-    expect(error("cost # 1").message).toMatch(/"#" is not part of a formula/);
+    expect(error("cost qty")).toEqual({ message: "the text continues after the expression", span: { start: 5, end: 8 } });
+    expect(error("(cost").message).toMatch(/closing parenthesis is missing/);
+    expect(error("cost # 1")).toEqual({ message: "the text continues after the expression", span: { start: 5, end: 6 } });
     expect(error("").message).toMatch(/empty/);
     expect(error("=").message).toMatch(/empty/);
-    expect(error("[]").message).toMatch(/no column name/);
+    expect(error("[]").message).toMatch(/name is missing between the brackets/);
     expect(error("[cost").message).toMatch(/closing bracket/);
     expect(error("1".repeat(MAX_LENGTH + 1)).message).toMatch(/too long/);
   });
@@ -160,7 +161,7 @@ describe("names and navigation", () => {
     expect(compile("this.parent.row(1).cost")).toEqual(ref(["cost"], [origin, parent, offset(1)]));
     expect(compile("ROW(-1).total", ["total"])).toEqual(cell("total", [offset(-1)]));
     expect(error("row(1.5).cost").message).toMatch(/whole number/);
-    expect(error("parent.").message).toMatch(/column name is necessary/);
+    expect(error("parent.").message).toMatch(/name is missing after the dot/);
     // A running total over the roots and in each group: row(-1) is the previous sibling. The first row has none.
     expect(column("IFERROR(row(-1).f, 0) + cost", ["fruit", "tools", "extra", "apple", "pear", "saw"])).toEqual([1, 5, "#VALUE!", 2, 7, 3]);
     expect(column("parent.name", ["apple", "saw", "fruit"])).toEqual(["fruit", "tools", "#REF!"]);
@@ -179,7 +180,7 @@ describe("names and navigation", () => {
     expect([outside["fruit"]?.["f"], outside["apple"]?.["f"]]).toEqual(["#NAME?", "#REF!"]);
     expect([value("index(9).cost"), value("index(name).cost"), value("index(0.5).cost")]).toEqual(["#REF!", "#VALUE!", "#REF!"]);
     expect(at("SUM(index(0).children.cost)", "saw")).toBe(7);
-    expect(error("index(qty.cost").message).toMatch(/necessary/);
+    expect(error("index(qty.cost").message).toMatch(/closing parenthesis is missing/);
     expect(error('SUM(table("Products"), this.index(0).Qty)', productsContext()).message).toBe("index(...). after this. is not valid in the axis of another table");
     expect(highlightFormula("index(1).cost").find((p) => p.text === "index")?.kind).toBe("keyword");
   });
@@ -199,7 +200,8 @@ describe("names and navigation", () => {
     expect(error("ITERATE(3, x, 1, x)").message).toBe("ITERATE needs a name, a first value and a step for each name, and then a result");
     expect(error("ITERATE(3, [x y], 1, 2, 3)").message).toBe("a name of ITERATE must be a word, for example x");
     expect(error("ITERATE(3, x, 1, 2, x, 1, 2, 3)").message).toBe('the name "x" is already a name of this ITERATE');
-    expect(error("ITERATE(3, x, 1, x, x UNTIL x > 2)").message).toMatch(/necessary here/);
+    expect(error("ITERATE(3, x, 1, x, x UNTIL x > 2)")).toEqual({ message: 'a "," or a closing parenthesis is missing', span: { start: 22, end: 27 } });
+    expect(error("1 + (UNTIL x)")).toEqual({ message: "UNTIL is valid only in the last argument of ITERATE", span: { start: 5, end: 10 } });
     expect(highlightFormula("ITERATE(2, x, 1, x, x, UNTIL x > 1)").find((p) => p.text === "UNTIL")?.kind).toBe("keyword");
   });
 
@@ -225,11 +227,11 @@ describe("names and navigation", () => {
     expect(error("LAST([x y])").message).toBe("a name of LAST must be a word, for example x");
     expect(error("FIX(x, XOR, 1, 2)")).toEqual({ message: "the join of FIX must be OR, AND, MAX or MIN", span: { start: 7, end: 10 } });
     expect(error("FIX(x, 1, 1, 2)").message).toBe("the join of FIX must be OR, AND, MAX or MIN");
-    expect(error("FIX(x OR)").message).toBe('"," after the name of FIX is necessary here');
-    expect(error("FIX(x, OR 1)").message).toBe('"," after the join of FIX is necessary here');
-    expect(error("FIX(x, OR, 1)").message).toBe('"," after the first value of FIX is necessary here');
-    expect(error("FIX(x, OR, 1, 2, 3)").message).toBe('")" after the step of FIX is necessary here');
-    expect(error("LAST(x, y)").message).toBe('")" after the name of LAST is necessary here');
+    expect(error("FIX(x OR)")).toEqual({ message: 'a "," or a closing parenthesis is missing', span: { start: 6, end: 8 } });
+    expect(error("FIX(x, OR 1)").message).toBe('a "," or a closing parenthesis is missing');
+    expect(error("FIX(x, OR, 1)").message).toBe("FIX needs a name, a join, a first value and a step");
+    expect(error("FIX(x, OR, 1, 2, 3)").message).toBe("FIX needs a name, a join, a first value and a step");
+    expect(error("LAST(x, y)").message).toBe("LAST needs the name of a FIX");
   });
 
   it("FORMULA.LAST: a LAST outside a step of a FIX of its name is an error at its span", () => {
@@ -289,12 +291,34 @@ describe("operators", () => {
     expect(column("cost / 0", ["apple"])).toEqual(["#NUM!"]);
   });
 
+  it("FORMULA.SYNTAX: the syntax is a valid profile, and only a dollar sign does not come back from the document", () => {
+    expect(checkSyntax({ ...FORMULA_SYNTAX, refs: { ...FORMULA_SYNTAX.refs, patterns: [] } })).toEqual([]);
+    for (const text of ["SUM(children.cost WHERE qty > 0, [Unit price] * 2)", 'table("Products").row("Ink").Price', "-(a + b) ^ 2 & this.c", "ITERATE(3, x, 1, x * 2, x, UNTIL x > 2)"]) {
+      const read = parse(FORMULA_SYNTAX, text);
+      if (!read.ok) throw new Error(text);
+      const back = print(FORMULA_SYNTAX, read.doc);
+      expect(back).toEqual({ ok: true, value: text });
+    }
+  });
+
+  it("FORMULA.NAME: WHERE and UNTIL are words of the language, and a name that starts with a digit needs brackets", () => {
+    const ctx: FormulaContext = { valueColumns: ["where", "until", "5"], formulaColumns: [] };
+    expect(["where", "until", "5"].filter((name) => !compileFormula(`this.[${name}]`, ctx).ok)).toEqual([]);
+    expect(error("where", ctx)).toEqual({ message: "a term is missing before where", span: { start: 0, end: 5 } });
+    expect(error("parent.5", ctx)).toEqual({ message: '"5" is not a word. Write a name that starts with a digit in brackets', span: { start: 7, end: 8 } });
+    expect(error("cost.qty")).toEqual({ message: '"qty" is not expected here: "cost" is not a navigation', span: { start: 5, end: 8 } });
+    expect(error("(1 + 2).cost").message).toBe('a dot is valid only after this, parent, row(n), index(e) or table("name")');
+    expect(error("this.SUM(1)").message).toBe('a column name is necessary after the navigation, not "SUM(1)"');
+  });
+
   it("FORMULA.NESTING: a formula nested deeper than the limit gives an error with its position, and the limit itself works", () => {
-    expect(column(`${"(".repeat(200)}2${")".repeat(200)}`, ["apple"])).toEqual([2]);
-    const deep = error(`${"(".repeat(201)}2${")".repeat(201)}`);
-    expect(deep.message).toBe("the formula is nested more than 200 levels deep");
-    expect(deep.span.start).toBeGreaterThan(0);
-    expect(error(`${"-".repeat(300)}1`).message).toBe("the formula is nested more than 200 levels deep");
+    // The formula itself is one level.
+    const nested = MAX_NESTING - 1;
+    expect(column(`${"(".repeat(nested)}2${")".repeat(nested)}`, ["apple"])).toEqual([2]);
+    const deep = error(`${"(".repeat(nested + 1)}2${")".repeat(nested + 1)}`);
+    expect(deep).toEqual({ message: `the text is deeper than ${String(MAX_NESTING)} levels`, span: { start: MAX_NESTING, end: MAX_NESTING } });
+    expect(error(`${"-".repeat(MAX_NESTING)}1`).message).toBe(deep.message);
+    expect(error(`1${" + 1".repeat(MAX_NESTING)}`).message).toBe(deep.message);
   });
 
   it("FORMULA.CONCAT: & joins the text of both values, also with a number on the left", () => {
@@ -423,7 +447,7 @@ describe("aggregates", () => {
     expect(column("SUM(parent.rows(0, 1).qty)", ["apple"])).toEqual([3]);
     expect(JSON.stringify(compile("AVERAGE(rows(-2, +0).qty)"))).toContain('"axis":{"t":"window","from":-2,"to":0}');
     expect(error("SUM(rows(-1.5, 0).qty)")).toEqual({ message: "the offsets of rows(from, to) must be whole numbers", span: { start: 10, end: 13 } });
-    expect(error("SUM(rows(-1).qty)").message).toBe('"," between the two offsets of rows(from, to) is necessary here');
+    expect(error("SUM(rows(-1).qty)").message).toBe("rows(from, to) needs two offsets, for example rows(-1, 0)");
     expect(error("SUM(rows(-1, 0))").message).toBe("SUM needs a value: write SUM(rows(-1, 0).column) or SUM(rows(-1, 0), value)");
   });
 
