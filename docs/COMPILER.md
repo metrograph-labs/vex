@@ -431,6 +431,18 @@ This check examines the print of the compiler at the same commit. It does not ex
 
 The default stays `value`, because the form with `throw` costs more than the limit of the decision. The limit was 2 % of the minified module. The module of `NODE_SHAPE` grows by 142 bytes after `esbuild --minify` and `gzip -9`, from 2336 to 2478, which is 6.08 %. Without minification, it grows by 92 bytes, from 3629 to 3721. The tree module grows by 182 bytes, which is 5.04 %. The form also adds a call of the wrapper to each call of an op, and it keeps each op as a declaration. This record has no measure of the time of these calls.
 
+#### The names of a module (COMPILE.MODULE.NAMES)
+
+A read of a name with no declaration throws a `ReferenceError` at a run. With `faults` at `value`, a catch of the module gives it as an error of Vex. So `emitModule` and `emitSheetModule` refuse a module with such a read, and the reason names the line. The printed text of each other module stays the same.
+
+The cause is a defect of the printer, or an op of a domain that reads a variable outside its function. The check of the copy of an op misses that read when no sample reaches it. An op can read each name of the global object of the build.
+
+The check first scans the lines. Only a word or an indent that the scan does not know starts a parse of the module, and only the parse refuses. The 62 modules of `ireko` and of the golden files start no parse. The scan missed none of 36,310 faults that a test put into these modules.
+
+The scan adds approximately 2 ms to the first print of a small module in a new process. A parse in its place takes 18 ms or more. On `bounds` and `label`, the scan adds 9 % to 10 % to the first print, from 7 paired reads on a loaded machine. Most of that time is the first run of the code of the scan. The gate COMPILE.MODULE.COST reads this cost on CI.
+
+The check does not find these faults: a read before a declaration through a closure, a `TypeError`, a `RangeError` and a wrong value. The option `faults` at `throw` and the differential tests find them. A module past the stack of the parser gets no reason.
+
 
 A module of the build can operate without the interpreter. Then a failed check throws a `VexContractError` that names the check, because no fallback exists.
 
@@ -2059,6 +2071,7 @@ The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its l
 | COMPILE.MODULE.SIZE.ONCE | A lazy cell prints its value at its read | The cell has one `return` and one read `G(c())`. The read is not in a loop or in a function, other than a lazy cell. |
 | COMPILE.MODULE.SIZE.INLINE | An op with one call prints its body at the call | Each argument is a name. The body is an expression that reads only its parameters and globals, and it has no assignment or function. |
 | COMPILE.MODULE.FAULT | With `faults` at `throw`, a fault of the printed code leaves the run | Each copy of a function of a domain has a wrapper that gives the error of Vex for each exception. Each other catch rethrows each value that is not the error of Vex. No op prints at its call. |
+| COMPILE.MODULE.NAMES | A module with a fault of a name gives a reason, and no text | A scan of the lines finds each word that can be a fault. Then a parse decides. |
 | COMPILE.MODULE.BYTES | A committed module equals its print | The workflow `module-bytes.yml` prints each module from a pinned commit and compares the bytes. |
 | COMPILE.MODULE.BYTES.HASH | `ireko-prints.json` has the sha256 of the print of each module | A test hashes the build print of each module and compares the hashes with the file. |
 | COMPILE.PLACES | A compile refuses a program with more than 32,768 places | The count visits each object once, before each other walk. The interpreter runs such a program, and `tiered` gives tier 1. |

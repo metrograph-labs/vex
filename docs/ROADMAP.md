@@ -20,7 +20,6 @@ Mark chose a ladder of steps with a setting.
 
 | ID | Item | Area | Priority | Status | Needs |
 |---|---|---|---|---|---|
-| CATCHFAULT | A print-time refusal of a fault that a catch can hide. The runtime check is dropped, and #278 is closed. | compiler | P1 | later: after 0.18.0 | |
 | COMPILE-FUSE | The compiler joins each chain of list ops into one loop, with no lists between the ops. | compiler | P1 | in progress: steps 1 to 8 merged, the size of the printer is #242 | |
 | ENGINE | The passes of the ireko engine as Vex modules: place, measure, shapes, layers, tree, audit and route. | ireko | P1 | in progress: place and measure merged | |
 | V-089 | The time of `load` of tier 2 grew faster than the places, because the parse of `new Function` takes the lines times the depth of the blocks. Pull request #342 keeps that depth constant, except for loops inside loops. The gate holds `generate` and `load` for each shape, with limits from 97 CI jobs. Three shapes stay over linear: `wideloop` (1.38, one loop for each level), `origin` (2.32, the key lists grow with the square of the levels) and `wideorigin` (1.29). A linear `load` for them needs a form of nested loops with a constant depth. | compiler | P1 | in progress | |
