@@ -69,6 +69,8 @@ A document that is not valid gives the error `#VALUE!` with the reason and the l
 
 A view of a collection is data: search words, the values of each facet, an optional formula and a sort. `compileView` gives one program for the view. `matchView` evaluates it at each record, and gives the matches and the counts of the facets. `viewToQuery` writes the view into the query of a link, and `viewFromQuery` reads it back.
 
+A view can also hold a group formula. `groupValues` gives the group of each record, and `groupFilter` gives the filter of one group.
+
 ```ts doctest
 import { matchView, viewToQuery } from "@mark1russell7/vex/query";
 import { BoolDomain, NumDomain, TextDomain } from "@mark1russell7/vex-domains";

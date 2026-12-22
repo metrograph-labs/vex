@@ -281,6 +281,9 @@ ViewLink: build/query.d.ts#ViewLink
 ViewSort: build/query.d.ts#ViewSort
 compileView: build/query.d.ts#compileView
 fieldCatalog: build/query.d.ts#fieldCatalog
+groupFilter: build/query.d.ts#groupFilter
+groupKey: build/query.d.ts#groupKey
+groupValues: build/query.d.ts#groupValues
 isActive: build/query.d.ts#isActive
 matchView: build/query.d.ts#matchView
 sameFilter: build/query.d.ts#sameFilter
@@ -1701,6 +1704,7 @@ export interface RecordView {
   readonly formula?: Expr;
   readonly sort?: ViewSort;
   readonly group?: string;
+  readonly groupFormula?: Expr;
   readonly show?: "glow" | "only";
   readonly box?: string;
 }
@@ -1726,6 +1730,15 @@ export declare function compileView(view: RecordView, catalog: readonly FieldInf
 
 ### build/query.d.ts#fieldCatalog
 export declare function fieldCatalog(records: readonly QueryRecord[], options?: CatalogOptions): FieldInfo[];
+
+### build/query.d.ts#groupFilter
+export declare function groupFilter(view: RecordView, value: FieldValue): Expr | null;
+
+### build/query.d.ts#groupKey
+export declare function groupKey(view: RecordView): Expr | null;
+
+### build/query.d.ts#groupValues
+export declare function groupValues(view: RecordView, records: readonly QueryRecord[], options: Pick<MatchOptions, "domains">): Map<string, FieldValue>;
 
 ### build/query.d.ts#isActive
 export declare function isActive(view: RecordView): boolean;
