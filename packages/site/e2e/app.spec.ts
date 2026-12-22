@@ -176,6 +176,27 @@ test("a chart draws a line for each column of numbers, and a click on a point se
   await expect(chart.getByRole("img")).toHaveAccessibleDescription("Position: 12 points, x from 0 to 11, y from -0.6875 to 8.875.");
 });
 
+test("the app loads the chart, the CSV code and the Vex chain at their first use, and it still works without them", async ({ page }) => {
+  const late = /\/(Chart|csv|chain)\.[^/]*\.js$/;
+  const asked: string[] = [];
+  await page.route(late, async (route) => {
+    asked.push(late.exec(route.request().url())?.[1] ?? "");
+    await route.abort();
+  });
+  await page.goto("./app/");
+  await page.waitForLoadState("networkidle");
+  expect(asked).toEqual([]);
+  await page.getByRole("button", { name: "CSV" }).click();
+  await expect(page.getByRole("contentinfo")).toContainText("The code for CSV files did not load.");
+  await page.getByRole("button", { name: "Chart", exact: true }).click();
+  await expect(page.getByRole("region", { name: "The chart" })).toContainText("The chart did not load.");
+  await cell(page, 2, "Total").click();
+  await page.getByRole("button", { name: "Vex", exact: true }).click();
+  await expect(page.getByLabel("The formula as a Vex chain")).toContainText("The chain did not load.");
+  expect(new Set(asked)).toEqual(new Set(["csv", "Chart", "chain"]));
+  await expect(page.getByRole("treegrid")).toBeVisible();
+});
+
 test("on a phone, the chart takes the width of the screen, and the page does not scroll to the side", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("./app/#example=prey");
