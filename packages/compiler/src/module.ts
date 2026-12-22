@@ -68,7 +68,7 @@ export interface ModuleOptions {
   readonly maxStep?: VexStep;
   /**
    * True to fuse the chains of list ops into loops (`COMPILER.md` §7.6), and false for the code without fusion
-   * (COMPILE.MODULE.FUSE.OFF). The default is true. In this version, the two values print the same code.
+   * (COMPILE.MODULE.FUSE.OFF). The default is true. The two forms give the same values.
    */
   readonly fuse?: boolean;
   /**
@@ -5292,7 +5292,7 @@ function runOf(options: ModuleOptions): Run | { readonly reason: string } {
   if (!/^[A-Za-z_$][\w$]*$/.test(name)) return { reason: `the name "${name}" is not a JavaScript name` };
   const space = options.space ?? "array";
   if (space !== "array" && space !== "tree" && space !== "graph") return { reason: `the space "${String(space)}" is not "array", "tree" or "graph"` };
-  // The option fuse changes no code in this version, but a value that is not a boolean is an error of the caller.
+  // A value of fuse that is not a boolean is an error of the caller.
   const fuse: unknown = options.fuse ?? true;
   if (typeof fuse !== "boolean") return { reason: `the option "fuse" is ${String(fuse)}, not true or false` };
   const lists: unknown = options.lists ?? "envelope";
