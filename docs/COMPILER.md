@@ -414,7 +414,7 @@ This table gives the peak memory of fresh processes on Node 26.15.0, on one Linu
 
 At depth 14, the collector gives most of the spread. The compile of V8 on its own thread gives the rest. At depth 13, one flag alone does not remove the spread, and the two flags together do.
 
-The row of constant depth 14 sits at the line, and the noise of the row is wider than the margin. Its last reading of 1,006 MB is 18 MB under the line, which is 1.8 %. One reading of this row decides nothing. If this row becomes a gate, start its processes with the two flags of the table, because the spread is then 9 MB. The numbers of these flags are not the numbers of a default run, so the line needs a new measure.
+The row of constant depth 14 sits at the line, and the noise of the row is wider than the margin. Its last reading of 1,006 MB is 18 MB under the line, which is 1.8 %. One reading of this row decides nothing. If this row becomes a gate, start its processes with the two flags of the table. The spread is then 9 MB. The numbers of these flags are not the numbers of a default run, so the line needs a new measure.
 
 #### The faults of a module (COMPILE.MODULE.FAULT)
 
