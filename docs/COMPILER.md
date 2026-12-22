@@ -564,7 +564,7 @@ A module of a sheet still evaluates each cell in each run. A change of a formula
 
 ### 7.6 Fusion of list ops
 
-This section is the design of the roadmap item COMPILE-FUSE (`REVIEW.md` §11). Steps 1 to 8 are done. They are the option `fuse` (COMPILE.MODULE.FUSE.OFF), the facts of the lists (COMPILE.MODULE.FUSE.FACTS) and the clean form (COMPILE.MODULE.FUSE.CLEAN). The fourth step fuses `flat` over `each` (COMPILE.MODULE.FUSE, COMPILE.MODULE.FUSE.ITEM). The fifth step fuses the chains of `append`, and `sortBy` sorts a fresh array in place (COMPILE.MODULE.FUSE). The sixth step lets `AO` take a fresh first list (COMPILE.MODULE.FUSE.ADOPT). The seventh step gives one frozen `vex.list` for each run (COMPILE.MODULE.FUSE.OUT). The eighth step gives a small sort in place an insertion sort (COMPILE.MODULE.FUSE.SORT).
+This section is the design of the roadmap item COMPILE-FUSE (`REVIEW.md` §11). Steps 1 to 10 are done, but the bench result of step 9 is open. They are the option `fuse` (COMPILE.MODULE.FUSE.OFF), the facts of the lists (COMPILE.MODULE.FUSE.FACTS) and the clean form (COMPILE.MODULE.FUSE.CLEAN). The fourth step fuses `flat` over `each` (COMPILE.MODULE.FUSE, COMPILE.MODULE.FUSE.ITEM). The fifth step fuses the chains of `append`, and `sortBy` sorts a fresh array in place (COMPILE.MODULE.FUSE). The sixth step lets `AO` take a fresh first list (COMPILE.MODULE.FUSE.ADOPT). The seventh step gives one frozen `vex.list` for each run (COMPILE.MODULE.FUSE.OUT). The eighth step gives a small sort in place an insertion sort (COMPILE.MODULE.FUSE.SORT). The tenth step removes the keys that no code reads (COMPILE.MODULE.FUSE.VALUES).
 
 The test `spec-coverage.test.ts` fails for each ID of `spec/README.md` without a test. Thus an ID stayed in this section until its test existed. Then it moved to the spec.
 
@@ -686,7 +686,20 @@ The clean form does not move a part of the code. Thus each part evaluates in the
 - **Adoption (COMPILE.MODULE.FUSE.ADOPT).** `AO` takes a fresh list as its own array, so the first append of a loop makes no copy. A fresh list is the output of a fused chain or of `fill`, and no other part holds it. The last append to a name after its loop pushes into the array of the loop when no part reads the name after it. An append of `fill(1, x)` into that array pushes the item directly. The rules of the adoption follow this list.
 - **One envelope for each run (COMPILE.MODULE.FUSE.OUT).** A value of the run that does not depend on the key gets one `LS` for each run. Each key gets that object. The printer tests the levels of the value: a value with no levels reads no key. The `L` of the envelope evaluates on the first read, so a run with no keys makes no envelope. An error stays the error of each key. `LS` and `LSC` give a frozen list, because the keys share the object. They keep no object on the array. `LO` and `LOC` give a list of one key, and they print no freeze. Thus a module with no shared list has no freeze of a list.
 - **The cheap sort (COMPILE.MODULE.FUSE.SORT).** `SBI` and `SKI` use an insertion sort for a list of 64 items or fewer, and they call no comparator function. The test `>` moves an item only past a larger value, so equal values keep their order. A longer list uses the stable sort of the engine. `SKI` sorts an array of indices by the sort values, and then reads the items from a copy. The check of the kinds of the sort values comes before each of the two sorts. The limit counts the items at the sort, because a fresh list has no error items. Only the sort in place changes. `SB`, `SK`, `SBC` and `SKC` keep the sort of the engine.
+- **Values without keys (COMPILE.MODULE.FUSE.VALUES).** A list is an array of the values of its items when no code of the module reads a key. Else it is an array of pairs. The two forms come from one print, as the next part tells.
 - The fused code uses no new global, so the test of `MODULE_GLOBALS` (V-060) does not change. It makes no own property on an array.
+
+#### Values without keys
+
+The printer knows only at its end if a part of the module reads a key. Thus the text of a list has marks, and `itemsAs` writes the marks in one of two forms. A second print has a cost (COMPILE.MODULE.COST), and one form with marks has only the cost of the replacement.
+
+- Three marks stand for the start of a pair, the end of its key and its end. One more mark stands for the read of the value of an item. Another one stands for the read of its key. The marks are control characters. `JSON.stringify` escapes each control character of a text of the program, so no text of a program holds a mark. The copy of a function of a domain keeps its text.
+- A helper that shows a key needs the pairs. These are `GT`, `WO`, `LO`, `LS`, `LV` and their clean forms. The columns of lists of a sheet need them too. A print with such a helper takes the pairs.
+- A loop over a list reads the key of each item. The last pass removes that read when no code uses it (COMPILE.MODULE.SIZE.KEY). A read that stays has the text `NO_KEY` in the form of values. Then the printer takes the pairs.
+- The choice is for the full module, so all parts of a module use one form.
+- A clean and fresh list of values with no inner list is the plain result itself, and the module prints no `LPC` for it.
+
+With the default `envelope`, a module whose result is a list shows its keys. Thus the gain is for a module with `lists: "plain"`, or for a module whose lists stay inside.
 
 #### The rules of the adoption
 
@@ -773,7 +786,7 @@ With `strict` on `flat`, the `catch` block is `F()`. The check of a band (`k_dom
 
 #### Requirement IDs
 
-`COMPILE.MODULE.FUSE.OFF`, `COMPILE.MODULE.FUSE.FACTS` and `COMPILE.MODULE.FUSE.CLEAN` moved to `spec/README.md` with steps 1 to 3. `COMPILE.MODULE.FUSE` and `COMPILE.MODULE.FUSE.ITEM` moved with step 4. Step 5 added the chains of `append` and the sort in place to `COMPILE.MODULE.FUSE`, with no new ID. `COMPILE.MODULE.FUSE.ADOPT` moved with step 6, and `COMPILE.MODULE.FUSE.OUT` moved with step 7. Step 7 added the frozen form of a shared list to `COMPILE.MODULE.LIST.RESULT`. `COMPILE.MODULE.FUSE.SORT` moved with step 8.
+`COMPILE.MODULE.FUSE.OFF`, `COMPILE.MODULE.FUSE.FACTS` and `COMPILE.MODULE.FUSE.CLEAN` moved to `spec/README.md` with steps 1 to 3. `COMPILE.MODULE.FUSE` and `COMPILE.MODULE.FUSE.ITEM` moved with step 4. Step 5 added the chains of `append` and the sort in place to `COMPILE.MODULE.FUSE`, with no new ID. `COMPILE.MODULE.FUSE.ADOPT` moved with step 6, and `COMPILE.MODULE.FUSE.OUT` moved with step 7. Step 7 added the frozen form of a shared list to `COMPILE.MODULE.LIST.RESULT`. `COMPILE.MODULE.FUSE.SORT` moved with step 8, and `COMPILE.MODULE.FUSE.VALUES` came with step 10.
 
 #### Measure before a release
 
@@ -798,6 +811,7 @@ Each step is one pull request. P17 and the golden files check each step, and the
 7. Make one frozen envelope for each run (COMPILE.MODULE.FUSE.OUT), in a MINOR version (§7.6, the open questions). Done. Only a list that one object serves to more than one key is frozen, with its array of items and its nested lists. The helpers `LS` and `LSC` print this form. Each other list of a result is not frozen, as in version 0.17.2. These lists are a value that reads a key, a column of lists of a sheet and each list of a module of `fuse` false. Thus the option `fuse` changes the frozen state of a list that reads no key, and it changes no value. With `fuse` false, each key keeps its own envelope, so a bench can compare the two forms. A plain array stays one array for each key, and it is not frozen. The decision covers only the `vex.list`, and a host can change an array. A column of a sheet keeps one list for each cell, so no two keys share a list, and the list is not frozen. A list in an argument or in a field stays frozen (`LV`, `LVC`), as in version 0.17.2 (COMPILE.MODULE.LIST.ARG, COMPILE.MODULE.LIST.FIELD). The array keeps that object, so more than one key can read it.
 8. Make the sort in place cheap for small lists (COMPILE.MODULE.FUSE.SORT). Done. A list of 64 items or fewer gets an insertion sort, with the results of the interpreter. This step has no bench result, so it claims no speed gain.
 9. Run P17 with `fuse` on and off, and the mutation lane of the compiler in CI. Then make the release with its bench result. The random properties of each space use the two forms of `fuse`. The mutation lane and the releases have the fusion. The bench result against the hand code is open.
+10. Remove the keys of the lists when no code reads a key (COMPILE.MODULE.FUSE.VALUES). Done. The modules `tree` and `avoid` of ireko are smaller by 2 %. Their speed needs the bench of ireko in CI, so this step claims no speed gain.
 
 These golden files change. The files in `packages/core/src/__golden__` do not change, because they are the IR and the traces of tier 1:
 
@@ -810,6 +824,7 @@ These golden files change. The files in `packages/core/src/__golden__` do not ch
 | 6 | `module-fuse.js`, also for the direct push. The loops of the other files start with a literal, a name or a list of the input, so they do not take their first lists. |
 | 7 | `module-fuse.js`, the one golden file of a module whose value is a list. The two hashes of the modules of `fuse` false in the tests change only by the text of `LO`. |
 | 8 | `module-fuse.js` and `module-plain.js`, only by the text of `SKI`. No other golden file prints `SBI` or `SKI`. The two hashes of the modules of `fuse` false do not change. |
+| 10 | `module-plain.js` and `module-tree.js` have no keys. The files of the modules that give a `vex.list` keep their pairs. |
 
 #### Open questions
 
@@ -819,7 +834,7 @@ These golden files change. The files in `packages/core/src/__golden__` do not ch
   - The host of ireko only reads the value (`valuesOf` in `shape-vex.ts`).
   - A host that changes the value of the run gets a `TypeError` in strict code, or no change. The project treats this as a breaking change. Thus step 7 goes into a MINOR version (0.18.0 or later), with a changeset that tells the change.
 - **Only a shared list is frozen (decided 2026-11-03).** The first form of step 7 froze each list of a result. A freeze protects only an object that two keys share, so a list of one key pays for the freeze and gains nothing. A paired measure on one runner compared three forms of the shapes case. The ratio is the time of the module over the time of the hand code, so a lower ratio is better. Each freeze gave 1.92. A freeze of each `vex.list` but not of its items gave 1.87. No freeze gave 1.76. `LO` makes a new `vex.list` at each key, with new nested lists. Thus a change of a list of one key changes no result of another key.
-- **Values without keys.** In the shapes module, each list of `merge` after its first `each` has the key 0 for each item. An array of values without pairs removes most of the remaining allocation. But each helper then needs two forms. The work decides after the measure of step 5.
+- **Values without keys (decided 2026-12-22).** Step 10 gives a list of values with no keys (COMPILE.MODULE.FUSE.VALUES). The work feared two texts for each helper. The marks of the printer give the two forms from one text.
 - **The model of the full layout.** The model `1 + 0.26 × (module ratio - 1)` gives 1.46 for 2.76, but CI measured 1.58. The difference is approximately 0.12, and the wrapper `shape-vex.ts` of ireko is the probable cause. Thus the gate of 1.1 can also need a change of the wrapper.
 
 ### 7.7 Sums over the packs of columns
@@ -2077,7 +2092,7 @@ The CPU profile of the module of `NODE_SHAPE` in ireko had 12 % in `LOC` and 6 %
 - The helper `LP` gives the result, and `LPC` is its clean form (COMPILE.MODULE.FUSE.CLEAN). The helper `LCP` gives a column of lists of a sheet.
 - The module prints no types. The host declares them: `T[]` for a list of `T`, and `T | typeof VEX_ERROR` for an item that can be an error.
 
-In the module of `NODE_SHAPE`, only the helpers of the lists change. `LA(r["rows"], 0, is_3)` and `LA(r["cols"], 0, is_3)` replace the two reads with `LI`, and `out[o] = LPC(G(c136()), 1)` replaces the read `out[o] = G(c137())` of the one envelope of the run (COMPILE.MODULE.FUSE.OUT). The value at each key is `[rows, columns]`, two arrays of bands. The module has 12520 bytes, and the default module has 13209 bytes. The golden file `module-plain.js` keeps its text.
+In the module of `NODE_SHAPE`, `LA` reads the two lists of the input in the place of `LI`. `LPC` gives the result in the place of the one envelope of the run (COMPILE.MODULE.FUSE.OUT). The value at each key is `[rows, columns]`, two arrays of bands. No code of the plain module reads a key, so its lists hold no keys (COMPILE.MODULE.FUSE.VALUES). The plain module has 11191 bytes. The golden file `module-plain.js` keeps its text.
 
 A test compares the plain module with the interpreter (P17), with `fuse` on and off. The test gives the plain input to the interpreter as `vex.list` values with the keys of the positions. Then it changes the result of the interpreter to the plain form. The programs have error items, empty lists, lists of lists and lists with keys of texts. A property of the pilots compares the plain module of `NODE_SHAPE` with the interpreter and with `joinShapes` of ireko.
 

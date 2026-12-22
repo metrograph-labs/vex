@@ -368,11 +368,16 @@ const two = op("fill", lit(2), n);
 /** A list of the input, which can hold error items, so it is not clean. */
 const xs = ref("xs");
 
+/** The test of an item of a loop: the item is a pair, or only its value (COMPILE.MODULE.FUSE.VALUES). */
+const ITEM_TEST = /\[q\d+\](?:\[1\])? === E\) F\(\);/;
+/** This function tells if a source has a text, or a match of a pattern. */
+const has = (source: string, part: string | RegExp): boolean => (typeof part === "string" ? source.includes(part) : part.test(source));
+
 /**
  * The ops with a clean form. `clean` is a part of the code of the clean form, and `plain` is a part of the code of the
  * plain form. A form without `clean` is the plain form without its test of the sentinel.
  */
-const FORMS: readonly { readonly name: string; readonly of: (l: Expr) => Expr; readonly clean?: string; readonly plain: string }[] = [
+const FORMS: readonly { readonly name: string; readonly of: (l: Expr) => Expr; readonly clean?: string; readonly plain: string | RegExp }[] = [
   // The array of fill is fresh, so sortBy sorts it in place (COMPILE.MODULE.FUSE).
   { name: "sortBy", of: (l) => op("sortBy", l), clean: "SBI(", plain: "SB(" },
   { name: "sortBy by", of: (l) => op("sortBy", l, lit({ by: "negate" })), clean: "SKI(", plain: "SK(" },
@@ -386,8 +391,8 @@ const FORMS: readonly { readonly name: string; readonly of: (l: Expr) => Expr; r
   { name: "count", of: (l) => op("count", l), clean: ".length", plain: "CT(" },
   { name: "first", of: (l) => op("ifError", op("first", l), lit(-1)), clean: "FSC(", plain: "FS(" },
   { name: "sum", of: (l) => op("sum", l), plain: "=== E) continue;" },
-  { name: "each", of: (l) => each(axes.list(l), op("add", v("y"), lit(1)), undefined, ["y"]), plain: "[1] === E) F();" },
-  { name: "fold", of: (l) => fold(axes.list(l), { s: lit(0) }, { s: op("add", v("s"), v("y")) }, v("s"), undefined, ["y"]), plain: "[1] === E) F();" },
+  { name: "each", of: (l) => each(axes.list(l), op("add", v("y"), lit(1)), undefined, ["y"]), plain: ITEM_TEST },
+  { name: "fold", of: (l) => fold(axes.list(l), { s: lit(0) }, { s: op("add", v("s"), v("y")) }, v("s"), undefined, ["y"]), plain: ITEM_TEST },
   { name: "reverse", of: (l) => op("sum", each(axes.reverse(axes.list(l)), v("i"), undefined, ["y", "i"])), plain: "CT(" },
   { name: "result", of: (l) => l, clean: "LOC(", plain: "LO(" },
   { name: "record", of: (l) => rec({ l }), clean: "LVC(", plain: "LV(" },
@@ -400,9 +405,9 @@ describe("COMPILE.MODULE.FUSE.CLEAN: the clean form of the list ops", () => {
       const on = printed(of(two), true);
       const off = printed(of(two), false);
       const dirty = printed(of(xs), true);
-      expect({ name, plain: on.includes(plain), clean: clean === undefined || on.includes(clean) }).toStrictEqual({ name, plain: false, clean: true });
+      expect({ name, plain: has(on, plain), clean: clean === undefined || on.includes(clean) }).toStrictEqual({ name, plain: false, clean: true });
       // fuse false and a list that is not clean keep the plain form.
-      expect({ name, off: off.includes(plain), dirty: dirty.includes(plain) }).toStrictEqual({ name, off: true, dirty: true });
+      expect({ name, off: has(off, plain), dirty: has(dirty, plain) }).toStrictEqual({ name, off: true, dirty: true });
       // The texts of the helpers hold `.concat(` and `.length`, so only the names of the helpers are not in the plain form.
       const helper = clean?.startsWith(".") === false ? clean : "(none)";
       expect({ name, off: off.includes(helper), dirty: dirty.includes(helper) }).toStrictEqual({ name, off: false, dirty: false });
@@ -540,7 +545,7 @@ describe("COMPILE.MODULE.FUSE: flat over an each is one loop", () => {
     expect(printed(e, false)).toMatch(/\bFLC?\(/);
     // The filter form pushes the value of the target, and an empty list pushes nothing.
     const filter = op("count", flatOf(op("if", op("gt", n, lit(0)), op("fill", lit(1), n), NONE)));
-    expect(printed(filter, true)).toMatch(/o\d+\.push\(\[0, /);
+    expect(printed(filter, true)).toMatch(/o\d+\.push\(R\[j\d+\]\["n"\]\);/);
     expect(printed(filter, true).split("export function run")[1]).not.toContain("else");
     for (const x of [e, filter]) expectSame(x);
   });
@@ -779,7 +784,7 @@ const adopts = (source: string): boolean => /let w\d+ = l\d+;/.test(source);
 /** This function tells if the variable of the appends of a name starts with null, so the first append copies the list. */
 const copies = (source: string): boolean => /let w\d+ = null;/.test(source);
 /** This function gives the count of the pushes of one item into the array of a name of a loop, with no check of the list. */
-const inPlace = (source: string): number => (source.match(/\.push\(\[0, .*?\]\), w\d+\)/g)?.length ?? 0) - (source.match(/\(w\d+\.push\(\[0, /g)?.length ?? 0);
+const inPlace = (source: string): number => (source.match(/\.push\(.*?\), w\d+\)/g)?.length ?? 0) - (source.match(/\(w\d+\.push\(/g)?.length ?? 0);
 /**
  * This function gives the count of the pushes of one item through `AI` or `AIC`. Each one pushes into `w`, or into one
  * copy of another list (COMPILE.MODULE.APPEND.PUSH).

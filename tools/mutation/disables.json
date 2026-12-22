@@ -53,6 +53,10 @@
   },
   {
     "file": "packages/compiler/src/module.ts",
+    "comment": "// Stryker disable next-line ConditionalExpression: a text without a mark stays the same, so this test only saves time"
+  },
+  {
+    "file": "packages/compiler/src/module.ts",
     "comment": "// Stryker disable next-line ArrayDeclaration: see the comment above"
   },
   {

@@ -137,7 +137,7 @@ function scanReads(body: () => void, measure: (l: readonly unknown[]) => number)
  * one item into the array `wN` is also such an append (COMPILE.MODULE.FUSE.ADOPT). So are `AI`, `AIC`, `AW` and `AWC`
  * (COMPILE.MODULE.APPEND.PUSH).
  */
-const owns = (source: string): boolean => /\bA[OIW]C?\(|\.push\(\[0, .*?\]\), w\d+\)/.test(source);
+const owns = (source: string): boolean => /\bA[OIW]C?\(|\.push\(.*?\), w\d+\)/.test(source);
 
 describe("COMPILE.MODULE.APPEND.OWN: a step that appends to the list of its name", () => {
   it("COMPILE.MODULE.APPEND.OWN LOOP.LIST: the forms of the step append into the list of the name, with the values of the interpreter (P17)", () => {
@@ -299,7 +299,7 @@ describe("COMPILE.MODULE.APPEND.LET and COMPILE.MODULE.APPEND.READ: more steps a
     // (COMPILE.MODULE.FUSE.ADOPT, COMPILE.MODULE.APPEND.PUSH).
     const source = sourceOf(folded(NONE, let_({ all: op("append", acc, one(n)) }, shorter(v("all")))));
     expect(source).toMatch(/\(w\d+ = AIC\(l\d+, \[0, /);
-    expect(source).not.toMatch(/\(l\d+\.push\(\[0, .*?\]\), w\d+\)/);
+    expect(source).not.toMatch(/\(l\d+\.push\(.*?\), w\d+\)/);
   });
 
   it("V-096 COMPILE.MODULE.APPEND.LET COMPILE.MODULE.LIST.ARG: a body that reads the new name before a later push reads the new items", () => {

@@ -4,7 +4,7 @@
  * its position, and the result has no keys. The value `VEX_ERROR` of the module is an error item in both directions.
  */
 import { createHash } from "node:crypto";
-import { app, axes, cell, defineDomain, each, evaluate, isVexList, let_, lit, rec, ref, SheetRun, space, v, vexList, type Expr, type ListItem, type VexError } from "@mark1russell7/vex";
+import { app, axes, cell, defineDomain, each, evaluate, fold, isVexList, let_, lit, rec, ref, SheetRun, space, v, vexList, type Expr, type ListItem, type VexError } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain, TextDomain, XYDomain } from "@mark1russell7/vex-domains";
 import { beforeEach, describe, expect, it } from "vitest";
 import { NODE_SCHEMA, NODE_SHAPE, SHAPE_COLUMNS, SHAPE_DOMAINS, SHAPE_KINDS, SHAPE_SCHEMA } from "../../pilots/src/ireko-shapes.ts";
@@ -47,9 +47,6 @@ const hash = (source: string): string => createHash("sha256").update(source).dig
 
 /** The error of an error item of the input of the interpreter. */
 const error: VexError = { code: "#N/A", kind: "missing-field", message: "no value", path: [] };
-
-/** This function gives the text of the helper `name` of a module. */
-const helper = (s: string, name: string): string => (new RegExp(`^function ${name}\\(.*?^}$|^function ${name}\\(.*$`, "ms").exec(s) as RegExpExecArray)[0];
 
 /** This function gives forty records in the plain form, with the error item `X`. */
 const many = (X: unknown): readonly Record<string, unknown>[] =>
@@ -129,7 +126,7 @@ describe("COMPILE.MODULE.LIST.PLAIN: the option lists", () => {
     expect(plain).toContain('LA(r["xs"], 0, is_number)');
     expect(plain).toContain('LA(r["nest"], 1, is_number) === undefined');
     expect(plain).toContain("out[o] = LP(");
-    expect(plain).toContain("function LP(l, h) { return l.map((x) => (x[1] === E ? VEX_ERROR : h > 0 ? LP(x[1], h - 1) : x[1])); }");
+    expect(plain).toContain("function LP(l, h) { return l.map((x) => (x === E ? VEX_ERROR : h > 0 ? LP(x, h - 1) : x)); }");
     expect(plain).not.toContain("vex.list");
     expect(plain).not.toMatch(/\bL[IO]C?\(/);
     expect(envelope).toContain('LI(r["xs"], 0, is_number)');
@@ -139,7 +136,7 @@ describe("COMPILE.MODULE.LIST.PLAIN: the option lists", () => {
     const clean = sourceOf(emitModule(each(axes.all, each(axes.window(0, 1), n)), PLAIN));
     expect(clean).toContain("out[o] = LPC(");
     expect(clean).toContain(", 1);");
-    expect(clean).toContain("function LPC(l, h) { return l.map(h > 0 ? (x) => LPC(x[1], h - 1) : (x) => x[1]); }");
+    expect(clean).toContain("function LPC(l, h) { return l.map(h > 0 ? (x) => LPC(x, h - 1) : (x) => x); }");
     expect(clean).not.toContain("function LP(");
     // With fuse false, no list is clean.
     expect(sourceOf(emitModule(each(axes.all, n), { ...PLAIN, fuse: false }))).toContain("out[o] = LP(");
@@ -150,11 +147,11 @@ describe("COMPILE.MODULE.LIST.PLAIN: the option lists", () => {
     const plain = sourceOf(emitModule(NODE_SHAPE, { ...node, lists: "plain" }));
     const envelope = sourceOf(emitModule(NODE_SHAPE, node));
     await expect(plain).toMatchFileSnapshot("./__golden__/module-plain.js");
-    // Only the helpers of the lists change: LA reads the input, and LPC gives the result.
-    // The envelope is one object for each run (COMPILE.MODULE.FUSE.OUT), and a plain array is one array for each key.
-    const once = "  const c129 = L(() => {\n    return LSC(G(c128()), 1);\n  });\n";
-    const swapped = envelope.replace(helper(envelope, "LI"), helper(plain, "LA")).replace(helper(envelope, "LSC"), helper(plain, "LPC")).replaceAll("LI(r[", "LA(r[").replace(once, "").replace("out[o] = G(c129());", "out[o] = LPC(G(c128()), 1);");
-    expect(swapped).toBe(plain);
+    // LA reads the input, and LPC gives the result. No part of the plain module reads a key, so its lists have no keys
+    // (COMPILE.MODULE.FUSE.VALUES). The envelope shows the keys of the result, so its lists keep them.
+    expect(plain).not.toMatch(/\bL[IOS]C?\(|\.push\(\[|\[q\d+\]\[[01]\]/);
+    expect(envelope).toContain("o.push([it.key, v]);");
+    expect(envelope).toContain("return LSC(G(c128()), 1);");
     expect(plain).toContain('(LF3[i] = LA(r["rows"], is_3)) === undefined');
     expect(plain).toContain("out[o] = LPC(G(c128()), 1);");
   });
@@ -221,6 +218,88 @@ describe("COMPILE.MODULE.LIST.PLAIN: the values of the interpreter in the plain 
     expectSame(rec({ sum: op("sum", xs), all: op("count", op("flat", each(axes.all, xs))) }), many);
     expectSame(op("flat", each(axes.window(-1, 1), xs)), many);
     expectSame(op("sortBy", op("flat", nest)), many);
+  });
+});
+
+/** This function tells if a source has a pair of a key and a value, or a read of a part of a pair. The pairs of `SK` are not such pairs: they hold an item and its sort value. */
+const hasPairs = (source: string): boolean => /\.push\(\[|\[q\d+\]\[[01]\]|\[1\] [!=]== E|f\(x\[1\]\)|o\[i\] = \[|const \[, \w+\d\]/.test(source);
+
+describe("COMPILE.MODULE.FUSE.VALUES: the lists of a module that reads no key have no keys", () => {
+  const add = op("add", v("y"), lit(1));
+  const acc = v("acc");
+
+  /** Programs that read no key: the ops of a list, the loops over a list, and lists of lists. */
+  const values: Readonly<Record<string, Expr>> = {
+    input: xs,
+    nested: nest,
+    ops: op("append", op("take", op("sortBy", xs), lit(2)), op("drop", xs, lit(1))),
+    by: op("sortBy", xs, lit({ by: "negate" })),
+    freshBy: op("sortBy", op("flat", nest), lit({ by: "negate" })),
+    fill: op("append", op("fill", lit(2), n), op("fill", lit(1), n)),
+    setNth: op("ifError", op("setNth", xs, lit(0), n), lit(vexList([]))),
+    reads: op("ifError", op("add", op("add", op("nth", xs, lit(1)), op("first", xs)), op("add", op("indexOf", xs, lit(5)), op("count", xs))), lit(-1)),
+    each: each(axes.list(xs), add, undefined, ["y"]),
+    errors: each(axes.list(xs), op("divide", lit(1), v("y")), undefined, ["y"]),
+    fold: fold(axes.list(op("take", xs, lit(9))), { acc: lit(vexList([])) }, { acc: op("append", acc, op("fill", lit(1), add)) }, acc, undefined, ["y"]),
+    literal: KEYED,
+    flat: op("flat", each(axes.window(-1, 1), op("if", op("gt", n, lit(0)), op("append", xs, op("fill", lit(1), n)), lit(vexList([]))))),
+  };
+
+  it("COMPILE.MODULE.FUSE.VALUES: a plain module that reads no key has no pair, and it gives the values of the interpreter (P17)", () => {
+    for (const [name, e] of Object.entries(values)) {
+      expect({ name, pairs: hasPairs(sourceOf(emitModule(e, PLAIN))) }).toStrictEqual({ name, pairs: false });
+      expectSame(e);
+      expectSame(e, many);
+    }
+    // A list that is only inside the program has no keys with the envelopes too. fuse false keeps the pairs.
+    const inside = op("sum", op("sortBy", op("flat", each(axes.window(-1, 1), xs))));
+    expect(hasPairs(sourceOf(emitModule(inside, OPTIONS)))).toBe(false);
+    expect(hasPairs(sourceOf(emitModule(inside, { ...PLAIN, fuse: false })))).toBe(true);
+  });
+
+  it("COMPILE.MODULE.FUSE.VALUES: a module that reads or shows a key keeps the pairs of its lists", () => {
+    const keyed: Readonly<Record<string, Expr>> = {
+      get: op("ifError", op("get", xs, lit("1")), lit(-1)),
+      getKeyed: op("ifError", op("get", op("append", KEYED, xs), lit("c")), lit(-1)),
+      without: op("count", op("without", xs, op("take", xs, lit(1)))),
+      record: rec({ l: op("take", xs, lit(1)) }),
+      // The list of the axis gives the records of its keys, so the loop reads the record at each key.
+      axis: each(axes.list(op("take", each(axes.all, n), lit(2))), op("multiply", n, lit(10))),
+    };
+    for (const [name, e] of Object.entries(keyed)) {
+      expect({ name, pairs: hasPairs(sourceOf(emitModule(e, PLAIN))) }).toStrictEqual({ name, pairs: true });
+      expectSame(e);
+    }
+    // A result in envelopes shows its keys.
+    expect(hasPairs(sourceOf(emitModule(op("take", xs, lit(1)), OPTIONS)))).toBe(true);
+  });
+
+  it("COMPILE.MODULE.FUSE.VALUES: a new clean list is the array of the result with no copy, and each key has its own array", () => {
+    const e = op("append", op("fill", lit(1), n), op("fill", lit(1), lit(4)));
+    const source = sourceOf(emitModule(e, PLAIN));
+    expect(source).not.toContain("LPC(");
+    const m = make(source);
+    const rows = recordsOf(m.VEX_ERROR);
+    const out = m.run(rows, { a: 2 }) as unknown[][];
+    expect(out).toStrictEqual(rows.map((r) => [r["n"], 4]));
+    out[0]?.push(9);
+    expect(out[1]).toStrictEqual([2, 4]);
+    // A list that other keys read, and a list of the input, keep the copy.
+    for (const shared of [each(axes.all, op("abs", n)), op("take", op("fill", lit(2), lit(1)), lit(1)), xs]) {
+      const x = make(sourceOf(emitModule(shared, PLAIN)));
+      const input = recordsOf(x.VEX_ERROR);
+      const lists = x.run(input, { a: 2 }) as unknown[][];
+      expect(new Set(lists).size).toBe(lists.length);
+      for (const [i, l] of lists.entries()) expect(l).not.toBe(input[i]?.["xs"]);
+    }
+  });
+
+  it("COMPILE.MODULE.FUSE.VALUES: a text of the program with the marks of the printer stays that text", () => {
+    const marks = "\u0001a\u0002b\u0003\u0004\u0005c\u0006\u0007[NO_KEY]";
+    for (const lists of ["plain", "envelope"] as const) {
+      const m = make(sourceOf(emitModule(op("append", op("fill", lit(1), lit(marks)), op("fill", lit(1), lit("z"))), { ...OPTIONS, lists })));
+      expect(JSON.stringify(m.run([{ n: 0, xs: [], ps: [], nest: [] }].map((r) => (lists === "plain" ? r : (envelopesOf([r], m.VEX_ERROR)[0]))), { a: 2 }))).toContain(JSON.stringify(marks));
+    }
   });
 });
 

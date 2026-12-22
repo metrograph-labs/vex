@@ -120,8 +120,11 @@ function functionOf(lines: readonly string[], at: number): number {
   return k;
 }
 
+/** The read of the key of an item in a module whose lists have no keys. No such read stays in the code of a module. */
+export const NO_KEY = "[NO_KEY]";
+
 /** The key of an item of a list in a loop. The head of the loop must come just before it (`deadKeys`). */
-const KEY_READ = (): RegExp => /^\s*const (j\d+) = ([A-Za-z]+\d*)\[(q\d+)\](\[0\])?;$/;
+const KEY_READ = (): RegExp => /^\s*const (j\d+) = ([A-Za-z]+\d*)\[(q\d+)\](\[0\]|\[NO_KEY\])?;$/;
 
 /**
  * This function removes each read of a key that no code reads (COMPILE.MODULE.SIZE.KEY). The read must be the first line

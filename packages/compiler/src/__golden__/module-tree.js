@@ -450,10 +450,10 @@ export function run(records, vars, parents) {
       const L175 = [];
       for (let q174 = 0; q174 < A173.length; q174++) {
         const j171 = A173[q174];
-        L175.push([j171, R[j171]["n"]]);
+        L175.push(R[j171]["n"]);
       }
       let a178 = 0;
-      for (const [, x180] of L175) {
+      for (const x180 of L175) {
         a178 += x180;
       }
       out[o] = ({ "moves": ({ "parent": t0, "grand": t1, "next": t2, "prev": t3, "uncle": t4, "far": t5, "zero": R[SO(GP, SI, o, 0)]["n"], "two": t6, "half": t7, "fixed": c10, "root": c11 }), "axes": ({ "children": t18, "ancestors": t23, "descendants": t31, "siblings": t38, "window": t47, "wide": t56, "none": t65, "successors": t72, "predecessors": t79, "reachable": t86, "all": G(c96()), "others": k_number(a93) }), "reversed": ({ "children": t103, "descendants": t111, "ancestors": t118, "window": t127 }), "at": ({ "parent": t134, "cousins": t142, "next": t149 }), "team": k_number((R[o]["w"]) + (k_number(a155))), "depth": n161, "tested": n169, "list": k_number(a178), "memo": G(c192) });
