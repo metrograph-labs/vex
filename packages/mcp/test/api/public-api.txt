@@ -136,7 +136,7 @@ export declare const mcpNamespaces: readonly string[];
 declare const INSTRUCTIONS = "Vex evaluates one formula at each record of a collection, a tree or a grid. Read vex_catalog before a program uses an op. Test a program with vex_check, vex_evaluate and vex_explain before you write it into a project. vex_module gives a standalone module of a program, and vex_slope gives the program of its derivative.";
 
 ### build/server.chunk.d.ts#createHost
-declare function createHost(faces?: McpHostOptions["faces"]): McpHost;
+declare function createHost(faces?: McpHostOptions["faces"], modules?: readonly ProcedureModule[]): McpHost;
 
 ### build/server.chunk.d.ts#vexModule
 declare const vexModule: ProcedureModule;
