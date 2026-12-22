@@ -4,48 +4,21 @@
 name: Growth gates
 
 on:
-  # Each pull request starts this workflow. The job changes skips the work when no file of the compile changes.
-  pull_request:
+  # gates.yml calls this workflow on a pull request that changes an input of its programs (scripts/gate-plan.ts).
+  workflow_call:
   schedule:
     - cron: "29 5 * * 2"
   workflow_dispatch:
 
 permissions: {}
 
-# One run for each branch. On a pull request, a newer run stops the older one. A run of main finishes, and a newer
-# run of main waits for it.
+# One run for each branch of a pull request, and a newer run stops the older one. Each other run finishes.
 concurrency:
-  group: growth-gates-${{ github.ref }}
+  group: growth-gates-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/core/src/**
-            packages/compiler/src/**
-            packages/compiler/bench/growth.ts
-            packages/compiler/test/growth.ts
-            packages/compiler/test/key-gate.ts
-            packages/compiler/test/plain-key.ts
-            packages/compiler/test/names.ts
-            .github/workflows/growth-gates.yml
-            !packages/*/src/**/*.test.ts
-            !packages/*/src/__golden__/**
-
   rows:
-    needs: changes
-    if: needs.changes.outputs.match == 'true' || github.event_name != 'pull_request'
     name: Gates at the largest size
     runs-on: ubuntu-latest
     timeout-minutes: 30

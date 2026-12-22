@@ -3,8 +3,8 @@
 name: Gate flip
 
 on:
-  # Each pull request starts this workflow. The job changes skips the work when no file of a gate changes.
-  pull_request:
+  # gates.yml calls this workflow on a pull request that changes an input of its programs (scripts/gate-plan.ts).
+  workflow_call:
   schedule:
     # The rule runner-budget of @mark1russell7/conventions gives the minute of each schedule. Thus the scheduled runs of the account start at different minutes.
     - cron: "41 6 * * 3"
@@ -12,75 +12,15 @@ on:
 
 permissions: {}
 
-# One run for each branch. On a pull request, a newer run stops the older one. A run of main finishes, and a newer
-# run of main waits for it.
+# One run for each branch of a pull request, and a newer run stops the older one. Each other run finishes.
 concurrency:
-  group: gate-flip-${{ github.ref }}
+  group: gate-flip-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/core/bench/fault.ts
-            packages/core/bench/gate-limits.ts
-            packages/core/bench/gate.ts
-            packages/core/bench/measure.ts
-            packages/compiler/bench/gate-reads.ts
-            packages/compiler/bench/gate.ts
-            packages/compiler/bench/gate-processes.ts
-            packages/compiler/bench/growth.ts
-            packages/compiler/bench/weekly-reach.ts
-            packages/compiler/test/growth.ts
-            packages/pilots/scripts/module-bytes.ts
-            packages/testkit/src/fc-budget.ts
-            packages/testkit/src/fc-setup.ts
-            packages/testkit/test/budget-flip/budget.flip.ts
-            packages/testkit/test/budget-flip/flip.config.ts
-            packages/testkit/src/workflow-faults.ts
-            scripts/name-run.ts
-            scripts/weekly-summary.ts
-            scripts/workflow-gate.ts
-            vitest.config.ts
-            scripts/gate-flip.ts
-            scripts/load-run-flip.ts
-            tools/mutation/lane-read.ts
-            tools/mutation/layout.ts
-            tools/mutation/load-check.ts
-            .github/workflows/gate-flip.yml
-
-  lane-gate:
-    needs: changes
-    if: needs.changes.outputs.match == 'true' || github.event_name != 'pull_request'
-    name: Flip of the gate of the mutation lane
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-      - run: node scripts/workflow-gate.ts
-      - run: node tools/mutation/lane-read.ts --flip
-
+  # Two short flips on one runner. The second one also starts when the first one fails.
   load-run:
-    needs: changes
-    if: needs.changes.outputs.match == 'true' || github.event_name != 'pull_request'
-    name: Flip of the normal run on a test file that does not load
+    name: Flip of the gate of the mutation lane, and of the normal run
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -96,11 +36,13 @@ jobs:
           cache: pnpm
       - run: node scripts/workflow-gate.ts
       - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
-      - run: node scripts/load-run-flip.ts
+      - name: The gate of the mutation lane
+        run: node tools/mutation/lane-read.ts --flip
+      - name: The normal run on a test file that does not load
+        if: ${{ !cancelled() }}
+        run: node scripts/load-run-flip.ts
 
   load-lane:
-    needs: changes
-    if: needs.changes.outputs.match == 'true' || github.event_name != 'pull_request'
     name: Flip of the load check of the mutation lane
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -121,8 +63,6 @@ jobs:
         working-directory: tools/mutation
 
   flip:
-    needs: changes
-    if: needs.changes.outputs.match == 'true' || github.event_name != 'pull_request'
     name: Flip of the gates
     runs-on: ubuntu-latest
     timeout-minutes: 30
