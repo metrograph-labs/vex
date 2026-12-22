@@ -2,6 +2,7 @@
  * Domains. A domain tells which values belong to it and which ops it has. The domain object owns this data.
  * Vex does not write to the prototypes of domain classes, and an import has no side effects.
  */
+import type { Expr } from "./ir.ts";
 
 /** An algebraic law that an op claims. `@mark1russell7/vex-testkit` checks each claim with property tests. */
 export type Law = "commutative" | "associative" | "idempotent";
@@ -117,7 +118,18 @@ export interface OpSpec<D = never> {
    * it cannot take a value that reads `last`, and an argument without a direction must not read `last`.
    */
   readonly monotone?: readonly Monotone[];
+  /**
+   * This field gives the partial derivative of the op for each argument, with the receiver first (SLOPE.OPS). `slopeOf`
+   * reads it. An op without it cannot take a value that moves, unless its result is a boolean.
+   */
+  readonly slopes?: readonly PartialSlope[];
 }
+
+/**
+ * The partial derivative of an op for one argument (SLOPE.OPS). The function gets the expressions of all arguments, with
+ * the receiver first, and it gives the expression of the derivative. It writes ops of the domain of numbers.
+ */
+export type PartialSlope = (...args: readonly Expr[]) => Expr;
 
 /** A direction of an op: the result follows the argument (`up`) or moves against it (`down`). */
 export type Monotone = "up" | "down";

@@ -4,7 +4,7 @@
  * `{ "$vex": "domain", "domain": "Vec2", "value": [1, 2] }`. A result has the same form.
  */
 import { createRequire } from "node:module";
-import { deps, domainOf, evaluate, explain, formatTrace, isDocument, isVexList, lit, MAX_NESTING, monotoneError, nestingOf, parse, programStep, serialize, shapeError, sizeError, sizeOf, space, stepError, type AnyDomain, type Expr, type Result, type Space, type VexError, type VexStep } from "@mark1russell7/vex";
+import { deps, domainOf, evaluate, explain, formatTrace, isDocument, isVexList, lit, MAX_NESTING, monotoneError, nestingOf, parse, programStep, serialize, shapeError, sizeError, sizeOf, slopeOf, space, stepError, type AnyDomain, type Expr, type Result, type SlopeSeed, type Space, type VexError, type VexStep } from "@mark1russell7/vex";
 import { generate, type Schema } from "@mark1russell7/vex-compiler";
 import { emitModule } from "@mark1russell7/vex-compiler/module";
 import { AngleDomain, BoolDomain, ColorDomain, DateDomain, DigraphDomain, InsetsDomain, JsonDomain, LiftedNDVectorDomain, NDVectorDomain, NumDomain, NumRecordDomain, TextDomain, Vec2Domain, XYDomain } from "@mark1russell7/vex-domains";
@@ -192,6 +192,22 @@ export function explainAt(input: RunInput & { readonly origin: string }): string
   const vars = input.vars === undefined ? {} : (dataOf(input.vars, domains) as Readonly<Record<string, unknown>>);
   const step = programStep(e);
   return `step ${step.step}: ${step.reason}\n${formatTrace(explain(e, { space: s, origin: input.origin, domains, vars }), domains)}`;
+}
+
+/** This function gives the program of the slope of a program (SLOPE.RESULT), or the reason that it has none. */
+export function slopeProgram(input: {
+  readonly program: unknown;
+  readonly domains?: readonly string[] | undefined;
+  readonly vars?: Readonly<Record<string, SlopeSeed>> | undefined;
+  readonly fields?: Readonly<Record<string, SlopeSeed>> | undefined;
+  readonly maxStep?: VexStep | undefined;
+}): unknown {
+  const domains = domainsOf(input.domains);
+  const e = programOf(input.program, domains, input.maxStep);
+  const r = slopeOf(e, { domains, ...(input.vars === undefined ? {} : { vars: input.vars }), ...(input.fields === undefined ? {} : { fields: input.fields }) });
+  if (!r.ok) return { ok: false, reason: r.reason };
+  const text = serialize(r.program, domains);
+  return text.ok ? { ok: true, program: JSON.parse(text.value) as unknown } : { ok: false, reason: text.error.message };
 }
 
 /** This function gives the source of a standalone ES module of a program, or the reason that it has none. Each result names its compiler. */

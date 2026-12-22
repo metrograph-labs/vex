@@ -32,6 +32,7 @@ function opLine(d: AnyDomain, name: string, spec: OpSpec<unknown>): string {
   parts.push(spec.laws === undefined ? "no laws" : `laws [${spec.laws.join(", ")}]`);
   parts.push(spec.identity === undefined ? "no identity" : `identity ${shown(d, spec.identity())}`);
   if (spec.monotone !== undefined) parts.push(`moves [${spec.monotone.join(", ")}]`);
+  if (spec.slopes !== undefined) parts.push(`slopes ${String(spec.slopes.length)}`);
   parts.push(spec.fn === undefined ? "method" : "fn");
   return parts.join(" | ");
 }

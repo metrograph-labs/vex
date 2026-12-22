@@ -262,6 +262,23 @@ The node `fix` makes a column: one value for each row of the space. It repeats a
 - **[FIX.ORDER]** The rounds do not read the order of the rows. Each round reads only the last round, and an op that reads the order of the items has no rule. `sum` has no rule too, because the rounding of floats depends on that order. A part that does not read the last round can read the order, as in each program.
 - **[FIX.TRACE]** `explain` records an event for each round after the event of its reads. The field `round` holds its count from 0 and the keys of the rows that it changed. The result of the event is the column as a list. The node then records its usual event.
 
+### 5.10 The slope of a program
+
+`slopeOf(expr, { vars, fields, domains, fns })` gives a second program: the derivative of a program in one direction. A part moves when it depends on an input that moves.
+
+- **[SLOPE.RESULT]** The result is a program of the same IR, or the reason of a refusal. At a point where no op has a corner or a jump, the value of the result is the derivative, with the rounding of floats. At a corner of an op, SLOPE.NUM selects the slope of that op. A program with no part that moves gives 0. The names that the transform adds are not names of the program.
+- **[SLOPE.SEED]** `vars` and `fields` give the slope of each input that moves. A number is the slope. A name reads the slope from the host: a variable for a variable, and a field path at the same address for a field. Thus the host can give a value and its slope. For the derivative against the variable `d`, `vars` is `{ d: 1 }`. A field moves at each address and in each table. An input that the options do not name does not move, also a field that a column calculates from an input.
+- **[SLOPE.OPS]** An op gives its partial derivative for each argument as data, in the property `slopes` of its spec. A function of the host gives it in the same property. The derivatives use `add`, `multiply`, `divide` and `eq` of the domain of numbers. A set of domains without these ops has no slope.
+- **[SLOPE.NUM]** Each op of `NumDomain` with a number as its result has its partial derivatives. A corner has two slopes, and the op selects one. At a tie, `min` and `max` take the slope of the first argument. At a limit, `clamp` takes the slope of the limit. `abs` at 0 and `hypot` at 0 have the slope 0. `pow` with the exponent 0 has the slope 0 for its base.
+- **[SLOPE.BRANCH]** `if` and `ifError` give the slope of the argument that gives the value. A comparison, a count and a rounding have the slope 0. Thus a jump has no part in the slope. The slope of an argument that `if`, `min`, `max` or `clamp` does not select does not evaluate.
+- **[SLOPE.LIST]** `sum` and `mean` over an `each` have the slope of their items. The tests of `where` select the same items, so a cutoff adds no slope. An item with an error has no part in the slope, because the list op skips it (LIST.LENIENT). An error in the slope of an item with a value is the error of the result.
+- **[SLOPE.LOOP]** `fold` and `iterate` get one more name for each name that moves. The loop makes the same steps, and the test of `until` reads the same values. The slope of a solver that stops by its test is the slope of the steps that it made.
+- **[SLOPE.ERROR]** Where the program has an error, the slope has an error. A value that is not a number gives `#VALUE!`. A slope that is not finite gives `#NUM!`, for example the slope of `sqrt` at 0.
+- **[SLOPE.RECEIVER]** The first argument of an op selects its domain only in a run. When another domain has the op too, the slope checks that this argument is a number. Another value gives an error, not the slope of the wrong op.
+- **[SLOPE.REFUSE]** The transform refuses a part that moves and that has no rule, and the reason names it. These parts have no rule: an op without `slopes`, a record, a function call, `fix` and an address. The list of an axis and a list as a value have no rule too. The list ops have no rule, without `sum`, `mean` and the ops that count or test. An extension has no rule, also when it does not move. A slope that is nested deeper than EVAL.NESTING is a refusal too.
+- **[SLOPE.TIERS]** The slope is a normal program, so each tier and a standalone module give its same value.
+- **[SLOPE.TOOLS]** `vex_slope` gives the program of the slope as JSON, or the reason.
+
 ## 6. Folds
 
 - **[TRACE.EVENTS]** `explain` records one event for each node evaluation, in the order that the nodes finish. A reference event records its reads.
