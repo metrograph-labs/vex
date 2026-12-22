@@ -18,6 +18,6 @@ try {
 }
 writeFileSync(RECORD_FILE, `${JSON.stringify({ seed: RECORD_SEED, scale: RECORD_SCALE, rows: [...rows, ...kept] }, null, 2)}\n`);
 for (const r of rows) {
-  console.log(`${r.source}: ${String(r.tier2)} of ${String(r.programs)} programs, ${(r.programShare * 100).toFixed(1)} %; ${String(r.tier2ValueRuns)} of ${String(r.valueRuns)} values, ${(r.valueShare * 100).toFixed(1)} %`);
+  console.log(`${r.source}: ${String(r.tier2)} of ${String(r.programs)} programs, ${(r.programShare * 100).toFixed(1)} %; ${String(r.tier2ValueRuns)} of ${String(r.valueRuns)} values, ${(r.valueShare * 100).toFixed(1)} %; ${String(r.defaultTier2Runs)} of ${String(r.runs)} runs on the default path`);
 }
 console.log(`The public rows took ${ms.toFixed(0)} ms.`);

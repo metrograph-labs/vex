@@ -15,6 +15,11 @@
  * - (b) `maxSlow` is the smallest count L with P(Binomial(11, p) > L) under 1 %. Here p is the upper Wilson end (95 %) of
  *   the rate of reads above the slow line.
  * - `walk` has the limit 1 and no jobs: the fix must not cost time. Its check (b) is a record only.
+ * - `schema` has the limit 0.6 and no jobs. Its second arm is the interpreter, not hand-written loops. The module took
+ *   0.17 to 0.46 of the time of the interpreter on a busy machine on 2026-12-22. A module that loses its gain fails.
+ *
+ * - `default` has the limit 0.25 and no jobs. Its second arm is tier 1 (`compileTier1`), and its first arm is `evaluate`
+ *   on the default path of `installTier2`. A program that stays in tier 1 has a ratio near 1, so it fails.
  *
  * With 5 to 8 jobs for each model, some values of `maxSlow` are 5 or more, so their check (b) adds nothing to check (a).
  * More jobs make the Wilson interval narrower. To add jobs, give their logs to `derive-limits.ts` and copy the table that it
@@ -88,10 +93,12 @@ export const LIMITS = {
     other: { limit: 2.08, slow: 2.11, maxSlow: 3, noiseCap: 0.0409 },
   },
   walk: { other: { limit: 1, slow: 1 } },
+  schema: { other: { limit: 0.6, slow: 0.6 } },
+  default: { other: { limit: 0.25, slow: 0.25 } },
 } as const satisfies Readonly<Record<string, Readonly<Record<string, ProcessLimits>> & { readonly other: ProcessLimits }>>;
 
 /** The name of a case of the limits. */
 export type LimitCase = keyof typeof LIMITS;
 
 /** The cases with no jobs. Their limits are a rule, not a derivation. */
-export const RULE_CASES: readonly LimitCase[] = ["walk"];
+export const RULE_CASES: readonly LimitCase[] = ["walk", "schema", "default"];
