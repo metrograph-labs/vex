@@ -820,7 +820,7 @@ Vex has no loop, so each program ends. The language keeps this property, and it 
 |---|---|
 | `tree`, the tidy tree | A `fold` over the children, with lists of bands as names (`ireko-tree.ts`) |
 | `layers`, the layers | `iterate` loops with lists as names, for the search, the longest path and the eight passes (`ireko-layers.ts`) |
-| `avoid`, the router | A heap and a search in `iterate` loops (`ireko-route.ts`). The item ASTAROP of the roadmap gives a kernel op. |
+| `avoid`, the router | A heap and a search in `iterate` loops (`ireko-route.ts`). The kernel op `aStar` can replace the search (§8.2). |
 
 Each new construct goes through each stage. The stages are the interpreter, `explain`, `deps`, JSON, the builder, the formulas, the reference interpreter of the test kit and the compiler.
 
@@ -870,6 +870,10 @@ A kernel is a domain whose values are data structures. Two examples are the band
 - **Scans.** A fold over the keys before the origin evaluates at each origin again, so a run costs O(n²). A scan gives each prefix in one pass, so the run costs O(n). The angles of `radial` and the packing of `tree` are such folds. A module prints the angles of `radial` as a scan (COMPILE.MODULE.SCAN).
 
 The first kernels are the bands of ireko for `tree`, and a sweep over boxes for the check `OVERLAP`.
+
+Two searches are kernel ops too: `depthFirst` and `aStar` of `DigraphDomain`. A search with `iterate` makes a new list for each step, and each step is a set of nodes of the program. A kernel op writes into arrays that no other code sees, so it stays a pure function. The specification fixes the order of ties (DIGRAPH.DFS, DIGRAPH.ASTAR.TIES). The back arcs give the same layers as the search of the strategy `layers` of ireko, and a property test holds this.
+
+The router `avoid` keeps its program. Its costs need the direction of the last step, so a node is a pair of a point and a direction. A move to `aStar` needs a timed comparison with the hand code in CI.
 
 The kinds of domains are done (KIND.DOMAIN): a module holds the values of a kernel, also through a fold. Three needs of the kernels are decisions of the owner:
 

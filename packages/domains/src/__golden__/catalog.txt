@@ -249,3 +249,10 @@ Quantity (fromScalar -, valid yes, encode yes, methods -)
   gt(domain) | no lift | no laws | no identity | fn
   gte(domain) | no lift | no laws | no identity | fn
   eq(domain) | no lift | no laws | no identity | fn
+
+Digraph (fromScalar -, valid -, encode -, methods -)
+  from(number) | no lift | no laws | no identity | fn
+  to(number) | no lift | no laws | no identity | fn
+  cost(number) | no lift | no laws | no identity | fn
+  depthFirst(string) | no lift | no laws | no identity | fn
+  aStar(number, number, any) | no lift | no laws | no identity | fn

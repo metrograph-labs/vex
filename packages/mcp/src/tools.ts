@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { deps, domainOf, evaluate, explain, formatTrace, isDocument, isVexList, lit, MAX_NESTING, monotoneError, nestingOf, parse, programStep, serialize, shapeError, sizeError, sizeOf, space, stepError, type AnyDomain, type Expr, type Result, type Space, type VexError, type VexStep } from "@mark1russell7/vex";
 import { generate, type Schema } from "@mark1russell7/vex-compiler";
 import { emitModule } from "@mark1russell7/vex-compiler/module";
-import { AngleDomain, BoolDomain, ColorDomain, DateDomain, InsetsDomain, JsonDomain, LiftedNDVectorDomain, NDVectorDomain, NumDomain, NumRecordDomain, TextDomain, Vec2Domain, XYDomain } from "@mark1russell7/vex-domains";
+import { AngleDomain, BoolDomain, ColorDomain, DateDomain, DigraphDomain, InsetsDomain, JsonDomain, LiftedNDVectorDomain, NDVectorDomain, NumDomain, NumRecordDomain, TextDomain, Vec2Domain, XYDomain } from "@mark1russell7/vex-domains";
 import { QuantityDomain } from "@mark1russell7/vex-domains/quantity";
 
 /** The part of a package file that tells the version and the form of a package. */
@@ -42,6 +42,7 @@ const KNOWN: readonly (readonly [string, AnyDomain])[] = [
   ["AngleDomain", AngleDomain],
   ["DateDomain", DateDomain],
   ["QuantityDomain", QuantityDomain],
+  ["DigraphDomain", DigraphDomain],
   ["NDVectorDomain", NDVectorDomain],
   ["LiftedNDVectorDomain", LiftedNDVectorDomain],
   ["NumRecordDomain", NumRecordDomain],

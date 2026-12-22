@@ -14,12 +14,13 @@ import { BoolDomain, NumDomain } from "./scalars.ts";
 import { TextDomain } from "./text.ts";
 import { Vec2Domain } from "./vec2.ts";
 import { XYDomain } from "./xy.ts";
+import { DigraphDomain } from "./digraph.ts";
 import { InsetsDomain } from "./insets.ts";
 import { JsonDomain } from "./json.ts";
 import { FnDomain, MaybeDomain } from "./wrappers.ts";
 import { QuantityDomain } from "./quantity.ts";
 
-const DOMAINS: readonly AnyDomain[] = [NumDomain, BoolDomain, TextDomain, Vec2Domain, XYDomain, InsetsDomain, ColorDomain, AngleDomain, DateDomain, NDVectorDomain, LiftedNDVectorDomain, NumRecordDomain, FnDomain, MaybeDomain, JsonDomain, QuantityDomain];
+const DOMAINS: readonly AnyDomain[] = [NumDomain, BoolDomain, TextDomain, Vec2Domain, XYDomain, InsetsDomain, ColorDomain, AngleDomain, DateDomain, NDVectorDomain, LiftedNDVectorDomain, NumRecordDomain, FnDomain, MaybeDomain, JsonDomain, QuantityDomain, DigraphDomain];
 
 /** This function gives the text of a value with the `show` of the domain, or its JSON text. */
 const shown = (d: AnyDomain, u: unknown): string => (d.show === undefined ? JSON.stringify(u) : d.show(u));

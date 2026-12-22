@@ -333,6 +333,20 @@ A force separation pushes two boxes apart along the axis of their smallest overl
 - **[QTY.KIND]** Two amounts of different kinds, for example a length and a mass, give `#CALC!` with the reason of `@mark1russell7/quantity`. A unit of `convert` or `valueIn` with another kind, or a unit that does not exist, gives `#CALC!` too.
 - **[QTY.CONVERT]** `convert(a, unit)` gives the amount in another unit of the same kind, and `valueIn(a, unit)` gives its number. `value`, `unit` and `kind` give the parts of an amount.
 
+### 7.6 The domain `DigraphDomain`
+
+`DigraphDomain` of `@mark1russell7/vex-domains` runs two searches over a directed graph: a depth-first search and the A* search. A loop of a program can also be a search, but it makes a new list for each step. Each op is a function of plain data, so a standalone module can copy it.
+
+- **[DIGRAPH.VALUE]** A value is a plain object with exactly the fields `nodes`, `froms` and `tos`, and it can have the field `costs`. `nodes` is the number of nodes, and a node is a number from 0. The arc at the position `i` goes from `froms[i]` to `tos[i]`, and its cost is `costs[i]`. The lists are arrays of the same length. The test of a value does not read their items. Put `DigraphDomain` before `JsonDomain`, which accepts the same objects.
+- **[DIGRAPH.ARC]** `from(g, i)`, `to(g, i)` and `cost(g, i)` give the two nodes and the cost of the arc at the position `i`. Without `costs`, each arc has the cost 1. A position without an arc gives `#CALC!`.
+- **[DIGRAPH.DFS]** `depthFirst(g, part)` does a depth-first search, and it gives one part of it as a list of numbers. The roots are the nodes that the search did not find before, in the order of the nodes. The search follows the arcs of a node in the order of their positions. The part `"order"` has the nodes in the order in which the search finds them, and `"finished"` has the order in which it leaves them. `"parents"` has the node before each node, and -1 for a root. `"back"` has the positions of the arcs to a node that the search did not leave, in rising order. An arc to its own node is such an arc. Without these arcs, the graph has no cycle.
+- **[DIGRAPH.ASTAR]** `aStar(g, start, goal, estimates)` gives the positions of the arcs of the cheapest path from `start` to `goal`, in the order of the path. A path from a node to itself has no arcs. `estimates` is a list or an array with one number for each node: an estimate of the cost from the node to the goal.
+- **[DIGRAPH.ASTAR.TIES]** The search expands the node with the smallest sum of the cost and the estimate, and of two equal sums the lower node. It follows the arcs of the node in the order of their positions. An equal cost to a node keeps the arc that the search found first.
+- **[DIGRAPH.ASTAR.ESTIMATES]** If no estimate is over the true cost, the path is the cheapest one. The search expands a node again when it finds a cheaper path to it, so it also takes estimates that are not consistent. After 100000 repeated expansions, the op gives `#CALC!`.
+- **[DIGRAPH.ERRORS]** Wrong data gives `#CALC!`, and the message names the arc or the node. Such data is an arc with an end outside the graph, or a cost that is negative or not finite. An estimate that is not finite is wrong data too. A goal with no path, a `part` with another name and a graph with more than 1000000 nodes give `#CALC!` too.
+- **[DIGRAPH.PURE]** An op does not change its graph, and its list is frozen.
+- **[DIGRAPH.TRACE]** A search is one event of a trace (TRACE.EVENTS). Its result is the list of the op, and the steps of the search are not in the trace.
+
 ## 8. The builder
 
 - **[BUILD.IMMUTABLE]** A builder call gives a new chain. An earlier chain does not change.

@@ -16,6 +16,10 @@ ColorDomain: build/index.d.ts#ColorDomain
 ColorOps: build/index.d.ts#ColorOps
 DateDomain: build/index.d.ts#DateDomain
 DateOps: build/index.d.ts#DateOps
+DepthFirstPart: build/index.d.ts#DepthFirstPart
+Digraph: build/index.d.ts#Digraph
+DigraphDomain: build/index.d.ts#DigraphDomain
+DigraphOps: build/index.d.ts#DigraphOps
 Fn: build/index.d.ts#Fn
 FnDomain: build/index.d.ts#FnDomain
 FnOps: build/index.d.ts#FnOps
@@ -132,6 +136,29 @@ export declare const DateDomain: Domain<"Date", LocalDate, DateOps>;
 
 ### build/index.d.ts#DateOps
 export type DateOps = OpTable<LocalDate, "add" | "subtract" | "addMonths" | "endOfMonth" | "year" | "month" | "day" | "weekday" | "gt" | "gte" | "lt" | "lte" | "eq">;
+
+### build/index.d.ts#DepthFirstPart
+export type DepthFirstPart = "order" | "finished" | "parents" | "back";
+
+### build/index.d.ts#Digraph
+export interface Digraph {
+  readonly nodes: number;
+  readonly froms: readonly number[];
+  readonly tos: readonly number[];
+  readonly costs?: readonly number[];
+}
+
+### build/index.d.ts#DigraphDomain
+export declare const DigraphDomain: Domain<"Digraph", Digraph, DigraphOps>;
+
+### build/index.d.ts#DigraphOps
+export type DigraphOps = {
+  readonly from: FnOp<Digraph, (g: Digraph, arc: number) => number>;
+  readonly to: FnOp<Digraph, (g: Digraph, arc: number) => number>;
+  readonly cost: FnOp<Digraph, (g: Digraph, arc: number) => number>;
+  readonly depthFirst: FnOp<Digraph, (g: Digraph, part: string) => VexList<number>>;
+  readonly aStar: FnOp<Digraph, (g: Digraph, start: number, goal: number, estimates: unknown) => VexList<number>>;
+};
 
 ### build/index.d.ts#Fn
 export declare class Fn {
