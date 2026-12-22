@@ -25,10 +25,8 @@ export const SAMPLES: Readonly<Record<PrimitiveKind, readonly unknown[]>> = {
   boolean: [true, false],
 };
 
-/** This function gives each list of arguments with one sample of each parameter, from the samples of each parameter. */
-function samples(each: readonly (readonly unknown[])[]): readonly (readonly unknown[])[] {
-  return each.reduce<readonly (readonly unknown[])[]>((acc, values) => acc.flatMap((xs) => values.map((x) => [...xs, x])), [[]]);
-}
+/** A function of a domain, or its copy, for some arguments. */
+type AnyFn = (...a: unknown[]) => unknown;
 
 /** This function tells if a value is an object. A function is not one here. */
 const isObject = (x: unknown): x is object => typeof x === "object" && x !== null;
@@ -49,6 +47,24 @@ function sameObjects(a: unknown, b: unknown): boolean | undefined {
 }
 
 /**
+ * This function tells if two plain records have the same fields in the same order, and the same value without parts in
+ * each field. Such records are the same in the walk of `sameValue` and in the JSON text, so `same` needs neither. Most
+ * ops of a domain of points or boxes give such a record for each sample.
+ */
+function sameFlat(a: object, b: object): boolean {
+  if (Object.getPrototypeOf(a) !== Object.prototype || Object.getPrototypeOf(b) !== Object.prototype) return false;
+  const keys = Object.keys(a);
+  const others = Object.keys(b);
+  if (keys.length !== others.length) return false;
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i] as string;
+    const x = (a as Readonly<Record<string, unknown>>)[key];
+    if (key !== others[i] || isObject(x) || typeof x === "function" || !Object.is(x, (b as Readonly<Record<string, unknown>>)[key])) return false;
+  }
+  return true;
+}
+
+/**
  * This function tells if two values are the same. The walk of `sameValue` sees each leaf with `Object.is`, so
  * `Infinity`, `NaN` and `undefined` differ from `null`, and `-0` differs from `0` (V-093). The JSON text sees the order of
  * the fields and the result of a `toJSON` function. A value that has no JSON text compares by the walk only.
@@ -56,23 +72,53 @@ function sameObjects(a: unknown, b: unknown): boolean | undefined {
 function same(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (!isObject(a) || !isObject(b)) return false;
-  return call(() => JSON.stringify(a)).value === call(() => JSON.stringify(b)).value && sameValue(a, b, sameObjects);
+  // Stryker disable next-line ConditionalExpression: the walk and the text give the same answer, so this test only saves them.
+  if (sameFlat(a, b)) return true;
+  return jsonOf(a) === jsonOf(b) && sameValue(a, b, sameObjects);
 }
 
-/** This function gives the value of a call, or that it threw. */
-function call(f: () => unknown): { readonly threw: boolean; readonly value?: unknown } {
+/** This function gives the JSON text of a value, or `undefined` for a value that has none. */
+function jsonOf(x: unknown): string | undefined {
   try {
-    return { threw: false, value: f() };
+    return JSON.stringify(x);
   } catch {
-    return { threw: true };
+    return undefined;
   }
 }
 
-/** This function tells if two calls give the same: the same value, or an exception in both. */
-function sameCall(a: () => unknown, b: () => unknown): boolean {
-  const x = call(a);
-  const y = call(b);
-  return x.threw === y.threw && same(x.value, y.value);
+/** The result of a call that threw. No function of a domain can give this symbol. */
+const THREW = Symbol("threw");
+
+/** This function gives the value of a call, or `THREW`. */
+function call(f: AnyFn, args: readonly unknown[]): unknown {
+  try {
+    return f(...args);
+  } catch {
+    return THREW;
+  }
+}
+
+/**
+ * This function tells if a function and its copy give the same value, or an exception in both, for each list of
+ * samples. A list has one sample of each parameter. The indices count through the lists, with the last parameter
+ * first. An op of three numbers has 343 lists, so a print does not make them all before the first call.
+ */
+function sameOnSamples(f: AnyFn, copy: AnyFn, each: readonly (readonly unknown[])[]): boolean {
+  if (each.some((values) => values.length === 0)) return true;
+  const at = each.map(() => 0);
+  const args = each.map((values) => values[0]);
+  for (;;) {
+    if (!same(call(f, args), call(copy, args))) return false;
+    let k = each.length - 1;
+    for (; k >= 0; k--) {
+      const values = each[k] as readonly unknown[];
+      const next = ((at[k] as number) + 1) % values.length;
+      at[k] = next;
+      args[k] = values[next];
+      if (next > 0) break;
+    }
+    if (k < 0) return true;
+  }
 }
 
 /**
@@ -83,16 +129,15 @@ function sameCall(a: () => unknown, b: () => unknown): boolean {
  */
 export function copied(f: (...a: never[]) => unknown, each: readonly (readonly unknown[])[], what: string): string {
   const src = functionText(f);
-  let copy: (...a: unknown[]) => unknown;
+  let copy: AnyFn;
   try {
     // oxlint-disable-next-line typescript/no-implied-eval -- the source is the source of a function of a domain.
-    const make = new Function(`"use strict"; return (${src});`) as () => (...a: unknown[]) => unknown;
+    const make = new Function(`"use strict"; return (${src});`) as () => AnyFn;
     copy = make();
   } catch {
     throw new NotStandalone(`${what} has no source that a module can copy`);
   }
-  const fn = f as (...a: unknown[]) => unknown;
-  if (!samples(each).every((xs) => sameCall(() => fn(...xs), () => copy(...xs)))) throw new NotStandalone(`${what} reads a name outside itself, so a module cannot copy it`);
+  if (!sameOnSamples(f as AnyFn, copy, each)) throw new NotStandalone(`${what} reads a name outside itself, so a module cannot copy it`);
   return src;
 }
 

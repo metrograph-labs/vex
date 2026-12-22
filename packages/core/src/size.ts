@@ -145,8 +145,17 @@ function plus(a: Form, b: Form): Form {
   return bound(a.flatMap((x) => b.map((y) => add(x, y))));
 }
 
-/** This function gives the bound of the larger of two values. */
-const join = (a: Form, b: Form): Form => bound([...a, ...b]);
+/**
+ * This function gives the bound of the larger of two values. Each bound here is one sum or a result of `bound`, and
+ * each sum covers zero. Thus a bound of zero does not change the other bound, and most measures of a value are zero.
+ */
+function join(a: Form, b: Form): Form {
+  // Stryker disable next-line ConditionalExpression: `bound` gives the same sums, so this test only saves its lists.
+  if (isNone(b)) return a;
+  // Stryker disable next-line ConditionalExpression: `bound` gives the same sums, so this test only saves its lists.
+  if (isNone(a)) return b;
+  return bound([...a, ...b]);
+}
 
 /** This function gives the bound of a union of two values: each variable with its largest coefficient, and the sum of the constants. */
 const union = (a: Form, b: Form): Form => {
