@@ -7,7 +7,7 @@ The lane runs Stryker on the four published packages: `@mark1russell7/vex` (`cor
 Each package must have a mutation score of 95 % or more. Stryker has one threshold for all files, so its own break is off. The script `lane-read.ts --gate` reads the reports of all parts of a full run and applies the line to each package.
 
 - The score of the gate counts a time-out of the clock as not found. Each line also prints the score that counts it as found. It prints the stopped mutants, the hit limit and the disabled mutants, for each package and each file.
-- A part with no report is no read. A no read fails the gate, because a cancelled job gives no report.
+- A part with no report is no read. A no read fails the gate, because a cancelled job gives no report. A part that stopped itself is different: see [the stop](#the-stop-and-the-partial-score).
 - `lane-read.ts --flip` shows that the gate can fail. A part with a score fall and a part with no report fail, and a clean copy passes. The weekly job starts it before the gate, and `gate-flip.yml` starts it for a change of the script.
 
 The read of each package also prints its static mutants: the count, and the tests that they completed. The report of Stryker has no time for one mutant, so this count is not a time. A static mutant also loads each module again, and the count leaves that out.
@@ -41,13 +41,30 @@ Each job has one part, so that each job stays in its time limit of 150 minutes. 
 | Part | Files |
 |---|---|
 | `core.kernel.1` and `core.kernel.2` | The modules of the kernel of coeval: `kernel.ts`, `plan.ts`, `same.ts`, `document.ts`, `deps.ts` and `write.ts` |
-| `core.base.1` to `core.base.11` | The other modules of the core |
-| `domains.1` to `domains.3` | The modules of the domains |
+| `core.base.1` and the parts after it | The other modules of the core |
+| `domains.1` and the parts after it | The modules of the domains |
 | `testkit` | The test kit |
-| `compiler.module.1` to `compiler.module.7` | `module.ts` |
-| `compiler.rest.1` to `compiler.rest.5` | The other modules of the compiler |
+| `compiler.module.1` and the parts after it | `module.ts` |
+| `compiler.rest.1` and the parts after it | The other modules of the compiler |
 
-`layout.ts` gives the parts. It cuts each group by the cost of its lines in `costs.json` (`LANE.CUT`). The files of a group follow one another in the order of their names. A part ends at an end line: the closing line of a method, or the last line of a file. Thus a part holds whole files, and a range of lines of a file at each end. A mutant of the body of a method stays in one part. Of all such cuts, `layout.ts` takes the cut with the smallest largest part, and of these the cut with the smallest sum of squares. A file that no map names has the mean cost of a line of its group. The variable `VEX_MUTATE` names the packages or the parts of a run. It also takes a whole group, for example `core.base`, or one module of the domains, for example `domains.schema`.
+`layout.ts` gives the parts. It cuts each group by the minutes of its lines (`LANE.CUT`, `LANE.TIMES`). The files of a group follow one another in the order of their names. A part ends at an end line: the closing line of a method, or the last line of a file. Thus a part holds whole files, and a range of lines of a file at each end. A mutant of the body of a method stays in one part. Of all such cuts, `layout.ts` takes the cut with the smallest largest part, and of these the cut with the smallest sum of squares. A file that no map names has the mean cost of a line of its group. The variable `VEX_MUTATE` names the packages or the parts of a run. It also takes a whole group, for example `core.base`, or one module of the domains, for example `domains.schema`.
+
+### The count of the parts
+
+The count of the parts of a group is not a fixed number (`LANE.TIMES`). It is the smallest count with 100 minutes or less for each part. The stop is at 140 minutes, so the margin is 40 minutes. A group with one part has no number: `domains` in place of `domains.1`.
+
+`times.json` holds the minutes of each part in the last full runs, 5 runs at most, with the cut of these runs. The cut names the last segment of each part, so a change of other lines does not move it. The minutes of a part go to its lines by their planned cost in `costs.json`. A line takes the largest value of the runs. A part that reached its stop has no measured time, so it counts as 1.5 times its minutes.
+
+This factor is a guess, and the next full run gives a measure. A file that no cut names takes the mean factor of its group. A group with no measured time takes the estimate of the plan.
+
+The plan alone was not sufficient. From 2026-12-05 to 2026-12-19, three full runs had a fixed count of 11 parts for `core.base`. Each part had an estimate under 100 minutes, and the parts 8, 9 and 10 reached the stop of 140 minutes. The file holds these three runs.
+
+After a full run, add its times and commit the file. The script also needs a checkout of the commit of the run, because the names of the parts hold for that cut:
+
+```sh
+gh api "repos/<owner>/<repository>/actions/runs/<run>/jobs?per_page=100" > jobs.json
+node tools/mutation/time-map.ts <run> jobs.json <checkout of the commit of the run>
+```
 
 The clock limit of one mutant is the net time of the first run, times 1.5, plus 120 s. `coverageAnalysis` is `perTest` on each part. Thus only a static mutant starts all tests. The lane does not ignore static mutants, because a survivor in a static mutant is a real survivor.
 
@@ -71,7 +88,7 @@ The plan also gives the 40 tests of the largest cost (`tests`: name, file, time,
 
 A dry run fails when its plan has more static runs in a file than the limit of the file in `STATIC_LIMITS` of `lane-cost.ts` (`LANE.STATIC`). The limits are 600 in `module.ts`, 350 in `kernel.ts` and 200 in `list.ts`. Code outside a test, for example an emit in the body of a `describe` or a table of text at the top of a file, gives a static mutant. A static mutant starts each test, so its cost is the time of all tests. On 2026-11-08 the dry run 42460046693 read 4232 static runs in `module.ts`. After the fix, the dry run 42474174486 read 471. Move such code into a test, a `beforeEach` or a function. The static runs of `kernel.ts` and `list.ts` come from tables that the core exports, so they stay. A regular expression at the top of `module-tidy.ts` gave 160 static runs. Each such expression is now a function.
 
-`costs.json` holds the cost of each segment of each file of the lane from the dry run 42508852104. A file with no mutant has a map with no cost. The script divides the net time of each part by the speed factor of its runner (`LANE.SPEED`). The runners of one dry run differ by a factor of up to 1.8. Start `node tools/mutation/cost-map.ts <run> <folder>...` with the folders of all parts of a dry run, on the commit of that run. Do this after a large change of a file or of its tests, and commit the new maps. A test fails when the estimate of a part is over 100 minutes under the committed maps.
+`costs.json` holds the cost of each segment of each file of the lane from the dry run 42508852104. A file with no mutant has a map with no cost. The script divides the net time of each part by the speed factor of its runner (`LANE.SPEED`). The runners of one dry run differ by a factor of up to 1.8. Start `node tools/mutation/cost-map.ts <run> <folder>...` with the folders of all parts of a dry run, on the commit of that run. Do this after a large change of a file or of its tests, and commit the new maps. A test fails when a part has more than 100 minutes under the committed maps and times.
 
 **The clock follows the static runs more than the planned time.** The weekly run 42349252538 against the plans of 42474174486 gives a mean error of 28 minutes for the estimate, the planned net time divided by 9.8. The estimate is low for `domains` by a factor of about 2.4, and for the small parts of `compiler.rest` by 1.2 to 2.2. It is high for the old `core.base.2` and `core.kernel`. The domains have many static runs with a small net time: 249 in `scalars.ts` and 210 in `vec2.ts`. A model of about 7.2 s for each static run, plus the covered net time divided by 7.2, has an error of 17 to 20 minutes when it leaves out each part in turn. The two runs were on different commits, so the lane keeps 9.8 until a full run on one commit gives the plans and the times together.
 
@@ -81,7 +98,13 @@ The flip of this check is a real failed job. On 2026-11-05 the dry run of `compi
 
 A job of a full run stops its part after 140 minutes, 10 minutes under the limit of the job. The upload of the costs then has time (`LANE.COST`). A part that reaches its stop gives the partial score of the mutants that ended (`LANE.PARTIAL`). The file `partial.json` of its artifact keeps that read, and the summary of the job shows it with the mark `PARTIAL`.
 
-A partial score is not a score. Stryker does not choose the mutants that end first at random. So the gate reads such a part as no read, and the job fails. The gate prints the partial read beside the line of the no read.
+A partial score is not a score. Stryker does not choose the mutants that end first at random. So the gate reads no mutant of such a part.
+
+A stop comes from the clock. It names no survivor, so it does not make the gate red by itself. The job of the part passes with a warning. The gate prints the count of the mutants with no read, and the other parts give the score of the package. The gate still fails in these cases:
+
+- Two full runs in a row have a stop in the same package. The file `lane-tests.json` holds the stops of the last run. Add the times of the runs to `times.json`, so that the cut gives smaller parts.
+- Each part of a package reached its stop.
+- A part gave no report and no partial read, for example a part that stopped before its plan.
 
 ## The load check
 

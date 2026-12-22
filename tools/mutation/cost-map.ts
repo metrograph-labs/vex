@@ -15,8 +15,8 @@ import { median } from "@mark1russell7/rigor-statistics";
 import { basename, join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { clockMinutes, type FilePlan, type LinePlan, PLAN_FILE, TARGET_MINUTES, type TestPlan } from "./lane-cost.ts";
-import { type CostMap, costMapOf, costMaps, COSTS_FILE, laneParts, mutateOf, PACKAGES, plannedMs } from "./layout.ts";
+import { type FilePlan, type LinePlan, PLAN_FILE, TARGET_MINUTES, type TestPlan } from "./lane-cost.ts";
+import { type CostMap, costMapOf, costMaps, COSTS_FILE, laneParts, minutesOfPart, mutateOf, PACKAGES } from "./layout.ts";
 
 /** The plan of a dry run of one part. */
 export interface PartPlan {
@@ -82,9 +82,9 @@ export function planLines(plans: readonly PartPlan[]): Map<string, LinePlan[]> {
   return out;
 }
 
-/** This function gives the estimate of the clock of each part, in minutes, under the cost maps. */
+/** This function gives the minutes of the clock of each part, under the cost maps and the measured times (LANE.TIMES). */
 export function partMinutes(root: string, parts: readonly string[], maps: Readonly<Record<string, CostMap>> = costMaps(root)): number[] {
-  return parts.map((part) => clockMinutes(plannedMs(root, part, maps)));
+  return parts.map((part) => minutesOfPart(root, part, maps));
 }
 
 /** This function gives the path in the repository of a path of the lane: `work/core/a.ts` is `packages/core/src/a.ts`. */
