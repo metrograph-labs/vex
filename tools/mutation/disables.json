@@ -37,15 +37,15 @@
   },
   {
     "file": "packages/compiler/src/module-tidy.ts",
-    "comment": "// Stryker disable next-line ConditionalExpression: a line without the text has no such word, so this test only saves the walk."
-  },
-  {
-    "file": "packages/compiler/src/module-tidy.ts",
-    "comment": "// Stryker disable next-line ConditionalExpression: a line without the name has no declaration of it, so this test only saves the pattern."
+    "comment": "// Stryker disable next-line ConditionalExpression: a line without the name, or with reads only, has no declaration of it, so this test only saves the pattern."
   },
   {
     "file": "packages/compiler/src/module-tidy.ts",
     "comment": "// Stryker disable next-line ConditionalExpression: a line without the alias stays as it is, so this test only saves the pattern."
+  },
+  {
+    "file": "packages/compiler/src/module-tidy.ts",
+    "comment": "// Stryker disable next-line ConditionalExpression: a line without the name stays as it is, so this test only saves the pattern."
   },
   {
     "file": "packages/compiler/src/module.ts",

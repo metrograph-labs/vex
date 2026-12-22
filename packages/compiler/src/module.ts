@@ -3475,7 +3475,11 @@ class Printer {
     // The one item of an append of an owner has the key 0, as FI gives it (COMPILE.MODULE.FUSE.ADOPT). The append uses FI
     // only when it does not push the item.
     const one = this.#ones.has(e) && values.length === 2 && isOne(e.args[0]);
-    const v: Value = { code: `${one ? "FI" : this.use("FI")}(${values.map((x) => x.v.code).join(", ")})`, kind: undefined, safe: false, deps, list };
+    // A value of a known kind is not undefined, so FI has nothing to check for one item (COMPILE.MODULE.SIZE.FILL.ONE).
+    const direct = this.#fuse && values.length === 2 && isOne(e.args[0]) && value?.kind !== undefined;
+    const helper = one ? "FI" : this.use("FI");
+    const code = direct ? `[${itemPair("0", value.code)}]` : `${helper}(${values.map((x) => x.v.code).join(", ")})`;
+    const v: Value = { code, kind: undefined, safe: false, deps, list };
     if (one) this.#ones.set(e, { v, item: itemPair("0", (value as Value).code) });
     return { s: stmtsOf(...values), v };
   }
@@ -5430,7 +5434,7 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   const texts = [...[...helpers].map((h) => [h as string, textOf(h)] as const), ...p.top];
   const formOfLists = (values: boolean): Tidied => ({ decls: new Map<string, string>(texts.map(([x, text]) => [x, p.copies.has(x) ? text : itemsAs(text, values)])), lines: [...ind(p.run), ...ind(body)].map((x) => itemsAs(x, values)) });
   let start = startOf(false);
-  const tidied = (values: boolean): Tidied => tidy({ ...formOfLists(values), kept: start.join("\n"), globals: MODULE_GLOBALS }, options.faults);
+  const tidied = (form: Tidied): Tidied => tidy({ ...form, kept: start.join("\n"), globals: MODULE_GLOBALS }, options.faults);
   let small: Tidied;
   if (options.fuse === false) {
     // The text with fuse false stays the form of the version before this pass (COMPILE.MODULE.FUSE.OFF). A dropped print still goes, because it can read a name with no declaration (V-086).
@@ -5440,10 +5444,12 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
     // A list has no keys when no part of the code reads one (COMPILE.MODULE.FUSE.VALUES). The pass removes each read of
     // a key that no code uses, so a mark that stays is a read of a key. A mark in the statements that stay without the
     // dead constants shows this before the pass, so most modules need the pass one time.
-    const values = !p.readsPairs && !readsKey(deadConstants(deadKeys(formOfLists(true).lines)));
-    small = tidied(values);
+    const form = formOfLists(!p.readsPairs);
+    const lines = p.readsPairs ? [] : deadKeys(form.lines);
+    const values = !p.readsPairs && (!readsKey(lines) || !readsKey(deadConstants(lines)));
+    small = tidied(values || p.readsPairs ? form : formOfLists(false));
     const keyless = values && !readsKey(small.decls.values()) && !readsKey(small.lines);
-    if (values && !keyless) small = tidied(false);
+    if (values && !keyless) small = tidied(formOfLists(false));
     // The code changes only an array that it made, so a list of values of the input needs no copy. But a helper that
     // keeps a note on the array of a list must not write to the array of a host (COMPILE.MODULE.FUSE.INPUT).
     const shares = keyless && small.decls.has("LA") && ![...small.decls.values()].some((x) => LIST_NOTE().test(x));

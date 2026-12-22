@@ -43,6 +43,7 @@ export type BandOps = {
   readonly cut: FnOp<Band, (c: Band, a: Band, b: Band) => Band>;
   readonly continues: FnOp<Band, BandTest2>;
   readonly extend: FnOp<Band, BandFn2>;
+  readonly same: FnOp<Band, (a: Band) => Band>;
 };
 
 /**
@@ -76,6 +77,7 @@ export type BandOps = {
  * - `cut(c, a, b)` gives the band from the start of `a` to the start of `b`, with `min` and `max` of `c`.
  * - `continues(a, b)` tells if the band `b` starts at the end of `a` with the same `min` and `max`.
  * - `extend(a, b)` gives `a` with the end of `b`.
+ * - `same(b)` gives the band. LOOP.SIZE knows the size of a value of an op, so a loop can hold a band of a merged list.
  *
  * Put `NumDomain` and `BoolDomain` before `BandDomain`. Then each site of an op of a number or a boolean is static in a
  * module.
@@ -124,13 +126,14 @@ export const BandDomain: Domain<"Band", Band, BandOps> = defineDomain<"Band", Ba
     clear: { fn: (a: Band, b: Band, place: number, gap: number): number => Math.max(place, a.max - b.min + gap), params: ["domain", "number", "number"], returns: "number" },
     sized: { fn: (a: Band): boolean => a.to > a.from && a.max >= a.min, params: [], returns: "boolean" },
     end: { fn: (a: Band): Band => ({ from: a.to, to: a.to, min: 0, max: 0 }), params: [], returns: "domain" },
-    side: { fn: (a: Band): number => (a.from === Number.NEGATIVE_INFINITY ? -1 : a.from === Number.POSITIVE_INFINITY ? 1 : 0), params: [], returns: "number" },
+    side: { fn: (a: Band): number => (Number.isFinite(a.from) ? 0 : a.from < 0 ? -1 : 1), params: [], returns: "number" },
     aligned: { fn: (a: Band, b: Band): boolean => a.from === b.from, laws: ["commutative"], params: ["domain"], returns: "boolean" },
     outlasts: { fn: (a: Band, b: Band): boolean => a.to > b.from, params: ["domain"], returns: "boolean" },
     widen: { fn: (a: Band, b: Band): Band => ({ from: a.from, to: a.to, min: b.min < a.min ? b.min : a.min, max: b.max > a.max ? b.max : a.max }), params: ["domain"], returns: "domain" },
     cut: { fn: (c: Band, a: Band, b: Band): Band => ({ from: a.from, to: b.from, min: c.min, max: c.max }), params: ["domain", "domain"], returns: "domain" },
     continues: { fn: (a: Band, b: Band): boolean => a.to === b.from && a.min === b.min && a.max === b.max, params: ["domain"], returns: "boolean" },
     extend: { fn: (a: Band, b: Band): Band => ({ from: a.from, to: b.to, min: a.min, max: a.max }), params: ["domain"], returns: "domain" },
+    same: { fn: (a: Band): Band => ({ from: a.from, to: a.to, min: a.min, max: a.max }), params: [], returns: "domain" },
   },
 });
 

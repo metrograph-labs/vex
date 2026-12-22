@@ -1926,13 +1926,13 @@ The result differs from ireko in four rare cases:
 
 The pilot found these gaps:
 
-- LOOP.SIZE refuses a step that copies a list of the loop item by item. The merge gives at most 128 bands, but the check cannot read this limit. Thus the step copies the merged bands again in a loop with a literal limit. The op `extend` of a band with itself gives a band of fixed size.
+- LOOP.SIZE refuses a step that copies a list of the loop item by item. The merge gives at most 128 bands, but the check cannot read this limit. Thus the step copies the merged bands again in a loop with a literal limit. The op `same` gives a copy of a band. The check knows the size of a value from an op of a domain with a fixed size.
 - A step of a fold has no name for all its names. Thus a value that two names need takes a second step.
 - `nth` and `count` skip the error items of a list, so an error item moves the items after it. Thus each map of the program is a strict `flat` of an `each` with `fill(1, x)`. It gives the first error for the whole row, and the compiler prints it as one loop with a push.
 - A list op cannot take `nth` of a list of lists in a module, as in the layers pilot.
 - The fields of the bands are arrays, and a list op on an array goes to tier 1 (V-064). Thus a run of tier 2 with a shape gives the value of tier 1.
 
-The source of the module has approximately 16 kB, with `lists: "plain"` and `input: "trust"`. The module packs the row one time for all the children. ireko does not use the module yet. It needs room in its size budget and a speed check in CI.
+The source of the module has approximately 15 kB, with `lists: "plain"` and `input: "trust"`. The module packs the row one time for all the children. The committed file of ireko is `tree.generated.ts`, and `module-bytes.ts` prints it.
 
 Each step below made the module smaller on 2026-12-22. The strict maps let the two calls of `pack` share one print, because the two lists have the same facts.
 
@@ -1943,6 +1943,7 @@ Each step below made the module smaller on 2026-12-22. The strict maps let the t
 | Strict maps in the program | 18818 |
 | Columns at their one read (COMPILE.MODULE.SIZE.COLUMN), and lists of the input with no copy | 18050 |
 | No check of the input (COMPILE.MODULE.INPUT) | 15851 |
+| The rules LITERAL, STORE, HELD, KEEP and FILL.ONE of COMPILE.MODULE.SIZE, and the op `same` | 14904 |
 
 #### The route pilot (the engine)
 
@@ -2194,15 +2195,20 @@ The field `as` of `each` and `fold` names the value and the index of each item o
 
 #### The smaller form of a module (COMPILE.MODULE.SIZE)
 
-The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its largest modules. Eight rules make their code smaller. Two rules operate in the printer, and the file `module-tidy.ts` holds the others. This file is a last pass over the lines of the module. With `fuse: false`, no rule operates, so that text stays the same (COMPILE.MODULE.FUSE.OFF).
+The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its largest modules. Thirteen rules make their code smaller. Three rules operate in the printer, and the file `module-tidy.ts` holds the others. This file is a last pass over the lines of the module. With `fuse: false`, no rule operates, so that text stays the same (COMPILE.MODULE.FUSE.OFF).
 
 | Rule | The result | The limit of the rule |
 |---|---|---|
 | COMPILE.MODULE.SIZE.FILL | `fill(0, x)` prints `[]`, and a branch with this list prints no block | The count is the literal 0. The code of `x` cannot fail, or tier 1 gives the empty list for a value with only literals and ops. |
+| COMPILE.MODULE.SIZE.FILL.ONE | `fill(1, x)` prints `[x]`, with no call of `FI` | The value `x` has a known kind. |
 | COMPILE.MODULE.SIZE.KEY | A loop has no `const j = A[q][0];` that no code reads | The line is the first line of the loop, and the head of the loop reads the same array. |
 | COMPILE.MODULE.SIZE.ALIAS | `const a = b;` is not printed, and each read reads `b` | The form is `const`. No line of the block writes `b`, or binds a second `b`. A write outside the block stops the rule when a function of the block can run after it. |
 | COMPILE.MODULE.SIZE.ONCE | A lazy cell prints its value at its read | The cell has one `return` and one read `G(c())`. The read is not in a loop or in a function, other than a lazy cell. |
 | COMPILE.MODULE.SIZE.COLUMN | A column of the run prints its value at its read | The column has one read `G(col(j))`. The read is in the loop over the targets, in a block that runs once, or in another column of the same target. A column with statements goes before a statement that only keeps its value. |
+| COMPILE.MODULE.SIZE.LITERAL | `const t = 0;` is not printed, and each read is `0` | The value is `true`, `false` or a number with only digits. A second declaration of the name in the block stops the rule. |
+| COMPILE.MODULE.SIZE.STORE | A fresh name that carries a value to `x` is not printed, and the statement writes to `x` | The write is the last step of each way through the statement. No other code reads the fresh name. |
+| COMPILE.MODULE.SIZE.HELD | A value in a `try` prints at its read `G(b)` | The value has one read, in the next statement and not in a loop or a function. The value and the statement change no list. The module has no search for the cycles of a sheet. |
+| COMPILE.MODULE.SIZE.KEEP | A filter in place ends with `a.length = n;` | No declaration of the module keeps a note on an array. |
 | COMPILE.MODULE.SIZE.INLINE | An op with one call prints its body at the call | Each argument is a name. The body is an expression that reads only its parameters and globals, and it has no assignment or function. |
 | COMPILE.MODULE.FAULT | With `faults` at `throw`, a fault of the printed code leaves the run | Each copy of a function of a domain has a wrapper that gives the error of Vex for each exception. Each other catch rethrows each value that is not the error of Vex. No op prints at its call. |
 | COMPILE.MODULE.BYTES | A committed module equals its print | The workflow `module-bytes.yml` prints each module from a pinned commit and compares the bytes. |
@@ -2218,6 +2224,10 @@ The reasons for the limits are these:
 - A read of a key can throw when the array is not the array of the loop. So the rule reads the head of the loop.
 - A lazy cell that a key loop reads stays, because each key must read one shared object (COMPILE.MODULE.FUSE.OUT). `G` stays, because the value of the cell can be `E`.
 - A column that a loop over the keys reads stays, because each key can read the same target. Its array then saves work. The rule of the columns counts the loops around the read, not the work of the column.
+- A literal with a sign stays a `const`, because a minus sign before it gives the operator `--`.
+- A function above a declaration can read its name. Thus each rule counts a name in the whole block, not only after its declaration.
+- A held value with a push or a count can have half of its effect before it throws. Thus such a value stays in its `try`.
+- A read of a cell in a sheet with the search finds the cycles. So it must start also after another argument that fails, and a held value stays in such a module.
 - A parameter can have two reads. A name as the argument has no effect and cannot fail, so the number of reads and their order stay the same.
 - The pass counts the words of a line with no parser. A word in a text counts too. This count is too large at most, so it can only stop a rule.
 - The check of the option `name` reads the code after the pass. So a name of a helper that the pass removed keeps the short form of the export.

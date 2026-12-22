@@ -295,7 +295,7 @@ const keep = (l: Expr, test: Expr, body: Expr = one(v("y")), ...s: Expr[]): Expr
 const y = v("y");
 /** The tests of a filter: none of the items, some of them and each of them pass. */
 const PASS: Readonly<Record<"none" | "some" | "all", Expr>> = { none: op("gt", y, lit(99)), some: op("gt", y, lit(1)), all: op("gt", y, lit(-99)) };
-/** A filter in place: the output of the filter starts as the array of the loop, and KS sets its length after the loop. */
+/** A filter in place: the output of the filter starts as the array of the loop, and the statement after the loop sets its length. */
 /**
  * A domain with its own op `fill`. The op gives `count` items with the keys `k0`, `k1` and more. The value of each item
  * is ten times the second argument. Its size rule gives the count from the literal number at the position 0.
@@ -314,7 +314,10 @@ const KeyFill = defineDomain({
   },
 });
 
-const inPlace = (source: string): boolean => /const (o\d+) = (l\d+) === w\d+ \? \2 : \[\];/.test(source) && source.includes("KS(");
+/** The end of a filter in place: the helper KS in a module with a cache of an array, or a write of the length (COMPILE.MODULE.SIZE.KEEP). */
+const KEEPS = /\bKS\(o\d+, n\d+\);|\bo\d+\.length = n\d+;/g;
+
+const inPlace = (source: string): boolean => /const (o\d+) = (l\d+) === w\d+ \? \2 : \[\];/.test(source) && source.search(KEEPS) >= 0;
 
 describe("COMPILE.MODULE.APPEND.KEEP: a filter of the list of the name in a branch of the step works in place", () => {
   it("COMPILE.MODULE.APPEND.KEEP: a filter that keeps none, some or each item moves the kept items down in the array of the loop (P17)", () => {
@@ -352,7 +355,7 @@ describe("COMPILE.MODULE.APPEND.KEEP: a filter of the list of the name in a bran
   it("COMPILE.MODULE.APPEND.KEEP: the filter of the sweep puts the kept pair at the next position, with no undo and no copy", () => {
     const sweep = folded(NONE, let_({ base: op("if", b, kept(acc), acc) }, op("if", op("gt", n, lit(-1)), op("append", base, one(n)), base)));
     const source = sourceOf(sweep);
-    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?KS\(\1, \4\);/);
+    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?\1\.length = \4;/);
     expect(source).not.toMatch(/\.length = m\d+;/);
     // A new value of the item gets a new pair. A value that can fail increments n after the put, as the old undo.
     const value = (x: Expr): string => sourceOf(folded(NONE, op("if", b, keep(acc, PASS.some, one(x)), op("append", acc, one(n)))));
@@ -364,7 +367,7 @@ describe("COMPILE.MODULE.APPEND.KEEP: a filter of the list of the name in a bran
     expect(literal).not.toMatch(/o\d+\.push\(c\d+\[i\]\)/);
     // With fuse false, the print has no filter in place.
     const off = sourceOf(sweep, false);
-    expect(off).not.toContain("KS(");
+    expect(off).not.toMatch(KEEPS);
     expect(off).not.toMatch(/=== w\d+ \?/);
   });
 
@@ -388,7 +391,7 @@ describe("COMPILE.MODULE.APPEND.KEEP: a filter of the list of the name in a bran
     }
     // A function with the parameter acc shares the node of the filter. Only the step puts the items in place.
     const shared = let_({ f: fn(["acc"], filter) }, fold(axes.all, { acc: NONE }, { acc: op("if", b, filter, op("append", acc, one(n))) }, rec({ acc, f: call("f", LIT) })));
-    for (const records of [RECORDS, MANY]) expect(expectSame(shared, records).match(/KS\(o\d+/g)).toHaveLength(1);
+    for (const records of [RECORDS, MANY]) expect(expectSame(shared, records).match(KEEPS)).toHaveLength(1);
   });
 
   it("COMPILE.MODULE.APPEND.KEEP: a fill of a domain in the body of the filter makes a new array (P17)", () => {
@@ -397,7 +400,7 @@ describe("COMPILE.MODULE.APPEND.KEEP: a filter of the list of the name in a bran
     expect(inPlace(sourceOf(e))).toBe(true);
     const options: ModuleOptions = { ...OPTIONS, domains: [...(OPTIONS.domains ?? []), KeyFill] };
     for (const fuse of [true, false]) {
-      for (const records of [RECORDS, MANY, []]) expect(expectSame(e, records, fuse, options)).not.toContain("KS(");
+      for (const records of [RECORDS, MANY, []]) expect(expectSame(e, records, fuse, options)).not.toMatch(KEEPS);
     }
   });
 

@@ -86,8 +86,7 @@ export function run(records, vars) {
     let l0 = 0;
     for (let k10 = 0; ; k10++) {
       if (k10 === 3) break;
-      const t9 = k_number((l0) + (G(c8)));
-      l0 = t9;
+      l0 = k_number((l0) + (G(c8)));
     }
     return l0;
   });

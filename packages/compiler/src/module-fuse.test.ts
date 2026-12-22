@@ -83,9 +83,9 @@ describe("COMPILE.MODULE.FUSE.OFF: the option fuse", () => {
     expect(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: true }))).toBe(sourceOf(emitSheetModule(SHAPE_COLUMNS, shapes)));
     // The hashes of the shapes of ireko in version 0.10 of the compiler, before step 3 of COMPILE-FUSE, with the writes of
     // TREEALLOC to the array of a run. With fuse false, each key has its own list, so the list is not frozen
-    // (COMPILE.MODULE.LIST.RESULT).
-    expect(hash(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })))).toBe("9d0cc39eceb23721");
-    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })))).toBe("612da1766666530d");
+    // (COMPILE.MODULE.LIST.RESULT). The op `side` of the bands has a shorter body since the module of the tree.
+    expect(hash(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })))).toBe("06a723c15798f040");
+    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })))).toBe("e4b74f2e13a0529b");
     // The clean form changes the text of both modules.
     expect(sourceOf(emitModule(NODE_SHAPE, node))).not.toBe(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })));
     expect(sourceOf(emitSheetModule(SHAPE_COLUMNS, shapes))).not.toBe(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })));
@@ -585,7 +585,7 @@ describe("COMPILE.MODULE.FUSE: flat over an each is one loop", () => {
     expect(source).not.toMatch(/\bFL\(/);
     expect(source.match(/\.length = m\d+;/g)?.length).toBe(6);
     // The filter of the open bands moves the kept bands down in the array of the loop (COMPILE.MODULE.APPEND.KEEP).
-    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?KS\(\1, \4\);[\s\S]*?\(\3 = AIC\(/);
+    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?\1\.length = \4;[\s\S]*?\(\3 = AIC\(/);
   });
 });
 
@@ -1065,11 +1065,11 @@ describe("COMPILE.MODULE.FUSE.ADOPT: an append takes a fresh first list as its o
       expect(off).toContain("FI(1, ");
       expectSame(e);
     }
-    // A node of fill can be the list of an append and also a list at another place. That place keeps FI.
+    // A node of fill can be the list of an append and also a list at another place. That place keeps its array.
     // The sum keeps the array, because a count of a fill makes no array (COMPILE.MODULE.FILL.RANGE).
     const shared = thrice(near, op("append", acc, atW), op("add", op("count", acc), op("sum", atW)));
     expect(inPlace(printed(shared, true))).toBe(1);
-    expect(printed(shared, true)).toContain("function FI(");
+    expect(printed(shared, true)).toMatch(/[ (]\[(?:R\[o\]\["w"\]|b\d+)\]/);
     expectSame(shared);
   });
 

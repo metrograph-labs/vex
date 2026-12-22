@@ -52,11 +52,11 @@ export type IrekoModule = "grid" | "radial" | "layers" | "tree" | "shape" | "pla
 
 /** The rows of the modules. Each print has the options of a build. */
 const ROWS: Readonly<Record<IrekoModule, IrekoRow>> = {
-  grid: moduleRow("gridOf", GRID_PROGRAM, { domains: GRID_DOMAINS, schema: GRID_SCHEMA }),
-  radial: moduleRow("radialOf", RADIAL_PROGRAM, { domains: RADIAL_DOMAINS, schema: RADIAL_SCHEMA }),
+  grid: moduleRow("gridOf", GRID_PROGRAM, { domains: GRID_DOMAINS, schema: GRID_SCHEMA, lists: "plain", input: "trust" }),
+  radial: moduleRow("radialOf", RADIAL_PROGRAM, { domains: RADIAL_DOMAINS, schema: RADIAL_SCHEMA, lists: "plain", input: "trust" }),
   layers: moduleRow("layersOf", LAYERS_PROGRAM, { domains: LAYERS_DOMAINS, schema: LAYERS_SCHEMA, lists: "plain" }),
   tree: moduleRow("treeOf", TREE_PROGRAM, { domains: TREE_DOMAINS, schema: TREE_SCHEMA, lists: "plain", input: "trust" }),
-  shape: moduleRow("nodeShape", NODE_SHAPE, { domains: SHAPE_DOMAINS, schema: NODE_SCHEMA }),
+  shape: moduleRow("nodeShape", NODE_SHAPE, { domains: SHAPE_DOMAINS, schema: NODE_SCHEMA, lists: "plain", input: "trust" }),
   place: sheetRow("placeOf", PLACE_COLUMNS, { domains: PLACE_DOMAINS, schema: PLACE_SCHEMA, kinds: PLACE_KINDS, space: "tree" }),
   measure: sheetRow("measureOf", MEASURE_COLUMNS, { domains: MEASURE_DOMAINS, schema: MEASURE_SCHEMA, kinds: MEASURE_KINDS, space: "tree" }),
   straight: moduleRow("straightOf", STRAIGHT_PROGRAM, { domains: ROUTE_DOMAINS, schema: ROUTER_SCHEMA, lists: "plain" }),
@@ -77,13 +77,14 @@ export const IREKO_FILES: Readonly<Partial<Record<IrekoModule, string>>> = {
   shape: "packages/ireko/src/core/engine/shape.generated.js",
   grid: "packages/ireko/src/core/strategies/grid.generated.js",
   radial: "packages/ireko/src/core/strategies/radial.generated.js",
+  tree: "packages/ireko/src/core/strategies/tree.generated.ts",
 };
 
 /** The modules that have a committed file in ireko. */
 export const IREKO_COMMITTED: readonly IrekoModule[] = Object.keys(IREKO_FILES).filter(isIrekoModule);
 
 /** The modules that have a program here and no committed file in ireko at this time. */
-export const IREKO_NOT_COMMITTED: readonly IrekoModule[] = ["layers", "tree", "straight", "orthogonal", "avoid", "direction", "label", "obstacles", "overlap", "bounds", "between"];
+export const IREKO_NOT_COMMITTED: readonly IrekoModule[] = ["layers", "straight", "orthogonal", "avoid", "direction", "label", "obstacles", "overlap", "bounds", "between"];
 
 /** This function tells if a text is the name of a module of ireko. */
 export function isIrekoModule(text: string): text is IrekoModule {
@@ -103,6 +104,19 @@ export function irekoSource(which: IrekoModule, faults: Faults): string {
   const m = ROWS[which].print(faults);
   if (!m.ok) throw new Error(m.reason);
   return m.source;
+}
+
+/**
+ * This function gives the text of the file of a module. A file of TypeScript starts with a line that stops the type
+ * check, because a print has no types. Its two exports of values have a type, so a build can write the declarations. The
+ * code that calls the module gives the type of the records.
+ */
+export function fileText(file: string, source: string): string {
+  if (!file.endsWith(".ts")) return source;
+  const typed = source
+    .replace("export const VEX_ERROR = ", "export const VEX_ERROR: { readonly vexError: true } = ")
+    .replace(/^export function (\w+)\((\w+), (\w+)\) \{$/m, "export function $1($2: readonly any[], $3: any): any[] {");
+  return `// @ts-nocheck -- The print has no types. The code that calls this module gives them.\n${typed}`;
 }
 
 /**

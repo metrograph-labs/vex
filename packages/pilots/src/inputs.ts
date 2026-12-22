@@ -297,6 +297,9 @@ export const bandList = (bands: readonly Band[]): object => ({ kind: "vex.list",
 /** This function gives the record of a child, as the measure loop of ireko gives it to the program of one node. */
 export const childRecord = (c: ShapeChild): object => ({ ox: c.ox, oy: c.oy, rows: bandList(c.shape.rows), cols: bandList(c.shape.columns) });
 
+/** The record of a child for a module with plain lists: the arrays of the bands of its shape. */
+export const plainRecord = (c: ShapeChild): object => ({ ox: c.ox, oy: c.oy, rows: c.shape.rows, cols: c.shape.columns });
+
 /**
  * An end of a band. The `Set` of the cuts of ireko turns -0 into 0, and the program keeps -0. A shape of ireko has no
  * end -0: a box starts at 0, and a sum is -0 only for two terms -0. Thus an end here is not -0. An end is sometimes

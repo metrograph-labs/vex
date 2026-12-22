@@ -138,8 +138,7 @@ export function run(records, vars) {
     const A28 = G(c3);
     for (let q29 = 0; q29 < A28.length; q29++) {
       const j27 = A28[q29][0];
-      const t30 = k_number((k_number((l26) * (10))) + (R[j27]["n"]));
-      l26 = t30;
+      l26 = k_number((k_number((l26) * (10))) + (R[j27]["n"]));
     }
     return l26;
   });
@@ -190,8 +189,7 @@ export function run(records, vars) {
       let l52 = 0;
       for (let q55 = 0; q55 < L11.length; q55++) {
         if (L11[q55][1] === E) F();
-        const t56 = k_number((l52) + (1));
-        l52 = t56;
+        l52 = k_number((l52) + (1));
       }
       t57 = l52;
     } catch {

@@ -1,10 +1,11 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { childRecord, fitChild, GRID_LINKED, measureVars, NODE_FIXED_KIDS, placeTreeInput, RADIAL_TWO } from "./inputs.ts";
+import { fitChild, GRID_LINKED, measureVars, NODE_FIXED_KIDS, placeTreeInput, plainRecord, RADIAL_TWO, treeInput } from "./inputs.ts";
 import { gridRun } from "./ireko-grid.ts";
 import { measureRecords } from "./ireko-measure.ts";
-import { IREKO_COMMITTED, IREKO_FILES, IREKO_NOT_COMMITTED, irekoName, irekoSource, isIrekoModule, loadModule, moduleDrift, type IrekoModule } from "./ireko-modules.ts";
+import { fileText, IREKO_COMMITTED, IREKO_FILES, IREKO_NOT_COMMITTED, irekoName, irekoSource, isIrekoModule, loadModule, moduleDrift, type IrekoModule } from "./ireko-modules.ts";
 import { radialRun } from "./ireko-radial.ts";
+import { treeRun } from "./ireko-tree.ts";
 
 /** One input of a module: the arguments of its function. */
 type Args = readonly unknown[];
@@ -22,7 +23,7 @@ function one<T>(values: fc.Arbitrary<T>): T {
 }
 
 /** This function gives the input of the arguments of the module of a strategy. */
-function strategyArgs(run: ReturnType<typeof gridRun>): Args {
+function strategyArgs(run: Pick<ReturnType<typeof treeRun>, "space" | "vars">): Args {
   return [run.space.records, run.vars];
 }
 
@@ -33,9 +34,10 @@ const INPUTS: Readonly<Partial<Record<IrekoModule, () => Args>>> = {
     const { records, vars } = one(placeTreeInput(4));
     return sheetArgs(records, vars);
   },
-  shape: () => [NODE_FIXED_KIDS.map(childRecord), { w: 100, h: 20, limit: 2 }],
+  shape: () => [NODE_FIXED_KIDS.map(plainRecord), { w: 100, h: 20, limit: 2 }],
   grid: () => strategyArgs(gridRun(GRID_LINKED)),
   radial: () => strategyArgs(radialRun(RADIAL_TWO)),
+  tree: () => strategyArgs(treeRun(one(treeInput(4, 3)))),
 };
 
 /** This function gives the text with a fault of the printed code in the first catch of the function of the module. */
@@ -67,7 +69,22 @@ describe("the bytes of a committed module (COMPILE.MODULE.BYTES)", () => {
   it("COMPILE.MODULE.BYTES: one space is a difference, and each committed module has a path", () => {
     expect(moduleDrift("a.js", "a b", "a  b")).toContain("at line 1.");
     expect(IREKO_COMMITTED.map((which) => IREKO_FILES[which])).not.toContain(undefined);
-    expect(IREKO_COMMITTED).toHaveLength(5);
+    expect(IREKO_COMMITTED).toHaveLength(6);
+  });
+});
+
+describe("the text of a committed module", () => {
+  it("COMPILE.MODULE.BYTES: a TypeScript file has the types of its two exports of values, and a JavaScript file is the print", () => {
+    const source = irekoSource("tree", "value");
+    expect(fileText("a.js", source)).toBe(source);
+    const typed = fileText("a.ts", source).split("\n");
+    expect(typed[0]).toBe("// @ts-nocheck -- The print has no types. The code that calls this module gives them.");
+    // Each other line stays the line of the print.
+    const changed = typed.slice(1).filter((line, k) => line !== source.split("\n")[k]);
+    expect(changed).toStrictEqual([
+      "export const VEX_ERROR: { readonly vexError: true } = Object.freeze({ vexError: true });",
+      "export function treeOf(records: readonly any[], vars: any): any[] {",
+    ]);
   });
 });
 

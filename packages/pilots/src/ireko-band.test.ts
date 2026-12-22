@@ -73,6 +73,7 @@ const PROGRAMS: Readonly<Record<string, Expr>> = {
     cut: op("cut", b, first, own),
     continues: op("continues", first, b),
     extend: op("extend", first, b),
+    same: op("same", b),
   }),
 };
 
@@ -152,6 +153,7 @@ describe("the band domain of ireko", () => {
       cut: { from: 0, to: 100, min: 3.5, max: 5.5 },
       continues: false,
       extend: { from: 0, to: 100, min: 0, max: 120 },
+      same: { from: 100, to: 100, min: 3.5, max: 5.5 },
     });
   });
 
@@ -239,6 +241,8 @@ describe("the band domain of ireko", () => {
     expect(o.cut.fn(box, over, overEnd)).toStrictEqual({ from: 0, to: inf, min: -1, max: inf });
     expect([o.continues.fn(box, { from: 8, to: inf, min: -1, max: inf }), o.continues.fn(box, { ...box, from: 8, min: 0 })]).toStrictEqual([true, false]);
     expect(o.extend.fn(box, over)).toStrictEqual({ from: 3, to: inf, min: -1, max: inf });
+    expect(o.same.fn(box)).toStrictEqual(box);
+    expect(o.same.fn(box)).not.toBe(box);
   });
 
   it("accepts only plain bands, refuses NaN fields, accepts infinite fields and keeps its laws", () => {

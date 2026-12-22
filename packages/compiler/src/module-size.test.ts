@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { NODE_SCHEMA, NODE_SHAPE, SHAPE_DOMAINS } from "../../pilots/src/ireko-shapes.ts";
 import { propertyTimeout } from "../../testkit/src/fc-timeout.ts";
 import { emitModule, emitSheetModule, type Emitted, type ModuleOptions } from "./module.ts";
-import { aliases, deadConstants, deadKeys, inlineOps, liveDecls, onceCells, onceColumns, tidy } from "./module-tidy.ts";
+import { aliases, deadConstants, deadKeys, heldOnce, inlineOps, keepsLength, literals, liveDecls, onceCells, onceColumns, stores, tidy, type Tidied } from "./module-tidy.ts";
 
 interface Span {
   readonly lo: number;
@@ -389,6 +389,160 @@ describe("COMPILE.MODULE.SIZE.COLUMN: a column with one read for each target", (
       ["  const col1 = Q((j1) => {", "    if (t) return 1;", "    return f(j1);", "  });", ...overTargets("    x4 = G(col1(j2));")],
     ];
     for (const lines of refused) expect(onceColumns(lines)).toStrictEqual(lines);
+  });
+});
+
+describe("COMPILE.MODULE.SIZE.LITERAL: a constant with a short literal", () => {
+  it("COMPILE.MODULE.SIZE.LITERAL: the pass prints the literal at each read of its block", () => {
+    expect(literals(["  const t1 = true;", "  use(t1, t12, a.t1);", "  if (t1) {", "    l2 = t1;", "  }"])).toStrictEqual(["  use(true, t12, a.t1);", "  if (true) {", "    l2 = true;", "  }"]);
+    expect(literals(["  if (b) {", "    const t1 = false;", "    use(t1);", "  }", "  const y3 = 40;", "  use(y3);"])).toStrictEqual(["  if (b) {", "    use(false);", "  }", "  use(40);"]);
+    // A text of the program keeps its words.
+    expect(literals(["  const t1 = 7;", '  use(t1, "t1");'])).toStrictEqual(['  use(7, "t1");']);
+  });
+
+  it("COMPILE.MODULE.SIZE.LITERAL: another value and a name with a second declaration stay", () => {
+    const refused: readonly (readonly string[])[] = [
+      ["  const t1 = -1;", "  use(-t1);"],
+      ["  const t1 = 1.5;", "  use(t1);"],
+      ["  const t1 = null;", "  use(t1);"],
+      ["  let t1 = 1;", "  use(t1);"],
+      ["  const t1 = 1, t2 = 2;", "  use(t1);"],
+      ["  const t = 1;", "  use(t);"],
+      ["  const t1 = 1;", "  if (b) {", "    const t1 = f(2);", "    use(t1);", "  }"],
+      ["  const t1 = 1;", "  use((t1) => t1);"],
+      // A function before the constant reads it.
+      ["  const f9 = () => {", "    return t1;", "  };", "  const t1 = 1;", "  use(f9, t1);"],
+    ];
+    for (const lines of refused) expect(literals(lines)).toStrictEqual(lines);
+  });
+});
+
+/** A statement with three ways, where each way ends with a write to a name. */
+const choice = (name: string, ...first: readonly string[]): readonly string[] => [...first, "  if (b) {", "    k();", `    ${name} = f(1);`, "  } else if (c) {", `    ${name} = f(2);`, "  } else {", `    ${name} = f(3);`, "  }"];
+
+/** A statement that sets the fresh name `t1`, with the store of that name after it. */
+const ways = (...body: readonly string[]): readonly string[] => ["  let t1;", ...body, "  l2 = t1;"];
+
+describe("COMPILE.MODULE.SIZE.STORE: a fresh name that only carries a value", () => {
+  it("COMPILE.MODULE.SIZE.STORE P17: a fold that chooses its next value writes the choice to the name of the fold", () => {
+    const total = op("sum", each(axes.list(v("list")), op("add", v("z"), y), undefined, ["z"]));
+    const steps = { k: op("add", v("a"), y), a: op("if", op("gt", y, lit(1)), total, v("a")) };
+    const e = let_({ list: ref("xs") }, fold(axes.list(v("list")), { k: lit(0), a: lit(0) }, steps, op("add", v("a"), v("k")), undefined, ["y"]));
+    // The last value goes to its name at once. The first one stays in a fresh name, because the step of the last one reads the old value.
+    expect(runOf(expectSame(e)).match(/\bl\d+ = t\d+;/g)).toHaveLength(1);
+  });
+
+  it("COMPILE.MODULE.SIZE.STORE: the statement before the store writes to the other name", () => {
+    expect(stores(["  const t1 = f(l2);", "  l2 = t1;", "  use(l2);"])).toStrictEqual(["  l2 = f(l2);", "  use(l2);"]);
+    expect(stores(["  const t1 = f(l2);", "  l3 = x4;", "  l5 = true;", "  l2 = t1;"])).toStrictEqual(["  l2 = f(l2);", "  l3 = x4;", "  l5 = true;"]);
+    expect(stores([...choice("t1", "  let t1;"), "  l2 = t1;", "  use(l2);"])).toStrictEqual([...choice("l2"), "  use(l2);"]);
+    expect(stores([...choice("t1", "  let t1;"), "  l3 = x4;", "  l2 = t1;"])).toStrictEqual([...choice("l2"), "  l3 = x4;"]);
+    expect(stores(["  let t1;", "  try {", "    t1 = f('$&');", "  } catch {", "    t1 = E;", "  }", "  l2 = t1;"])).toStrictEqual(["  try {", "    l2 = f('$&');", "  } catch {", "    l2 = E;", "  }"]);
+    // A statement in a way, and a store that ends a way of another fresh name.
+    expect(stores(["  let t1;", "  if (b) {", "    let t3;", "    if (c) {", "      t3 = 1;", "    } else {", "      t3 = 2;", "    }", "    t1 = t3;", "  } else {", "    t1 = 4;", "  }", "  l2 = t1;"])).toStrictEqual(["  if (b) {", "    if (c) {", "      l2 = 1;", "    } else {", "      l2 = 2;", "    }", "  } else {", "    l2 = 4;", "  }"]);
+  });
+
+  it("COMPILE.MODULE.SIZE.STORE: the fresh name stays when another code reads it, or when a way does not end with its write", () => {
+    const refused: readonly (readonly string[])[] = [
+      ["  const t1 = f(1);", "  l2 = t1;", "  use(t1);"],
+      // A function before the declaration reads the name.
+      ["  const f9 = () => {", "    return t1;", "  };", "  const t1 = f(1);", "  l2 = t1;"],
+      ["  const f9 = () => {", "    return t1;", "  };", ...ways("  try {", "    t1 = f(1);", "  } catch {", "    t1 = E;", "  }")],
+      ["  const t1 = f(1);", "  g();", "  l2 = t1;"],
+      ["  const t1 = f(1);", "  l3 = l2;", "  l2 = t1;"],
+      ["  const t1 = f(1);", "  if (b) {", "    l2 = t1;", "  }"],
+      ["  l2 = t1;"],
+      ways("  if (b) {", "    t1 = f(1);", "    g();", "  } else {", "    t1 = 2;", "  }"),
+      ways("  if (b) {", "    t1 = f(1);", "  }"),
+      ways("  if (b) {", "    t1 = f(1);", "  } else if (c) {", "    t1 = 2;", "  }"),
+      ways("  if (b) {", "  } else {", "    t1 = 2;", "  }"),
+      ways("  for (;;) {", "    t1 = 2;", "  }"),
+      ways("  g();", "  if (b) {", "    t1 = 1;", "  } else {", "    t1 = 2;", "  }"),
+      ways("  if (b) {", "    t1 = 1;", "    t1 = 1;", "  } else {", "    t1 = 2;", "  }"),
+      [...ways("  if (b) {", "    t1 = 1;", "  } else {", "    t1 = 2;", "  }"), "  use(t1);"],
+      ["  let t1;", "  {", "    if (b) {", "      t1 = 1;", "    } else {", "      t1 = 2;", "    }", "    l2 = t1;", "  }"],
+    ];
+    for (const lines of refused) expect(stores(lines)).toStrictEqual(lines);
+  });
+});
+
+/** The lines that hold a value in the name `b1`. */
+const held = (value: string, indent = "  "): readonly string[] => [`${indent}let b1;`, `${indent}try {`, `${indent}  b1 = ${value};`, `${indent}} catch {`, `${indent}  b1 = E;`, `${indent}}`];
+
+describe("COMPILE.MODULE.SIZE.HELD: a held value with one read in the next statement", () => {
+  it("COMPILE.MODULE.SIZE.HELD P17: a list that a loop reads at once prints at the loop, and its error stays", () => {
+    const list = op("fill", op("divide", lit(4), w), n);
+    const e = op("sum", each(axes.list(op("if", ref("b"), ref("xs"), list)), op("add", y, lit(1)), undefined, ["y"]));
+    expect(runOf(expectSame(e))).not.toMatch(/let (b\d+);\n[^]*?const A\d+ = G\(\1\);/);
+  });
+
+  it("COMPILE.MODULE.SIZE.HELD: the pass prints the value at the read", () => {
+    expect(heldOnce([...held("f(x)"), "  const A2 = G(b1);", "  use(A2);"])).toStrictEqual(["  const A2 = G(f(x));", "  use(A2);"]);
+    expect(heldOnce(["  if (t) {", ...held("f('$&')", "    "), "    let l3 = l4;", "    if (h(G(b1))) {", "    }", "  }"])).toStrictEqual(["  if (t) {", "    let l3 = l4;", "    if (h(G(f('$&')))) {", "    }", "  }"]);
+    // The read is an argument of another read, just after its start.
+    expect(heldOnce([...held("f(x)"), "  const A2 = G(G(b1), G(c));"])).toStrictEqual(["  const A2 = G(G(f(x)), G(c));"]);
+    // Two values in a row, where the second reads the first.
+    expect(heldOnce([...held("f(x)"), ...held("G(b1) + 1").map((x) => x.replace("let b1", "let b2").replace("  b1 =", "  b2 =")), "  use(G(b2));"])).toStrictEqual(["  use(G(G(f(x)) + 1));"]);
+  });
+
+  it("COMPILE.MODULE.SIZE.HELD: the value stays when it has an effect, or when the read can run more than once", () => {
+    const refused: readonly (readonly string[])[] = [
+      // A value that changes a list or a name.
+      ...["(l2.push(x), w3)", "AIC(l2, x, w3)", "AOC(l2, x, w3)", "AWC(l2, w3)", "f(z1++)", "f((w3 = x))"].map((x) => [...held(x), "  use(G(b1));"]),
+      // A run with the search of a sheet.
+      ["  use(RC(1, o));", ...held("f(x)"), "  use(G(b1));"],
+      // A read in a loop, in a function, or in a statement that changes a list.
+      [...held("f(x)"), "  for (let q = 0; q < G(b1); q++) {", "  }"],
+      [...held("f(x)"), "  keep(() => G(b1));"],
+      [...held("f(x)"), "  l2 = (l3.push(y), G(b1));"],
+      // Two reads, a read of the sentinel, a read in a word or a text, and a later read.
+      [...held("f(x)"), "  use(G(b1), G(b1));"],
+      [...held("f(x)"), "  use(b1);"],
+      [...held("f(x)"), "  use(BG(b1));"],
+      [...held("f(x)"), "  use(a.G(b1));"],
+      [...held("f(x)"), '  use("G(b1)");'],
+      [...held("f(x)"), "  g();", "  use(G(b1));"],
+      [...held("f(x)"), "  let l3 = g();", "  use(G(b1));"],
+      // A function before the declaration reads the name: a column of the module radial does this.
+      ["  const col9 = Q((j2) => {", "    return f(b1, j2);", "  });", ...held("f(x)"), "  use(G(b1));"],
+      // Another form of the statement, and no statement after it.
+      ["  let b1;", "  if (t) {", "    b1 = f(x);", "  } catch {", "    b1 = E;", "  }", "  use(G(b1));"],
+      ["  let b2;", "  try {", "    b1 = f(x);", "  } catch {", "    b1 = E;", "  }", "  use(G(b1));"],
+      ["  let b1;", "  try {", "    b1 = f(x);", "  } finally {", "    b1 = E;", "  }", "  use(G(b1));"],
+      [...held("f(x)")],
+    ];
+    for (const lines of refused) expect(heldOnce(lines)).toStrictEqual(lines);
+  });
+});
+
+describe("COMPILE.MODULE.SIZE.KEEP: the end of a filter in place", () => {
+  const KS = "function KS(l, n) { l.length = n; if (l.ix !== undefined) l.ix = undefined; if (l.vl !== undefined) l.vl = undefined; }";
+  const parts = (...more: (readonly [string, string])[]): Tidied => ({ decls: new Map([["KS", KS], ...more]), lines: ["  KS(o1, n2);", "  use(o1);"] });
+
+  it("COMPILE.MODULE.SIZE.KEEP: a module with no cache of an array writes the length", () => {
+    expect(keepsLength(parts(["F", "function F() { throw E; }"]), "")).toStrictEqual({ decls: new Map([["F", "function F() { throw E; }"]]), lines: ["  o1.length = n2;", "  use(o1);"] });
+  });
+
+  it("COMPILE.MODULE.SIZE.KEEP: a module that writes a cache keeps the helper", () => {
+    for (const text of ["function LV(l) { l.vl = o; }", "function GT(l) { l.ix = x; }"]) {
+      const p = parts(["X", text]);
+      expect(keepsLength(p, "")).toBe(p);
+      expect(keepsLength(parts(), text)).toStrictEqual(parts());
+      expect(keepsLength({ decls: parts().decls, lines: [text] }, "")).toStrictEqual({ decls: parts().decls, lines: [text] });
+    }
+    const none: Tidied = { decls: new Map(), lines: ["  KS(o1, n2);"] };
+    expect(keepsLength(none, "")).toBe(none);
+  });
+});
+
+describe("COMPILE.MODULE.SIZE.FILL.ONE: a fill with one item", () => {
+  it("COMPILE.MODULE.SIZE.FILL.ONE P17: a value of a known kind prints as a list literal, and its error stays", () => {
+    const source = expectSame(op("sum", op("if", ref("b"), ref("xs"), op("fill", lit(1), op("divide", n, w)))));
+    expect(source).not.toContain("FI(");
+    // Another count keeps the helper, because the helper checks the count. So does fuse false.
+    expect(expectSame(op("sum", op("if", ref("b"), ref("xs"), op("fill", lit(2), n))))).toContain("FI(2, ");
+    expect(expectSame(op("sum", op("if", ref("b"), ref("xs"), op("fill", w, n))))).toContain("FI(");
+    expect(sourceOf(emitModule(op("sum", op("if", ref("b"), ref("xs"), one)), { ...OPTIONS, fuse: false }))).toContain("FI(1, ");
   });
 });
 

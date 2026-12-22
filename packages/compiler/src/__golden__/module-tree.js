@@ -106,8 +106,7 @@ export function run(records, vars, parents) {
     try {
       let l87 = 0;
       for (let j88 = 0; j88 < n; j88++) {
-        const t89 = k_number((k_number((l87) * (3))) - (R[j88]["n"]));
-        l87 = t89;
+        l87 = k_number((k_number((l87) * (3))) - (R[j88]["n"]));
       }
       t90 = l87;
     } catch {
@@ -189,8 +188,7 @@ export function run(records, vars, parents) {
         const A15 = H[o];
         for (let q16 = 0; q16 < A15.length; q16++) {
           const j13 = A15[q16];
-          const t17 = k_number((k_number((l12) * (3))) - (R[j13]["n"]));
-          l12 = t17;
+          l12 = k_number((k_number((l12) * (3))) - (R[j13]["n"]));
         }
         t18 = l12;
       } catch {
@@ -200,8 +198,7 @@ export function run(records, vars, parents) {
       try {
         let l19 = 0;
         for (let j20 = P[o]; j20 >= 0; j20 = P[j20]) {
-          const t22 = k_number((k_number((l19) * (3))) - (R[j20]["n"]));
-          l19 = t22;
+          l19 = k_number((k_number((l19) * (3))) - (R[j20]["n"]));
         }
         t23 = l19;
       } catch {
@@ -214,8 +211,7 @@ export function run(records, vars, parents) {
         const h28 = A27 + SZ[o] - 1;
         for (let q29 = A27; q29 < h28; q29++) {
           const j25 = PO[q29];
-          const t30 = k_number((k_number((l24) * (3))) - (R[j25]["n"]));
-          l24 = t30;
+          l24 = k_number((k_number((l24) * (3))) - (R[j25]["n"]));
         }
         t31 = l24;
       } catch {
@@ -228,8 +224,7 @@ export function run(records, vars, parents) {
         for (let q36 = 0; q36 < A35.length; q36++) {
           const j33 = A35[q36];
           if (j33 === o) continue;
-          const t37 = k_number((k_number((l32) * (3))) - (R[j33]["n"]));
-          l32 = t37;
+          l32 = k_number((k_number((l32) * (3))) - (R[j33]["n"]));
         }
         t38 = l32;
       } catch {
@@ -243,8 +238,7 @@ export function run(records, vars, parents) {
         const h44 = Math.min(A42.length, SI[o] + 1 + 1);
         for (let q45 = h43; q45 < h44; q45++) {
           const j40 = A42[q45];
-          const t46 = k_number((k_number((l39) * (3))) - (R[j40]["n"]));
-          l39 = t46;
+          l39 = k_number((k_number((l39) * (3))) - (R[j40]["n"]));
         }
         t47 = l39;
       } catch {
@@ -258,8 +252,7 @@ export function run(records, vars, parents) {
         const h53 = Math.min(A51.length, SI[o] + 20 + 1);
         for (let q54 = h52; q54 < h53; q54++) {
           const j49 = A51[q54];
-          const t55 = k_number((k_number((l48) * (3))) - (R[j49]["n"]));
-          l48 = t55;
+          l48 = k_number((k_number((l48) * (3))) - (R[j49]["n"]));
         }
         t56 = l48;
       } catch {
@@ -273,8 +266,7 @@ export function run(records, vars, parents) {
         const h62 = Math.min(A60.length, SI[o] + 1 + 1);
         for (let q63 = h61; q63 < h62; q63++) {
           const j58 = A60[q63];
-          const t64 = k_number((k_number((l57) * (3))) - (R[j58]["n"]));
-          l57 = t64;
+          l57 = k_number((k_number((l57) * (3))) - (R[j58]["n"]));
         }
         t65 = l57;
       } catch {
@@ -286,8 +278,7 @@ export function run(records, vars, parents) {
         const A69 = H[o];
         for (let q70 = 0; q70 < A69.length; q70++) {
           const j67 = A69[q70];
-          const t71 = k_number((k_number((l66) * (3))) - (R[j67]["n"]));
-          l66 = t71;
+          l66 = k_number((k_number((l66) * (3))) - (R[j67]["n"]));
         }
         t72 = l66;
       } catch {
@@ -299,8 +290,7 @@ export function run(records, vars, parents) {
         const A76 = (P[o] < 0 ? [] : [P[o]]);
         for (let q77 = 0; q77 < A76.length; q77++) {
           const j74 = A76[q77];
-          const t78 = k_number((k_number((l73) * (3))) - (R[j74]["n"]));
-          l73 = t78;
+          l73 = k_number((k_number((l73) * (3))) - (R[j74]["n"]));
         }
         t79 = l73;
       } catch {
@@ -312,8 +302,7 @@ export function run(records, vars, parents) {
         const A83 = BF(H, o);
         for (let q84 = 1; q84 < A83.length; q84++) {
           const j81 = A83[q84];
-          const t85 = k_number((k_number((l80) * (3))) - (R[j81]["n"]));
-          l80 = t85;
+          l80 = k_number((k_number((l80) * (3))) - (R[j81]["n"]));
         }
         t86 = l80;
       } catch {
@@ -331,8 +320,7 @@ export function run(records, vars, parents) {
         const A100 = H[o];
         for (let q101 = A100.length - 1; q101 >= 0; q101--) {
           const j98 = A100[q101];
-          const t102 = k_number((k_number((l97) * (3))) - (R[j98]["n"]));
-          l97 = t102;
+          l97 = k_number((k_number((l97) * (3))) - (R[j98]["n"]));
         }
         t103 = l97;
       } catch {
@@ -345,8 +333,7 @@ export function run(records, vars, parents) {
         const h108 = A107 + SZ[o] - 1;
         for (let q109 = h108 - 1; q109 >= A107; q109--) {
           const j105 = PO[q109];
-          const t110 = k_number((k_number((l104) * (3))) - (R[j105]["n"]));
-          l104 = t110;
+          l104 = k_number((k_number((l104) * (3))) - (R[j105]["n"]));
         }
         t111 = l104;
       } catch {
@@ -358,8 +345,7 @@ export function run(records, vars, parents) {
         const A115 = AN(P, o);
         for (let q116 = A115.length - 1; q116 >= 0; q116--) {
           const j113 = A115[q116];
-          const t117 = k_number((k_number((l112) * (3))) - (R[j113]["n"]));
-          l112 = t117;
+          l112 = k_number((k_number((l112) * (3))) - (R[j113]["n"]));
         }
         t118 = l112;
       } catch {
@@ -373,8 +359,7 @@ export function run(records, vars, parents) {
         const h124 = Math.min(A122.length, SI[o] + 1 + 1);
         for (let q125 = h124 - 1; q125 >= h123; q125--) {
           const j120 = A122[q125];
-          const t126 = k_number((k_number((l119) * (3))) - (R[j120]["n"]));
-          l119 = t126;
+          l119 = k_number((k_number((l119) * (3))) - (R[j120]["n"]));
         }
         t127 = l119;
       } catch {
@@ -387,8 +372,7 @@ export function run(records, vars, parents) {
         const A131 = H[f130];
         for (let q132 = 0; q132 < A131.length; q132++) {
           const j129 = A131[q132];
-          const t133 = k_number((k_number((l128) * (3))) - (R[j129]["n"]));
-          l128 = t133;
+          l128 = k_number((k_number((l128) * (3))) - (R[j129]["n"]));
         }
         t134 = l128;
       } catch {
@@ -402,8 +386,7 @@ export function run(records, vars, parents) {
         const h139 = A138 + SZ[f137] - 1;
         for (let q140 = A138; q140 < h139; q140++) {
           const j136 = PO[q140];
-          const t141 = k_number((k_number((l135) * (3))) - (R[j136]["n"]));
-          l135 = t141;
+          l135 = k_number((k_number((l135) * (3))) - (R[j136]["n"]));
         }
         t142 = l135;
       } catch {
@@ -417,8 +400,7 @@ export function run(records, vars, parents) {
         for (let q147 = 0; q147 < A146.length; q147++) {
           const j144 = A146[q147];
           if (j144 === f145) continue;
-          const t148 = k_number((k_number((l143) * (3))) - (R[j144]["n"]));
-          l143 = t148;
+          l143 = k_number((k_number((l143) * (3))) - (R[j144]["n"]));
         }
         t149 = l143;
       } catch {

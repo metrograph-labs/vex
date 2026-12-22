@@ -146,13 +146,11 @@ export function run(records, vars) {
       }
       let t25;
       if (((R[o]["n"]) > (0))) {
-        let t24;
         try {
-          t24 = k_number((1) / (R[o]["n"]));
+          t25 = k_number((1) / (R[o]["n"]));
         } catch {
-          t24 = 0;
+          t25 = 0;
         }
-        t25 = t24;
       } else {
         t25 = 1;
       }

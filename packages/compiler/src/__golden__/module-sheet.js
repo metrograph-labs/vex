@@ -99,8 +99,7 @@ export function run(records, vars, parents) {
         const h12 = Math.min(A10.length, SI[o] + -1 + 1);
         for (let q13 = h11; q13 < h12; q13++) {
           const j8 = A10[q13];
-          const t14 = k_number((l7) + (G(D[0][j8])));
-          l7 = t14;
+          l7 = k_number((l7) + (G(D[0][j8])));
         }
         t15 = k_number((G(D[1][UP(P, o)])) + (l7));
       } catch {

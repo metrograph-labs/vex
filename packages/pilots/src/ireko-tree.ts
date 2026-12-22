@@ -168,12 +168,12 @@ const CLEAR = over(
 
 /**
  * The bands of the name `all` after a merge. The merge gives at most `PACK_MERGED` bands, but LOOP.SIZE does not read
- * this limit. It refuses a list from a fold over a list of the loop. Thus this loop has a literal limit. The op `extend`
- * of a band with itself gives the same band with a fixed size.
+ * this limit. It refuses a list from a fold over a list of the loop. Thus this loop has a literal limit. The op `same`
+ * gives a band of the list with a fixed size.
  */
 const MERGED = let_(
   { merged: call("merge", v("all")) },
-  loop(op("take", op("fill", lit(PACK_MERGED), lit(0)), op("count", v("merged"))), ["$unused", "j"], let_({ kept: nth(v("merged"), v("j")) }, op("extend", v("kept"), v("kept")))),
+  loop(op("take", op("fill", lit(PACK_MERGED), lit(0)), op("count", v("merged"))), ["$unused", "j"], op("same", nth(v("merged"), v("j")))),
 );
 
 /** The name `packed` with the bands of the name `own` at the name `place`. A long row merges its bands, as `pack` of ireko. */
