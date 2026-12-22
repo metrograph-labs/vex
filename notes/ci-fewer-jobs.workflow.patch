@@ -1,0 +1,900 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 20ac21c..1bf2ebd 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -39,7 +39,8 @@ jobs:
+       # The scripts take about 9 minutes and the coverage about 6, so the default limit of 15 minutes stopped this job.
+       timeout-minutes: 25
+ 
+-  # The site: typecheck of the widgets, the spec pages and the static build
++  # The site: typecheck of the widgets, the spec pages and the static build. The check of the packages has the same runner,
++  # because it takes less than 1 minute.
+   site:
+     runs-on: ubuntu-latest
+     # The site job runs Playwright in three browsers. It takes about 9 minutes, and more on a slow runner.
+@@ -69,25 +70,11 @@ jobs:
+       - run: pnpm --filter @vex/site run test:e2e
+         env:
+           ASTRO_TELEMETRY_DISABLED: "1"
+-
+-  # The packages as npm gives them: the build, publint and attw on each tarball, and a program in an empty project
+-  package:
+-    runs-on: ubuntu-latest
+-    timeout-minutes: 10
+-    permissions:
+-      contents: read
+-    steps:
+-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+-        with:
+-          persist-credentials: false
+-      - uses: mark1russell7/template/.github/actions/setup-pnpm@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main: it installs pnpm with no Node on the runner
+-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+-        with:
+-          node-version: 26
+-          cache: pnpm
+-      - run: node scripts/workflow-gate.ts
+-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+-      - run: pnpm check:packages
++      # The packages as npm gives them: the build, publint and attw on each tarball, and a program in an empty project. The
++      # step also starts when the site fails.
++      - name: The packages
++        if: ${{ !cancelled() }}
++        run: pnpm check:packages
+ 
+   # The site of .github/site.json: the build, the site check and the probe, with no deploy (CI.md of the
+   # template, "The site config"). The Pages workflow deploys the same site from main.
+@@ -100,7 +87,7 @@ jobs:
+   ci-ok:
+     name: CI OK
+     if: ${{ !cancelled() }}
+-    needs: [ci, site, package, site-check]
++    needs: [ci, site, site-check]
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+     permissions: {}
+diff --git a/.github/workflows/gate-flip.yml b/.github/workflows/gate-flip.yml
+index d86a7f0..93bff55 100644
+--- a/.github/workflows/gate-flip.yml
++++ b/.github/workflows/gate-flip.yml
+@@ -3,8 +3,8 @@
+ name: Gate flip
+ 
+ on:
+-  # Each pull request starts this workflow. The job changes skips the work when no file of a gate changes.
+-  pull_request:
++  # gates.yml calls this workflow on a pull request that changes an input of its programs (scripts/gate-plan.ts).
++  workflow_call:
+   schedule:
+     # The rule runner-budget of @mark1russell7/conventions gives the minute of each schedule. Thus the scheduled runs of the account start at different minutes.
+     - cron: "41 6 * * 3"
+@@ -12,75 +12,15 @@ on:
+ 
+ permissions: {}
+ 
+-# One run for each branch. On a pull request, a newer run stops the older one. A run of main finishes, and a newer
+-# run of main waits for it.
++# One run for each branch of a pull request, and a newer run stops the older one. Each other run finishes.
+ concurrency:
+-  group: gate-flip-${{ github.ref }}
++  group: gate-flip-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+ 
+ jobs:
+-  changes:
+-    runs-on: ubuntu-latest
+-    timeout-minutes: 10
+-    permissions:
+-      contents: read
+-      pull-requests: read
+-    outputs:
+-      match: ${{ steps.changes.outputs.match }}
+-    steps:
+-      - id: changes
+-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+-        with:
+-          paths: |
+-            packages/core/bench/fault.ts
+-            packages/core/bench/gate-limits.ts
+-            packages/core/bench/gate.ts
+-            packages/core/bench/measure.ts
+-            packages/compiler/bench/gate-reads.ts
+-            packages/compiler/bench/gate.ts
+-            packages/compiler/bench/gate-processes.ts
+-            packages/compiler/bench/growth.ts
+-            packages/compiler/bench/weekly-reach.ts
+-            packages/compiler/test/growth.ts
+-            packages/pilots/scripts/module-bytes.ts
+-            packages/testkit/src/fc-budget.ts
+-            packages/testkit/src/fc-setup.ts
+-            packages/testkit/test/budget-flip/budget.flip.ts
+-            packages/testkit/test/budget-flip/flip.config.ts
+-            packages/testkit/src/workflow-faults.ts
+-            scripts/name-run.ts
+-            scripts/weekly-summary.ts
+-            scripts/workflow-gate.ts
+-            vitest.config.ts
+-            scripts/gate-flip.ts
+-            scripts/load-run-flip.ts
+-            tools/mutation/lane-read.ts
+-            tools/mutation/layout.ts
+-            tools/mutation/load-check.ts
+-            .github/workflows/gate-flip.yml
+-
+-  lane-gate:
+-    needs: changes
+-    if: needs.changes.outputs.match == 'true' || github.event_name != 'pull_request'
+-    name: Flip of the gate of the mutation lane
+-    runs-on: ubuntu-latest
+-    timeout-minutes: 10
+-    permissions:
+-      contents: read
+-    steps:
+-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+-        with:
+-          persist-credentials: false
+-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+-        with:
+-          node-version: 26
+-      - run: node scripts/workflow-gate.ts
+-      - run: node tools/mutation/lane-read.ts --flip
+-
++  # Two short flips on one runner. The second one also starts when the first one fails.
+   load-run:
+-    needs: changes
+-    if: needs.changes.outputs.match == 'true' || github.event_name != 'pull_request'
+-    name: Flip of the normal run on a test file that does not load
++    name: Flip of the gate of the mutation lane, and of the normal run
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+     permissions:
+@@ -96,11 +36,13 @@ jobs:
+           cache: pnpm
+       - run: node scripts/workflow-gate.ts
+       - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+-      - run: node scripts/load-run-flip.ts
++      - name: The gate of the mutation lane
++        run: node tools/mutation/lane-read.ts --flip
++      - name: The normal run on a test file that does not load
++        if: ${{ !cancelled() }}
++        run: node scripts/load-run-flip.ts
+ 
+   load-lane:
+-    needs: changes
+-    if: needs.changes.outputs.match == 'true' || github.event_name != 'pull_request'
+     name: Flip of the load check of the mutation lane
+     runs-on: ubuntu-latest
+     timeout-minutes: 30
+@@ -121,8 +63,6 @@ jobs:
+         working-directory: tools/mutation
+ 
+   flip:
+-    needs: changes
+-    if: needs.changes.outputs.match == 'true' || github.event_name != 'pull_request'
+     name: Flip of the gates
+     runs-on: ubuntu-latest
+     timeout-minutes: 30
+diff --git a/.github/workflows/gates.yml b/.github/workflows/gates.yml
+new file mode 100644
+index 0000000..b6e302b
+--- /dev/null
++++ b/.github/workflows/gates.yml
+@@ -0,0 +1,120 @@
++# The timed gates of a pull request. Each one has its own workflow file, which a person can also start. This workflow finds
++# the gates that a pull request needs, and it calls them.
++#
++# A draft starts no timed gate, so it takes no runner here. The gates start when the pull request is ready for review, and
++# on each later push.
++#
++# The job changes starts a gate when the pull request changes an input of the gate. scripts/gate-plan.ts reads the inputs
++# from the imports of the programs of the gate, so this file has no list of paths. A path that the plan does not know
++# starts each gate. A gate that does not start takes no runner, and its check is skipped.
++#
++# The ruleset of main requires "Speed gate OK". That job waits for each other gate, so no pull request merges before its
++# gates end. It fails for the plan and for the speed gate. Each other gate shows its own result.
++name: Gates
++
++on:
++  pull_request:
++    types: [opened, synchronize, reopened, ready_for_review]
++
++permissions: {}
++
++concurrency:
++  # A newer head of a pull request cancels the run of the older head, with each gate that it called.
++  group: gates-${{ github.ref }}
++  cancel-in-progress: true
++
++defaults:
++  run:
++    shell: bash
++
++jobs:
++  changes:
++    if: ${{ !github.event.pull_request.draft }}
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    outputs:
++      gates: ${{ steps.plan.outputs.gates }}
++    steps:
++      # HEAD is the merge commit of the pull request, and its first parent is the base.
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++          fetch-depth: 2
++      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
++        with:
++          node-version: 26
++      # The plan needs no installed package. Only a change of the lock file needs its reader. With no reader, each gate
++      # that has a package starts.
++      - name: Get the reader of the lock file
++        run: |
++          if git diff --quiet HEAD^1 HEAD -- pnpm-lock.yaml; then exit 0; fi
++          npm install --prefix "$RUNNER_TEMP/lock" --no-save --no-audit --no-fund --ignore-scripts @mark1russell7/package-id@0.1.4 || echo "::warning::The job could not install the reader of the lock file."
++          echo "LOCK_READER=$RUNNER_TEMP/lock/node_modules/@mark1russell7/package-id/build/lockfile.js" >> "$GITHUB_ENV"
++      - name: Find the gates with a changed input
++        id: plan
++        run: node scripts/gate-plan.ts
++
++  speed:
++    needs: changes
++    if: contains(needs.changes.outputs.gates, 'speed')
++    permissions:
++      contents: read
++      # The summary of a run on main asks for this. On a pull request, that job does not run.
++      checks: read
++    uses: ./.github/workflows/speed-gate.yml
++    with:
++      catch: ${{ contains(needs.changes.outputs.gates, 'catch') }}
++
++  growth:
++    needs: changes
++    if: contains(needs.changes.outputs.gates, 'growth')
++    permissions:
++      contents: read
++    uses: ./.github/workflows/growth-gates.yml
++
++  places:
++    needs: changes
++    if: contains(needs.changes.outputs.gates, 'places')
++    permissions:
++      contents: read
++    uses: ./.github/workflows/places-gate.yml
++
++  names:
++    needs: changes
++    if: contains(needs.changes.outputs.gates, 'names')
++    permissions:
++      contents: read
++    uses: ./.github/workflows/name-run.yml
++
++  flip:
++    needs: changes
++    if: contains(needs.changes.outputs.gates, 'flip')
++    permissions:
++      contents: read
++    uses: ./.github/workflows/gate-flip.yml
++
++  lane:
++    needs: changes
++    if: contains(needs.changes.outputs.gates, 'lane')
++    permissions:
++      contents: read
++    uses: ./.github/workflows/lane-dry-run.yml
++
++  # The required check. On a draft it has another name, so a draft has no "Speed gate OK" that a merge can take for a pass of
++  # the gates. GitHub gives a job its name from an expression only when the job runs, so this job also runs when no gate
++  # starts.
++  speed-gate-ok:
++    name: ${{ github.event.pull_request.draft && 'The gates wait for ready' || 'Speed gate OK' }}
++    if: ${{ !cancelled() && !github.event.pull_request.draft }}
++    needs: [changes, speed, growth, places, names, flip, lane]
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++    permissions: {}
++    steps:
++      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
++        with:
++          gate: speed
++          needs: >-
++            {"changes": {"result": "${{ needs.changes.result }}", "outputs":
++            {"match": "${{ contains(needs.changes.outputs.gates, 'speed') }}"}},
++            "speed": ${{ toJSON(needs.speed) }}}
+diff --git a/.github/workflows/growth-gates.yml b/.github/workflows/growth-gates.yml
+index e13a719..7fbb18f 100644
+--- a/.github/workflows/growth-gates.yml
++++ b/.github/workflows/growth-gates.yml
+@@ -4,48 +4,21 @@
+ name: Growth gates
+ 
+ on:
+-  # Each pull request starts this workflow. The job changes skips the work when no file of the compile changes.
+-  pull_request:
++  # gates.yml calls this workflow on a pull request that changes an input of its programs (scripts/gate-plan.ts).
++  workflow_call:
+   schedule:
+     - cron: "29 5 * * 2"
+   workflow_dispatch:
+ 
+ permissions: {}
+ 
+-# One run for each branch. On a pull request, a newer run stops the older one. A run of main finishes, and a newer
+-# run of main waits for it.
++# One run for each branch of a pull request, and a newer run stops the older one. Each other run finishes.
+ concurrency:
+-  group: growth-gates-${{ github.ref }}
++  group: growth-gates-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+ 
+ jobs:
+-  changes:
+-    runs-on: ubuntu-latest
+-    timeout-minutes: 10
+-    permissions:
+-      contents: read
+-      pull-requests: read
+-    outputs:
+-      match: ${{ steps.changes.outputs.match }}
+-    steps:
+-      - id: changes
+-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+-        with:
+-          paths: |
+-            packages/core/src/**
+-            packages/compiler/src/**
+-            packages/compiler/bench/growth.ts
+-            packages/compiler/test/growth.ts
+-            packages/compiler/test/key-gate.ts
+-            packages/compiler/test/plain-key.ts
+-            packages/compiler/test/names.ts
+-            .github/workflows/growth-gates.yml
+-            !packages/*/src/**/*.test.ts
+-            !packages/*/src/__golden__/**
+-
+   rows:
+-    needs: changes
+-    if: needs.changes.outputs.match == 'true' || github.event_name != 'pull_request'
+     name: Gates at the largest size
+     runs-on: ubuntu-latest
+     timeout-minutes: 30
+diff --git a/.github/workflows/lane-dry-run.yml b/.github/workflows/lane-dry-run.yml
+index 114b42c..50c15dd 100644
+--- a/.github/workflows/lane-dry-run.yml
++++ b/.github/workflows/lane-dry-run.yml
+@@ -3,40 +3,20 @@ name: Mutation dry run
+ # The first test run of Stryker on each part of the lane (LANE.DRYRUN, tools/mutation/README.md). A part that fails this run
+ # gives no report, and on Saturday the gate reads that as no read. So a change of the lane shows this fault before the merge.
+ on:
+-  # Each pull request starts this workflow. The job changes skips the work when no file of the lane changes.
+-  pull_request:
++  # gates.yml calls this workflow on a pull request that changes an input of its programs (scripts/gate-plan.ts).
++  workflow_call:
+   workflow_dispatch:
+ 
+ permissions: {}
+ 
+-# One run for each branch: a newer run stops the older one.
++# One run for each branch of a pull request, and a newer run stops the older one. Each other run finishes.
+ concurrency:
+-  group: lane-dry-run-${{ github.ref }}
+-  cancel-in-progress: true
++  group: lane-dry-run-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
++  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+ 
+ jobs:
+-  changes:
+-    runs-on: ubuntu-latest
+-    timeout-minutes: 10
+-    permissions:
+-      contents: read
+-      pull-requests: read
+-    outputs:
+-      match: ${{ steps.changes.outputs.match }}
+-    steps:
+-      - id: changes
+-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+-        with:
+-          paths: |
+-            tools/mutation/**
+-            packages/compiler/test/*.setup.ts
+-            .github/actions/mutation-part/**
+-            .github/workflows/lane-dry-run.yml
+-
+   lane-plan:
+     name: mutation plan
+-    needs: changes
+-    if: needs.changes.outputs.match == 'true' || github.event_name != 'pull_request'
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+     permissions:
+diff --git a/.github/workflows/name-run.yml b/.github/workflows/name-run.yml
+index e215285..447f794 100644
+--- a/.github/workflows/name-run.yml
++++ b/.github/workflows/name-run.yml
+@@ -4,8 +4,8 @@
+ name: Name run
+ 
+ on:
+-  # Each pull request starts this workflow. The job changes skips the work when no file of the printer changes.
+-  pull_request:
++  # gates.yml calls this workflow on a pull request that changes an input of its programs (scripts/gate-plan.ts).
++  workflow_call:
+   schedule:
+     - cron: "34 4 * * *"
+   workflow_dispatch:
+@@ -17,37 +17,13 @@ on:
+ 
+ permissions: {}
+ 
+-# One run for each branch. On a pull request, a newer run stops the older one. A run of main finishes, and a newer
+-# run of main waits for it.
++# One run for each branch of a pull request, and a newer run stops the older one. Each other run finishes.
+ concurrency:
+-  group: name-run-${{ github.ref }}
++  group: name-run-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+ 
+ jobs:
+-  changes:
+-    if: github.event_name == 'pull_request'
+-    runs-on: ubuntu-latest
+-    timeout-minutes: 10
+-    permissions:
+-      contents: read
+-      pull-requests: read
+-    outputs:
+-      match: ${{ steps.changes.outputs.match }}
+-    steps:
+-      - id: changes
+-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+-        with:
+-          paths: |
+-            packages/compiler/src/**
+-            packages/compiler/test/**
+-            packages/testkit/src/arbitraries.ts
+-            .github/workflows/name-run.yml
+-            scripts/name-run.ts
+-            !packages/*/src/__golden__/**
+-
+   seeds:
+-    needs: changes
+-    if: ${{ !cancelled() && (needs.changes.outputs.match == 'true' || github.event_name != 'pull_request') }}
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+     permissions: {}
+diff --git a/.github/workflows/places-gate.yml b/.github/workflows/places-gate.yml
+index f89f8a9..c6ec32a 100644
+--- a/.github/workflows/places-gate.yml
++++ b/.github/workflows/places-gate.yml
+@@ -4,42 +4,19 @@
+ name: Places gate
+ 
+ on:
+-  # Each pull request starts this workflow. The job changes skips the work when no file of the compile changes.
+-  pull_request:
++  # gates.yml calls this workflow on a pull request that changes an input of its programs (scripts/gate-plan.ts).
++  workflow_call:
+   workflow_dispatch:
+ 
+ permissions: {}
+ 
+-# One run for each branch: a newer run stops the older one.
++# One run for each branch of a pull request, and a newer run stops the older one. Each other run finishes.
+ concurrency:
+-  group: places-gate-${{ github.ref }}
+-  cancel-in-progress: true
++  group: places-gate-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
++  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+ 
+ jobs:
+-  changes:
+-    runs-on: ubuntu-latest
+-    timeout-minutes: 10
+-    permissions:
+-      contents: read
+-      pull-requests: read
+-    outputs:
+-      match: ${{ steps.changes.outputs.match }}
+-    steps:
+-      - id: changes
+-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+-        with:
+-          paths: |
+-            packages/core/src/**
+-            packages/compiler/src/**
+-            packages/compiler/bench/places.ts
+-            packages/compiler/test/places.ts
+-            .github/workflows/places-gate.yml
+-            !packages/*/src/**/*.test.ts
+-            !packages/*/src/__golden__/**
+-
+   rows:
+-    needs: changes
+-    if: needs.changes.outputs.match == 'true' || github.event_name == 'workflow_dispatch'
+     name: Rows of the limit
+     runs-on: ubuntu-latest
+     timeout-minutes: 20
+diff --git a/.github/workflows/speed-gate.yml b/.github/workflows/speed-gate.yml
+index be7462a..7c72b04 100644
+--- a/.github/workflows/speed-gate.yml
++++ b/.github/workflows/speed-gate.yml
+@@ -4,9 +4,13 @@
+ name: Speed gate
+ 
+ on:
+-  # Each pull request starts this workflow, so its summary check is always there. The job changes skips the
+-  # work when the pull request changes no file of the gate (CI.md of the template, "A gate with paths").
+-  pull_request:
++  # gates.yml calls this workflow on a pull request that changes an input of its programs (scripts/gate-plan.ts).
++  workflow_call:
++    inputs:
++      catch:
++        description: With true, the job modules also shows that its gate can fail
++        type: boolean
++        default: false
+   # Each week the job modules reads main once, with its catch. That read adds to the count of each model and to the
+   # record of the version of Node.js on each read. The job gates does not start: the nightly reads the core and the
+   # compiler gates of main each day. The summary reads the last result of the job gates on the commit.
+@@ -42,81 +46,15 @@ on:
+ 
+ permissions: {}
+ 
+-# One run for each branch and settings. On a pull request, a newer run stops the older one. A run of main finishes, and a
+-# newer run of main waits for it. Each job holds at most 3 runner slots.
+-# The settings of a dispatch are in the group, so two dispatches with different settings run one after the other.
++# One run for each branch of a pull request, and a newer run stops the older one. Each other run finishes. Each job holds
++# at most 3 runner slots. The settings of a dispatch are in the group, so a dispatch with other settings has its own run.
+ concurrency:
+-  group: speed-gate-${{ github.ref }}-${{ inputs.case }}-${{ inputs.node_flags }}-${{ inputs.gc }}
++  group: speed-gate-${{ github.event_name == 'pull_request' && github.ref || github.sha }}-${{ inputs.case }}-${{ inputs.node_flags }}-${{ inputs.gc }}
+   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+ 
+ jobs:
+-  changes:
+-    runs-on: ubuntu-latest
+-    timeout-minutes: 10
+-    permissions:
+-      contents: read
+-      pull-requests: read
+-    # The gates start for a change of their code, or for a change of `pnpm-lock.yaml` that changes a package from
+-    # npm that they import (`GATE_NPM_PACKAGES` in `packages/testkit/src/gate-inputs.ts`).
+-    outputs:
+-      match: ${{ steps.changes.outputs.match == 'true' || steps.inputs.outputs.same == 'false' }}
+-      module_gate: ${{ steps.module_gate.outputs.match == 'true' || steps.inputs.outputs.same == 'false' }}
+-    steps:
+-      - id: changes
+-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+-        with:
+-          # The gates measure the source, never a test, so a pull request that changes only tests skips them. The
+-          # bench uses `test-support.ts`, so it stays in. The nightly measures main each day.
+-          paths: |
+-            packages/core/src/**
+-            packages/core/bench/**
+-            packages/compiler/src/**
+-            packages/compiler/bench/**
+-            packages/compiler/test/growth.ts
+-            packages/domains/src/**
+-            packages/pilots/src/ireko-*.ts
+-            packages/pilots/bench/module-cost*.ts
+-            .github/workflows/speed-gate.yml
+-            !packages/*/src/**/*.test.ts
+-            !packages/*/src/__golden__/**
+-      # The catch of the job modules reads on a pull request that changes the files of that gate, or a package of the gates
+-      # from npm (`freshRun` of rigor-bench starts its processes).
+-      - id: module_gate
+-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+-        with:
+-          paths: |
+-            packages/core/bench/measure.ts
+-            packages/pilots/bench/module-cost*.ts
+-            .github/workflows/speed-gate.yml
+-      - id: lock
+-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+-        with:
+-          paths: pnpm-lock.yaml
+-      # The lock file changed: the gates start when a package of the gates has a new version or integrity. The step runs
+-      # also when the code changed, because the catch of the job modules needs it: its harness comes from rigor-bench.
+-      # Each other event is a match of each step, so it needs no base.
+-      - if: github.event_name == 'pull_request' && steps.lock.outputs.match == 'true'
+-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+-        with:
+-          persist-credentials: false
+-          fetch-depth: 0
+-      - if: github.event_name == 'pull_request' && steps.lock.outputs.match == 'true'
+-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+-        with:
+-          node-version: 26
+-      - if: github.event_name == 'pull_request' && steps.lock.outputs.match == 'true'
+-        run: node scripts/workflow-gate.ts
+-      - id: inputs
+-        if: github.event_name == 'pull_request' && steps.lock.outputs.match == 'true'
+-        env:
+-          BASE: ${{ github.event.pull_request.base.sha }}
+-        run: |
+-          git show "$BASE:pnpm-lock.yaml" > "$RUNNER_TEMP/base-lock.yaml"
+-          node scripts/gate-inputs.ts "$RUNNER_TEMP/base-lock.yaml" pnpm-lock.yaml >> "$GITHUB_OUTPUT"
+-
+   gates:
+-    needs: changes
+-    if: needs.changes.outputs.match == 'true' && github.event_name != 'schedule'
++    if: github.event_name != 'schedule'
+     name: Speed gates ${{ matrix.rep }}
+     runs-on: ubuntu-latest
+     # Each limit comes from at least 5 runs: the worst value times 1.1.
+@@ -172,8 +110,7 @@ jobs:
+   # The time of a print of each module of ireko against a fixed base (COMPILE.MODULE.COST). The base is the commit that
+   # the limits were read against. A fixed base also finds a cost that grows over many pull requests.
+   modules:
+-    needs: changes
+-    if: (needs.changes.outputs.match == 'true' || github.event_name == 'schedule') && !inputs.case
++    if: ${{ !inputs.case }}
+     name: Module cost ${{ matrix.rep }}
+     runs-on: ubuntu-latest
+     strategy:
+@@ -217,14 +154,14 @@ jobs:
+       # each pull request. A dispatch and the weekly run read it in each rep. At an added 15 %, 20 of 20 reads failed each
+       # module, and the smallest margin at these limits is 0.015. This step adds 20 %: docs/COMPILER.md has that count.
+       - name: The gate fails a known cost
+-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.module_gate == 'true') }}
++        if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.catch) }}
+         run: pnpm --filter @vex/pilots run module-cost "$(dirname "$PWD")/base" --catch --record "$PWD/module-cost.jsonl" | tee -a module-cost.txt
+       # This step holds the second pair clause. The cost goes in 2 rounds of 7, so the median stays under its limit and the
+       # clause must fail alone (rule 8i). The read of the gate above is the clean copy of this job. A module whose clean
+       # rounds put the median over its limit, or whose rounds of the cost do not show the cost, is a no read with a warning
+       # (ROUNDMARGIN, docs/COMPILER.md).
+       - name: The gate fails a cost in 2 rounds
+-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.module_gate == 'true') }}
++        if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.catch) }}
+         run: pnpm --filter @vex/pilots run module-cost "$(dirname "$PWD")/base" --rounds --record "$PWD/module-cost.jsonl" | tee -a module-cost.txt
+       - if: ${{ !cancelled() }}
+         run: |
+@@ -245,10 +182,11 @@ jobs:
+             module-cost.jsonl
+           retention-days: 90
+ 
++  # On a pull request, the job "Speed gate OK" of gates.yml gives the result.
+   speed-gate-ok:
+     name: Speed gate OK
+-    if: ${{ !cancelled() }}
+-    needs: [changes, gates, modules]
++    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
++    needs: [gates, modules]
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+     # The read of the last result of a skipped job needs the check runs of the commit.
+diff --git a/.github/workflows/workflow-gate.yml b/.github/workflows/workflow-gate.yml
+index a04474a..bf7a962 100644
+--- a/.github/workflows/workflow-gate.yml
++++ b/.github/workflows/workflow-gate.yml
+@@ -1,10 +1,8 @@
+ # The gate that a workflow does not hide a failed test: `|| true`, a pipe with no pipefail, or continue-on-error.
+-# A branch with no pull request starts it by workflow_dispatch.
++# On each pull request, the job site of ci.yml starts it. A branch with no pull request starts it here.
+ name: Workflow gate
+ 
+ on:
+-  # Each pull request starts this workflow. The job changes skips the work when no workflow changes.
+-  pull_request:
+   workflow_dispatch:
+ 
+ permissions: {}
+@@ -15,26 +13,7 @@ concurrency:
+   cancel-in-progress: true
+ 
+ jobs:
+-  changes:
+-    runs-on: ubuntu-latest
+-    timeout-minutes: 10
+-    permissions:
+-      contents: read
+-      pull-requests: read
+-    outputs:
+-      match: ${{ steps.changes.outputs.match }}
+-    steps:
+-      - id: changes
+-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+-        with:
+-          paths: |
+-            .github/workflows/**
+-            scripts/workflow-gate.ts
+-            packages/testkit/src/workflow-faults.ts
+-
+   workflows:
+-    needs: changes
+-    if: needs.changes.outputs.match == 'true' || github.event_name == 'workflow_dispatch'
+     name: No hidden failure
+     runs-on: ubuntu-latest
+     timeout-minutes: 10
+diff --git a/packages/pilots/src/gates-workflow.test.ts b/packages/pilots/src/gates-workflow.test.ts
+new file mode 100644
+index 0000000..e44aa38
+--- /dev/null
++++ b/packages/pilots/src/gates-workflow.test.ts
+@@ -0,0 +1,59 @@
++import { readFileSync } from "node:fs";
++import { fileURLToPath } from "node:url";
++import { describe, expect, it } from "vitest";
++import { TABLE } from "../../../scripts/gate-plan.ts";
++
++const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
++const IDS = TABLE.gates.map(({ id }) => id);
++/** The gates with a job in `gates.yml`. The gate `catch` is an input of the job `speed`. */
++const CALLED = TABLE.gates.filter(({ id }) => id !== "catch");
++
++const read = (path: string): string => readFileSync(`${ROOT}${path}`, "utf8").replaceAll("\r\n", "\n");
++const gates = (): string => read(".github/workflows/gates.yml");
++
++/** This function gives the text of one job of `gates.yml`. */
++function job(id: string): string {
++  return new RegExp(`^  ${id}:\\n(?:(?: {3}.*)?\\n)*`, "mu").exec(gates())?.[0] ?? "";
++}
++
++describe("gates.yml", () => {
++  it("calls each gate of the plan, and no other", () => {
++    const called = [...gates().matchAll(/uses: \.\/(\.github\/workflows\/[\w-]+\.yml)/gu)].map((match) => match[1]);
++    expect(called.toSorted()).toEqual(CALLED.map(({ workflow }) => workflow).toSorted());
++    for (const { id, workflow } of CALLED) {
++      expect(job(id)).toContain(`    needs: changes\n    if: contains(needs.changes.outputs.gates, '${id}')\n`);
++      expect(job(id)).toContain(`uses: ./${workflow}`);
++    }
++  });
++
++  it("gives the plan of the catch to the speed gate, and each gate of the catch starts the speed gate", () => {
++    expect(job("speed")).toContain("catch: ${{ contains(needs.changes.outputs.gates, 'catch') }}");
++    expect(TABLE.gates.find(({ id }) => id === "catch")?.workflow).toBe(TABLE.gates.find(({ id }) => id === "speed")?.workflow);
++  });
++
++  it("finds an id in the output only for its own gate, because no id is a part of another id", () => {
++    for (const id of IDS) expect(IDS.filter((other) => other.includes(id))).toEqual([id]);
++  });
++
++  it("starts nothing on a draft, and a draft has no check with the required name", () => {
++    expect(gates()).toContain("types: [opened, synchronize, reopened, ready_for_review]");
++    expect(job("changes")).toContain("if: ${{ !github.event.pull_request.draft }}");
++    expect(job("speed-gate-ok")).toContain("if: ${{ !cancelled() && !github.event.pull_request.draft }}");
++    expect(job("speed-gate-ok")).toContain("name: ${{ github.event.pull_request.draft && 'The gates wait for ready' || 'Speed gate OK' }}");
++  });
++
++  it("holds the required check until each gate ends", () => {
++    const needs = /needs: \[(.*)\]/u.exec(job("speed-gate-ok"))?.[1]?.split(", ") ?? [];
++    expect(needs.toSorted()).toEqual(["changes", ...CALLED.map(({ id }) => id)].toSorted());
++  });
++
++  it("is the only workflow that starts these gates on a pull request, and each gate has its own concurrency group", () => {
++    for (const { workflow } of CALLED) {
++      const name = workflow.replace(/^.*\/|\.yml$/gu, "");
++      expect(read(workflow)).toMatch(/^ {2}workflow_call:/mu);
++      expect(read(workflow)).not.toMatch(/^ {2}pull_request:/mu);
++      // In a called workflow, github.workflow is the name of the caller, thus two gates with it cancel each other.
++      expect(read(workflow)).toContain(`\n  group: ${name}-\${{ `);
++    }
++  });
++});
+diff --git a/packages/testkit/src/gate-paths.test.ts b/packages/testkit/src/gate-paths.test.ts
+index da05698..60ef738 100644
+--- a/packages/testkit/src/gate-paths.test.ts
++++ b/packages/testkit/src/gate-paths.test.ts
+@@ -1,5 +1,6 @@
+ import { existsSync, readdirSync, readFileSync } from "node:fs";
+ import { dirname, join, relative, resolve } from "node:path";
++import { pathToFileURL } from "node:url";
+ import { describe, expect, it } from "vitest";
+ import { GATE_NPM_PACKAGES, lockInputs, sameInputs } from "./gate-inputs.ts";
+ import { repoRoot } from "./repo-root.ts";
+@@ -9,38 +10,20 @@ const root = repoRoot();
+ /** The entries of the two speed gates: the files that `bench:gate` starts. */
+ const ENTRIES = ["packages/core/bench/gate.ts", "packages/compiler/bench/gate.ts", "packages/compiler/bench/gate-processes.ts"];
+ 
+-/** This function gives the indent of a line of YAML, as a number of spaces. */
+-function indent(line: string): number {
+-  return line.length - line.trimStart().length;
++/** The parts of `scripts/gate-walk.ts` and `scripts/gate-plan.ts` that this file reads. */
++interface Walk {
++  inputsOf(root: string, gate: unknown, table: unknown): { readonly files: readonly string[]; readonly npm: ReadonlyMap<string, readonly string[]> };
+ }
+-
+-/** This function gives the patterns of `paths` of the `changes` step of `speed-gate.yml`, in their order. */
+-function gatePaths(): readonly string[] {
+-  const lines = readFileSync(join(root, ".github/workflows/speed-gate.yml"), "utf8").split("\n");
+-  const start = lines.findIndex((l) => /^\s+paths: \|\s*$/u.test(l));
+-  const own = indent(lines[start] ?? "");
+-  const out: string[] = [];
+-  for (const l of lines.slice(start + 1)) {
+-    if (l.trim() === "" || indent(l) <= own) break;
+-    out.push(l.trim());
+-  }
+-  return out;
++interface Plan {
++  readonly TABLE: { readonly gates: readonly { readonly id: string }[] };
+ }
+ 
+-/** This function gives a regular expression for a pattern of `on.pull_request.paths`. */
+-function globOf(pattern: string): RegExp {
+-  const body = pattern.replace(/[.+^${}()|[\]\\]/gu, "\\$&").replace(/\*\*\/|\*\*|\*/gu, (m) => (m === "**/" ? "(?:.*/)?" : m === "**" ? ".*" : "[^/]*"));
+-  return new RegExp(`^${body}$`, "u");
+-}
+-
+-/** This function tells if a change of the file starts the gates. The last pattern that matches the file decides. */
+-function inGate(patterns: readonly string[], file: string): boolean {
+-  let match = false;
+-  for (const p of patterns) {
+-    const negated = p.startsWith("!");
+-    if (globOf(negated ? p.slice(1) : p).test(file)) match = !negated;
+-  }
+-  return match;
++/** This function gives the inputs of the speed gates from the plan. `gates.yml` starts the gates for a change of one of them. */
++async function planned(): Promise<ReturnType<Walk["inputsOf"]>> {
++  const load = async (file: string): Promise<unknown> => import(pathToFileURL(join(root, "scripts", file)).href);
++  const walk = (await load("gate-walk.ts")) as Walk;
++  const { TABLE } = (await load("gate-plan.ts")) as Plan;
++  return walk.inputsOf(root, TABLE.gates.find(({ id }) => id === "speed"), TABLE);
+ }
+ 
+ /** The file of each workspace package and each of its exports, by the name of the import. */
+@@ -89,26 +72,27 @@ function reached(entries: readonly string[]): { readonly files: readonly string[
+   return { files: [...seen].map((f) => relative(root, f).replaceAll("\\", "/")).toSorted((x, y) => x.localeCompare(y)), external: [...external].toSorted((x, y) => x.localeCompare(y)) };
+ }
+ 
+-describe("the paths of the speed gates", () => {
+-  it("match like on.pull_request.paths: the last pattern that matches decides", () => {
+-    const patterns = ["packages/*/src/**", "!packages/*/src/**/*.test.ts", "packages/core/src/keep.test.ts"];
+-    expect(inGate(patterns, "packages/core/src/evaluate.ts")).toBe(true);
+-    expect(inGate(patterns, "packages/core/src/deep/a.test.ts")).toBe(false);
+-    expect(inGate(patterns, "packages/core/src/keep.test.ts")).toBe(true);
+-    expect(inGate(patterns, "packages/core/bench/gate.ts")).toBe(false);
+-  });
+-
+-  // The gates skip a pull request that changes only tests. That is safe only while each file that the gates run is
+-  // in the paths, so a new import of the bench that is outside them fails here.
+-  it("contain each file of the repository that the gates run", () => {
+-    const patterns = gatePaths();
++describe("the inputs of the speed gates", () => {
++  // The gates skip a pull request that changes none of their inputs. That is safe only while the plan has each file that the
++  // gates run. This test has its own walk, so a fault of the walk of the plan fails here.
++  it("contain each file of the repository that the gates run", async () => {
++    const inputs = new Set((await planned()).files);
+     const { files } = reached(ENTRIES);
+     expect(files).toEqual(expect.arrayContaining([...ENTRIES, "packages/core/src/evaluate.ts", "packages/core/src/test-support.ts"]));
+-    expect(files.filter((f) => !inGate(patterns, f))).toEqual([]);
++    expect(files.filter((f) => !inputs.has(f))).toEqual([]);
++  });
++
++  it("contain each package from npm that the gates import", async () => {
++    const names = [...(await planned()).npm.values()].flat();
++    expect(reached(ENTRIES).external.filter((name) => !names.includes(name))).toEqual([]);
+   });
+ 
+-  // A package from npm changes only with `pnpm-lock.yaml`. The gates start for a change of the lock file only when
+-  // it changes a package of GATE_NPM_PACKAGES, so the list must hold each package that the gates import.
++  it("leave out the tests", async () => {
++    const { files } = await planned();
++    expect(files.filter((f) => f.endsWith(".test.ts") || f.includes("__golden__"))).toEqual([]);
++  });
++
++  // GATE_NPM_PACKAGES is the list of `gate-inputs.ts`. It must hold each package that the gates import.
+   it("reach only the packages from npm of GATE_NPM_PACKAGES", () => {
+     expect(reached(ENTRIES).external).toEqual(GATE_NPM_PACKAGES);
+   });
+@@ -153,9 +137,4 @@ describe("the packages from npm of the speed gates in the lock file", () => {
+     expect(sameInputs(base, lock("0.17.0", "sha512-b", "1.0.0"))).toBe(false);
+     expect(sameInputs(base, `${base}\n  '@mark1russell7/optional@1.0.0':\n    resolution: {integrity: sha512-o}\n`)).toBe(false);
+   });
+-
+-  it("leave out the tests", () => {
+-    expect(inGate(gatePaths(), "packages/compiler/src/module-sheet.test.ts")).toBe(false);
+-    expect(inGate(gatePaths(), "packages/core/src/__golden__/life.json")).toBe(false);
+-  });
+ });
+diff --git a/packages/testkit/src/mutation-lane.test.ts b/packages/testkit/src/mutation-lane.test.ts
+index 900e920..d9966e0 100644
+--- a/packages/testkit/src/mutation-lane.test.ts
++++ b/packages/testkit/src/mutation-lane.test.ts
+@@ -432,7 +432,8 @@ describe("the parts of the mutation lane", () => {
+     const action = readFileSync(join(repoRoot(), ".github", "actions", "mutation-part", "action.yml"), "utf8");
+     const config = readFileSync(join(repoRoot(), "tools", "mutation", "stryker.config.mjs"), "utf8");
+     expect(workflow).toContain("plan.ts --full");
+-    expect(workflow).toContain("tools/mutation/**");
++    // gates.yml calls the workflow, and scripts/gate-plan.ts has the files of the lane (gate-plan.test.ts).
++    expect(workflow).toMatch(/^ {2}workflow_call:/mu);
+     expect(workflow).toContain("max-parallel: 3");
+     expect(workflow).toContain('dry-run: "1"');
+     expect(action).toContain("VEX_DRY_RUN: ${{ inputs.dry-run }}");
