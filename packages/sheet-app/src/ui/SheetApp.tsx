@@ -346,7 +346,7 @@ export function SheetApp(props: SheetAppProps): ReactElement {
 
       <div className="vs-bar">
         <span className="vs-address" aria-live="polite">
-          {column?.kind === "formula" && !grid ? "ƒ " : ""}
+          {column?.kind === "formula" && !grid ? <span className="vs-fn">ƒ </span> : ""}
           {grid ? `${column?.name ?? ""}${rowNumber}` : `${column?.name ?? ""} · row ${rowNumber}`}
           {own === undefined || grid ? "" : " · own formula"}
         </span>

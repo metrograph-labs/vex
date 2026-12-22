@@ -41,9 +41,10 @@ LocalDate.of(2026, 13, 1).toString(); // => "2027-01-01"
 
 ```ts doctest
 const roads = space.record({ map: { g: { nodes: 4, froms: [0, 0, 1, 2], tos: [1, 2, 3, 3], costs: [5, 1, 1, 2] }, estimates: [0, 0, 0, 0] } });
-const route = vex(NumDomain, DigraphDomain).over(roads).from("g")._.aStar(0, 3, roads.get("map").estimates);
+const route = vex(NumDomain, DigraphDomain).over(roads).from("g")._.aStar(0, 3, "estimates");
 
-route._.count().at("map"); // => { tag: "some", value: 2 }
+const arcs = route.at("map");
+arcs.tag === "some" ? arcs.value.items.map((item) => item.result) : []; // => [ok(1), ok(3)]
 ```
 
 ## JSON values
