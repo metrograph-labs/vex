@@ -1,5 +1,11 @@
 # @vex/sheet-app
 
+## 0.2.31
+
+### Patch Changes
+
+- 1f0d364: The sheet is a component of a catalog: `SHEET_RECORD`, `mountSheet` and `sheetText`. A page shows the sheet over any table, with a formula for each column and for the total row. A changed cell gives an event, and each render has a span and metrics.
+
 ## 0.2.30
 
 ### Patch Changes
