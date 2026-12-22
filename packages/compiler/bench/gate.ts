@@ -27,14 +27,12 @@
 import { compileTier1, evaluate, type Space } from "@mark1russell7/vex";
 import { LIFE, NEAREST } from "../../core/bench/programs.ts";
 import { PtDomain } from "../../core/src/test-support.ts";
-import { schemaSample } from "../../pilots/src/inputs.ts";
-import { SCHEMA_DOMAINS, SCHEMA_PROGRAM, schemaOf } from "../../pilots/src/schema.ts";
 import { radialArrange, radialRun } from "../../pilots/src/ireko-radial.ts";
 import { handBoth, handPairs, handSum, loadRadial, ringOf } from "./ablation.ts";
 import { countAtEachKey, loadWalk, walkRecords } from "./limit-walk.ts";
 import { MAX_BANDS, SHAPE_COLUMNS, SHAPE_DOMAINS, SHAPE_KINDS, SHAPE_SCHEMA, shapesTree, type ShapeRecord } from "../../pilots/src/ireko-shapes.ts";
 import { app, axes, each, rec, ref, space } from "@mark1russell7/vex";
-import { NumDomain } from "@mark1russell7/vex-domains";
+import { NumDomain, SCHEMA_DOMAINS, SCHEMA_PROGRAM, schemaOf } from "@mark1russell7/vex-domains";
 import { DEFAULT_AFTER, installTier2, tiered, type TieredProgram } from "../src/index.ts";
 import { emitModule, emitSheetModule } from "../src/module.ts";
 import { cpuEntry, type CpuEntry, type ProcessLimits } from "@mark1russell7/rigor-bench";
@@ -183,6 +181,11 @@ const walkCase = (branch: number, depth: number): Case => {
   return { title: `the walk of a data limit, a tree of ${String(records.length)} nodes, against a count at each key`, compiled: { run: () => after(records, {}), tier: 2, fallbacks: () => 0 }, hand: () => before(records, {}), limits: limitsOf("walk") };
 };
 
+/** The documents of the schema case: 20 documents of 30 fields. The inputs of the pilots are outside the paths of the gate. */
+const SCHEMA_DOCS: readonly unknown[] = Array.from({ length: 20 }, (_doc, d) =>
+  Object.fromEntries(Array.from({ length: 30 }, (_field, i) => [`f${String(i)}`, [{ a: { b: [d, "x"] } }, d, [d, null]][i % 3]])),
+);
+
 // The schema roll-up as a module that finds the domain of each op in the run (COMPILE.MODULE.DISPATCH.SPEED). The second
 // arm is the interpreter, because tier 2 has no list of records. The module must give the records of the interpreter.
 const schemaCase = (): Case => {
@@ -190,7 +193,7 @@ const schemaCase = (): Case => {
   if (!m.ok) throw new Error(m.reason);
   // oxlint-disable-next-line typescript/no-implied-eval -- the source comes from emitModule, as in a build.
   const run = (new Function(`${m.source.replaceAll(/^export /gm, "")}\nreturn run;`) as () => (records: unknown, vars: unknown) => readonly unknown[])();
-  const docs = schemaSample();
+  const docs = SCHEMA_DOCS;
   if (JSON.stringify(run([{}], { docs })) !== JSON.stringify([schemaOf(docs)])) throw new Error("gate: the schema module gives another result.");
   return { title: "the schema roll-up of 20 documents of 30 fields, against the interpreter", compiled: { run: () => run([{}], { docs }), tier: 2, fallbacks: () => 0 }, hand: () => schemaOf(docs), limits: limitsOf("schema") };
 };
