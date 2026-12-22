@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { runsToCatch } from "../packages/testkit/src/fc-budget.ts";
 
 /** The cost of the fault: the measured arm has 4 calls in each call. Each limit of the speed gates is under 4 times its ratio. */
 const FAULT_TIMES = "4";
@@ -49,17 +50,41 @@ function workflowFlip(dir: string): FlipReads {
   return { clean, injected: start("scripts/workflow-gate.ts", {}, [], dir), mark: /workflow-gate: zz-fault\.yml: .*\|\|/u };
 }
 
-/** This function reads a property past its time budget. The first read has a minimum that it reaches, and the second has one that it cannot reach. */
-function minimumRunsFlip(dir: string): FlipReads {
-  const file = join(dir, "weekly-runs.json");
-  const key = "flip > the property of the budget flip";
-  const env = { FC_NUM_RUNS: "1000000", FC_TIME_LIMIT_MS: "300", FC_MIN_RUNS_FILE: file, npm_package_name: "flip" };
+/** The key of the property of the budget flip, as the setup of the property tests gives it. */
+const FLIP_KEY = "flip > the property of the budget flip";
+/** The stated fault of the flip: 1 of 1000 draws shows it, and the needed runs miss it 1 of 1000 times. */
+const FLIP_NEEDS = { schema: "weekly-needs/1", miss: 0.001, fault: { fault: "the fault of the flip", oneIn: 1000 }, faults: {} } as const;
+
+/** This function starts the property of the budget flip with more settings. */
+function budgetFlip(dir: string, env: Readonly<Record<string, string>>): Read {
+  const file = join(dir, "weekly-needs.json");
+  writeFileSync(file, JSON.stringify(FLIP_NEEDS));
   const args = ["run", "--config", "test/budget-flip/flip.config.ts"];
-  const cwd = join(root, "packages/testkit");
-  writeFileSync(file, JSON.stringify({ minimums: { [key]: 1 } }));
-  const clean = start("packages/testkit/node_modules/vitest/vitest.mjs", env, args, cwd);
-  writeFileSync(file, JSON.stringify({ minimums: { [key]: 1_000_000 } }));
-  return { clean, injected: start("packages/testkit/node_modules/vitest/vitest.mjs", env, args, cwd), mark: /Its minimum is 1000000 runs/u };
+  return start("packages/testkit/node_modules/vitest/vitest.mjs", { FC_SEED: "1", FC_NEEDS_FILE: file, npm_package_name: "flip", ...env }, args, join(root, "packages/testkit"));
+}
+
+/** This function reads the needed runs of the stated fault: a property with no fault, and the same property with the fault in 1 of 1000 draws. */
+function neededRunsFlip(dir: string): FlipReads {
+  const env = { FC_NUM_RUNS: String(runsToCatch(FLIP_NEEDS.fault.oneIn, FLIP_NEEDS.miss)), FC_TIME_LIMIT_MS: "20000" };
+  return { clean: budgetFlip(dir, env), injected: budgetFlip(dir, { ...env, FLIP_FAULT_ONE_IN: String(FLIP_NEEDS.fault.oneIn) }), mark: /Property failed after \d+ tests/u };
+}
+
+/** This function reads a property past its time budget. The first read reaches the needed runs, and each draw of the second is too slow for them. */
+function shortBudgetFlip(dir: string): FlipReads {
+  const env = { FC_NUM_RUNS: "100000000", FC_TIME_LIMIT_MS: "3000" };
+  return { clean: budgetFlip(dir, env), injected: budgetFlip(dir, { ...env, FLIP_WAIT_MS: "2" }), mark: /It needs 6905 runs to catch its stated fault/u };
+}
+
+/** This function reads the budget on the slowest CPU model. The runner of the record is fast, and only the file of the times has the slow model of the fault. */
+function slowModelFlip(dir: string): FlipReads {
+  const [records, needs, probes] = ["records.jsonl", "needs.json", "probes.json"].map((name) => join(dir, name)) as [string, string, string];
+  writeFileSync(needs, JSON.stringify(FLIP_NEEDS));
+  writeFileSync(records, `${JSON.stringify({ key: FLIP_KEY, runs: 60_000, target: 1_000_000, interrupted: true, failed: false, cpu: "fast", budgetMs: 600_000 })}\n`);
+  const read = (ms: number): Read => {
+    writeFileSync(probes, JSON.stringify({ schema: "weekly-probes/1", sources: [], times: { [FLIP_KEY]: { slow: ms } } }));
+    return start("scripts/weekly-summary.ts", { FC_TIME_LIMIT_MS: "600000", FC_RECORD_ONLY: "" }, [records, needs, probes]);
+  };
+  return { clean: read(80), injected: read(100), mark: /6000 of 6905 runs on slow/u };
 }
 
 /**
@@ -166,7 +191,9 @@ const RULES: readonly (readonly [string, (dir: string) => FlipReads])[] = [
   ["the gate of the name run", nameRunFlip],
   ["the gate of the workflows", workflowFlip],
   ["the gate of the module bytes", moduleBytesFlip],
-  ["the gate of the minimum runs of the Weekly", minimumRunsFlip],
+  ["the needed runs of the Weekly", neededRunsFlip],
+  ["the gate of a budget under the needed runs", shortBudgetFlip],
+  ["the gate of the budget on the slowest CPU model", slowModelFlip],
   ["the gate of the coverage", coverageFlip],
 ];
 for (const [name, read] of RULES) held = ruleHolds(name, read) && held;

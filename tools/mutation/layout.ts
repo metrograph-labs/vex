@@ -701,6 +701,7 @@ export const NOT_READ: Readonly<Record<string, string>> = {
   "packages/compiler/bench/gate-reads.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
   "packages/compiler/bench/gc.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
   "packages/compiler/bench/limit-walk.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
+  "packages/compiler/bench/weekly-reach.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
 };
 
 /** The folders of a package that hold no test file of the package. */
