@@ -3,6 +3,7 @@
  * `bench/growth.ts` read this file. A shape gives a program for some levels. The two sizes of each shape are legal
  * programs, under the limit of the nesting and under the limit of the places. The larger size is near those limits.
  */
+import { readFileSync } from "node:fs";
 import { growthVerdict, type GrowthOutcome } from "@mark1russell7/rigor-bench";
 import { app, axes, each, let_, ref, v, type Expr } from "@mark1russell7/vex";
 import { doubling } from "@mark1russell7/vex-testkit";
@@ -20,17 +21,40 @@ export const TIME_LIMIT = 1.1;
 export const BYTES_LIMIT = 1;
 /**
  * The time exponent of a part of the source of tier 2 with no held limit (COMPILE.SOURCE.SIZE). Over it, a row prints a note, and the note is report only.
- * The parts are `load`, and `generate` of a shape with no read. One CI read of the two parts as one time (run 42016811553) gives 1.10 for letchain.
- * The sum with the spread 0.12 of `TIME_LIMIT` is 1.22, rounded up.
+ * The parts are `generate` and `load`. Each shape of `GROWTH_SHAPES` has a held limit for both, so only a new shape with no reads uses this value.
  */
 export const SOURCE_TIME_LIMIT = 1.25;
+/** One CI job of `growth-reads.json`. Each list has the exponent of the medians for each shape, in the order of `shapes`. */
+interface GrowthJob {
+  readonly job: string;
+  readonly at: string;
+  readonly generate: readonly number[];
+  readonly load: readonly number[];
+}
+/** The recorded exponents of the times of tier 2: one record for each CI job of the speed gate (COMPILE.SOURCE.SIZE). */
+export const GROWTH_READS = JSON.parse(readFileSync(new URL("growth-reads.json", import.meta.url), "utf8")) as { readonly shapes: readonly string[]; readonly jobs: readonly GrowthJob[] };
 /**
- * The floor of the small median of a read of `generate`, in milliseconds (COMPILE.SOURCE.SIZE). A shape holds its `generate` limit only over this floor.
- * Under it, the noise of a fresh process moves the exponent past the spread. For example, 10 ms in place of 13.2 ms moves `chain` from 0.78 to 0.91.
+ * The distance of a held time limit from the worst recorded read of its shape. A replay of the 97 jobs with this distance gives 2,522 reads with
+ * no fault, and 31 of them have no read. With a rise of 0.2 in each exponent, 1,991 reads are faults, and 494 have no read. The distance 0.03 gives 86
+ * reads with no read and no rise, and the distance 0.12 gives only 997 faults at the rise of 0.2.
  */
-export const GENERATE_FLOOR_MS = 100;
-/** The floor of the small median of a read of `load`, in milliseconds (COMPILE.SOURCE.SIZE). It is the floor of `generate`, for the same reason. */
-export const LOAD_FLOOR_MS = GENERATE_FLOOR_MS;
+export const READ_MARGIN = 0.05;
+
+/** This function gives the worst recorded exponent of a part of tier 2 for a shape, or `undefined` for a shape with no reads. */
+export function worstRead(part: "generate" | "load", shape: string): number | undefined {
+  const at = GROWTH_READS.shapes.indexOf(shape);
+  const reads = GROWTH_READS.jobs.map((job) => job[part][at]).filter((x) => x !== undefined);
+  return at === -1 || reads.length === 0 ? undefined : Math.max(...reads);
+}
+
+/** This function gives the held time limit of a part of tier 2 for a shape: the worst recorded read and `READ_MARGIN`, rounded up to 0.01. */
+function heldLimit(part: "generate" | "load", shape: string): number {
+  const worst = worstRead(part, shape);
+  if (worst === undefined) throw new Error(`growth-reads.json has no reads of ${part} for ${shape}`);
+  // The exponents have three decimals, so the sum in thousandths is exact.
+  return Math.ceil(Math.round((worst + READ_MARGIN) * 1000) / 10) / 100;
+}
+
 /** The rise of the bytes at the large size that the bytes limit of each shape must find (rule 8i). */
 export const BYTES_FLIP = 1.05;
 
@@ -61,17 +85,13 @@ function readChain(levels: number): Expr {
 /**
  * The limits of the source of tier 2 of a shape (COMPILE.SOURCE.SIZE). `bytes` holds: it is the exponent of one CI read (run 42021404905),
  * with 2.5 % more bytes at the large size, rounded up. So 5 % more bytes at the large size fails.
- * `generate` holds the time exponent of `generate`: the lowering, the checks and the print. `why` gives its read.
- * `generateSmallMs` is the small median of that read, and it is at least `GENERATE_FLOOR_MS`.
- * `load` holds the time exponent of `load`, the parse of the source by `new Function`, by the same rule. `loadSmallMs` is at least `LOAD_FLOOR_MS`.
- * A shape with no `generate` or no `load` has no held read of that part, so its time is report only (V-089).
+ * `generate` holds the time exponent of `generate`: the lowering, the checks and the print. `load` holds the time exponent of `load`, the parse of
+ * the source by `new Function`. Both come from `growth-reads.json` (`heldLimit`). A shape with no limit for a part reads that time as report only.
  */
 export interface SourceLimits {
   readonly bytes: number;
   readonly generate?: number;
-  readonly generateSmallMs?: number;
   readonly load?: number;
-  readonly loadSmallMs?: number;
   readonly why?: string;
 }
 
@@ -87,14 +107,14 @@ export interface GrowthShape {
   readonly source: SourceLimits;
 }
 
-/** The shapes. Each shape that made a compile quadratic or worse is here, with the shape of the doubling programs. */
-export const GROWTH_SHAPES: readonly GrowthShape[] = [
+/** The shapes with their limits of bytes. */
+const SHAPES: readonly GrowthShape[] = [
   {
     name: "plain",
     make: (levels) => doubling(n, levels),
     small: 11,
     large: 14,
-    source: { bytes: 0.911, load: 1.12, loadSmallMs: 107.3, why: "CI run 42478066584 timed `load` in 5 processes for each size: 107.3 ms at 11 levels and 853.6 ms at 14, so the load exponent is 1.00. The limit is that read with the spread 0.12, rounded up." },
+    source: { bytes: 0.911 },
   },
   { name: "constant", make: (levels) => doubling(SUM, levels), small: 10, large: 13, source: { bytes: 1.039 } },
   { name: "loop", make: (levels) => repeat(n, levels, (e) => app("sum", each(axes.all, app("add", e, e)))), small: 10, large: 13, source: { bytes: 1.037 } },
@@ -103,20 +123,20 @@ export const GROWTH_SHAPES: readonly GrowthShape[] = [
     make: (levels) => repeat(n, levels, (e) => app("add", e, n)),
     small: 62,
     large: 499,
-    source: { bytes: 1.034, why: "CI run 42464464092 timed the lowering, the checks and the print of tier 2 in 5 processes for each size. The exponent of the sum of their medians is 0.78: 13.2 ms at 62 levels and 66.8 ms at 499. The small median is under the floor of 100 ms (`GENERATE_FLOOR_MS`), so the time of generate is report only." },
+    source: { bytes: 1.034 },
   },
-  { name: "wide", make: (levels) => repeat(n, levels, (e) => app("add", e, tree(32, n))), small: 60, large: 480, source: { bytes: 0.934, generate: 1.03, generateSmallMs: 187.8, why: "The text is linear (bytes exponent 0.92), and the largest text is 32.5 MB. CI run 42464464092 timed the lowering, the checks and the print of tier 2 in 5 processes for each size. The generate exponent is the exponent of the sum of their medians: 187.8 ms at 60 levels and 1226.9 ms at 480, so 0.90. The limit is that read with the spread 0.12, rounded up. The time of load is report only (V-089)." } },
+  { name: "wide", make: (levels) => repeat(n, levels, (e) => app("add", e, tree(32, n))), small: 60, large: 480, source: { bytes: 0.934, why: "The text is linear (bytes exponent 0.92), and the largest text is 32.5 MB." } },
   { name: "loopchain", make: (levels) => repeat(n, levels, (e) => app("sum", each(axes.all, app("add", e, n)))), small: 41, large: 165, source: { bytes: 1.052 } },
-  { name: "wideloop", make: (levels) => repeat(n, levels, (e) => app("sum", each(axes.all, app("add", e, tree(32, n))))), small: 40, large: 160, source: { bytes: 1.042, generate: 1.01, generateSmallMs: 103.7, why: "The text is linear (bytes exponent 1.02). CI run 42464464092 timed the lowering, the checks and the print of tier 2 in 5 processes for each size. The generate exponent is the exponent of the sum of their medians: 103.7 ms at 40 levels and 355.8 ms at 160, so 0.89. The limit is that read with the spread 0.12, rounded up. The time of load is report only (V-089)." } },
+  { name: "wideloop", make: (levels) => repeat(n, levels, (e) => app("sum", each(axes.all, app("add", e, tree(32, n))))), small: 40, large: 160, source: { bytes: 1.042, why: "The text is linear (bytes exponent 1.02). The time of load grows faster than the text, because each level is one loop inside the loop of the level around it (V-089)." } },
   {
     name: "letchain",
     make: (levels) => repeat(n, levels, (e, i) => let_({ [name(i)]: n }, app("add", e, v(name(i))))),
     small: 60,
     large: 240,
-    source: { bytes: 1.038, why: "CI run 42464464092 timed the lowering, the checks and the print of tier 2 in 5 processes for each size. The exponent of the sum of their medians is 0.83: 16.1 ms at 60 levels and 50.6 ms at 240. The small median is under the floor of 100 ms (`GENERATE_FLOOR_MS`), so the time of generate is report only." },
+    source: { bytes: 1.038 },
   },
   { name: "letloop", make: (levels) => repeat(SUM, levels, (e, i) => let_({ [name(i)]: SUM }, app("add", e, v(name(i))))), small: 60, large: 240, source: { bytes: 1.035 } },
-  { name: "constlet", make: (levels) => repeat(SUM, levels, (e, i) => let_({ [name(i)]: tree(32, SUM) }, app("add", e, v(name(i))))), small: 60, large: 240, source: { bytes: 1.049, generate: 1.14, generateSmallMs: 350.9, load: 1.15, loadSmallMs: 111.3, why: "V-089 took the text from 266 MB to 26.9 MB at 240 levels, and the text is linear (bytes exponent 1.03). CI run 42464464092 timed the lowering, the checks and the print of tier 2 in 5 processes for each size. The generate exponent is the exponent of the sum of their medians: 350.9 ms at 60 levels and 1442.1 ms at 240, so 1.02. The limit is that read with the spread 0.12, rounded up. CI run 42478066584 timed `load` in 5 processes for each size: 111.3 ms at 60 levels and 460.0 ms at 240, so the load exponent is 1.02. The load limit is that read with the spread 0.12, rounded up." } },
+  { name: "constlet", make: (levels) => repeat(SUM, levels, (e, i) => let_({ [name(i)]: tree(32, SUM) }, app("add", e, v(name(i))))), small: 60, large: 240, source: { bytes: 1.049, why: "V-089 took the text from 266 MB to 26.9 MB at 240 levels, and the text is linear (bytes exponent 1.03)." } },
   { name: "readchain", make: readChain, small: 120, large: 480, source: { bytes: 1.041 } },
   {
     name: "origin",
@@ -126,7 +146,7 @@ export const GROWTH_SHAPES: readonly GrowthShape[] = [
     time: 1.25,
     bytes: 1.72,
     why: "Each node of the memo prints a key list with one entry for each level around it. So the text is quadratic in the levels: 22,850 bytes at 41 levels, 248,611 at 166, the largest legal size. The time follows the text: the worst of 5 reads is 1.13, and the largest spread of a shape is 0.12. The cost at the largest size is a module of 248,611 bytes from 665 places, printed in 124 to 203 ms.",
-    source: { bytes: 1.877, why: "Each read of a memo in tier 2 prints the key list of its levels, as the module does. So the text is quadratic in the levels: 362,069 bytes at 41 levels and 4,832,041 at 166, the largest legal size. The exponent was 2.76 before V-089. No CI read times generate alone for this shape, so its time is report only." },
+    source: { bytes: 1.877, why: "Each read of a memo in tier 2 prints the key list of its levels, as the module does. So the text is quadratic in the levels: 362,069 bytes at 41 levels and 4,832,041 at 166, the largest legal size. The exponent was 2.76 before V-089." },
   },
   {
     name: "wideorigin",
@@ -135,9 +155,15 @@ export const GROWTH_SHAPES: readonly GrowthShape[] = [
     large: 160,
     bytes: 1.18,
     why: "This shape has the key lists of the shape origin, and its wide levels add a linear text. So the text is 128,762 bytes at 40 levels and 658,879 at 160, the largest legal size.",
-    source: { bytes: 1.115, why: "This shape has the key lists of the shape origin, and its wide levels add a linear text. So the text is 7,164,987 bytes at 40 levels and 32,769,870 at 160. No CI read times generate alone for this shape, so its time is report only." },
+    source: { bytes: 1.115, why: "This shape has the key lists of the shape origin, and its wide levels add a linear text. So the text is 7,164,987 bytes at 40 levels and 32,769,870 at 160." },
   },
 ];
+
+/**
+ * The shapes. Each shape that made a compile quadratic or worse is here, with the shape of the doubling programs.
+ * Each shape has the time limits of tier 2 from `growth-reads.json`.
+ */
+export const GROWTH_SHAPES: readonly GrowthShape[] = SHAPES.map((shape) => ({ ...shape, source: { ...shape.source, generate: heldLimit("generate", shape.name), load: heldLimit("load", shape.name) } }));
 
 /** One size of a shape: the medians of its processes. A row with no result has `undefined`. In a row of the source, `ms` is the time of `generate`. */
 export interface GrowthRow {

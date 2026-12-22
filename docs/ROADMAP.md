@@ -23,10 +23,10 @@ Mark chose a ladder of steps with a setting.
 | CATCHFAULT | A print-time refusal of a fault that a catch can hide. The runtime check is dropped, and #278 is closed. | compiler | P1 | later: after 0.18.0 | |
 | COMPILE-FUSE | The compiler joins each chain of list ops into one loop, with no lists between the ops. | compiler | P1 | in progress: steps 1 to 8 merged, the size of the printer is #242 | |
 | ENGINE | The passes of the ireko engine as Vex modules: place, measure, shapes, layers, tree, audit and route. | ireko | P1 | in progress: place and measure merged | |
-| V-089 | The time of `load` of tier 2 grew faster than the places, because the parse of `new Function` takes the lines times the depth of the blocks. Pull request #342 keeps that depth constant. Its CI run 42478066584 gives `load` exponents of 0.73 to 1.05 for most shapes, so the gate holds `load` for `plain` and `constlet`. Three shapes stay open: `wideloop` (1.39, one loop for each level), `origin` (2.19, the key lists grow with the square of the levels) and `wideorigin` (1.33). | compiler | P1 | in progress | |
+| V-089 | The time of `load` of tier 2 grew faster than the places, because the parse of `new Function` takes the lines times the depth of the blocks. Pull request #342 keeps that depth constant, except for loops inside loops. The gate holds `generate` and `load` for each shape, with limits from 97 CI jobs. Three shapes stay over linear: `wideloop` (1.38, one loop for each level), `origin` (2.32, the key lists grow with the square of the levels) and `wideorigin` (1.29). A linear `load` for them needs a form of nested loops with a constant depth. | compiler | P1 | in progress | |
 | V-092 | A stack overflow in the lowering of tier 2 gives tier 1 with no message to the caller. The gate prints the depth on half of the default stack. | compiler | P2 | later | |
 | NIGHTLY1103 | The Nightly is green again. A test file that does not load fails the lane, and the lane loads each setup file of a package (V-090, V-091). | quality | P1 | in progress: #293 | |
-| LANETIME | Each part of the lane finishes in its time limit. The weekly run reads each part and holds the gate, and the nights read the changed files. The first full read is due by 2026-11-12. | quality | P1 | in progress | |
+| LANETIME | Each part of the lane finishes in its time limit. The weekly runs of 2026-12-19 stopped `core.base.8`, `core.base.9` and `core.base.10`. The new cut uses the measured time of a full run, with 15 parts of `core.base`. The proof is the next weekly run. | quality | P1 | in progress: the next weekly run | |
 | SHAPETREESWAP | The tree strategy of ireko runs on the Vex tree module in the entry `ireko/shapes`. The draft is ireko #73, and its entry is 2.05 kB over its limit. | ireko | P1 | blocked | TREESPEED |
 | TREESPEED | The Vex tree module runs at the speed of the hand tree of ireko. After #313, it takes 1.07 to 1.80 times the hand time. The 95 % interval of each ratio must hold 1.0. | compiler | P1 | in progress: the count of the open list, then the copy in the merge sweep | |
 | V-094 | A loop local that holds an argument that is not a plain name goes out of its scope, and the module has a fault of a name. | compiler | P1 | in progress: #308 merged. The Weekly lost 4 of 5 jobs to the heap of the test spies (V-095, #314). The proof is the next Weekly | |
@@ -42,25 +42,11 @@ Mark chose a ladder of steps with a setting.
 
 | ID | Item | Area | Priority | Status | Needs |
 |---|---|---|---|---|---|
-| PLACESSPREAD | Find the cause of the spread of the rows of the places gate. | compiler | P3 | later | |
-| SHARE49 | Find the cause of the share job that stopped after 49 minutes on 11-04. The cause stays open. | compiler | P3 | later | |
-| BOUNDSCOST | Bring the print of each module over 1.10 of the base under 1.10 and remove its line in the gate, by 2026-11-12. Find the cause of the 1.5 ms of `bounds` outside `emitModule`. Find why `layers` went from 5 of 5 reads over its A/A arm to 0 of 5. The cause stays open: one read on a 7763 separates 5.5 %, and 2 % needs 8 reads there. | compiler | P1 | in progress | |
-| MODELGAIN | Find why the gain of `build` and `avoid` does not read on the CPU model 9V45, by 2026-11-19. Compute the limits again at 20 reads of that model. | compiler | P2 | later | |
+| BOUNDSCOST | Bring the print of the six modules with a line in the gate under the target of 1.10, and remove the line: `between`, `bounds`, `straight`, `measure`, `label` and `radial`. Find the cause of the 1.3 ms of `bounds` outside `emitModule`. A timed run needs a dispatch in CI. | compiler | P1 | in progress | |
 | ROUNDCOST | Let the bench add a cost in chosen rounds, as the control of the second pair clause. | compiler | P2 | later | |
-| D12GAIN | Find why tier 2 of the base is faster at `shared plain d12` only, by 2026-11-12. Keep the gain on the branch if it is real. | compiler | P2 | later | |
-| GRADIENT | The derivative of a program against a variable, as a transform of the program. | core | P3 | later: #270 | |
-| DFSOP | A kernel op for a depth-first search, with the order of ties in the spec. | domains | P2 | later | |
-| ASTAROP | A kernel op for the A* search, with the order of ties in the spec. It gives the `avoid` router of ireko after 0.18.0. Its prediction has a target ratio over the same 4000 seeded edges, with hand code and an A/A arm. | domains | P2 | later | 0.18.0 |
 | STEPC | Step C: functions that call themselves, with a budget of steps. Vex builds it only when a real consumer needs it. | core | P3 | later | |
-| TIERDEFAULT | A program of `@mark1russell7/vex` gets tier 2 by default, with no new dependency of the core. The pilots get tier 2 for 94 % of their programs, but the programs that sessions write get it for 43 % to 78 %. | compiler | P2 | later | LISTVALUES |
 | COLUMNSCOPE | A column of a sheet can apply to some rows of a tree. At this time, a column runs at each row, and the user pays for cells that nobody reads. | core | P2 | later | |
-| INAPPRECORD | Each night, all cases of the compiler gate run in one process, and the record gives the count of slow processes. | ci | P2 | later | |
-| MODELLIMITS | A script derives the gate limits from the recorded gate runs, with a row for each CPU model with 5 runs. The limit of other models is the worst run plus the largest spread in one model. | ci | P2 | later | |
-| TYPED-SCRIPTS | The JavaScript scripts become TypeScript, and the plugin launcher gets a TypeScript source. | ci | P2 | later | |
 | LISTWHERE | The `where` test of a list loop can read the names of the item. | core | P2 | later | |
-| MODULE-VALUES | Standalone modules for ops that give lists, for values of each kind and for records. | compiler | P2 | later | |
-| GATEPERCPU | A limit of the speed gate for each CPU model. | ci | P2 | later | |
 | XEONLINE | A speed line for a Xeon from 5 runs of main. | ci | P2 | later | |
-| TIER2L | Lists in tier 2. | compiler | P3 | later | |
-| C5 | The later phase of the compiler. | compiler | P3 | later | |
+| C5 | The later phase of the compiler: a `SheetRun` with `compile` reads its cells without the extension, a module of a sheet updates only the cells that a change reaches, and a second back end. Each part waits for a consumer that needs it. | compiler | P3 | later | |
 | DDSYNTAX | The formula syntax of Vex as a syntax profile of coeval. | kernel | P3 | later | |

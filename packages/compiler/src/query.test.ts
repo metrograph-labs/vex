@@ -71,7 +71,7 @@ const anyText = fc.array(piece, { maxLength: 6 }).map((pieces) => pieces.join(""
 // An empty search text, sort field, group or box is not in the link, so these texts are not empty.
 const filledText = anyText.filter((value) => value !== "");
 // The names of the facets: the keys of the view, `__proto__`, names with `f.` and any text. A name that starts with `r:` is a key of the rest.
-const facetName = fc.oneof(fc.constantFrom("q", "sort", "vex", "box", "f.x", "", "__proto__", "constructor", "-a", "a+b"), anyText).filter((name) => !name.startsWith("r:"));
+const facetName = fc.oneof(fc.constantFrom("q", "sort", "vex", "gvex", "box", "f.x", "", "__proto__", "constructor", "-a", "a+b"), anyText).filter((name) => !name.startsWith("r:"));
 const where = fc
   .uniqueArray(fc.tuple(facetName, fc.uniqueArray(anyText, { minLength: 1, maxLength: 3 })), { minLength: 1, maxLength: 3, selector: ([name]) => name })
   .map((entries): Record<string, readonly string[]> => Object.fromEntries(entries));
@@ -82,6 +82,7 @@ const view: fc.Arbitrary<RecordView> = fc.record(
     formula: anyText.map((value) => app("contains", { tag: "ref", path: ["search"] }, lit(value))),
     sort: fc.record({ field: filledText, dir: fc.constantFrom("asc" as const, "desc" as const) }),
     group: filledText,
+    groupFormula: anyText.map((value) => app("lower", lit(value))),
     show: fc.constantFrom("glow" as const, "only" as const),
     box: filledText,
   },

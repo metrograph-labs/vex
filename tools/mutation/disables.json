@@ -28,6 +28,10 @@
     "comment": "// Stryker disable StringLiteral,ConditionalExpression: see the comment above"
   },
   {
+    "file": "packages/compiler/src/module-copy.ts",
+    "comment": "// Stryker disable next-line ConditionalExpression: the walk and the text give the same answer, so this test only saves them."
+  },
+  {
     "file": "packages/compiler/src/module-tidy.ts",
     "comment": "// Stryker disable next-line Regex: `rewritten` calls `codeOf` on a line with a match, so a form that finds other characters also finds that line."
   },
@@ -438,6 +442,14 @@
   {
     "file": "packages/core/src/sheet.ts",
     "comment": "// Stryker disable next-line all: a warm-up changes no result, only the depth of the recursion (SHEET.ORDER)"
+  },
+  {
+    "file": "packages/core/src/size.ts",
+    "comment": "// Stryker disable next-line ConditionalExpression: `bound` gives the same sums, so this test only saves its lists."
+  },
+  {
+    "file": "packages/core/src/size.ts",
+    "comment": "// Stryker disable next-line ConditionalExpression: `bound` gives the same sums, so this test only saves its lists."
   },
   {
     "file": "packages/core/src/space.ts",

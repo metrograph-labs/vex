@@ -9,7 +9,6 @@ import type { ValueType } from "./doc.ts";
 export type Parsed = { readonly kind: "empty" } | { readonly kind: "ok"; readonly value: unknown } | { readonly kind: "bad"; readonly reason: string };
 
 const NUMBER = /^[+-]?(\d[\d_,]*(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
-const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 /** This function reads a number, or gives `undefined`. The signs `_` and `,` between the digits do not count. */
 const numberOf = (t: string): number | undefined => (NUMBER.test(t) ? Number(t.replaceAll(/[_,]/g, "")) : undefined);
@@ -43,20 +42,13 @@ export function parseValue(type: ValueType, text: string): Parsed {
       return d === undefined ? { kind: "bad", reason: `"${t}" is not a date like 2026-10-13` } : { kind: "ok", value: d };
     }
     case "color": {
-      const m = HEX.exec(t);
-      if (m === null) return { kind: "bad", reason: `"${t}" is not a color like #3366ff` };
-      const digits = m[1] ?? "";
-      const hex = digits.length === 3 ? digits.split("").map((c) => c + c).join("") : digits;
-      return { kind: "ok", value: new Color(Number.parseInt(hex.slice(0, 2), 16), Number.parseInt(hex.slice(2, 4), 16), Number.parseInt(hex.slice(4, 6), 16)) };
+      const c = Color.fromHex(t);
+      return c === undefined ? { kind: "bad", reason: `"${t}" is not a color like #3366ff` } : { kind: "ok", value: c };
     }
   }
 }
 
 const NUMBERS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 });
-const channel = (n: number): string => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, "0");
-
-/** This function gives the hex text of a color, for example `#3366ff`. */
-export const colorHex = (c: Color): string => `#${channel(c.r)}${channel(c.g)}${channel(c.b)}`;
 
 /** This function gives the text of a value for the screen. */
 export function formatValue(u: unknown): string {
@@ -65,7 +57,7 @@ export function formatValue(u: unknown): string {
   if (typeof u === "boolean") return u ? "TRUE" : "FALSE";
   if (typeof u === "string") return u;
   if (u instanceof Vec2) return `(${NUMBERS.format(u.x)}, ${NUMBERS.format(u.y)})`;
-  if (u instanceof Color) return colorHex(u);
+  if (u instanceof Color) return u.toHex();
   if (u instanceof LocalDate) return u.toString();
   if (isVexList(u)) return `list of ${u.items.length}`;
   if (Array.isArray(u)) return `[${u.map(formatValue).join(", ")}]`;

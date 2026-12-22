@@ -42,7 +42,7 @@ vi.mock("../src/module.ts", async () => {
   };
   return {
     ...actual,
-    emitModule: (source: Parameters<typeof actual.emitModule>[0], options: Module.ModuleOptions): Module.Emitted => checked(watched(() => actual.emitModule(source, { faults: "throw", ...options }))),
+    emitModule: (source: Parameters<typeof actual.emitModule>[0], options: Module.ModuleOptions | Module.DispatchModuleOptions): Module.Emitted => checked(watched(() => actual.emitModule(source, { faults: "throw", ...options }))),
     emitSheetModule: (columns: Parameters<typeof actual.emitSheetModule>[0], options: Module.SheetModuleOptions): Module.Emitted => checked(watched(() => actual.emitSheetModule(columns, { faults: "throw", ...options }))),
   };
 });

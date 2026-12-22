@@ -4,32 +4,31 @@ import { execSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import process from "node:process";
 
 const root = resolve(import.meta.dirname, "..");
 const PACKAGES = ["core", "domains", "testkit", "compiler", "mcp"];
 const work = mkdtempSync(join(tmpdir(), "vex-pack-"));
 // One command line with quoted arguments: pnpm and npm are scripts on Windows, so they need a shell.
-/** @type {(cmd: string, args: readonly string[], cwd: string) => void} */
-const run = (cmd, args, cwd) => execSync([cmd, ...args.map((a) => JSON.stringify(a))].join(" "), { cwd, stdio: "inherit" });
+/** This function starts one command line in a folder, and shows its output. */
+const run = (cmd: string, args: readonly string[], cwd: string): void => void execSync([cmd, ...args.map((a) => JSON.stringify(a))].join(" "), { cwd, stdio: "inherit" });
 
 /**
  * This function starts the command `vex-mcp` of the installed tarball, as the plugin starts it. Over stdio, it lists the
  * tools. Then it closes the input, and the runner of the service must stop the host and exit with the code 0.
- * @type {(main: string) => Promise<void>}
  */
-async function checkCommand(main) {
+async function checkCommand(main: string): Promise<void> {
   const child = spawn(process.execPath, [main], { stdio: ["pipe", "pipe", "inherit"] });
-  /** @type {Promise<{ code: number | null, signal: string | null }>} */
-  const exited = new Promise((done) => child.once("exit", (code, signal) => done({ code, signal })));
-  const send = (/** @type {object} */ message) => child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n");
+  const exited = new Promise<{ readonly code: number | null; readonly signal: string | null }>((done) => child.once("exit", (code, signal) => done({ code, signal })));
+  const send = (message: object): boolean => child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n");
   let buffer = "";
-  const tools = new Promise((done, fail) => {
-    child.stdout.on("data", (chunk) => {
-      buffer += chunk;
+  const tools = new Promise<readonly string[] | undefined>((done, fail) => {
+    child.stdout.on("data", (chunk: Buffer) => {
+      buffer += chunk.toString();
       for (let end = buffer.indexOf("\n"); end >= 0; end = buffer.indexOf("\n")) {
         const line = buffer.slice(0, end);
         buffer = buffer.slice(end + 1);
-        const message = /** @type {{ id?: number, result?: { tools?: readonly { name: string }[] } }} */ (JSON.parse(line));
+        const message = JSON.parse(line) as { readonly id?: number; readonly result?: { readonly tools?: readonly { readonly name: string }[] } };
         if (message.id === 2) done(message.result?.tools?.map((t) => t.name));
       }
     });
@@ -39,7 +38,7 @@ async function checkCommand(main) {
   send({ method: "notifications/initialized" });
   send({ id: 2, method: "tools/list" });
   const names = JSON.stringify(await tools);
-  if (names !== JSON.stringify(["vex_catalog", "vex_check", "vex_evaluate", "vex_explain", "vex_module"])) throw new Error("vex-mcp listed the tools " + names);
+  if (names !== JSON.stringify(["vex_catalog", "vex_check", "vex_evaluate", "vex_explain", "vex_slope", "vex_module"])) throw new Error("vex-mcp listed the tools " + names);
   child.stdin.end();
   const timer = setTimeout(() => child.kill("SIGKILL"), 10_000);
   const end = await exited;
@@ -111,14 +110,14 @@ console.info("package check: the tarballs install, import and run");
   const dts = readFileSync(join(app, "node_modules/@mark1russell7/vex/build/index.d.ts"), "utf8");
   if (dts.includes('"@mark1russell7/optional"')) throw new Error("the declarations of @mark1russell7/vex import @mark1russell7/optional");
   // The kernel of coeval is the one runtime dependency of @mark1russell7/vex (decision D13 in docs/REVIEW.md).
-  const manifest = /** @type {{ dependencies?: Record<string, string> }} */ (JSON.parse(readFileSync(join(app, "node_modules/@mark1russell7/vex/package.json"), "utf8")));
+  const manifest = JSON.parse(readFileSync(join(app, "node_modules/@mark1russell7/vex/package.json"), "utf8")) as { readonly dependencies?: Readonly<Record<string, string>> };
   if (JSON.stringify(Object.keys(manifest.dependencies ?? {})) !== JSON.stringify(["@mark1russell7/coeval"])) {
     throw new Error("the runtime dependencies of @mark1russell7/vex are " + JSON.stringify(manifest.dependencies));
   }
   // The build imports the kernel and does not copy it, so a program has one kernel. The install got coeval from npm.
   const js = readFileSync(join(app, "node_modules/@mark1russell7/vex/build/index.js"), "utf8");
   if (!js.includes('from "@mark1russell7/coeval"')) throw new Error("the build of @mark1russell7/vex does not import @mark1russell7/coeval");
-  const coeval = /** @type {{ name?: string, version?: string }} */ (JSON.parse(readFileSync(join(app, "node_modules/@mark1russell7/coeval/package.json"), "utf8")));
+  const coeval = JSON.parse(readFileSync(join(app, "node_modules/@mark1russell7/coeval/package.json"), "utf8")) as { readonly name?: string; readonly version?: string };
   if (coeval.name !== "@mark1russell7/coeval") throw new Error("the install has no @mark1russell7/coeval");
   console.info(`package check: @mark1russell7/vex imports @mark1russell7/coeval ${String(coeval.version)} from npm`);
 } finally {

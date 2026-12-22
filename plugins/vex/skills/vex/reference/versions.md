@@ -59,6 +59,8 @@ The four packages `vex`, `vex-domains`, `vex-testkit` and `vex-compiler` have on
 | `includes(list, value)`: a test of a value against the items of a list, by the op `eq` of the domain of the value, in the interpreter, the reference tier and tier 2 | the next release |
 | The literals of a document have the encoding of coeval: `ext.number`, `ext.domain`, `list` and `record`. `fromDocument` also reads the old forms with the key `$vex` | the next release |
 | `epochMillis` of `TextDomain`: the milliseconds since 1970 of an ISO 8601 time, in each tier and in a module | the next release |
+| The derivative of a program: `slopeOf(expr, { vars, fields, domains })`, the property `slopes` on an op or a function of the host, and the tool `vex_slope` | the next release |
+| `change(space, table)` of a `SheetRun`: the run after a change of records, with the results of the cells that the change does not reach | the next release |
 | `swap`, `along`, `across`, `compose` and `select` of `XYDomain`: the ops of the axes on plain data, also in a module | the next release |
 | `startsWith(text, prefix)` and `slice(text, start, end)` of `TextDomain`, in each tier and in a module. `end` is optional | the next release |
 

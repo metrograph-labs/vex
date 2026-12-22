@@ -24,6 +24,7 @@ Vex is a TypeScript library for typed spreadsheet formulas over records. A progr
 | `vex_check` | The size, the nesting and the reads of a program, and if the compiler gives it generated code |
 | `vex_evaluate` | The value or the error at each key of a space of records |
 | `vex_explain` | The trace at one key: each node, with its focus, its reads and its result |
+| `vex_slope` | The program of the derivative against variables or fields, or the reason that a part has no slope |
 | `vex_module` | The source of a standalone ES module, or the reason that the program cannot be one |
 
 A program is the JSON form of the IR. A value of a domain has the form `{ "$vex": "domain", "domain": "Vec2", "value": [1, 2] }`, in the program, in the records and in the results.
@@ -67,7 +68,7 @@ nearest.all().values(); // => [5, 5, 5]
 7. Use `ifError(fallback)` only for an error that you expect. An unexpected error tells you about a defect in the data. A missing field gives `#N/A`, so `ifError(ref("state"), "")` gives a default for it.
 8. A program is JSON data. Use `serialize` and `parse` to keep it or send it. Follow `ir.schema.json` to write it by hand. For the shared form of the family, use `toDocument` and `fromDocument`.
 9. Do not copy the math of a program into TypeScript. One program is the source of truth, and `explain` shows each step.
-10. For speed, compile the program with `tiered` of `@mark1russell7/vex-compiler`. It gives the results of the interpreter.
+10. For speed, compile the program with `tiered` of `@mark1russell7/vex-compiler`. It gives the results of the interpreter. To give tier 2 to each program of a host, import `@mark1russell7/vex-compiler/default` once.
 11. Write a calculation that repeats as a function in a `let`, with `fn` and `call`. Do not copy the same expression twice.
 12. For a build without Vex at run time, use `emitModule`. For a tree, give `space: "tree"`, and give the parents to the run. For a graph, give `space: "graph"`, and give the edges as positions to the run. For the formula columns of a sheet, use `emitSheetModule`. Refer to [a standalone module](reference/recipes.md#a-standalone-module).
 

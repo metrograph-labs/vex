@@ -11,8 +11,7 @@
 // no read with a warning, and the gate does not fail (COMPILE.GROWTH.NOISE).
 //
 // The gate also reads the source of tier 2 of each shape, with `generate` and `load` in a fresh process (COMPILE.SOURCE.SIZE).
-// Its bytes hold. The time of `generate` holds for each shape with a CI read of that time over the floor of its small median.
-// The time of `load` holds by the same rule. A shape with no CI read over the floor reads its time of `load` as report only (V-089).
+// Its bytes hold. The time of `generate` and the time of `load` hold for each shape with reads in `test/growth-reads.json` (V-089).
 //
 // The parser of the gate of names has a larger stack here than in a test, so that gate reads the largest size of each shape.
 import { spawnSync } from "node:child_process";

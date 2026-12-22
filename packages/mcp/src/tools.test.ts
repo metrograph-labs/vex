@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { check, compilerVersion, dataOf, DEFAULT_DOMAINS, domainsOf, evaluateAll, explainAt, jsonOf, moduleOf, programOf, spaceOf, ToolError } from "./tools.ts";
+import { check, compilerVersion, dataOf, DEFAULT_DOMAINS, domainsOf, evaluateAll, explainAt, jsonOf, moduleOf, programOf, slopeProgram, spaceOf, ToolError } from "./tools.ts";
 import { Vec2 } from "@mark1russell7/vex-domains";
 
 /** The text of the compiler of this repository: a working copy. */
@@ -160,6 +160,18 @@ describe("the tools", () => {
     const text = explainAt({ program: app("add", ref("n"), lit(1)), space: { kind: "array", records: [{ n: 2 }] }, origin: "0" });
     expect(text).toContain("add");
     expect(text).toContain("3");
+  });
+
+  it("SLOPE.TOOLS: vex_slope gives the program of the slope, or the reason", () => {
+    const d = { tag: "var", name: "d" };
+    const area = app("multiply", d, app("multiply", d, ref("w")));
+    const made = slopeProgram({ program: area, vars: { d: 1 } }) as { readonly ok: boolean; readonly program: unknown };
+    expect(made.ok).toBe(true);
+    const space = { kind: "array", records: [{ w: 5 }] } as const;
+    expect(evaluateAll({ program: made.program, space, vars: { d: 3 } })).toEqual([{ key: "0", ok: true, value: 30 }]);
+    const byField = slopeProgram({ program: area, fields: { w: 2 } }) as { readonly program: unknown };
+    expect(evaluateAll({ program: byField.program, space, vars: { d: 3 } })).toEqual([{ key: "0", ok: true, value: 18 }]);
+    expect(slopeProgram({ program: app("nothing", d), vars: { d: 1 } })).toEqual({ ok: false, reason: 'the op "nothing" has no slope' });
   });
 
   it("vex_module names the version of its compiler in each result", () => {

@@ -55,6 +55,44 @@ A tier-2 program is specialized to the kinds of values that it expects. A check 
 
 A build is tier 2 with declared kinds in place of observed kinds. Thus the run-time compiler and the build-time compiler are one design.
 
+### 2.2 Tier 2 by default (COMPILE.DEFAULT)
+
+The core has one runtime dependency, and it does not import the compiler. Thus the core cannot start tier 2 itself. Three designs were possible:
+
+| Design | Result |
+|---|---|
+| The core depends on the compiler | Refused. The core gets a dependency, and each page loads the compiler. |
+| The compiler moves into the core | Refused. Each page loads the compiler, also a page that does not permit `new Function`. |
+| The core has a place for one default compiler | Accepted. The core gets no dependency, and a host adds tier 2 with one import. |
+
+```ts
+import "@mark1russell7/vex-compiler/default";
+```
+
+After this import, `compile`, `evaluate`, the builder and `SheetRun` use tier 2. No other code of the host changes. A host that needs options calls `installTier2({ after, onTier })` of the root entry. `onTier` gets each program that loads tier 2 or goes back, with its tier and its reason. Thus a host can count the programs that stay in tier 1, by reason.
+
+**When a program loads tier 2 (COMPILE.ADAPT).** The load of tier 2 costs 4 to 30 times the load of tier 1. A program that runs one time does not pay this back. Thus a program starts in tier 1, and it loads tier 2 after 64 runs (`DEFAULT_AFTER`). A local read of 2026-12-22 gave the runs that pay back the load, for 26 programs of the pilots and of the corpus:
+
+| Quantile of the programs | Runs that pay back the load |
+|---|---|
+| 10 % | 6 |
+| 25 % | 25 |
+| 50 % | 88 |
+| 75 % | 414 |
+| 90 % | 6912 |
+
+Two of the programs do not pay back the load. The computer had other work during this read, so the figures are approximate. The value 64 is near the median.
+
+A program goes back to tier 1 when tier 2 gives no result for most of its runs. The rule needs 16 fallbacks, so a few bad records at the start do not stop tier 2.
+
+**Limits of the default path:**
+
+- The core and the compiler must use the same copy of `@mark1russell7/vex`. A second copy has its own place for a compiler, so its programs stay in tier 1.
+- A page with a content security policy that forbids `new Function` stays in tier 1. Each program that gets to the load makes one report of the policy. Such a page does not import the entry.
+- A run with a trace uses tier 1 (COMPILE.TRACE).
+
+The speed gate has a case for the default path (COMPILE.DEFAULT.SPEED). It compares `evaluate` after the load with tier 1, and its limit is 0.25. The record of the share (§10.1) has the runs that tier 2 finishes on the default path.
+
 ## 3. The stages
 
 ### 3.1 The Vex IR
@@ -238,6 +276,16 @@ A test of the shapes prints the largest size with no gate, because the gate of t
 
 The limit of the time exponent is 1.1, and the shape `origin` has its own limit of 1.25. Five reads of CI (run 41912930573) give these limits: the worst read of the shapes plus the largest spread of a shape, 0.12. The worst read is 0.98 for `wideorigin` and 1.13 for `origin`. The time of `origin` follows its text.
 
+**The measure job that stopped on 2026-11-04.** A job of a branch measured the share of the keys in the time of the property tests. It stopped after 49 minutes with no log and no step result (run 41895713690, job 126804531241). GitHub gives this annotation: "The hosted runner lost communication with the server."
+
+The work of the job is not the probable cause:
+
+- The seed was fixed, and the other jobs of the same work ended in 3 to 11 minutes.
+- The peak memory of the same work was 1.4 to 1.7 GB on the tree `4e3c1af`. The runner has 16 GB.
+- A Node process that uses too much memory stops at the limit of its own heap, and the job then has a log.
+
+So the probable cause is the loss of the machine by the host. The job has no record of its memory, so this is an inference and not a proof. A step with a time limit of 30 minutes and a record of the memory came with `745fcf5e`. The job did not become a part of this repository.
+
 #### The size of the source of tier 2 (COMPILE.SOURCE.SIZE)
 
 Tier 2 gives a string of JavaScript to `new Function`. A line of that string has no indent, so the block nesting of a line does not change its size. The golden files read the form with an indent, `printJs(p, facts, true)`. A property test holds that the two forms differ only in the spaces at the start of a line.
@@ -248,7 +296,29 @@ The gate `bench/growth.ts` reads the time and the bytes of tier 2 for each shape
 
 **The bytes hold.** A row prints the count of processes with its bytes. The bytes limit of a shape is the exponent of CI run `42021404905`, with 2.5 % more bytes at the large size, rounded up. So the limit is 2.50 % to 2.71 % over that read at the large size. The gate also reads each row with 5 % more bytes at the large size, and it fails if the limit does not find that. The script `scripts/gate-flip.ts` starts the same fault in a child, and a clean copy passes. A row with different bytes in its processes is report only on its bytes, and the gate names that row. The exponent reads a slope: the same rise at both sizes does not move it.
 
-**The time is report only.** A time exponent over its limit prints a line and fails nothing. A shape with a held limit of its `generate` or `load` time reads that time in pairs, as the growth of a print does. The cause of that time is open, so this section does not call the time of tier 2 fixed. A size with no source still fails the gate.
+**The time holds.** The gate holds the time exponent of `generate` and of `load` for each shape. The limits come from the recorded reads in `test/growth-reads.json`. They are 97 CI jobs of the speed gate from 2026-11-25 to 2026-12-22, on at least five CPU models. A limit is the worst recorded read plus 0.05. This table gives the median and the worst read of each part, with its limit.
+
+| Shape | `generate`: median, worst | Limit | `load`: median, worst | Limit |
+|---|---|---|---|---|
+| `plain` | 0.78, 0.82 | 0.87 | 0.92, 1.04 | 1.10 |
+| `constant` | 0.88, 0.93 | 0.98 | 1.06, 1.10 | 1.16 |
+| `loop` | 0.91, 0.97 | 1.03 | 1.06, 1.10 | 1.16 |
+| `chain` | 0.80, 0.86 | 0.91 | 0.95, 1.00 | 1.06 |
+| `wide` | 0.93, 0.98 | 1.03 | 0.93, 0.95 | 1.00 |
+| `loopchain` | 0.79, 0.85 | 0.91 | 1.15, 1.24 | 1.29 |
+| `wideloop` | 0.80, 0.91 | 0.97 | 1.38, 1.43 | 1.48 |
+| `letchain` | 0.90, 0.96 | 1.02 | 0.81, 0.92 | 0.97 |
+| `letloop` | 0.94, 1.01 | 1.07 | 1.00, 1.08 | 1.14 |
+| `constlet` | 1.00, 1.04 | 1.10 | 1.04, 1.07 | 1.13 |
+| `readchain` | 0.96, 1.07 | 1.12 | 1.07, 1.15 | 1.20 |
+| `origin` | 1.33, 1.44 | 1.49 | 2.32, 2.42 | 2.47 |
+| `wideorigin` | 1.01, 1.05 | 1.10 | 1.29, 1.43 | 1.49 |
+
+An earlier rule held a time only when its small median was over 100 ms. The nesting limit does not let some shapes reach that time: `chain` loads in 13 ms at its largest size. The recorded reads give the noise of each shape directly, so a small time needs no floor. A replay of the 97 jobs gives no fault in 2,522 reads, and 31 of them have no read. With a rise of 0.2 in each exponent, 1,991 reads are faults, and 494 have no read.
+
+**Three shapes stay over a linear `load`.** In `wideloop`, each level is one loop inside the loop of the level around it, so the block depth grows with the levels. The text of `origin` and `wideorigin` also holds key lists that grow with the levels. One local experiment removed the catch names, the labels and the jumps of these sources. No single one of them explains the growth. Their limits hold the times of today, so a worse time fails. A source with a constant depth of its loops needs a different form of nested loops. That change is open.
+
+A size with no source still fails the gate.
 
 Two CI reads, run `42016811553` and run `42021404905`, both on Node 26, give the table. The time and the bytes are the second read.
 
@@ -270,7 +340,7 @@ Two CI reads, run `42016811553` and run `42021404905`, both on Node 26, give the
 
 Before this change, `chain` printed 23 MB at 499 levels and `constlet` printed 266 MB at 240 levels. The text of `origin` stays quadratic, because each memo prints a key tuple with one entry for each level around it. The exponent was 2.76.
 
-The bytes of `wide`, `wideloop` and `constlet` are linear, but their time exponents are over 1.1 in both reads. The collector is not the cause. One job gives 1.25 for `wide` and 1.20 for `constlet` without the time of the collector. The collector is 11.8 % of the time of `wide` at 480 levels and 29.0 % of the time of `plain` at depth 14.
+In those two reads, the bytes of `wide`, `wideloop` and `constlet` are linear, but their time exponents are over 1.1. The collector is not the cause. One job gives 1.25 for `wide` and 1.20 for `constlet` without the time of the collector. The collector is 11.8 % of the time of `wide` at 480 levels and 29.0 % of the time of `plain` at depth 14.
 
 The lowering runs on the call stack. A stack overflow gives tier 1, and the reason of `generate` states "the lowering threw an exception" (V-092). The default stack holds the largest size of each shape, and the gate fails a size with no source. A caller can have less stack than a fresh process. So the gate also prints the last level of `wide` with a source on half of the default stack.
 
@@ -284,34 +354,39 @@ The workflow holds the base as a fixed commit, so the base does not move with ma
 
 The gate reads each module alone, with no average over the modules. The rule is `tailLimitVerdict` of `@mark1russell7/rigor-bench`. A module has a median limit and a limit for its second pair. The median is the median of the ratios of the rounds, not a ratio of two medians. The second pair is the second largest ratio of one round, so one slow process cannot move it. A second pair is a fault only if it is also over the worst second pair of the A/A arm of the same run. The worst pair is a record. A real cost in 1 round of 7 cannot be told from noise at 7 rounds.
 
+A row can move with no change of the printer. The process imports the source of the compiler before the window opens, and these imports fill a part of the new space of V8. A print that does not fit in the rest pays for a garbage collection in its window. For `bounds` that is 1.1 to 1.6 ms of 20 ms. On 2026-12-22 a set of changes added new source files. The ratio of `bounds` went from at most 1.108 to 1.160, with almost the same calls. The repair was a print with 16 % fewer heap bytes. The same repair cut the heap bytes of `shape` by 40 %, from 24.4 to 14.7 MB. The test `packages/pilots/src/print-alloc.test.ts` holds the heap bytes of both prints.
+
 A read has no power if the worst second pair of its A/A arm is over the cap `AA_CAP`. Such a read prints `UNDECIDED`. It is not a pass, and it does not count. The gate takes another read, up to 3 reads, and it fails if no read decides.
 
-Each row has its own limits, with a cap of 1.25. A limit is the worst of 26 reads against the base, plus the spread of those reads, rounded up. These limits are a decision on the cost that the project accepts. The rows of the branch came first, so they are not a test that the branch passed. A limit from the cost of today holds the cost of today, and the reads do not prove 1.10 for each module.
+The target of each module is a median ratio of 1.10 or less, with a second pair of 1.20 or less. The limits come from the reads in `packages/pilots/bench/module-cost-reads.json`: 14 jobs of CI on 6 CPU models, from 2026-12-18 to 2026-12-22. The limit of a module from its reads is the worst read plus the spread of the reads, rounded up. A module with a limit of 1.10 or less from its reads has the target as its limit. Each other module has its own line, with a cap of 1.25. A line holds the cost of today.
+
+A cut of the print of a module makes its old reads too high. The field `laterReads` of that file holds the reads after the cut, and they replace the old reads of the module. The module `shape` has one such read: 0.983 on the 9V74, where its 3 old reads are 1.084 to 1.096. So `shape` no longer has a line, and its limit went from 1.19 to the target of 1.10. The heap bytes do not depend on the CPU model, but the ratio does. Thus the reads of the other models must come from the next jobs.
 
 A fresh process charges the first run of new code to each module, and that charge is largest on a small module. The row `build` prints the 14 modules with a shared object in one process, in the order of the table. That total is the cost that a build pays. The row `build-no-avoid` leaves out `avoid`, because the total of `build` does not show that each module is cheap.
 
 Each read prints the first row of each round and the times of each row. It also prints the count of false fails: the rule on each A/A arm as a branch, against the A/A arms of the other rows. An A/A pair shows no gain, so a row with a limit under 1 has no read there. The line names those rows.
 
-These rows do not follow that rule:
+The rows `build` and `avoid` have a limit under 1, so they hold a gain against the fixed commit 8ae233b.
 
-- The row `bounds` has the median limit 1.25, the cap. Its second pair only prints, because a margin of 0.001 under the cap fails by chance. The item BOUNDSCOST ends both.
-- The rows `label` and `obstacles` have a second pair limit on the cap.
-- The row `label` has the median limit 1.20 from 5 reads of main 44cc548 (run 43632190156): the worst read 1.161, plus the spread 0.035. With coeval 0.27.2, the median ratio of `label` went from 1.100 to 1.148 in two dispatches of 5 reads. That release moved `strong()` to `@mark1russell7/collections`. The print does not use `strong()`, and the other rows did not move. So no code of the print got slower, and the cost comes with the move of `strong()` to its home.
-- The rows `build` and `avoid` have a limit under 1, so they hold a gain against the fixed commit 8ae233b.
+A limit under 1 holds the gain only on a CPU model of `GAIN_MODELS`. The list has each model with a read of this gate. In 92 jobs from 2026-11-25 to 2026-12-22, the largest median ratio of a job is 0.837 on `build` and 0.751 on `avoid`. The two are reads of the model 9V45.
 
-A limit under 1 holds the gain only on a CPU model of `GAIN_MODELS`. The median of the 5 reads on the model 9V45 is 0.946 on `build` and 0.916 on `avoid`. The median of each other model is at most 0.928 and 0.840. Those reads do not give a cause. So on 9V45 and on a model with no reads, the row uses a ceiling and prints `gain not read on this model, ceiling only`. A pass on such a model does not show that the gain holds. Each gain row also prints the fixed commit, the CPU model and the version of Node.js.
+The model 9V45 was not in the list before. Its first 5 reads had a median of 0.946 on `build` and 0.916 on `avoid`, too near to 1 to hold a limit. A later cut of the print made the gain larger on each model. The 9 reads of today have a median of 0.814 on `build` and 0.730 on `avoid`. The medians of the 4 other models with more than one read are 0.772 to 0.791 and 0.674 to 0.706. So the gain on 9V45 is real, and it is smaller by 0.02 to 0.06. The reads do not give the cause of that difference.
+
+The limits 0.92 and 0.84 come from 22 reads: the 14 jobs of the other limits and 8 older jobs on 9V45. On a model with no reads, the row uses a ceiling and prints `gain not read on this model, ceiling only`. A pass on such a model does not show that the gain holds. Each gain row also prints the fixed commit, the CPU model and the version of Node.js.
 
 The cap `AA_CAP` is 1.18: the third quartile of the 26 reads plus 3 times their interquartile range, rounded up. This formula came after those reads. The rule of the worst read plus the spread gave 1.577, and that value took in the loud read. So `AA_CAP` is a choice from the data, and later reads test it.
 
-The step `The gate fails a known cost` tests the gate. The branch arm adds 20 % of work in `grid` and `shape`, and the step fails if the gate passes either module. The same read adds 11 % in `radial`, which stays under its limit, and it prints that row as a record. The step holds the median clause, and it does not hold the second pair clause. A cost in each round moves the median first.
+The step `The gate fails a known cost` tests the gate. The branch arm adds 20 % of work in `grid` and `shape`, and the step fails if the gate passes either module. The same read adds 11 % in `radial`, near its limit, and it prints that row as a record. The step holds the median clause, and it does not hold the second pair clause. A cost in each round moves the median first.
 
-A pull request reads this step only if it changes a file of the gate. A miss by noise must not block each pull request. A dispatch and the weekly run read it in each rep. At an added 15 %, the gate failed each module on 20 of 20 reads, and the smallest margin at these limits is 0.015. At an added 20 %, the step failed on 5 of 5 reads of run 41985651921. The smallest margin is 0.067 on `grid` and 0.108 on `shape`. `radial` at an added 11 % stayed under its limit on 5 of 5, with a smallest margin of 0.002.
+A pull request reads this step only if it changes a file of the gate. A miss by noise must not block each pull request. A dispatch and the weekly run read it in each rep. With the limits before 2026-12-22, the gate failed each module on 20 of 20 reads at an added 15 %. At an added 20 %, the step failed on 5 of 5 reads of run 41985651921. The limits of today are lower on both modules. A cut of the print can hide the added work under an old limit. On 2026-12-22 `shape` with the added 20 % read 1.162, under its limit of 1.19, and this step failed. The repair was the limit of 1.10. A test holds that the best read of each module, with an added 15 %, is over its limit.
 
 #### What the gate holds
 
-`Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 1.10 to 1.23, `bounds` has 1.25, and the gain rows `build` and `avoid` have 0.98 and 0.89 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`. It passes `radial` at an added 11 % by design.
+`Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 1.10 to 1.18, and the gain rows `build` and `avoid` have 0.92 and 0.84 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`.
 
-A limit set from the cost of today holds the cost of today. The target of 1.10 for each module is not proven, and the item BOUNDSCOST owes it.
+A line holds the cost of today. In the 14 reads, the median read of each module is at most 1.083. Three reads are over 1.10: one of `shape` (1.112), one of `bounds` (1.108) and one of `between` (1.105). The read of `shape` is from before the cut of its print. Six modules do not hold the target with their spread, so they have a line. ROADMAP.md has the work that brings them under the target.
+
+**The version of Node.js moves these ratios.** On 2026-12-18, CI went from Node.js v26.13.1 to v26.15.0, with no change of the compiler. On each of the 5 CPU models with reads of both versions, the base arm of `bounds` got slower and the branch arm got faster. The median ratio of `bounds` went from 1.172 (7 reads from 2026-12-08) to 1.079, and that of `label` from 1.151 to 1.034. Thus a part of the cost over the base is a property of the engine. After an update of Node.js, read the limits again from new jobs.
 
 The step `The gate fails a known cost` holds the median clause only. The step `The gate fails a cost in 2 rounds` holds the second pair clause. The branch arm adds 40 % of work in `grid` and `shape` in the first 2 of the 7 rounds. The read of the gate in the same job is the clean copy.
 
@@ -322,36 +397,38 @@ The step `The gate fails a known cost` holds the median clause only. The step `T
 
 When both conditions hold, the step fails if the second pair clause does not fail the module alone. When a condition does not hold, the noise of the read decides the clause. The module is then a no read with a warning, and a no read is not a pass. The function is `roundReads`.
 
-The 57 reads of this step in CI from 2026-11-05 to 2026-11-14 show the reason. These reads are on 43 commits and 6 models. The clean round of `shape` at the rank of the median reads up to 1.192, against its limit of 1.19. The worst read plus the spread of the reads is over that limit on 5 of the 6 models. On the 9V45 the worst read plus the spread is 1.313. Thus no module of this read has a margin on each model. The old rule failed 3 of the 57 reads by noise. The new rule fails none of them, and it gives 3 no reads of one module. In each of those 3 reads, the other module passes.
+The 57 reads of this step in CI from 2026-11-05 to 2026-11-14 show the reason. These reads are on 43 commits and 6 models. The clean round of `shape` at the rank of the median reads up to 1.192, against its limit of that time, 1.19. The worst read plus the spread of the reads is over that limit on 5 of the 6 models. On the 9V45 the worst read plus the spread is 1.313. Thus no module of this read has a margin on each model. The old rule failed 3 of the 57 reads by noise. The new rule fails none of them, and it gives 3 no reads of one module. In each of those 3 reads, the other module passes.
 
 `emitModule` is a tool of a build. A caller on a request path keeps the printed module. This table gives the median of 5 reads of run 41985651921, against the base 8ae233b. The Module cost jobs had the models 8573C, 9V74 and 7763, so this table has no read on 9V45. The rows `build` and `build-no-avoid` read the modules in one process.
 
 | Module | Base ms | Branch ms | Ratio | Median limit | Second pair limit |
 | --- | --- | --- | --- | --- | --- |
-| `grid` | 37.89 | 39.84 | 1.051 | 1.18 | 1.22 |
-| `radial` | 56.00 | 57.44 | 1.044 | 1.18 | 1.21 |
-| `layers` | 110.94 | 112.43 | 1.008 | 1.10 | 1.15 |
-| `tree` | 125.44 | 123.63 | 0.986 | 1.15 | 1.20 |
-| `shape` | 72.79 | 79.42 | 1.088 | 1.19 | 1.24 |
-| `place` | 17.49 | 18.88 | 1.080 | 1.23 | 1.22 |
-| `measure` | 36.11 | 39.99 | 1.108 | 1.22 | 1.22 |
-| `straight` | 27.61 | 29.19 | 1.060 | 1.16 | 1.21 |
-| `orthogonal` | 33.64 | 36.81 | 1.094 | 1.22 | 1.23 |
-| `avoid` | 206.09 | 172.48 | 0.833 | 0.89 | 1.09 |
-| `direction` | 15.65 | 15.88 | 1.038 | 1.14 | 1.16 |
-| `label` | 24.51 | 26.14 | 1.061 | 1.20 | 1.25 |
-| `obstacles` | 40.24 | 44.95 | 1.082 | 1.18 | 1.25 |
-| `overlap` | 61.18 | 64.99 | 1.062 | 1.19 | 1.24 |
-| `bounds` | 25.97 | 29.83 | 1.149 | 1.25 | prints only |
-| `between` | 32.23 | 35.26 | 1.068 | 1.19 | 1.22 |
-| `build` | 463.74 | 428.00 | 0.929 | 0.98 | 1.19 |
-| `build-no-avoid` | 310.20 | 318.80 | 1.016 | 1.16 | 1.25 |
+| `grid` | 37.89 | 39.84 | 1.051 | 1.10 | 1.20 |
+| `radial` | 56.00 | 57.44 | 1.044 | 1.11 | 1.14 |
+| `layers` | 110.94 | 112.43 | 1.008 | 1.10 | 1.20 |
+| `tree` | 125.44 | 123.63 | 0.986 | 1.10 | 1.20 |
+| `shape` | 72.79 | 79.42 | 1.088 | 1.10 | 1.20 |
+| `place` | 17.49 | 18.88 | 1.080 | 1.10 | 1.20 |
+| `measure` | 36.11 | 39.99 | 1.108 | 1.13 | 1.19 |
+| `straight` | 27.61 | 29.19 | 1.060 | 1.15 | 1.17 |
+| `orthogonal` | 33.64 | 36.81 | 1.094 | 1.10 | 1.20 |
+| `avoid` | 206.09 | 172.48 | 0.833 | 0.84 | 1.09 |
+| `direction` | 15.65 | 15.88 | 1.038 | 1.10 | 1.20 |
+| `label` | 24.51 | 26.14 | 1.061 | 1.13 | 1.15 |
+| `obstacles` | 40.24 | 44.95 | 1.082 | 1.10 | 1.20 |
+| `overlap` | 61.18 | 64.99 | 1.062 | 1.10 | 1.20 |
+| `bounds` | 25.97 | 29.83 | 1.149 | 1.16 | 1.23 |
+| `between` | 32.23 | 35.26 | 1.068 | 1.18 | 1.21 |
+| `build` | 463.74 | 428.00 | 0.929 | 0.92 | 1.19 |
+| `build-no-avoid` | 310.20 | 318.80 | 1.016 | 1.10 | 1.20 |
 
 5 reads separate 1.0 % to 2.4 %, by row (2.8 x the spread of the A/A arm of the row / sqrt 5). A ratio under that of its row is read against the limit, not as a change. The rows `layers` and `tree` are under their size, and `build-no-avoid` is at its size of 1.6 %. These sizes pool the CPU models.
 
 #### The limit of the places of a program (COMPILE.PLACES)
 
 A place is a node at one position of the tree of a program. A program can use one object at many places, so a small object can have an exponential count of places. The compile takes time at each place, and tier 2 prints code at each place. The count comes first, and its walk visits each object once, so the refusal takes little time at each depth.
+
+A program with shared objects and the same program from JSON have the same places, so tier 2 gives the same source for both. An older read gave 369 ms for the shared form of one doubling program and 460 ms for its JSON form. The program has 8,191 places. That difference is not a gain of the shared form. In nine processes of each form, in turns, the medians are 316 ms and 311 ms. The collector takes the largest part of the time, with the most spread. The older read did not take the forms in turns.
 
 A module and tier 2 refuse a program with more than 32,768 places. The interpreter runs such a program, and `tiered` gives tier 1. This is a stated difference: a module refuses a program that the interpreter runs.
 
@@ -388,9 +465,23 @@ This table gives the lowest and the highest worst sample of three runs, each of 
 | constant, depth 14 | record | 920 to 1,065 MB | 145 MB | none |
 | loop, depth 14 | record | 790 to 881 MB | 91 MB | 143 MB |
 
-Each row of the gate keeps a margin of at least 3 times the widest spread of the gate rows. The cause of the spread is not known.
+Each row of the gate keeps a margin of at least 3 times the widest spread of the gate rows. 
 
-The row of constant depth 14 sits at the line, and the noise of the row is wider than the margin. Its last reading of 1,006 MB is 18 MB under the line, which is 1.8 %. One reading of this row decides nothing. If this row becomes a gate, it needs a median of repeats, not one reading.
+**The cause of the spread is the garbage collector on its own threads.** V8 marks the heap at the same time as the compile runs. The timing of these threads decides at which size of the heap the last major collection starts. The program and the hash seed are not the cause: the same program gives a different memory in each process.
+
+This table gives the peak memory of fresh processes on Node 26.15.0, on one Linux machine, for the shape `constant` on tier 2. The limit was removed, and the flags are flags of V8.
+
+| Flags | Depth 13 | Depth 14, 10 processes | Major collections at depth 14 |
+| --- | --- | --- | --- |
+| none | 471 to 487 MB | 706 to 838 MB, a spread of 132 MB | 3, the last one starts at 411 to 701 MB |
+| `--single-threaded-gc` | a spread of 19 MB | 840 to 864 MB, a spread of 24 MB | 2 |
+| `--no-concurrent-recompilation` | a spread of 27 MB | 753 to 858 MB, a spread of 105 MB | 3 |
+| both | 461 to 463 MB | 851 to 860 MB, a spread of 9 MB | 2, at the same sizes |
+| `--single-threaded` | a spread of 3 MB | 852 to 859 MB, a spread of 7 MB | 2, at the same sizes |
+
+At depth 14, the collector gives most of the spread. The compile of V8 on its own thread gives the rest. At depth 13, one flag alone does not remove the spread, and the two flags together do.
+
+The row of constant depth 14 sits at the line, and the noise of the row is wider than the margin. Its last reading of 1,006 MB is 18 MB under the line, which is 1.8 %. One reading of this row decides nothing. If this row becomes a gate, start its processes with the two flags of the table. The spread is then 9 MB. The numbers of these flags are not the numbers of a default run, so the line needs a new measure.
 
 #### The faults of a module (COMPILE.MODULE.FAULT)
 
@@ -465,7 +556,11 @@ The first form of this is done (§13.2). `SheetRun.fill` evaluates the cells in 
 
 ### 7.5 Recalculation
 
-A run knows which cell reads which cell. After a change of one record, only the cells that depend on it change. This is for the live editor of ireko and for the drag of a box.
+After a change of one record, only the cells that depend on it change. This is for a live editor and for the drag of a box.
+
+The first form of this is done for a sheet run (`SHEET.CHANGE`). `SheetRun.change` takes the new space and gives a new run. The new run keeps the result of each cell that the change does not reach. The search reads the formulas, not the evaluations. Thus it is the same for each tier, and a run without a change pays nothing. It goes back along each read: from a changed key to its children for a read of the parent, for example. A cell of an extension of the host evaluates after each change, because its reads are not known.
+
+A module of a sheet still evaluates each cell in each run. A change of a formula, of the keys or of the edges also makes a new run without results.
 
 ### 7.6 Fusion of list ops
 
@@ -796,7 +891,7 @@ Vex has no loop, so each program ends. The language keeps this property, and it 
 |---|---|
 | `tree`, the tidy tree | A `fold` over the children, with lists of bands as names (`ireko-tree.ts`) |
 | `layers`, the layers | `iterate` loops with lists as names, for the search, the longest path and the eight passes (`ireko-layers.ts`) |
-| `avoid`, the router | A heap and a search in `iterate` loops (`ireko-route.ts`). The item ASTAROP of the roadmap gives a kernel op. |
+| `avoid`, the router | A heap and a search in `iterate` loops (`ireko-route.ts`). The kernel op `aStar` can replace the search (§8.2). |
 
 Each new construct goes through each stage. The stages are the interpreter, `explain`, `deps`, JSON, the builder, the formulas, the reference interpreter of the test kit and the compiler.
 
@@ -847,6 +942,10 @@ A kernel is a domain whose values are data structures. Two examples are the band
 
 The first kernels are the bands of ireko for `tree`, and a sweep over boxes for the check `OVERLAP`.
 
+Two searches are kernel ops too: `depthFirst` and `aStar` of `DigraphDomain`. A search with `iterate` makes a new list for each step, and each step is a set of nodes of the program. A kernel op writes into arrays that no other code sees, so it stays a pure function. The specification fixes the order of ties (DIGRAPH.DFS, DIGRAPH.ASTAR.TIES). The back arcs give the same layers as the search of the strategy `layers` of ireko, and a property test holds this.
+
+The router `avoid` keeps its program. Its costs need the direction of the last step, so a node is a pair of a point and a direction. A move to `aStar` needs a timed comparison with the hand code in CI.
+
 The kinds of domains are done (KIND.DOMAIN): a module holds the values of a kernel, also through a fold. Three needs of the kernels are decisions of the owner:
 
 - **Functions.** Vex has no functions, so the test of a radius of `radial` is in the program four times. Its module is 2.6 kB, and the code of ireko is 1.1 kB.
@@ -869,7 +968,7 @@ The status on 2026-10-17:
 
 - The reverse axis is done (AXIS.REVERSE). A module prints a loop from the end.
 - Functions are done in the interpreter, in `deps`, in tier 2 and in a module (FN.BIND, FN.CALL, FN.TOTAL, FN.ARGS and FN.VALUE). Tier 2 puts the body at each call. A module prints one JavaScript function for each function and each set of kinds of its arguments. With functions, the radial module went from 2940 B to 1960 B of minified gzip.
-- Lists as values are done in the interpreter (LIST.VALUE, AXIS.LIST, LIST.SORT, LIST.TAKE and LIST.NTH). The op of the proposal `at` has the name `nth`, because the builder has the method `at(key)`. Tier 2 has them too (COMPILE.LIST.VALUE, §4.1), but not the axis `list` yet. A module keeps each list as an array of pairs of a key and a value, and an error item holds the error sentinel. A list of the run, for example the sorted boxes, evaluates once for each run. A list is a value only in a binding, as the head of a list op and as the list of the axis list.
+- Lists as values are done in the interpreter (LIST.VALUE, AXIS.LIST, LIST.SORT, LIST.TAKE and LIST.NTH). The op of the proposal `at` has the name `nth`, because the builder has the method `at(key)`. Tier 2 has them too (COMPILE.LIST.VALUE, §4.1), with the axis `list` (COMPILE.LIST.AXIS). A module keeps each list as an array of pairs of a key and a value, and an error item holds the error sentinel. A list of the run, for example the sorted boxes, evaluates once for each run. A list is a value only in a binding, as the head of a list op and as the list of the axis list.
 - The list ops that build lists are done in the interpreter (LIST.DROP, LIST.APPEND, LIST.WITHOUT, LIST.FLAT and LIST.BUILD). They are the first block of design E of the study of recursion. Tier 2 gives them with the code of the interpreter (COMPILE.LIST.VALUE).
 - `setNth` is done in the interpreter, tier 2 and a module (LIST.SETNTH, LOOP.SIZE.SETNTH, COMPILE.MODULE.SETNTH). A step replaces one item of a list without an `each`. The size rule counts the list and the value one time each. A `rec` of the fields of one old record is valid (LOOP.SIZE.PART). A `rec` of two whole old records stays refused.
 - Arrays as lists are done in the interpreter (LIST.ARRAY, LIST.INDEXOF and LIST.FILL). An array of a field or of a name is a list where a list op or the axis `list` needs one. Its keys are its positions. A domain or a function of the host with the op comes first, so each earlier result stays. Tier 2 gives `indexOf`, `includes`, `fill`, `distinct`, `group` and `join` (COMPILE.LIST.VALUE). Tier 2 gives a list op on an array with the code of the interpreter (COMPILE.LIST.ARRAY), so the two tiers give the same result (P17). A module has `indexOf` over a list since block 3, and `fill` since 2026-10-27 (COMPILE.MODULE.FILL, §13.3), but not `includes`, `distinct`, `group` or `join` yet (LIST.INCLUDES, LIST.DISTINCT, LIST.GROUP, LIST.JOIN). An array is not a list of a module, so the kinds of an array do not decide an op of a module.
@@ -964,9 +1063,13 @@ The file `packages/pilots/share-record.json` keeps the share of tier 2 for each 
 
 - the programs and the programs of tier 2, and the program share,
 - the runs, the runs with a value, the values of tier 2, and the value share,
-- the reasons of the programs of tier 1, by count.
+- the reasons of the programs of tier 1, by count,
+- the site and the reason of each value that tier 1 gave for a program of tier 2, by count (`fallbackSites`),
+- the runs that tier 2 finishes on the default path (§2.2), and their share of the runs (`defaultShare`).
 
-The public sources are the pilots, the example sheets and each corpus file in `packages/pilots/corpus`. A corpus file holds programs with the input of the tool `vex_evaluate`, and a line on each program. The test `share-record.test.ts` computes the public rows again with a fixed seed. It fails when a share is lower than its record.
+`defaultShare` is lower than the other shares, because the first 64 runs of each program stay in tier 1. The cases of the record start many programs only a few times.
+
+The public sources are the pilots, the example sheets and each corpus file in `packages/pilots/corpus`. A corpus file holds programs with the input of the tool `vex_evaluate`, and a line on each program. The test `share-record.test.ts` computes the public rows again with a fixed seed. It fails when a share is lower than its record, or when a fallback has a new site.
 
 A row with `ci: false` comes from a private source. Its counts come from a local computer, and CI does not compute them.
 
@@ -1073,6 +1176,8 @@ The input `alloc` of `profile.yml` measures the allocations of one case, and it 
 
 The artifact keeps the JSON record of each process.
 
+An app does not give each program its own process. Thus `bench/in-app.ts` runs all cases of the gate in one process, in the gate order, and repeats that in 11 processes. The record gives the count of slow processes of each case. A process is slow when its ratio is above the slow line of the gate. This is a record, not a gate.
+
 The plan had the kinds (§3.2) and the inline forms (§7.1) in this phase. A spike measured each change: the fast paths and the records by index give the target without them. The kinds are necessary for a module without a runtime, so they move to phase C3. The inline forms change the API of the domains, and they give more speed than the target, so they moved to phase C5. Later they moved to phase C3, after the kinds: a value in its components needs its kind.
 
 #### The memo of each space
@@ -1159,7 +1264,7 @@ The source of tier 2 has approximately seven lines for each node: the checks of 
 
 - A binding is a variable, and a list op is a `for` loop with a running value.
 - An error of Vex is a thrown sentinel. A binding, `ifError` and an item of a list op catch it, as in the interpreter. A key with an error gives `VEX_ERROR`.
-- Each op is the text of the function of its domain. Thus the module has the bits of the interpreter. The printer gives samples of their kinds to each function and to its copy. A function that reads a name outside itself, for example `concat` of `TextDomain`, gives a reason, not code.
+- Each op is the text of the function of its domain. Thus the module has the bits of the interpreter. The printer gives samples of their kinds to each function and to its copy. A function that reads a name outside itself gives a reason, not code.
 - An op whose function is one expression of operators, numbers, its parameters and the functions of `Math` is inline, with no call. An assignment, a call of a value and a quote stop the inline form.
 - A part that depends on no key of the space is a constant of the run. It evaluates once, before the loop over the keys.
 - A node of the memo with a loop of its own is one function of its keys. Two nodes with the same expression share the function.
@@ -1730,7 +1835,7 @@ The shapes pass of ireko gives shapes to ops, and a shape keeps two lists of ban
 
 The module keeps only the sentinel of an error. Thus an error item of such a list has the error `VEX_ERROR`, as in a list of the value of the run. An op that reads the error of an item gets `VEX_ERROR`, not the error of the interpreter.
 
-These parts are not in a module yet:
+These parts are not in a module with the default `dispatch: "print"`. The first three, other than the list op `errors`, are in a module with `dispatch: "run"` (COMPILE.MODULE.DISPATCH):
 
 - A list as the receiver of an op that is not a list op of the module gives a reason. The list ops `keys`, `values` and `errors` give a reason too.
 - The value of an op of a domain is not a list in a module. The kind of a result cannot tell a list, so the module does not know the facts of its items. Such an op gives the reason "the op "spread" does not declare the kind of its result", with the name of the op.
@@ -1873,7 +1978,7 @@ A tree of 111 nodes with three children for each node took approximately 5.3 ms 
 
 #### setNth (COMPILE.MODULE.SETNTH)
 
-`setNth` replaces one item of a list (LIST.SETNTH). Tier 2 needs no change: a list op goes through the generic call of the list ops, and an array goes to tier 1. A module has two helpers:
+`setNth` replaces one item of a list (LIST.SETNTH). Tier 2 needs no change: a list op goes through the generic call of the list ops, also on an array (COMPILE.LIST.ARRAY). A module has two helpers:
 
 - `SN` removes the error items with `V`, copies the array and puts a new pair at the position. `SNC` has no scan, for a list that the facts prove clean (COMPILE.MODULE.FUSE.CLEAN).
 - The copy costs one array of pairs at each call. The pairs of the other items are shared, because no helper changes a pair.
@@ -2006,6 +2111,37 @@ In a module, the key of a record is the text of its position. A host keys its no
 The order of the keys is the order of the records. `Object.entries` puts a key that is a whole number first. Thus a test with such keys needs a space that keeps its order.
 
 The test `module-keys.test.ts` compares each form with the interpreter over a space with the same keys (P17). It also pins the text of the programs that read no key.
+
+#### The domain of an op in the run (COMPILE.MODULE.DISPATCH)
+
+The printer above needs the kind of each value, because it selects the domain of each op when it prints. The value of a field of a JSON document has no kind at that time. Thus the schema roll-up of a set of documents had no module. Its ops give lists of records, and `field` gives a value of each kind.
+
+With `dispatch: "run"`, a second printer makes the module (`module-dispatch.ts`). It asks for no kinds.
+
+```ts
+const m = emitModule(SCHEMA_PROGRAM, {
+  domains: SCHEMA_DOMAINS,
+  schema: { vars: { docs: "any" } },
+  dispatch: "run",
+});
+```
+
+- The module has one function for each op and each count of arguments. The function reads the first argument. A list goes to the list op. Then the first domain with the op that accepts the value gives the result. An array goes to the list op after the domains (LIST.ARRAY).
+- The function of a domain keeps the lift, the checks of its parameters and the check of its result, also `valid`. Each copy of a function passes the check of the samples, as in the other modules.
+- A list is an object with an array of keys and an array of values. A domain, a record and the host get a `vex.list`. The module keeps the pair of the two forms in a map for the run. Thus a list that goes into a record and comes back costs no new list.
+- The kind `any` in the schema takes each value (COMPILE.MODULE.DISPATCH.ANY). A record is a value too (COMPILE.MODULE.DISPATCH.RECORD).
+- The op of `reduce` and the option `by` of `sortBy` are literals, because the printer prints a function for each op.
+- An error item has the error `VEX_ERROR`. Thus the text that `concat` makes from a list with an error item is not the text of the interpreter. This is the one known difference of a value.
+
+| The schema roll-up of 20 documents of 30 fields | Time for each run |
+|---|---|
+| The interpreter | 4.5 ms |
+| The module, 15.4 kB with no minifier | 0.77 ms |
+| The hand-written walk | 0.11 ms |
+
+These times are from one local process on 2026-12-22. A case of the speed gate holds the module at 0.6 of the time of the interpreter or less (COMPILE.MODULE.DISPATCH.SPEED). Use the default `print` where the kinds are known. Its module has no search of a domain and no object for a list.
+
+The option does not have trees, graphs, sheets, the option `keys`, plain lists, `errors` or `fix`. Each of them gives a reason (COMPILE.MODULE.DISPATCH.REASON). The test `module-dispatch.test.ts` compares random programs over values of each kind with the interpreter. The test `schema-module.test.ts` of the pilots compares the schema roll-up.
 
 #### The names of the items (COMPILE.MODULE.LIST.ITEM)
 

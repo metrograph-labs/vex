@@ -2,6 +2,7 @@ import { compile, type AnyDomain, type Expr, type Result, type Space } from "@ma
 import { tiered, type Schema } from "@mark1russell7/vex-compiler";
 import { emitModule } from "@mark1russell7/vex-compiler/module";
 import * as fc from "fast-check";
+import { overlaps, union } from "ireko";
 import { describe, expect, it } from "vitest";
 import { auditTree as tree, betweenInput, boundsInput, overlapTree } from "./inputs.ts";
 import {
@@ -91,11 +92,6 @@ function at<T>(list: ArrayLike<T>, i: number): T {
   return value;
 }
 
-/** The copy of `overlaps` of ireko. */
-function overlapsAt(a: BoundsRect, b: BoundsRect): boolean {
-  return a.x < b.x + b.width - TOLERANCE && b.x < a.x + a.width - TOLERANCE && a.y < b.y + b.height - TOLERANCE && b.y < a.y + a.height - TOLERANCE;
-}
-
 /** The copy of `densityOf` of ireko. */
 function densityOf(entries: readonly { readonly r: BoundsRect }[], axis: "x" | "y"): number {
   let sum = 0;
@@ -160,7 +156,7 @@ function overlapsOf(nodes: readonly OverlapNode[]): OverlapOutput {
   for (const cur of order) {
     open = open.filter((o) => end(o.r) - TOLERANCE > start(cur.r));
     for (const o of open) {
-      if (!overlapsAt(o.r, cur.r)) continue;
+      if (!overlaps(o.r, cur.r, TOLERANCE)) continue;
       if (holds(o.i, cur.i) || holds(cur.i, o.i)) continue;
       count++;
       if (count <= MAX_OVERLAP_ISSUES) pairs.push(o.i < cur.i ? [o.i, cur.i] : [cur.i, o.i]);
@@ -170,20 +166,13 @@ function overlapsOf(nodes: readonly OverlapNode[]): OverlapOutput {
   return { pairs, count };
 }
 
-/** The copy of `union` of ireko. */
-function unionOf(a: BoundsRect, b: BoundsRect): BoundsRect {
-  const x = Math.min(a.x, b.x);
-  const y = Math.min(a.y, b.y);
-  return { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y };
-}
-
 /** The copy of `clean` of ireko. */
 const cleanOf = (n: number): number => (Math.abs(n) < 1e-9 ? 0 : n);
 
 /** The copy of the final bounds of ireko: `unionAll` and `clean`. */
 function finalBounds(nodes: readonly BoundsRect[], points: readonly { readonly x: number; readonly y: number }[]): BoundsRect {
   let out: BoundsRect | undefined;
-  for (const r of [...nodes, ...points.map((p) => ({ ...p, width: 0, height: 0 }))]) out = out === undefined ? r : unionOf(out, r);
+  for (const r of [...nodes, ...points.map((p) => ({ ...p, width: 0, height: 0 }))]) out = out === undefined ? r : union(out, r);
   const b = out ?? { x: 0, y: 0, width: 0, height: 0 };
   return { x: cleanOf(b.x), y: cleanOf(b.y), width: cleanOf(b.width), height: cleanOf(b.height) };
 }

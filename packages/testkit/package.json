@@ -39,6 +39,7 @@
     "!src/fc-setup.ts",
     "!src/gate-inputs.ts",
     "!src/workflow-faults.ts",
+    "!src/link-report.ts",
     "!src/fc-timeout.ts"
   ],
   "publishConfig": {

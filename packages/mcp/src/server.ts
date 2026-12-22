@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import type { Schema } from "@mark1russell7/vex-compiler";
 import { z } from "zod";
 import { catalogText, CATALOG, domainText } from "./catalog.ts";
-import { check, evaluateAll, explainAt, moduleOf, ToolError } from "./tools.ts";
+import { check, evaluateAll, explainAt, moduleOf, slopeProgram, ToolError } from "./tools.ts";
 
 const program = z.unknown().describe('The program as the JSON form of the IR, for example {"tag":"app","op":"add","args":[{"tag":"ref","path":["n"]},{"tag":"lit","value":1}]}, or as a document of coeval, for example {"type":["ops","add"],"value":[{"type":"ref","value":["self","n"]},1]}');
 const domains = z.array(z.string()).optional().describe("The domains of the program, in order, by name (for example NumDomain or Vec2). The default is each standard domain.");
@@ -26,12 +26,14 @@ const spaceInput = z
 const vars = z.record(z.string(), z.unknown()).optional().describe("The values of the variables of the run");
 const maxStep = z.enum(["A", "B", "C"]).optional().describe("The highest step of the language that the tool accepts. The default is B. A program above it is not valid, and the reason names its step.");
 
+const slopes = z.record(z.string(), z.union([z.number(), z.string()])).optional();
+
 /** The version of the package. The file package.json is one folder above the source and above the build. */
 const VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { readonly version: string }).version;
 
 /**
  * The effects of each tool. A tool reads and writes nothing outside its input, and the same input gives the same
- * result. Thus each tool is read-only, idempotent and closed, and a read-only host serves all five.
+ * result. Thus each tool is read-only, idempotent and closed, and a read-only host serves each of them.
  */
 const PURE = { reads: [], writes: [], idempotent: true };
 
@@ -39,7 +41,7 @@ const PURE = { reads: [], writes: [], idempotent: true };
 const text = z.string();
 const json = z.unknown();
 
-/** The five tools of Vex, as the procedures of the module `vex`. */
+/** The tools of Vex, as the procedures of the module `vex`. */
 export const vexModule: ProcedureModule = defineModule("vex", [
   defineProcedure({
     path: ["vex", "catalog"],
@@ -91,6 +93,23 @@ export const vexModule: ProcedureModule = defineModule("vex", [
     handler: (input) => explainAt(input),
   }),
   defineProcedure({
+    path: ["vex", "slope"],
+    input: z.object({
+      program,
+      domains,
+      vars: slopes.describe('The slope of each variable that moves: a number, or the name of a variable with the slope. For the derivative against d, {"d":1}'),
+      fields: slopes.describe('The slope of each field that moves, by its dotted path: a number, or the path of a field with the slope. For example {"pos.x":1}'),
+      maxStep,
+    }),
+    output: json,
+    metadata: {
+      title: "Give the slope of a Vex program",
+      description: "Gives a program with the derivative of a program in one direction, or the reason that a part has no slope. The inputs that move are variables and fields.",
+      effects: PURE,
+    },
+    handler: (input) => slopeProgram(input),
+  }),
+  defineProcedure({
     path: ["vex", "module"],
     input: z.object({
       program,
@@ -118,7 +137,7 @@ export const vexModule: ProcedureModule = defineModule("vex", [
 
 /** The instructions of the tools for the model. The host gives them to its client, and the module entry gives them as `mcpInstructions`. */
 export const INSTRUCTIONS =
-  "Vex evaluates one formula at each record of a collection, a tree or a grid. Read vex_catalog before a program uses an op. Test a program with vex_check, vex_evaluate and vex_explain before you write it into a project. vex_module gives a standalone module of a program.";
+  "Vex evaluates one formula at each record of a collection, a tree or a grid. Read vex_catalog before a program uses an op. Test a program with vex_check, vex_evaluate and vex_explain before you write it into a project. vex_module gives a standalone module of a program, and vex_slope gives the program of its derivative.";
 
 /**
  * This function makes the host of the tools. It starts nothing: the caller starts it. The default face is the

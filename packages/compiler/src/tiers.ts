@@ -3,7 +3,7 @@
  * 1 is the closure compiler of the core, and it gives each result that tier 2 cannot give. Thus a tiered program gives
  * the results of the interpreter.
  */
-import { compile, fail, fromDocument, isDocument, monotoneError, ok, sizeError, stepError, type CompileOptions, type Envelope, type Expr, type Program, type Space, type VexError } from "@mark1russell7/vex";
+import { compileTier1, fail, fromDocument, isDocument, monotoneError, ok, sizeError, stepError, type CompileOptions, type Envelope, type Expr, type Program, type Space, type VexError } from "@mark1russell7/vex";
 import { factsOf, type Schema } from "./facts.ts";
 
 /** The options of the compiler: the options of `compile`, and the schema of the host (docs/COMPILER.md §3.2). */
@@ -74,50 +74,94 @@ export interface TierStats {
 
 /** A program with tiers. It has the interface `Program` of the core, so it can replace a compiled program. */
 export interface TieredProgram extends Program {
-  /** The tier of the program: 2 when it has generated code, and else 1. */
+  /** The tier of the program at this time: 2 when it has generated code, and else 1. */
   readonly tier: 1 | 2;
-  /** The reason that the program has no generated code. */
+  /** The reason that the program has no generated code. An adaptive program has none before its load. */
   readonly reason?: string;
   readonly stats: TierStats;
 }
+
+/** The options of a tiered program: the options of the compiler, and the time of the load of tier 2. */
+export type TieredOptions = GenerateOptions & {
+  /**
+   * The number of runs in tier 1 before the program loads tier 2 (COMPILE.ADAPT). The program is then adaptive: it also
+   * goes back to tier 1 when most of its runs in tier 2 are fallbacks. Without this option, the program loads tier 2 at once.
+   */
+  readonly after?: number;
+  /**
+   * This function gets the program when it loaded tier 2, or when it got a reason to stay in tier 1. A host can count
+   * the programs of each reason with it. An exception of this function does not change a run.
+   */
+  readonly onTier?: (program: TieredProgram) => void;
+};
+
+/** The number of fallbacks of an adaptive program before it can go back to tier 1 (COMPILE.ADAPT). */
+const FALLBACK_LIMIT = 16;
 
 /**
  * This function compiles an expression or a document into tier 2 if it can, and else into tier 1 (DOC.ENTRY). Tier 2
  * gives a value or an error. When it gives no result, tier 1 does that evaluation again. A run with a trace and
  * `explain` always use tier 1, because tier 2 makes no trace.
  */
-export function tiered(source: Expr | Envelope, options: GenerateOptions = {}): TieredProgram {
-  const slow = compile(source, options);
+export function tiered(source: Expr | Envelope, options: TieredOptions = {}): TieredProgram {
+  // Tier 1 comes from the closure compiler itself, because `compile` can call this function (EVAL.COMPILER).
+  const slow = compileTier1(source, options);
   // The program of tier 1 has the expression of a document, so tier 2 does not read the document again.
   const { expr } = slow;
-  const generated = generate(expr, options);
+  const { after, onTier } = options;
   let fast: ReturnType<typeof link> | undefined;
-  let reason: string | undefined;
-  if (generated.ok) {
-    try {
-      fast = link(generated);
-    } catch {
-      reason = "the page does not permit new Function";
-    }
-  } else {
-    reason = generated.reason;
-  }
+  let waits = after ?? 0;
+  let loaded = false;
+  // The runs in tier 2, for the decision of an adaptive program.
+  let fastRuns = 0;
   const stats = { runs: 0, fallbacks: 0 };
-  return {
+  const tell = (): void => {
+    try {
+      onTier?.(program);
+    } catch {
+      // EVAL.TOTAL: a run does not throw, also when the function of the host throws.
+    }
+  };
+  const loadFast = (): void => {
+    loaded = true;
+    const generated = generate(expr, options);
+    if (generated.ok) {
+      try {
+        fast = link(generated);
+        program.tier = 2;
+      } catch {
+        program.reason = "the page does not permit new Function";
+      }
+    } else {
+      program.reason = generated.reason;
+    }
+    tell();
+  };
+  const program: { -readonly [K in keyof TieredProgram]: TieredProgram[K] } = {
     expr,
-    tier: fast === undefined ? 1 : 2,
-    ...(reason === undefined ? {} : { reason }),
+    tier: 1,
     stats,
     run(r) {
       stats.runs++;
-      if (fast === undefined || r.trace !== undefined) return slow.run(r);
+      if (r.trace !== undefined) return slow.run(r);
+      if (!loaded && waits-- <= 0) loadFast();
+      if (fast === undefined) return slow.run(r);
       const value = fast.run(r.space, r.origin, r.vars, r.tables);
+      fastRuns++;
       if (value !== FALLBACK) return ok(value);
       const error = fast.take();
       if (error !== undefined) return fail(error);
       stats.fallbacks++;
+      if (after !== undefined && stats.fallbacks >= FALLBACK_LIMIT && stats.fallbacks * 2 > fastRuns) {
+        fast = undefined;
+        program.tier = 1;
+        program.reason = "tier 2 gave no result for most of the runs";
+        tell();
+      }
       return slow.run(r);
     },
     explain: (r) => slow.explain(r),
   };
+  if (after === undefined) loadFast();
+  return program;
 }

@@ -223,6 +223,30 @@ A program can go to a file, a database, a worker or another process. The JSON Sc
 
 `deps(expr)` gives each field read of a program, with its address, the axes around it and the address of each axis. A host can use the reads to evaluate a program again only when a field that it reads changes. Refer to [the Lab](../../lab/) to change a program as JSON.
 
+## The slope of a program
+
+`slopeOf(expr, options)` gives the derivative of a program. The result is a second program, so each tier can evaluate it. The options name the inputs that move and give the slope of each one. The host can give a value of its own with its slope: `{ vars: { d: 1, w: "dw" } }` reads the slope of `w` from the variable `dw`.
+
+```ts doctest
+import { app, axes, each, evaluate, lit, ref, slopeOf, space, v } from "@mark1russell7/vex";
+import { BoolDomain, NumDomain } from "@mark1russell7/vex-domains";
+
+const domains = [NumDomain, BoolDomain];
+const gap = app("subtract", v("d"), ref("at"));
+const near = axes.where(axes.all, app("lt", app("abs", gap), lit(3)));
+const energy = app("sum", each(near, app("pow", gap, lit(2))));
+
+const slope = slopeOf(energy, { domains, vars: { d: 1 } });
+const at = (d: number) => evaluate(slope.ok ? slope.program : lit(null), { space: space.array([{ at: 1 }, { at: 4 }, { at: 9 }]), origin: "0", domains, vars: { d } });
+at(2); // => { ok: true, value: -2 }
+at(4); // => { ok: true, value: 0 }
+
+const refused = slopeOf(app("vec2", v("d"), lit(0)), { domains, vars: { d: 1 } });
+refused; // => { ok: false, reason: 'the op "vec2" has no slope' }
+```
+
+At a corner of an op, for example `min` at a tie, the op selects one of the two slopes. A selection has no slope of its own, so a cutoff adds nothing. Refer to the rules `SLOPE.*` of [the specification](../../spec/).
+
 ## Documents
 
 A program can also be a document of [coeval](https://github.com/mark1russell7/coeval), the kernel of the family. Each language of the family writes its terms in this form. Thus one tool can read, check and show the programs of each language. `toDocument` gives the document of an expression, and `fromDocument` gives the expression of a document. `compile`, `evaluate`, `explain` and `parse` take a document too, and so do `tiered`, `generate` and `emitModule` of the compiler.
