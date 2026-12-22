@@ -148,6 +148,8 @@ export interface RecordView {
   readonly sort?: ViewSort;
   /** The field that groups the matches. */
   readonly group?: string;
+  /** A program that gives the group of each record. Its result is a text, a number or a boolean. It comes before the field `group`. */
+  readonly groupFormula?: Expr;
   /** The way that a page shows the matches. */
   readonly show?: "glow" | "only";
   /** The id of the picked record. */
@@ -310,9 +312,45 @@ export function sortIds(ids: readonly string[], records: readonly QueryRecord[],
 }
 
 /**
+ * This function gives the key program of the groups of a view (QUERY.GROUP). That is the group formula, else a reference to the field `group`.
+ * A view with no group formula and no group field gives null.
+ */
+export function groupKey(view: RecordView): Expr | null {
+  if (view.groupFormula !== undefined) return view.groupFormula;
+  return filled(view.group) ? field(view.group) : null;
+}
+
+/**
+ * This function gives the group of each record, by the id of the record (QUERY.GROUP). The value keeps its type.
+ * A record whose key is an error, or is not a text, a number or a boolean, is not in the map.
+ * Thus a page can show these records as one group of no value.
+ * A view with no group gives an empty map.
+ */
+export function groupValues(view: RecordView, records: readonly QueryRecord[], options: Pick<MatchOptions, "domains">): Map<string, FieldValue> {
+  const values = new Map<string, FieldValue>();
+  const key = groupKey(view);
+  if (key === null) return values;
+  const keyed = recordSpace(records);
+  for (const { id } of records) {
+    const result = evaluate(key, { space: keyed, origin: id, domains: options.domains });
+    if (result.ok && isValue(result.value)) values.set(id, result.value);
+  }
+  return values;
+}
+
+/**
+ * This function gives the filter of one group of a view: `eq(key, value)` (QUERY.GROUP.FILTER). The value has the type that `groupValues` gives.
+ * A page puts it into the formula of the view, so the matches are the records of the group. A view with no group gives null.
+ */
+export function groupFilter(view: RecordView, value: FieldValue): Expr | null {
+  const key = groupKey(view);
+  return key === null ? null : app("eq", key, lit(value));
+}
+
+/**
  * This function tells if two views have the same filter and order (QUERY.SAME). The search words must be the same.
  * The values of each field must be the same, in any order. The formula and the sort must be the same.
- * The group, the show and the box do not count. A view with no sort has the sort `defaultSort`.
+ * The group, the group formula, the show and the box do not count. A view with no sort has the sort `defaultSort`.
  */
 export function sameFilter(a: RecordView, b: RecordView, defaultSort?: ViewSort): boolean {
   const words = (v: RecordView): string => searchWords(v.text ?? "").join(" ");
@@ -328,11 +366,11 @@ export function sameFilter(a: RecordView, b: RecordView, defaultSort?: ViewSort)
 }
 
 /** The keys of the link of a view that are not facets. A facet with one of these names gets the key `f.<name>`. */
-export const VIEW_KEYS: readonly string[] = ["q", "sort", "group", "show", "box", "vex"];
+export const VIEW_KEYS: readonly string[] = ["q", "sort", "group", "show", "box", "vex", "gvex"];
 
 /** The options of the link of a view. */
 export interface LinkOptions {
-  /** The domains that write and read the domain values of the formula. */
+  /** The domains that write and read the domain values of the two formulas. */
   readonly domains?: readonly AnyDomain[];
 }
 
@@ -354,14 +392,21 @@ const filled = (value: string | undefined): value is string => value !== undefin
 /** This function gives the key of a facet in a link. An empty name, a key of the view and a name that starts with `f.` get the prefix `f.`. */
 const facetKey = (name: string): string => (name === "" || VIEW_KEYS.includes(name) || name.startsWith("f.") ? `f.${name}` : name);
 
+/** This function gives the encoded text of a formula for a link. A formula with no JSON form throws a `TypeError`. */
+function formulaText(formula: Expr, name: string, options: LinkOptions): string {
+  const text = serialize(formula, options.domains);
+  if (!text.ok) throw new TypeError(`The ${name} of the view has no JSON form: ${text.error.message}`);
+  return encode(text.value);
+}
+
 /**
  * This function gives the query of the link of a view, with no `?` (QUERY.LINK).
  *
- * - The order is `q`, the facets by name, `sort`, `group`, `show`, `box`, `vex` and the rest.
+ * - The order is `q`, the facets by name, `sort`, `group`, `show`, `box`, `vex`, `gvex` and the rest.
  * - The different values of a facet are joined with commas. A comma in a value is encoded, so each value comes back.
  * - The sort is the field, with `-` before it for the direction `desc`. A `-` at the start of the field is encoded.
  * - An empty search text, sort field, group or box is not in the link.
- * - The formula is `vex`, the encoded text of `serialize`. A formula that `serialize` refuses throws a `TypeError` (QUERY.LINK.FORMULA).
+ * - The formula is `vex` and the group formula is `gvex`: the encoded text of `serialize`. A formula that `serialize` refuses throws a `TypeError` (QUERY.LINK.FORMULA).
  * - A text with a lone surrogate has no form in a link. Thus `encodeURIComponent` throws its `URIError`.
  */
 export function viewToQuery(view: RecordView, rest: readonly string[] = [], options: LinkOptions = {}): string {
@@ -372,11 +417,8 @@ export function viewToQuery(view: RecordView, rest: readonly string[] = [], opti
   if (filled(view.group)) parts.push(`group=${encode(view.group)}`);
   if (view.show !== undefined) parts.push(`show=${view.show}`);
   if (filled(view.box)) parts.push(`box=${encode(view.box)}`);
-  if (view.formula !== undefined) {
-    const text = serialize(view.formula, options.domains);
-    if (!text.ok) throw new TypeError(`The formula of the view has no JSON form: ${text.error.message}`);
-    parts.push(`vex=${encode(text.value)}`);
-  }
+  if (view.formula !== undefined) parts.push(`vex=${formulaText(view.formula, "formula", options)}`);
+  if (view.groupFormula !== undefined) parts.push(`gvex=${formulaText(view.groupFormula, "group formula", options)}`);
   return [...parts, ...rest].join("&");
 }
 
@@ -386,7 +428,7 @@ type MutableView = { -readonly [K in keyof RecordView]: RecordView[K] };
  * This function reads a view from the query of a link, with or without `?` (QUERY.LINK.READ). A `#` ends the query.
  * A key is a facet when it is in `facets`, or when it starts with `f.`. A part with another key goes into `rest`.
  * An empty value of a facet is a value, as in `URLSearchParams`. A facet named `__proto__` is a field of `where`.
- * A part with a bad value is a problem, and the view does not get it. `parse` reads the formula (QUERY.LINK.FORMULA).
+ * A part with a bad value is a problem, and the view does not get it. `parse` reads the two formulas (QUERY.LINK.FORMULA).
  */
 export function viewFromQuery(query: string, facets: Iterable<string>, options: LinkOptions = {}): ViewLink {
   const facetNames = new Set(facets);
@@ -429,10 +471,10 @@ export function viewFromQuery(query: string, facets: Iterable<string>, options: 
       } else if (key === "group" || key === "box") {
         const value = decode(raw);
         if (value !== "") view[key] = value;
-      } else if (key === "vex") {
+      } else if (key === "vex" || key === "gvex") {
         const formula = parse(decode(raw), options.domains);
-        if (formula.ok) view.formula = formula.value;
-        else problems.push(`The formula of the link is not a Vex program: ${formula.error.message}`);
+        if (formula.ok) view[key === "vex" ? "formula" : "groupFormula"] = formula.value;
+        else problems.push(`The ${key === "vex" ? "formula" : "group formula"} of the link is not a Vex program: ${formula.error.message}`);
       } else {
         rest.push(part);
       }
