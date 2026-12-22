@@ -309,7 +309,7 @@ function sourceGate(shape: GrowthShape): void {
     console.error(`The bytes limit of ${shape.name} does not find 5 % more bytes at its large size.`);
     process.exitCode = 1;
   }
-  // A size with no source gives tier 1 with no message, so the row names the depth (V-092). The default stack holds the
+  // A size with no source gives tier 1, so the row names the depth (V-092). The default stack holds the
   // largest size of each shape, and the fault fails the gate. A caller can have less stack, so the gate reads a part of it too.
   if (large.bytes === undefined) console.info(`depth ${shape.name}: the last level with a source is ${String(deepestSource(shape))}, and the shape has ${String(shape.large)} levels`);
   if (shape.name === DEPTH_SHAPE) console.info(`depth ${shape.name}: with a stack of ${LESS_STACK.slice(LESS_STACK.indexOf("=") + 1)} KB, the last level with a source is ${String(deepestSource(shape, [LESS_STACK]))}, and the shape has ${String(shape.large)} levels`);

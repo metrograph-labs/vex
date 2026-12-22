@@ -31,13 +31,14 @@
  * starts the search of `SheetRun`. Thus each cell on a cycle gives the error of Vex. A cell can hold a list, and a
  * formula reads it with the list ops (COMPILE.MODULE.SHEET.LIST).
  */
-import { addrExprs, type AnyDomain, app, type Axis, axisExprs, CELL_KIND, type CellFormulas, children, columnOrder, type Envelope, evaluate, type Expr, type ExprOf, fromDocument, isCellRef, isDocument, isFieldName, isListOp, isVexList, type ItemNames, joinKind, limitAxis, listOf, lit, MAX_ITERATIONS, monotoneError, type Move, moveExpr, type Names, nestingError, nestingOf, readsOf, rec, shapeError, sizeError, space as spaces, splitLimit, stepError, vexList, type VexList, type VexStep } from "@mark1russell7/vex";
+import { addrExprs, type AnyDomain, app, type Axis, axisExprs, CELL_KIND, type CellFormulas, children, columnOrder, type Envelope, evaluate, type Expr, type ExprOf, fromDocument, isCellRef, isDocument, isFieldName, isListOp, isStackOverflow, isVexList, type ItemNames, joinKind, limitAxis, listOf, lit, MAX_ITERATIONS, monotoneError, type Move, moveExpr, type Names, nestingError, nestingOf, readsOf, rec, shapeError, sizeError, space as spaces, splitLimit, stepError, vexList, type VexList, type VexStep } from "@mark1russell7/vex";
 import { factsOf, kindOfDomain, primitiveOf, type Facts, type Kind, type ListKind, type Schema } from "./facts.ts";
 import { functionText } from "./fn-text.ts";
 import { memoNodes } from "./memo.ts";
 import { deadConstants, keepFaults, namesOfCode, tidy, type Tidied, wordsOf } from "./module-tidy.ts";
 import { canonical, type KeyScope, KeyTable, keyText, NotStandalone } from "./scope-key.ts";
 import { keyOrderOf, readsFinished } from "./sheet-order.ts";
+import { LOWERING_STACK } from "./stack.ts";
 import { originalOf, placesRead, unsharedAll } from "./unshared.ts";
 import { printDispatched } from "./module-dispatch.ts";
 // This import is the last one, because it loads `sameValue` of coeval. Before the import of `@mark1russell7/vex`, it cost 2 to 6 % on two rows of the module bench (V-093).
@@ -74,7 +75,7 @@ export interface ModuleOptions {
   readonly maxStep?: VexStep;
   /**
    * True to fuse the chains of list ops into loops (`COMPILER.md` §7.6), and false for the code without fusion
-   * (COMPILE.MODULE.FUSE.OFF). The default is true. In this version, the two values print the same code.
+   * (COMPILE.MODULE.FUSE.OFF). The default is true. The two forms give the same values.
    */
   readonly fuse?: boolean;
   /**
@@ -5199,7 +5200,7 @@ function runOf(options: ModuleOptions | DispatchModuleOptions): Run | { readonly
   if (!/^[A-Za-z_$][\w$]*$/.test(name)) return { reason: `the name "${name}" is not a JavaScript name` };
   const space = options.space ?? "array";
   if (space !== "array" && space !== "tree" && space !== "graph") return { reason: `the space "${String(space)}" is not "array", "tree" or "graph"` };
-  // The option fuse changes no code in this version, but a value that is not a boolean is an error of the caller.
+  // A value of fuse that is not a boolean is an error of the caller.
   const fuse: unknown = options.fuse ?? true;
   if (typeof fuse !== "boolean") return { reason: `the option "fuse" is ${String(fuse)}, not true or false` };
   const lists: unknown = options.lists ?? "envelope";
@@ -5381,8 +5382,20 @@ function copiesOf(program: object, exprs: readonly Expr[], starts: EmptyStarts, 
  */
 function keyedPrint(options: ModuleOptions, print: (keys: KeyPrint) => Emitted): Emitted {
   const keys = { keyed: false, read: false };
-  const first = print(keys);
-  return keys.read && options.keys === true ? print({ keyed: true, read: true }) : first;
+  return stackSafe(() => {
+    const first = print(keys);
+    return keys.read && options.keys === true ? print({ keyed: true, read: true }) : first;
+  });
+}
+
+/** This function prints a module. A print that fills the call stack gives the reason, as `generate` does (COMPILE.STACK). */
+function stackSafe(print: () => Emitted): Emitted {
+  try {
+    return print();
+  } catch (thrown) {
+    if (isStackOverflow(thrown)) return { ok: false, reason: LOWERING_STACK };
+    throw thrown;
+  }
 }
 
 /**
@@ -5397,7 +5410,7 @@ function keyedPrint(options: ModuleOptions, print: (keys: KeyPrint) => Emitted):
  * path keeps the printed module, and it does not print for each request.
  */
 export function emitModule(source: Expr | Envelope, options: ModuleOptions | DispatchModuleOptions): Emitted {
-  if (options.dispatch === "run") return printWithDispatch(source, options);
+  if (options.dispatch === "run") return stackSafe(() => printWithDispatch(source, options));
   return keyedPrint(options, (keys) => settledPrint((starts) => printProgram(source, options, keys, starts)));
 }
 

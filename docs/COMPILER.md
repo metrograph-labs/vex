@@ -89,7 +89,7 @@ A program goes back to tier 1 when tier 2 gives no result for most of its runs. 
 
 - The core and the compiler must use the same copy of `@mark1russell7/vex`. A second copy has its own place for a compiler, so its programs stay in tier 1.
 - A page with a content security policy that forbids `new Function` stays in tier 1. Each program that gets to the load makes one report of the policy. Such a page does not import the entry.
-- A run with a trace uses tier 1 (COMPILE.TRACE).
+- A run with a trace uses tier 1 (COMPILE.TRACE). A run with the option `maxWork` uses tier 1 too (WORK.TIERS). Neither run counts toward the load.
 
 The speed gate has a case for the default path (COMPILE.DEFAULT.SPEED). It compares `evaluate` after the load with tier 1, and its limit is 0.25. The record of the share (§10.1) has the runs that tier 2 finishes on the default path.
 
@@ -342,7 +342,7 @@ Before this change, `chain` printed 23 MB at 499 levels and `constlet` printed 2
 
 In those two reads, the bytes of `wide`, `wideloop` and `constlet` are linear, but their time exponents are over 1.1. The collector is not the cause. One job gives 1.25 for `wide` and 1.20 for `constlet` without the time of the collector. The collector is 11.8 % of the time of `wide` at 480 levels and 29.0 % of the time of `plain` at depth 14.
 
-The lowering runs on the call stack. A stack overflow gives tier 1, and the reason of `generate` states "the lowering threw an exception" (V-092). The default stack holds the largest size of each shape, and the gate fails a size with no source. A caller can have less stack than a fresh process. So the gate also prints the last level of `wide` with a source on half of the default stack.
+The lowering runs on the call stack. A stack overflow gives tier 1, and the reason of `generate` names the call stack (COMPILE.STACK, V-092). The default stack holds the largest size of each shape, and the gate fails a size with no source. A caller can have less stack than a fresh process. So the gate also prints the last level of `wide` with a source on half of the default stack.
 
 #### The time of a print of each module (COMPILE.MODULE.COST)
 
@@ -797,7 +797,7 @@ Each step is one pull request. P17 and the golden files check each step, and the
 6. Make `AO` take a fresh list, and the last append after a loop push in place (COMPILE.MODULE.FUSE.ADOPT). Done. A literal is not fresh, so a loop that starts with the empty literal keeps its first copy. That copy has no items, so its cost is small. Then an append of `fill(1, x)` into the array pushes its item directly, with no `FI` and no `AOC`.
 7. Make one frozen envelope for each run (COMPILE.MODULE.FUSE.OUT), in a MINOR version (§7.6, the open questions). Done. Only a list that one object serves to more than one key is frozen, with its array of items and its nested lists. The helpers `LS` and `LSC` print this form. Each other list of a result is not frozen, as in version 0.17.2. These lists are a value that reads a key, a column of lists of a sheet and each list of a module of `fuse` false. Thus the option `fuse` changes the frozen state of a list that reads no key, and it changes no value. With `fuse` false, each key keeps its own envelope, so a bench can compare the two forms. A plain array stays one array for each key, and it is not frozen. The decision covers only the `vex.list`, and a host can change an array. A column of a sheet keeps one list for each cell, so no two keys share a list, and the list is not frozen. A list in an argument or in a field stays frozen (`LV`, `LVC`), as in version 0.17.2 (COMPILE.MODULE.LIST.ARG, COMPILE.MODULE.LIST.FIELD). The array keeps that object, so more than one key can read it.
 8. Make the sort in place cheap for small lists (COMPILE.MODULE.FUSE.SORT). Done. A list of 64 items or fewer gets an insertion sort, with the results of the interpreter. This step has no bench result, so it claims no speed gain.
-9. Run P17 with `fuse` on and off, and the mutation lane of the compiler in CI. Then make the release with its bench result.
+9. Run P17 with `fuse` on and off, and the mutation lane of the compiler in CI. Then make the release with its bench result. The random properties of each space use the two forms of `fuse`. The mutation lane and the releases have the fusion. The bench result against the hand code is open.
 
 These golden files change. The files in `packages/core/src/__golden__` do not change, because they are the IR and the traces of tier 1:
 

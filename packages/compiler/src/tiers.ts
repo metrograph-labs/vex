@@ -12,6 +12,7 @@ import { printJs } from "./js.ts";
 import type { LoopProgram } from "./loop.ts";
 import { lower, Unsupported } from "./lower.ts";
 import { createRuntime, FALLBACK } from "./runtime.ts";
+import { LOAD_STACK, LOWERING_STACK, stackReason } from "./stack.ts";
 
 /**
  * The output of `generate`: the loop IR and the source of a program, and the options that the source is for. Or else
@@ -43,8 +44,8 @@ export function generate(source: Expr | Envelope, options: GenerateOptions = {})
     if (size !== undefined) return { ok: false, reason: size };
     return { ok: true, program, source: printJs(program, facts), options };
   } catch (thrown) {
-    // A stack overflow in the lowering of a deep expression also goes to tier 1.
-    return { ok: false, reason: thrown instanceof Unsupported ? thrown.message : "the lowering threw an exception" };
+    // A stack overflow in the lowering of a deep expression also goes to tier 1, with its own reason (COMPILE.STACK).
+    return { ok: false, reason: thrown instanceof Unsupported ? thrown.message : stackReason(thrown, LOWERING_STACK, "the lowering threw an exception") };
   }
 }
 
@@ -76,7 +77,10 @@ export interface TierStats {
 export interface TieredProgram extends Program {
   /** The tier of the program at this time: 2 when it has generated code, and else 1. */
   readonly tier: 1 | 2;
-  /** The reason that the program has no generated code. An adaptive program has none before its load. */
+  /**
+   * The reason that the program has no generated code, for example a call stack that is too small (COMPILE.STACK). An
+   * adaptive program has none before its load.
+   */
   readonly reason?: string;
   readonly stats: TierStats;
 }
@@ -100,8 +104,8 @@ const FALLBACK_LIMIT = 16;
 
 /**
  * This function compiles an expression or a document into tier 2 if it can, and else into tier 1 (DOC.ENTRY). Tier 2
- * gives a value or an error. When it gives no result, tier 1 does that evaluation again. A run with a trace and
- * `explain` always use tier 1, because tier 2 makes no trace.
+ * gives a value or an error. When it gives no result, tier 1 does that evaluation again. A run with a trace, a
+ * run with the option `maxWork` and `explain` always use tier 1. Tier 2 makes no trace, and it counts no work.
  */
 export function tiered(source: Expr | Envelope, options: TieredOptions = {}): TieredProgram {
   // Tier 1 comes from the closure compiler itself, because `compile` can call this function (EVAL.COMPILER).
@@ -129,8 +133,8 @@ export function tiered(source: Expr | Envelope, options: TieredOptions = {}): Ti
       try {
         fast = link(generated);
         program.tier = 2;
-      } catch {
-        program.reason = "the page does not permit new Function";
+      } catch (thrown) {
+        program.reason = stackReason(thrown, LOAD_STACK, "the page does not permit new Function");
       }
     } else {
       program.reason = generated.reason;
@@ -143,7 +147,8 @@ export function tiered(source: Expr | Envelope, options: TieredOptions = {}): Ti
     stats,
     run(r) {
       stats.runs++;
-      if (r.trace !== undefined) return slow.run(r);
+      // WORK.TIERS: generated code counts no work, so tier 1 gives each run with a limit.
+      if (r.trace !== undefined || r.maxWork !== undefined) return slow.run(r);
       if (!loaded && waits-- <= 0) loadFast();
       if (fast === undefined) return slow.run(r);
       const value = fast.run(r.space, r.origin, r.vars, r.tables);

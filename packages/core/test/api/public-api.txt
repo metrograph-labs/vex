@@ -153,6 +153,7 @@ VexError: build/index.d.ts#VexError
 VexList: build/index.d.ts#VexList
 VexOptions: build/index.d.ts#VexOptions
 type VexStep: build/index.d.ts#VexStep
+WorkedOutcome: build/index.d.ts#WorkedOutcome
 addrExprs: build/domain.chunk.d.ts#addrExprs
 app: build/domain.chunk.d.ts#app
 applyMove: build/index.d.ts#applyMove
@@ -881,7 +882,7 @@ export interface DomainMembers<Ctx extends ChainContext, Dm> {
 export type DomainValue<Dm> = Dm extends Domain<string, infer D, infer _Ops> ? D : never;
 
 ### build/index.d.ts#ErrorCode
-export type ErrorCode = Extract<KernelCode, "#REF!" | "#N/A" | "#VALUE!" | "#NAME?" | "#NUM!" | "#CALC!" | "#ARGS" | "#CYCLE!" | "#DEPTH!">;
+export type ErrorCode = Extract<KernelCode, "#REF!" | "#N/A" | "#VALUE!" | "#NAME?" | "#NUM!" | "#CALC!" | "#ARGS" | "#CYCLE!" | "#DEPTH!" | "#WORK!">;
 
 ### build/index.d.ts#ErrorDetails
 export interface ErrorDetails {
@@ -900,7 +901,7 @@ export interface ErrorExtra {
 }
 
 ### build/index.d.ts#ErrorKind
-export type ErrorKind = "unknown-key" | "not-a-pair" | "out-of-bounds" | "no-offset" | "no-grid" | "no-tree" | "no-table" | "no-graph" | "missing-field" | "empty" | "not-instance" | "kind-mismatch" | "unknown-op" | "unbound" | "not-finite" | "invalid-value" | "threw" | "undefined-result" | "args" | "cycle" | "depth" | "bad-expression" | "limit";
+export type ErrorKind = "unknown-key" | "not-a-pair" | "out-of-bounds" | "no-offset" | "no-grid" | "no-tree" | "no-table" | "no-graph" | "missing-field" | "empty" | "not-instance" | "kind-mismatch" | "unknown-op" | "unbound" | "not-finite" | "invalid-value" | "threw" | "undefined-result" | "args" | "cycle" | "depth" | "bad-expression" | "limit" | "work";
 
 ### build/index.d.ts#ErrorText
 export interface ErrorText {
@@ -920,6 +921,7 @@ export interface EvalOptions {
   readonly tables?: Readonly<Record<string, Space>>;
   readonly trace?: TraceSink;
   readonly maxStep?: VexStep;
+  readonly maxWork?: number;
 }
 
 ### build/index.d.ts#ExtContext
@@ -966,9 +968,9 @@ export type GridKey = `${number},${number}`;
 export interface KernelPlan {
   readonly doc: Envelope | undefined;
   run(opts: KernelRunOptions): Result<unknown>;
-  evaluate(opts: KernelRunOptions): Result$1;
-  reference(opts: KernelRunOptions): Result$1;
-  agree(opts: KernelRunOptions, other?: () => Result<unknown>): Agreement;
+  evaluate(opts: KernelRunOptions): WorkedOutcome;
+  reference(opts: KernelRunOptions): WorkedOutcome;
+  agree(opts: Omit<KernelRunOptions, "maxWork">, other?: () => Result<unknown>): Agreement;
 }
 
 ### build/index.d.ts#KernelRunOptions
@@ -1161,9 +1163,11 @@ export interface ReduceOpts<Ctx extends ChainContext> extends ListOpts {
 export type Result<T> = {
   readonly ok: true;
   readonly value: T;
+  readonly work?: number;
 } | {
   readonly ok: false;
   readonly error: VexError;
+  readonly work?: number;
 };
 
 ### build/index.d.ts#Root
@@ -1183,7 +1187,7 @@ export interface Root<Ctx extends ChainContext> {
 }
 
 ### build/index.d.ts#RunOptions
-export type RunOptions = Pick<EvalOptions, "space" | "origin" | "vars" | "trace" | "tables">;
+export type RunOptions = Pick<EvalOptions, "space" | "origin" | "vars" | "trace" | "tables" | "maxWork">;
 
 ### build/index.d.ts#SPECIAL_FORMS
 export declare const SPECIAL_FORMS: ReadonlySet<string>;
@@ -1402,6 +1406,11 @@ export interface VexOptions<F extends FnTable = FnTable> {
 
 ### build/index.d.ts#VexStep
 type VexStep = "A" | "B" | "C";
+
+### build/index.d.ts#WorkedOutcome
+export type WorkedOutcome = Result$1 & {
+  readonly work?: number;
+};
 
 ### build/index.d.ts#applyMove
 export declare function applyMove(s: Space, at: Position, m: FixedMove): Result<string>;

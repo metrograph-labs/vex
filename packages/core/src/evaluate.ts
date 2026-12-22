@@ -15,6 +15,7 @@ import { isListOp, isVexList, vexList, type ListItem, type ListOp, type ListOpti
 import { fail, ok, type Result } from "./result.ts";
 import { axisTargets, fixAddr, resolveAddr, type Position, type Space } from "./space.ts";
 import type { Read, Trace, TraceEvent, TraceSink } from "./trace.ts";
+import { maxWorkError, Meter, WORK_STOP } from "./work.ts";
 
 export { describeType };
 
@@ -58,6 +59,12 @@ export interface EvalOptions {
    * step gives `#VALUE!` before the evaluation, and the reason names its step.
    */
   readonly maxStep?: VexStep;
+  /**
+   * The most points of work of the run (WORK.LIMIT). One point is one application of a body (WORK.UNIT). A run that
+   * needs more gives `#WORK!`. Without this option, a run has no limit. With it, the result has the field `work`, so
+   * the value `Infinity` measures a run.
+   */
+  readonly maxWork?: number;
 }
 
 /** The names of a frame: a map of the variables of the caller, or a scope inside it. */
@@ -113,7 +120,7 @@ const isSpecialForm = (op: string): op is SpecialForm => SPECIAL_FORMS.has(op);
 export type CompileOptions = Pick<EvalOptions, "domains" | "fns" | "extensions" | "maxStep">;
 
 /** The options of one run of a compiled program. */
-export type RunOptions = Pick<EvalOptions, "space" | "origin" | "vars" | "trace" | "tables">;
+export type RunOptions = Pick<EvalOptions, "space" | "origin" | "vars" | "trace" | "tables" | "maxWork">;
 
 /**
  * A compiled program: the expression as a tree of functions. A program evaluates many times at different origins,
@@ -218,17 +225,26 @@ export function compileTier1(source: Expr | Envelope, opts: CompileOptions = {})
   const bad = deep ?? sizeError(expr, opts) ?? stepError(expr, opts) ?? monotoneError(expr, opts);
   const kind = read.ok ? "bad-expression" : read.error.kind;
   const root: Node = bad === undefined ? new Compiler(opts).node(expr, []) : (f) => fail(vexError(kind, bad, { path: [], origin: f.pos.origin, focus: f.pos.focus }));
-  const run = (r: RunOptions): Result<unknown> => {
+  const runWith = (r: RunOptions, meter: Meter | undefined): Result<unknown> => {
     const { space, origin } = r;
     if (!space.has(origin)) return fail(noKeyError(origin));
     const env = new Map<string, Result<unknown>>(Object.entries(r.vars ?? {}).map(([k, val]) => [k, ok(val)]));
     try {
-      return root({ pos: { origin, focus: origin }, env }, { space, trace: r.trace, tables: r.tables });
+      return root({ pos: { origin, focus: origin }, env }, { space, trace: r.trace, tables: r.tables, meter });
     } catch (thrown) {
+      // WORK.LIMIT: only this place catches the stop, so ifError, a list and #ARGS do not hide it.
+      if (thrown === WORK_STOP && meter !== undefined) return fail(meter.error(origin));
       // A defect in an extension handler or in a test of the interpreter itself. Totality still holds.
       if (isStackOverflow(thrown)) return fail(vexError("depth", DEPTH_MESSAGE, { origin, focus: origin, thrown }));
       return fail(vexError("threw", "the evaluation threw an exception", { origin, focus: origin, thrown }));
     }
+  };
+  const run = (r: RunOptions): Result<unknown> => {
+    if (r.maxWork === undefined) return runWith(r, undefined);
+    const wrong = maxWorkError(r.maxWork);
+    if (wrong !== undefined) return fail(wrong);
+    const meter = new Meter(r.maxWork);
+    return { ...runWith(r, meter), work: meter.work };
   };
   return {
     expr,
@@ -276,6 +292,14 @@ interface Ctx {
   readonly space: Space;
   readonly trace: TraceSink | undefined;
   readonly tables: Readonly<Record<string, Space>> | undefined;
+  /** The meter of the work, for a run with a limit (WORK.LIMIT). */
+  readonly meter: Meter | undefined;
+}
+
+/** This function spends points of work before the work (WORK.UNIT). Over the limit, it stops the run. */
+function spend(c: Ctx, points: number): void {
+  // oxlint-disable-next-line typescript/only-throw-error -- the stop is not an error of a program, and only `compile` catches it
+  if (c.meter !== undefined && !c.meter.spend(points)) throw WORK_STOP;
 }
 
 /** This function gives the axis inside the `where` axes of an axis. */
@@ -497,6 +521,7 @@ class Compiler {
       if (callee.params.length !== args.length) return this.#emit(c, info, f, this.#at(errorText.arity(e.fn, callee.params.length, args.length), f, path));
       const values: Result<unknown>[] = [];
       for (const n of args) values.push(n(f, c));
+      spend(c, 1);
       return this.#emit(c, info, f, callee.body({ pos: f.pos, env: new Scope(callee.env, callee.params, values) }, c));
     };
   }
@@ -619,6 +644,7 @@ class Compiler {
       const items: ListItem[] = ts.value.map((t) => {
         const { key, test } = t;
         if (test !== undefined && !test.ok) return { key, result: test };
+        spend(c, 1);
         return { key, result: body({ pos: { origin: base.t === "table" ? key : f.pos.origin, focus: key }, env: withItem(f.env, e.as, t) }, inner) };
       });
       return this.#emit(c, info, f, ok(vexList(items)));
@@ -685,6 +711,7 @@ class Compiler {
       for (const t of ts.value) {
         const { key, test } = t;
         if (test !== undefined && !test.ok) return this.#emit(c, info, f, test);
+        spend(c, 1);
         const after = names.next({ pos: { origin: base.t === "table" ? key : f.pos.origin, focus: key }, env: withItem(env, e.as, t) }, inner, env);
         if (!after.ok) return this.#emit(c, info, f, after);
         env = after.value;
@@ -742,6 +769,7 @@ class Compiler {
     const errors: VexError[] = [];
     for (const key of c.space.keys) {
       const frame: Frame = { pos: { origin: f.pos.origin, focus: key }, env };
+      spend(c, 1);
       const r = node(frame, c);
       const wrong = r.ok ? fixValueError(e.name, e.join, r.value) : undefined;
       if (!r.ok) errors.push(r.error);
@@ -818,6 +846,7 @@ class Compiler {
           if (until !== undefined) return this.#emit(c, info, f, this.#at(errorText.limit(limit), f, path));
           break;
         }
+        spend(c, 1);
         const after = names.next(frame, c, env);
         if (!after.ok) return this.#emit(c, info, f, after);
         env = after.value;
@@ -879,6 +908,7 @@ class Compiler {
           continue;
         }
         const at: Frame = { pos: { origin: sameOrigin ? t.key : f.pos.origin, focus: t.key }, env: f.env };
+        spend(c, 1);
         const r = test(at, c);
         if (!r.ok) out.push({ key: t.key, test: r });
         // The target keeps the value and the index of its item (AXIS.LIST.ITEM).
@@ -940,7 +970,11 @@ class Compiler {
       if (fn !== undefined) return this.#emit(c, info, f, this.#checkResult(this.#invoke(() => fn(...values), op, f, path), f, path, op));
       // LIST.ARRAY and LIST.FILL come after the domains and the functions of the host, so each of their results stays.
       if (listOp !== undefined && Array.isArray(self)) return this.#emit(c, info, f, this.arrayOp(listOp, self, values.slice(1), f, path));
-      if (op === "fill") return this.#emit(c, info, f, this.fill(values, f, path));
+      if (op === "fill") {
+        // A call of `fill` that is not valid makes no items, so it spends nothing.
+        if (isFillCount(self) && values[1] !== undefined) spend(c, self);
+        return this.#emit(c, info, f, this.fill(values, f, path));
+      }
       if (accepted !== undefined) return this.#emit(c, info, f, this.#at(errorText.domainNoOp(accepted.name, op), f, path));
       if (values.length === 0) return this.#emit(c, info, f, this.#at(errorText.noOp(op), f, path));
       return this.#emit(c, info, f, this.#at(errorText.noDomain(op, self), f, path));

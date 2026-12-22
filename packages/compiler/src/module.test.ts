@@ -1857,12 +1857,13 @@ describe("COMPILE.MODULE: the text of the modules of a fixed set of random progr
   });
 });
 
+// Each property prints the program with the option `fuse` or without it (step 9 of docs/COMPILER.md §7.6).
 describe("COMPILE.MODULE: random programs", () => {
   it("P17 COMPILE.MODULE: a node of the memo that keeps its items gives the value of the interpreter at each key", () => {
     let cached = 0;
     fc.assert(
-      fc.property(keyed, records, (e, rs) => {
-        const source = sourceOf(e);
+      fc.property(keyed, records, fc.boolean(), (e, rs, fuse) => {
+        const source = sourceOf(e, { ...OPTIONS, fuse });
         if (source.includes("= S(n, ")) cached++;
         expectSame(make(source), e, rs, VARS);
       }),
@@ -1873,9 +1874,9 @@ describe("COMPILE.MODULE: random programs", () => {
 
   it("P17 COMPILE.MODULE: two nodes that keep their items share the helper, with the parts of each node", () => {
     fc.assert(
-      fc.property(keyed, keyed, records, (a, b, rs) => {
+      fc.property(keyed, keyed, records, fc.boolean(), (a, b, rs, fuse) => {
         const e = rec({ a, b });
-        expectSame(make(sourceOf(e)), e, rs, VARS);
+        expectSame(make(sourceOf(e, { ...OPTIONS, fuse })), e, rs, VARS);
       }),
     );
   });
@@ -2027,8 +2028,8 @@ describe("COMPILE.MODULE: random programs", () => {
 
   it("P17 COMPILE.MODULE.TREE: a module of a tree space gives the value of the interpreter at each key, or VEX_ERROR", () => {
     fc.assert(
-      fc.property(fc.oneof(treeProgram.num, treeProgram.bool), trees, fc.integer({ min: -3, max: 3 }), (e, [rs, parents], a) => {
-        expectSameTree(make(sourceOf(e, TREE)), e, rs, parents, { a, t: "x" });
+      fc.property(fc.oneof(treeProgram.num, treeProgram.bool), trees, fc.integer({ min: -3, max: 3 }), fc.boolean(), (e, [rs, parents], a, fuse) => {
+        expectSameTree(make(sourceOf(e, { ...TREE, fuse })), e, rs, parents, { a, t: "x" });
       }),
     );
     // The random trees have depth: a fixed sample has trees with a key of depth 3 or more, and trees with two roots or more.
@@ -2048,8 +2049,8 @@ describe("COMPILE.MODULE: random programs", () => {
       return fold(a, { y, s: lit(0) }, { y: op(o, v("y"), test), s: op("subtract", value, v("s")) }, op("if", v("y"), v("s"), lit(-1)));
     });
     fc.assert(
-      fc.property(fc.oneof(treeProgram.num, treeProgram.bool, stops), shapedTrees, fc.integer({ min: -3, max: 3 }), (e, [rs, parents], a) => {
-        expectSameTree(make(sourceOf(e, TREE)), e, rs, parents, { a, t: "x" });
+      fc.property(fc.oneof(treeProgram.num, treeProgram.bool, stops), shapedTrees, fc.integer({ min: -3, max: 3 }), fc.boolean(), (e, [rs, parents], a, fuse) => {
+        expectSameTree(make(sourceOf(e, { ...TREE, fuse })), e, rs, parents, { a, t: "x" });
       }),
     );
     // Each shape occurs: a chain of all the keys, a key with all the other keys as its children, and a key order with a
@@ -2089,8 +2090,8 @@ describe("COMPILE.MODULE: random programs", () => {
 
   it("P17 COMPILE.MODULE.GRAPH COMPILE.MODULE.REDUCE: a module of a graph space gives the value of the interpreter at each key, or VEX_ERROR", () => {
     fc.assert(
-      fc.property(fc.oneof(graphProgram.num, graphProgram.bool), graphs, fc.integer({ min: -3, max: 3 }), (e, [rs, edges], a) => {
-        expectSameGraph(make(sourceOf(e, GRAPH)), e, rs, edges, { a, t: "x" });
+      fc.property(fc.oneof(graphProgram.num, graphProgram.bool), graphs, fc.integer({ min: -3, max: 3 }), fc.boolean(), (e, [rs, edges], a, fuse) => {
+        expectSameGraph(make(sourceOf(e, { ...GRAPH, fuse })), e, rs, edges, { a, t: "x" });
       }),
     );
     // The random graphs have cycles, duplicate edges and edges to their own record.
@@ -2102,8 +2103,8 @@ describe("COMPILE.MODULE: random programs", () => {
 
   it("P17 COMPILE.MODULE: a module gives the value of the interpreter at each key, or VEX_ERROR", () => {
     fc.assert(
-      fc.property(fc.oneof(program.num, program.bool), records, fc.integer({ min: -3, max: 3 }), fc.constantFrom("x", "y"), (e, rs, a, t) => {
-        expectSame(make(sourceOf(e)), e, rs, { a, t });
+      fc.property(fc.oneof(program.num, program.bool), records, fc.integer({ min: -3, max: 3 }), fc.constantFrom("x", "y"), fc.boolean(), (e, rs, a, t, fuse) => {
+        expectSame(make(sourceOf(e, { ...OPTIONS, fuse })), e, rs, { a, t });
       }),
     );
   });
@@ -2160,8 +2161,8 @@ describe("a data limit in a module (ITERATE.LIMIT.DATA)", () => {
       .tuple(fc.constantFrom<Axis>(axes.all, axes.others, axes.window(-1, 0), axes.reverse(axes.all), axes.where(axes.all, ref("b")), axes.list(each(axes.all, n)), axes.list(each(axes.all, op("divide", lit(1), n)))), program.num, program.num)
       .map(([a, init, step]) => iterate(dataLimit(a), { s: init }, { s: op("add", v("s"), step) }, v("s")));
     fc.assert(
-      fc.property(limited, records, fc.integer({ min: -3, max: 3 }), fc.constantFrom("x", "y"), (e, rs, a, t) => {
-        expectSame(make(sourceOf(e)), e, rs, { a, t });
+      fc.property(limited, records, fc.integer({ min: -3, max: 3 }), fc.constantFrom("x", "y"), fc.boolean(), (e, rs, a, t, fuse) => {
+        expectSame(make(sourceOf(e, { ...OPTIONS, fuse })), e, rs, { a, t });
       }),
     );
   });

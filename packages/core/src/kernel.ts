@@ -46,6 +46,7 @@ import { MAX_ITERATIONS, type Axis, type FixJoin, type FixedMove } from "./ir.ts
 import { isVexList, LIST_OPS, vexList, type ListItem } from "./list.ts";
 import { fail as vexFail, ok as vexOk, type Result } from "./result.ts";
 import { isVexError } from "./same.ts";
+import { spendKernel } from "./work.ts";
 import { applyMove, axisTargets, type Space } from "./space.ts";
 
 // ---------------------------------------------------------------- the contracts
@@ -199,6 +200,7 @@ const KIND_OF: Readonly<Partial<Record<string, ErrorKind>>> = {
   "#ARGS": "args",
   "#CYCLE!": "cycle",
   "#DEPTH!": "depth",
+  "#WORK!": "work",
 };
 
 /** This function gives the error of the kernel for a Vex error. The Vex error is its cause, so no detail is lost. */
@@ -226,6 +228,12 @@ const missing = (message: string): VexError => vexError("missing-field", message
 const stop = (kind: ErrorKind, message: string): never => {
   throw new Failure(kernelError(kind, message));
 };
+
+/** This function spends points of work before the work (WORK.UNIT). Over the limit, it stops the evaluator with `#WORK!`. */
+function spend(points: number): void {
+  const over = spendKernel(points);
+  if (over !== undefined) stop("work", over);
+}
 
 /** This function tells if an error is `#DEPTH!`. Some rules do not hide it (EVAL.DEPTH). */
 const isDepth = (e: EvalError): boolean => e.code === ("#DEPTH!" satisfies ErrorCode);
@@ -466,6 +474,7 @@ function whereTargets(base: Targets, test: Part, ctx: Context, from: Place): Out
       out.push(t);
       continue;
     }
+    spend(1);
     const r = test.evaluate({ ...ctx, self: placeOf(base, from, t.key) });
     if (!r.ok) out.push({ key: t.key, error: toVexError(r.error) });
     // The target keeps the value and the index of its item (AXIS.LIST.ITEM).
@@ -536,6 +545,7 @@ function rowsOf(part: Part, at: Place, context: Context, name: string, join: Fix
   const out = new Map<string, unknown>();
   const errors: EvalError[] = [];
   for (const key of at.space.keys) {
+    spend(1);
     const r = part.evaluate({ ...context, self: at.to(key) });
     const wrong = r.ok ? fixValueError(name, join, r.value) : undefined;
     if (!r.ok) errors.push(r.error);
@@ -562,10 +572,11 @@ const LOOPS: Readonly<Record<string, EvalFn>> = {
     const { axis, from, targets } = found.value;
     const body = partAt(value, "body");
     const as = itemNamesOf(value);
-    const items: ListItem[] = targets.map((t) => ({
-      key: t.key,
-      result: t.error === undefined ? toVexResult(body.evaluate({ ...context, self: placeOf(axis, from, t.key), names: withItem(context.names, as, t) })) : vexFail(t.error),
-    }));
+    const items = targets.map((t): ListItem => {
+      if (t.error !== undefined) return { key: t.key, result: vexFail(t.error) };
+      spend(1);
+      return { key: t.key, result: toVexResult(body.evaluate({ ...context, self: placeOf(axis, from, t.key), names: withItem(context.names, as, t) })) };
+    });
     return ok(vexList(items));
   },
 
@@ -581,6 +592,7 @@ const LOOPS: Readonly<Record<string, EvalFn>> = {
     const as = itemNamesOf(value);
     for (const t of targets) {
       if (t.error !== undefined) return { ok: false, error: toKernelError(t.error) };
+      spend(1);
       // The step sees the names of the item, and the next names do not keep them (AXIS.LIST.SCOPE).
       const next = bindAll(step, { ...context, self: placeOf(axis, from, t.key), names: withItem(names, as, t) }, names);
       if (!next.ok) return next;
@@ -622,6 +634,7 @@ const LOOPS: Readonly<Record<string, EvalFn>> = {
         if (until !== undefined) return failed("limit", `"iterate" made its ${String(limit)} steps, and its test "until" is not true`);
         break;
       }
+      spend(1);
       const next = bindAll(step, here, names);
       if (!next.ok) return next;
       names = next.value;
@@ -700,6 +713,7 @@ const FUNCTIONS: Readonly<Record<string, EvalFn>> = {
       const r = (args[i] as Part).evaluate();
       setName(names, p, r.ok ? r.value : new Held(r.error));
     });
+    spend(1);
     return bound.body.evaluate({ ...context, names });
   },
 };
@@ -1020,7 +1034,9 @@ function dispatch(op: string, domains: readonly AnyDomain[], fns: Readonly<Recor
 /** This function gives the list of `fill(n, value)` (LIST.FILL). A count that is not a whole number from 0 to 100000 gives `#VALUE!`. */
 function fill([n, value]: readonly unknown[]): unknown {
   if (!isFillCount(n)) return stop("kind-mismatch", `"fill" needs a whole number from 0 to 100000, not ${describe(n)}`);
-  return value === undefined ? stop("bad-expression", '"fill" needs argument 2') : fillList(n, value);
+  if (value === undefined) return stop("bad-expression", '"fill" needs argument 2');
+  spend(n);
+  return fillList(n, value);
 }
 
 /** This function gives an argument of a special form. A missing argument gives `#VALUE!`. */
@@ -1126,9 +1142,10 @@ const handlerEvaluator = (opts: CompileOptions): EvalFn => {
 
 /**
  * The rules of the machines of Vex. The values of a space are data, so a field that has the shape of a reference stays
- * a value. A reference starts at `self` or `names`, and a document has a limit of nesting.
+ * a value. A reference starts at `self` or `names`, and a document has a limit of nesting. The machine has no limit of
+ * work of its own, because a run gives the limit (WORK.LIMIT).
  */
-const RULES = { plain: true, roots: ["self", "names"], maxDepth: MAX_DOCUMENT_DEPTH } as const;
+const RULES = { plain: true, roots: ["self", "names"], maxDepth: MAX_DOCUMENT_DEPTH, maxWork: Number.POSITIVE_INFINITY } as const;
 
 /**
  * This function makes the machine of the kernel for Vex: the world of Vex, and the formula kit with the profile of
