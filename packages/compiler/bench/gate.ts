@@ -7,9 +7,9 @@
  * of its own and decides each case on them with `processVerdict` of rigor-bench. Each process prints one read line (gate-reads.ts):
  *
  * - (a) The median ratio of the processes is at most the limit.
- * - (b) The count of processes above the slow line (the limit) is at most the largest count.
+ * - (b) The count of processes above the slow line is at most the largest count.
  *
- * The limits of each CPU model are in `gate-limits.ts`. A test gives them again from the reads of 20 CI jobs.
+ * The limits of each CPU model are in `gate-limits.ts`. `derive-limits.ts` gives them from the reads of CI jobs.
  * The limits before vex#416 came from 53 jobs of the harness before vex#409 (`limit-runs.json` in the history of git).
  *
  * In one process with all cases, the hand loops of the nested radial case were 35 % slower, and its ratio was 2.7, not
