@@ -63,7 +63,6 @@ Mark chose a ladder of steps with a setting.
 | MODULE-VALUES | Standalone modules for ops that give lists, for values of each kind and for records. | compiler | P2 | later | |
 | GATEPERCPU | A limit of the speed gate for each CPU model. | ci | P2 | later | |
 | XEONLINE | A speed line for a Xeon from 5 runs of main. | ci | P2 | later | |
-| DDCODEC | One encoding of the literals, the same as in coeval. | kernel | P2 | later | coeval |
 | TIER2L | Lists in tier 2. | compiler | P3 | later | |
 | C5 | The later phase of the compiler. | compiler | P3 | later | |
-| DDSYNTAX | The formula syntax of Vex as a syntax profile of coeval. | kernel | P3 | later | DDCODEC |
+| DDSYNTAX | The formula syntax of Vex as a syntax profile of coeval. | kernel | P3 | later | |

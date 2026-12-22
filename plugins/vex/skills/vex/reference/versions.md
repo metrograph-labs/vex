@@ -57,6 +57,7 @@ The four packages `vex`, `vex-domains`, `vex-testkit` and `vex-compiler` have on
 | `codePoints` of `TextDomain`: the code points of a text as a list of numbers, in each tier | the next release |
 | The kind `list:number` of `returns`: an op of a domain with a list of a primitive type as its result, also in a module | the next release |
 | `includes(list, value)`: a test of a value against the items of a list, by the op `eq` of the domain of the value, in the interpreter, the reference tier and tier 2 | the next release |
+| The literals of a document have the encoding of coeval: `ext.number`, `ext.domain`, `list` and `record`. `fromDocument` also reads the old forms with the key `$vex` | the next release |
 | `epochMillis` of `TextDomain`: the milliseconds since 1970 of an ISO 8601 time, in each tier and in a module | the next release |
 | `swap`, `along`, `across`, `compose` and `select` of `XYDomain`: the ops of the axes on plain data, also in a module | the next release |
 | `startsWith(text, prefix)` and `slice(text, start, end)` of `TextDomain`, in each tier and in a module. `end` is optional | the next release |

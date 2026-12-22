@@ -109,6 +109,7 @@ describe("properties of the interpreter", () => {
         // Each literal of the arbitraries has a JSON form: JSON data, a number that JSON has no text for, or a Vec2.
         const d = toDocument(e, DOMAINS);
         if (!d.ok) throw new Error(d.error.message);
+        // No literal of the arbitraries is a record with a value that JSON cannot write, so each expression reads back the same.
         expect(fromDocument(d.value, DOMAINS)).toEqual({ ok: true, value: e });
         expect(fromDocument(JSON.parse(JSON.stringify(d.value)), DOMAINS)).toEqual({ ok: true, value: e });
         expect(fromCore(evaluate(d.value, { space: s, origin: k, domains: DOMAINS, tables }))).toEqual(fromCore(run(e, s, k, tables)));
