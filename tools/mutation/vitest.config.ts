@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
-import { ENTRIES_FILE, type LaneEntry, printsModule, SETUP_FILES } from "./layout.ts";
+import { ENTRIES_FILE, type LaneEntry, printsModule, SETUP_FILES, setupPath } from "./layout.ts";
 
 const work = (p: string): string => fileURLToPath(new URL(`./work/${p}`, import.meta.url));
 // Stryker runs this folder in a copy (.stryker-tmp/sandbox-*), so the paths come from the folder of this file.
@@ -10,7 +10,7 @@ const pilots = fileURLToPath(new URL("./pilots/src/", import.meta.url)).replaceA
 const listed = JSON.parse(readFileSync(new URL(`./${ENTRIES_FILE}`, import.meta.url), "utf8")) as LaneEntry[];
 const entries = new Map(listed.map((e) => [e.specifier, e.file]));
 
-// The tests of the four packages in work/, run by Vitest 4.1. The alias makes "vitest" the Vitest of this lane, and the
+// The tests of the four packages in work/, run by the Vitest of the repository. The alias makes "vitest" one copy, and the
 // plugin gives each entry of the four packages (for example "@mark1russell7/vex/query") as the copy that Stryker mutates.
 export default defineConfig({
   plugins: [
@@ -46,7 +46,7 @@ export default defineConfig({
     exclude: ["work/core/spec-coverage.test.ts", "work/compiler/names-gate.test.ts"],
     // A mutant dies at the first failure of a property. The search of a smaller counterexample only costs time (LANE.FIRST).
     env: { FC_END_ON_FAILURE: "1" },
-    setupFiles: SETUP_FILES.map((file) => work(file)),
+    setupFiles: SETUP_FILES.map((file) => fileURLToPath(new URL(`./${setupPath(file)}`, import.meta.url))),
     // The counters of Stryker make a property test slower. The P17 tests of 1500 runs passed the limit of 5 s on 11-04.
     testTimeout: 60_000,
   },

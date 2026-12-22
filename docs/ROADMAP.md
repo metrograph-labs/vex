@@ -37,14 +37,12 @@ Mark chose a ladder of steps with a setting.
 
 | ID | Item | Area | Priority | Status | Needs |
 |---|---|---|---|---|---|
-| WEEKLYREDERIVE | A job after the Weekly reads the properties with no read. It dispatches their record runs and opens the pull request of the new minimums, so a new property needs no hand step. | quality | P2 | next | |
 
 ## Later
 
 | ID | Item | Area | Priority | Status | Needs |
 |---|---|---|---|---|---|
 | PLACESSPREAD | Find the cause of the spread of the rows of the places gate. | compiler | P3 | later | |
-| WEEKLYGATE | The Weekly gate reads a run count at a fixed time budget, so it also measures the speed of the runner. Measure the runs that catch a stated fault in a property, and read if the budget reaches them on the slowest CPU model, by 2026-11-21. Add the flip and the cost of the budget stops. | testkit | P2 | later | 0.18.0 |
 | SHARE49 | Find the cause of the share job that stopped after 49 minutes on 11-04. The cause stays open. | compiler | P3 | later | |
 | BOUNDSCOST | Bring the print of the seven modules with a line in the gate under the target of 1.10, and remove the line: `shape`, `between`, `bounds`, `straight`, `measure`, `label` and `radial`. Find the cause of the 1.3 ms of `bounds` outside `emitModule`. A timed run needs a dispatch in CI. | compiler | P1 | in progress | |
 | ROUNDCOST | Let the bench add a cost in chosen rounds, as the control of the second pair clause. | compiler | P2 | later | |
@@ -57,8 +55,6 @@ Mark chose a ladder of steps with a setting.
 | LISTWHERE | The `where` test of a list loop can read the names of the item. | core | P2 | later | |
 | MODULE-VALUES | Standalone modules for ops that give lists, for values of each kind and for records. | compiler | P2 | later | |
 | XEONLINE | A speed line for a Xeon from 5 runs of main. | ci | P2 | later | |
-| GXY | The frame ops and `swap` in the XY domain. | domains | P2 | later | |
-| DDCODEC | One encoding of the literals, the same as in coeval. | kernel | P2 | later | coeval |
 | TIER2L | Lists in tier 2. | compiler | P3 | later | |
 | C5 | The later phase of the compiler. | compiler | P3 | later | |
-| DDSYNTAX | The formula syntax of Vex as a syntax profile of coeval. | kernel | P3 | later | DDCODEC |
+| DDSYNTAX | The formula syntax of Vex as a syntax profile of coeval. | kernel | P3 | later | |

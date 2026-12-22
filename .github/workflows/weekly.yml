@@ -4,9 +4,9 @@ name: Weekly
 # has its own job, so a slow package does not stop the others. The setup prints the seed. To repeat a failure, dispatch with the inputs seed and file.
 # Each property has a time budget of 10 minutes (FC_TIME_LIMIT_MS), inside the test time-out of 15 minutes. Before the
 # budget, the slow properties hit the time-out, so the run was red with no counterexample (2026-10-18 to 2026-11-01).
-# A property that reaches the budget fails under its minimum of runs in spec/weekly-runs.json: from 5 green runs, the lower
-# of the worst runs divided by 1.1 and the worst runs minus their spread. Each job uploads the runs of each property. A dispatch with reps 5 and record_only gives the records
-# for scripts/weekly-minimums.ts.
+# A property that reaches the budget fails under the runs that catch its stated fault (spec/weekly-needs.json). The summary
+# step also fails when the budget does not reach these runs on the slowest CPU model of spec/weekly-probes.json. Each job
+# uploads the runs of each property. A dispatch with reps 5 and record_only gives the records for scripts/weekly-probes.ts.
 on:
   schedule:
     # The rule runner-budget of @mark1russell7/conventions gives the minute of each schedule. Thus the scheduled runs of the account start at different minutes.
@@ -14,12 +14,12 @@ on:
   workflow_dispatch:
     inputs:
       reps:
-        description: The number of runs of each package, for the derivation of the minimums (at most 3 jobs at one time)
+        description: The number of runs of each package, for the times on more CPU models (at most 3 jobs at one time)
         type: choice
         options: ["1", "5"]
         default: "1"
       record_only:
-        description: Collect the records with no minimum of runs (a counterexample still fails)
+        description: Collect the records with no needed runs (a counterexample still fails)
         type: boolean
         default: false
       package:
@@ -86,15 +86,16 @@ jobs:
           PACKAGE: ${{ matrix.package }}
           FC_NUM_RUNS: "1000000"
           FC_TIME_LIMIT_MS: "600000"
-          FC_MIN_RUNS_FILE: ${{ github.workspace }}/spec/weekly-runs.json
+          FC_NEEDS_FILE: ${{ github.workspace }}/spec/weekly-needs.json
           FC_RECORD_FILE: ${{ runner.temp }}/runs-rep${{ matrix.rep }}.jsonl
           FC_RECORD_ONLY: ${{ inputs.record_only && '1' || '' }}
-      # The summary keeps the failed properties apart from the properties with no minimum yet.
+      # The summary keeps the failed properties apart from the properties that the budget stopped too early.
       - if: ${{ !cancelled() }}
-        run: pnpm exec tsx scripts/weekly-summary.ts "$FC_RECORD_FILE" spec/weekly-runs.json >> "$GITHUB_STEP_SUMMARY"
+        run: pnpm exec tsx scripts/weekly-summary.ts "$FC_RECORD_FILE" spec/weekly-needs.json spec/weekly-probes.json >> "$GITHUB_STEP_SUMMARY"
         env:
           FC_RECORD_FILE: ${{ runner.temp }}/runs-rep${{ matrix.rep }}.jsonl
           FC_RECORD_ONLY: ${{ inputs.record_only && '1' || '' }}
+          FC_TIME_LIMIT_MS: "600000"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:

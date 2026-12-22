@@ -132,6 +132,7 @@ The sign of 0 is 0, so a gap of 0 on that axis gives no push. If two boxes have 
 `emitModule` of `@mark1russell7/vex-compiler` prints a program as a module without Vex. A module has no import, so it holds a `Vec2` as plain `{ x, y }` data, the data of `toJSON`. Each op of `Vec2Domain` gives the bits of the interpreter. A module takes plain data or `Vec2` values, and it gives plain data. Put `NumDomain` before `Vec2Domain`. `XYDomain` is a second domain of plain `{ x, y }` data:
 
 - The op `xy` of `NumDomain` makes a value of `XYDomain`. Its declaration `returns: "domain:XY"` gives the module the kind of each vector.
+- `XYDomain` has the ops of the axes too: `swap`, `along`, `across`, `compose` and `select`.
 - No op of `XYDomain` lifts a number. Write `max(xy(1, 1))`, not `max(1)`.
 - A module has `reduce` with a literal op name. `reduce("max")` gives the component-wise maximum.
 - Put `XYDomain` before `NumRecordDomain`, because a record of numbers accepts the same objects.

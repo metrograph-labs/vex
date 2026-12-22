@@ -4,9 +4,9 @@
  * and `kernelPlan` use it.
  */
 import { isEnvelope, ref as path, typed, type Envelope, type Json, type JsonRecord } from "@mark1russell7/coeval";
-import { encodeValue } from "./codec.ts";
+import { codeOf, encodeValue, isLiteralKind } from "./codec.ts";
 import type { AnyDomain } from "./domain.ts";
-import type { VexError } from "./errors.ts";
+import { vexError, type VexError } from "./errors.ts";
 import { limitAxis, type Axis, type Expr, type Move } from "./ir.ts";
 
 /** The options of the writer. */
@@ -94,23 +94,25 @@ class Writer {
     return doc;
   }
 
-  /** This method gives the document of a literal: its JSON form, or a value of the host (DOC.LITERAL). */
+  /** This method gives the document of a literal: the encoding of coeval, or a value of the host (DOC.LITERAL). */
   #literal(value: unknown, root: boolean): Json {
+    if (this.#opts.literals === "json") {
+      const r = codeOf(value, this.#opts.domains);
+      if (!r.ok) throw new WriteStop(r.error);
+      const { plain, doc } = r.value;
+      // In the position of a term, a literal is its JSON value, except a value with the shape of an envelope (DOC.TERM).
+      return plain && (root || isEnvelope(doc)) ? typed("lit", doc) : doc;
+    }
     const host: Json = { type: "lit", value: value as Json, own: { eval: "vex.host" } };
     let r: ReturnType<typeof encodeValue>;
     try {
       r = encodeValue(value, this.#opts.domains);
-    } catch (thrown) {
-      // A getter of the value threw. In the mode "host", the literal keeps the value of the host.
-      if (this.#opts.literals === "json") throw thrown;
+    } catch {
+      // A getter of the value threw. The literal keeps the value of the host.
       return host;
     }
-    if (!r.ok) {
-      if (this.#opts.literals === "json") throw new WriteStop(r.error);
-      return host;
-    }
+    if (!r.ok) return host;
     const json = r.value as Json;
-    // In the position of a term, a literal is its JSON value, except a value with the shape of an envelope (DOC.TERM).
     return root || isEnvelope(json) ? typed("lit", json) : json;
   }
 
@@ -202,8 +204,20 @@ class Writer {
       case "last":
         return { jobs: NONE, make: () => typed("last", e.name) };
       case "ext":
-        return { jobs: NONE, make: () => typed(["ext", ...e.kind.split(".")], e.data as Json) };
+        return { jobs: NONE, make: () => this.#ext(e.kind, e.data as Json) };
     }
+  }
+
+  /**
+   * This method gives the document of an extension (DOC.EXT). The kinds `number` and `domain` hold a literal in a
+   * document, so an extension of these kinds has no document (DOC.EXT.LITERAL). An evaluation of the expression in the
+   * kernel uses its handler, as the closure compiler does.
+   */
+  #ext(kind: string, data: Json): Envelope {
+    const doc = typed(["ext", ...kind.split(".")], data);
+    if (!isLiteralKind(kind)) return doc;
+    if (this.#opts.literals === "json") throw new WriteStop(vexError("bad-expression", `the extension kind "${kind}" has no document: a document uses it for a literal`));
+    return { ...doc, own: { eval: "vex.handler" } };
   }
 
   /** This method gives the plan of the field `at` of `each` and `fold`: a reference from `self` with moves only (DOC.ADDRESS). */

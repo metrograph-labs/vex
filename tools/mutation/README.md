@@ -1,6 +1,6 @@
 # The mutation lane
 
-The lane runs Stryker on the four published packages: `@mark1russell7/vex` (`core`), `@mark1russell7/vex-domains` (`domains`), `@mark1russell7/vex-testkit` (`testkit`) and `@mark1russell7/vex-compiler` (`compiler`). It uses Vitest 4.1, because Stryker does not support Vitest 5 at this time.
+The lane runs Stryker on the four published packages: `@mark1russell7/vex` (`core`), `@mark1russell7/vex-domains` (`domains`), `@mark1russell7/vex-testkit` (`testkit`) and `@mark1russell7/vex-compiler` (`compiler`). It uses the Vitest of the repository. The runner of Stryker supports Vitest 5 from version 10.1 on.
 
 ## The gate
 
@@ -108,7 +108,9 @@ The job `mutation load check flip` of the nightly workflow shows that this check
 
 The check starts each test file with the option `COLLECT_OPTIONS` of `layout.ts`. No form of `collect` reads both faults. The form that starts a file reads a load fault. A file with no test then has no children, so the check reads that as a second row.
 
-Under Vitest 5 the default form only parses a file. The lane is on 4.1.12, where the default form starts a file, so the option has no effect here. The script `load-run-flip.ts` reads the option on Vitest 5, and it fails if the option goes missing. Each read prints the version of the runner and its folder.
+Under Vitest 5 the default form only parses a file, so the lane needs the option. The script `load-run-flip.ts` fails if the option goes missing. Each read prints the version of the runner and its folder.
+
+Vitest 5 also follows the imports and the mocks of the setup files. If a setup file reaches a mutated file, each part that mutates that file selects every test file. Then the check by name cannot fail. So the setups read copies that Stryker does not mutate, and the copy of `module-fault.setup.ts` names its mock with a computed path. The tests `LANE.FILES` of `mutation-lane.test.ts` hold this rule.
 
 The test `V-090` of `mutation-lane.test.ts` runs in CI on each pull request. It fails when a copied file imports a package that the lane does not have.
 

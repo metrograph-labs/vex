@@ -1,6 +1,7 @@
 /**
  * The laws of `sign` and `minAxis` over random values, and the push of a force separation with them. `Vec2Domain` and
- * `XYDomain` have one program for the push, so a program can move from the class to plain data.
+ * `XYDomain` have one program for the push, so a program can move from the class to plain data. The ops of
+ * the axes (XY.AXES) also have the components of `Vec2Domain`.
  */
 import { app, evaluate, lit, ref, space, type AnyDomain, type Expr, type Result } from "@mark1russell7/vex";
 import { NumDomain, Vec2, Vec2Domain, XYDomain, type XY } from "@mark1russell7/vex-domains";
@@ -14,10 +15,13 @@ const small = fc.integer({ min: -9, max: 9 });
 const vec = fc.tuple(small, small).map(([x, y]) => new Vec2(x, y));
 const edge = fc.constantFrom(0, -0, 1, -1, 2.5, Number.MIN_VALUE, INF, -INF, Number.NaN);
 
-const run = (domains: readonly AnyDomain[], self: unknown, op: string): Result<unknown> => evaluate(app(op, lit(self)), { space: ONE, origin: "A", domains });
+const run = (domains: readonly AnyDomain[], self: unknown, op: string, ...args: readonly unknown[]): Result<unknown> => evaluate(app(op, lit(self), ...args.map((a) => lit(a))), { space: ONE, origin: "A", domains });
 
 /** This function gives the components of a vector of either domain, or the code of an error. */
 const parts = (r: Result<unknown>): unknown => (r.ok ? [(r.value as XY).x, (r.value as XY).y] : r.error.code);
+
+/** This function gives the value of a result, or the code of an error. */
+const valueOrCode = (r: Result<unknown>): unknown => (r.ok ? r.value : r.error.code);
 
 /**
  * The push of a force separation in plain code. The push goes along the axis of the smallest overlap, by that overlap,
@@ -69,6 +73,29 @@ describe("the laws of minAxis", () => {
     fc.assert(
       fc.property(edge, edge, fc.constantFrom("sign", "minAxis"), (x, y, op) => {
         expect(parts(run([XYDomain], { x, y }, op))).toEqual(parts(run([Vec2Domain], new Vec2(x, y), op)));
+      }),
+    );
+  });
+});
+
+describe("the axes of plain data", () => {
+  const pair = fc.tuple(edge, edge);
+
+  it("XY.AXES: swap, compose and select of XYDomain give the components of Vec2Domain at each edge", () => {
+    fc.assert(
+      fc.property(pair, pair, pair, ([x, y], [ax, ay], [bx, by]) => {
+        const [xy, vec2] = [{ x, y }, new Vec2(x, y)];
+        expect(parts(run([XYDomain], xy, "swap"))).toEqual(parts(run([Vec2Domain], vec2, "swap")));
+        expect(parts(run([XYDomain], xy, "compose", ax, ay))).toEqual(parts(run([Vec2Domain], vec2, "compose", ax, ay)));
+        expect(parts(run([XYDomain], xy, "select", { x: ax, y: ay }, { x: bx, y: by }))).toEqual(parts(run([Vec2Domain], vec2, "select", new Vec2(ax, ay), new Vec2(bx, by))));
+      }),
+    );
+  });
+
+  it("XY.AXES: along and across of XYDomain give the numbers of Vec2Domain at each edge", () => {
+    fc.assert(
+      fc.property(pair, pair, fc.constantFrom("along", "across"), ([x, y], [dx, dy], op) => {
+        expect(valueOrCode(run([XYDomain], { x, y }, op, { x: dx, y: dy }))).toEqual(valueOrCode(run([Vec2Domain], new Vec2(x, y), op, new Vec2(dx, dy))));
       }),
     );
   });

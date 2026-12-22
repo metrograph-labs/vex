@@ -1,12 +1,14 @@
 /**
  * The ops of a filter of records in each tier: `includes` (LIST.INCLUDES), `epochMillis` of `TextDomain`
- * (TEXT.EPOCHMILLIS), and `ifError` as the default of a missing field (FORM.IFERROR). A filter of a list of tasks is
+ * (TEXT.EPOCHMILLIS), `startsWith` and `slice` of `TextDomain` (TEXT.STARTSWITH, TEXT.SLICE), and `ifError` as the
+ * default of a missing field (FORM.IFERROR). A filter of a list of tasks is
  * the case of the tests: a search text, a field with one of some values, and a time range. Each program gives the same
  * value in the interpreter, the reference tier and tier 2, and a module gives the same value or a reason.
  */
-import { app, axes, each, evaluate, lit, ref, space, v, type AnyDomain, type Expr, type Space } from "@mark1russell7/vex";
+import { app, axes, each, evaluate, iterate, lit, ref, space, v, vexList, type AnyDomain, type Expr, type Space } from "@mark1russell7/vex";
 import { BoolDomain, JsonDomain, NumDomain, TextDomain } from "@mark1russell7/vex-domains";
 import { fromCore, fromReference, referenceEvaluate } from "@mark1russell7/vex-testkit";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { emitModule, type ModuleOptions } from "./module.ts";
 import { tiered } from "./tiers.ts";
@@ -105,6 +107,55 @@ describe("the ops of a filter of records", () => {
     const inRange = app("and", app("gte", millis(at), millis(lit("2026-03-01"))), app("lt", millis(at), millis(lit("2026-03-03"))));
     expect(values(inRange, space.array(records))).toEqual([true, true, false, false, false, "#CALC!", "#CALC!", "#CALC!"]);
     expect(moduleRun(inRange, options)(records, {}).map((x) => (isError(x) ? "#CALC!" : x))).toEqual([true, true, false, false, false, "#CALC!", "#CALC!", "#CALC!"]);
+  });
+
+  it("TEXT.STARTSWITH TEXT.SLICE COMPILE.MODULE.TEXT: each tier and a module give the days of a month and the parts of a day", () => {
+    const options: ModuleOptions = { domains: DOMAINS, schema: { fields: { day: "string", n: "number" } } };
+    const records = [["2026-12-01", 0], ["2026-11-30", 5], ["x 2026-12-", -2], ["", 3], ["2026-12-😀", 9]].map(([day, n]) => ({ day, n }));
+    const day = ref("day");
+    const cases: readonly (readonly [Expr, readonly unknown[]])[] = [
+      [app("startsWith", day, lit("2026-12-")), [true, false, false, false, true]],
+      [app("slice", day, lit(0), lit(7)), ["2026-12", "2026-11", "x 2026-", "", "2026-12"]],
+      [app("slice", day, ref("n")), ["2026-12-01", "11-30", "2-", "", "\uDE00"]],
+      [app("startsWith", day, app("slice", day, lit(0), ref("n"))), [true, true, true, true, true]],
+      // An argument of the wrong kind gives an error in each tier.
+      [app("startsWith", day, ref("n")), Array.from(records, () => "#VALUE!")],
+      [app("slice", day, day), Array.from(records, () => "#VALUE!")],
+    ];
+    for (const [e, want] of cases) {
+      expect(values(e, space.array(records))).toEqual(want);
+      expect(tiers(e, space.array(records)).tier).toBe(2);
+    }
+    for (const [e, want] of cases.slice(0, 4)) expect(moduleRun(e, options)(records, {})).toEqual(want);
+    // A text of another field, or a missing field, is an error and not a day of the month.
+    expect(values(app("ifError", app("startsWith", ref("none"), lit("2026-")), lit(false)), space.array(records))).toEqual(Array.from(records, () => false));
+  });
+
+  it("P17 TEXT.STARTSWITH TEXT.SLICE COMPILE.MODULE.TEXT: random texts and positions give the value of plain code in each tier and in a module", () => {
+    const options: ModuleOptions = { domains: DOMAINS, schema: { fields: { a: "string", b: "string", from: "number", to: "number" } } };
+    const starts = app("startsWith", ref("a"), ref("b"));
+    const part = app("slice", ref("a"), ref("from"), ref("to"));
+    const [startsRun, partRun] = [moduleRun(starts, options), moduleRun(part, options)];
+    const text = fc.string({ unit: fc.constantFrom("a", "b", "-", "😀"), maxLength: 6 });
+    const place = fc.oneof(fc.integer({ min: -8, max: 8 }), fc.double({ min: -8, max: 8, noNaN: true }));
+    const record = fc.record({ a: text, b: fc.string({ unit: fc.constantFrom("a", "b"), maxLength: 2 }), from: place, to: place });
+    fc.assert(
+      fc.property(fc.array(record, { minLength: 1, maxLength: 6 }), (records) => {
+        const wantStarts = records.map((r) => r.a.startsWith(r.b));
+        const wantPart = records.map((r) => r.a.slice(r.from, r.to));
+        expect(values(starts, space.array(records))).toEqual(wantStarts);
+        expect(values(part, space.array(records))).toEqual(wantPart);
+        expect([startsRun(records, {}), partRun(records, {})]).toEqual([wantStarts, wantPart]);
+      }),
+    );
+  });
+
+  it("LOOP.SIZE.OPS TEXT.SLICE: a loop can keep a part of its text, because the part is not longer than the text", () => {
+    const step = iterate(3, { t: ref("title") }, { t: app("slice", v("t"), lit(1)) }, v("t"));
+    expect(values(step).slice(0, 2)).toEqual(["te the Report", "ck the report"]);
+    // A list name of the loop can hold each part.
+    const list = iterate(3, { xs: lit(vexList([])), t: lit("abcd") }, { xs: app("append", v("xs"), app("fill", lit(1), v("t"))), t: app("slice", v("t"), lit(1)) }, app("join", v("xs"), lit(",")));
+    expect(values(list).slice(0, 1)).toEqual(["abcd,bcd,cd"]);
   });
 
   it("FORM.IFERROR REF.MISSING: ifError gives a default for a missing field and for a missing key of JsonDomain in each tier", () => {
