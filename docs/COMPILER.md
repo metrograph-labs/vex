@@ -1907,7 +1907,7 @@ The source of the module has approximately 26 kB, with `lists: "plain"`. ireko d
 
 The strategy `tree` of ireko puts the children of a node in one row, on one side of the node. It packs the subtrees by their shapes, so a small subtree fits under the edge of a large subtree. It packs the row from the first child to the last, and from the last child to the first. The mean of the two packings gives the place of each child.
 
-`TREE_PROGRAM` of `@vex/pilots` is one program that evaluates at each child. A function `pack` gives the places of a row. The program calls it on the bands of the children, and on the mirrored bands in the reverse order. Past 256 bands, `pack` uses the merge of the shapes pilot, with a limit of 128 bands. `treeRun` makes the records and the variables, and `treeOutput` makes the record of ireko.
+`TREE_PROGRAM` of `@vex/pilots` is one program that evaluates at each child. A function `pack` gives the places of a row. The program calls it on the bands of the children, and on the mirrored bands in the reverse order. Past 256 bands, `pack` uses the merge of the shapes pilot, with a limit of 128 bands. `treeRun` makes the records and the variables, and `treeOutput` makes the list of offsets of ireko. The direction of the edges stays in ireko, in the table that three of its strategies share.
 
 The test `ireko-tree.test.ts` holds a copy of `strategies/tree.ts` of ireko. Properties compare the copy with the module, with tier 2 and with the interpreter on random rows. Some rows go past the limit, and some rows have infinite numbers. Fixed cases hold the offsets that the function of ireko gave, and a stair of bands pins the limits of the merge. On 2026-11-04 a one-time run compared the module with the function of ireko on 7300 seeded inputs, 280 of them past the limit. The bits were the same. A second run used 20000 inputs with infinite numbers. It gave the bits of ireko for each finite result, and an error at each child for each other result.
 
@@ -1944,6 +1944,7 @@ Each step below made the module smaller on 2026-12-22. The strict maps let the t
 | Columns at their one read (COMPILE.MODULE.SIZE.COLUMN), and lists of the input with no copy | 18050 |
 | No check of the input (COMPILE.MODULE.INPUT) | 15851 |
 | The rules LITERAL, STORE, HELD, KEEP and FILL.ONE of COMPILE.MODULE.SIZE, and the op `same` | 14904 |
+| No direction in the value of the program | 14789 |
 
 #### The route pilot (the engine)
 

@@ -61,10 +61,7 @@ function pack(bands: readonly (readonly Band[])[], gap: number): number[] {
 /** The copy of `flip` of ireko. */
 const flip = (bands: readonly Band[]): Band[] => bands.map((b) => ({ ...b, min: -b.max, max: -b.min }));
 
-/** The copy of the table `DIRECTION` of ireko. */
-const DIRECTION = { bottom: "down", top: "up", left: "left", right: "right" } as const;
-
-/** The copy of the function `tree.arrange` of ireko. */
+/** The copy of the offsets of the function `tree.arrange` of ireko. */
 function treeArrange({ mode, self, children, options, gap }: TreeInput): TreeOutput {
   const across = options.side === "bottom" || options.side === "top";
   const nested = mode === "nested";
@@ -91,8 +88,7 @@ function treeArrange({ mode, self, children, options, gap }: TreeInput): TreeOut
     place = place.map((p) => p + move);
   }
 
-  const offsets = children.map((_, i) => (across ? { x: at(place, i), y: at(depth, i) } : { x: at(depth, i), y: at(place, i) }));
-  return nested ? { offsets } : { offsets, direction: DIRECTION[options.side] };
+  return { offsets: children.map((_, i) => (across ? { x: at(place, i), y: at(depth, i) } : { x: at(depth, i), y: at(place, i) })) };
 }
 
 /** This function evaluates the program at each child with `run`, and it gives the output of the strategy. */
@@ -165,9 +161,9 @@ const inputOf = (mode: TreeInput["mode"], children: readonly TreeChild[], option
   options: { ...DEFAULTS, ...options },
 });
 
-type Case = readonly [string, Partial<TreeOptions>, TreeInput["mode"], readonly TreeChild[], readonly (readonly [number, number])[], string?];
+type Case = readonly [string, Partial<TreeOptions>, TreeInput["mode"], readonly TreeChild[], readonly (readonly [number, number])[]];
 
-/** The fixed rows, with the offsets and the directions that the function `tree.arrange` of ireko gave for them. */
+/** The fixed rows, with the offsets that the function `tree.arrange` of ireko gave for them. */
 const IREKO_CASES: readonly Case[] = [
   ["three leaves", {}, "nested", [LEAF, LEAF, LEAF], [[0, 0], [130, 0], [260, 0]]],
   ["a leaf between two wide subtrees", {}, "nested", [WIDE, LEAF, WIDE], [[0, 0], [195, 0], [390, 0]]],
@@ -175,20 +171,19 @@ const IREKO_CASES: readonly Case[] = [
   ["top", { side: "top" }, "nested", [WIDE, LEAF, WIDE], [[0, -116], [260, -48], [520, -116]]],
   ["right", { side: "right" }, "nested", [WIDE, LEAF, WIDE], [[130, 0], [0, 126], [130, 126]]],
   ["left", { side: "left" }, "nested", [WIDE, LEAF, WIDE], [[-250, 0], [-120, 126], [-250, 126]]],
-  ["linked", {}, "linked", [WIDE, LEAF, WIDE], [[-205, 65], [-10, 65], [185, 65]], "down"],
-  ["linked with a distance", { distance: 40 }, "linked", [LEAF, LEAF], [[-75, 90], [55, 90]], "down"],
-  ["linked start", { align: "start" }, "linked", [WIDE, LEAF, WIDE], [[0, 65], [195, 65], [390, 65]], "down"],
-  ["linked end", { align: "end" }, "linked", [WIDE, LEAF, WIDE], [[-410, 65], [-215, 65], [-20, 65]], "down"],
-  ["linked top", { side: "top" }, "linked", [LEAF, WIDE], [[-140, -63], [120, -131]], "up"],
-  ["linked right", { side: "right" }, "linked", [LEAF, WIDE], [[115, 1], [245, 1]], "right"],
-  ["linked left", { side: "left" }, "linked", [WIDE, LEAF], [[-265, -62], [-135, 64]], "left"],
-  ["one child", {}, "linked", [LEAF], [[-10, 65]], "down"],
+  ["linked", {}, "linked", [WIDE, LEAF, WIDE], [[-205, 65], [-10, 65], [185, 65]]],
+  ["linked with a distance", { distance: 40 }, "linked", [LEAF, LEAF], [[-75, 90], [55, 90]]],
+  ["linked start", { align: "start" }, "linked", [WIDE, LEAF, WIDE], [[0, 65], [195, 65], [390, 65]]],
+  ["linked end", { align: "end" }, "linked", [WIDE, LEAF, WIDE], [[-410, 65], [-215, 65], [-20, 65]]],
+  ["linked top", { side: "top" }, "linked", [LEAF, WIDE], [[-140, -63], [120, -131]]],
+  ["linked right", { side: "right" }, "linked", [LEAF, WIDE], [[115, 1], [245, 1]]],
+  ["linked left", { side: "left" }, "linked", [WIDE, LEAF], [[-265, -62], [-135, 64]]],
+  ["one child", {}, "linked", [LEAF], [[-10, 65]]],
 ];
 
 /** This function gives the output of a fixed case. */
-function outputOf(offsets: Case[4], direction: string | undefined): TreeOutput {
-  const list = offsets.map(([x, y]) => ({ x, y }));
-  return direction === undefined ? { offsets: list } : { offsets: list, direction };
+function outputOf(offsets: Case[4]): TreeOutput {
+  return { offsets: offsets.map(([x, y]) => ({ x, y })) };
 }
 
 /**
@@ -236,9 +231,9 @@ describe("the ireko tree pilot", () => {
   });
 
   it("gives the offsets of the function of ireko on fixed rows, at each side and in each mode", () => {
-    for (const [name, options, mode, children, offsets, direction] of IREKO_CASES) {
+    for (const [name, options, mode, children, offsets] of IREKO_CASES) {
       const i = inputOf(mode, children, options);
-      const expected = { name, output: outputOf(offsets, direction) };
+      const expected = { name, output: outputOf(offsets) };
       expect({ name, output: treeArrange(i) }).toEqual(expected);
       expect({ name, output: moduleRun(tree, i) }).toEqual(expected);
       expect({ name, output: arrangeWith((r) => interpreted.run(r), i) }).toEqual(expected);

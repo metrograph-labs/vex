@@ -5,8 +5,9 @@
  * the first child to the last, and again from the last child to the first. The mean of the two packings gives the place
  * of each child. ireko has the MIT license and the same author.
  *
- * `TREE_PROGRAM` is one Vex program that evaluates at each child. Its value is the offset of the child, with the
- * direction of the edges. `treeOutput` makes the record of ireko from these values.
+ * `TREE_PROGRAM` is one Vex program that evaluates at each child. Its value is the offset of the child. `treeOutput`
+ * makes the list of offsets of ireko from these values. The program does not give the direction of the
+ * edges. ireko reads it from its own table of the sides.
  *
  * The program differs from the code of ireko in two ways. Each one keeps the result of ireko:
  *
@@ -56,17 +57,15 @@ export interface TreeInput {
   readonly options: TreeOptions;
 }
 
-/** The offset of each child. A linked node also has the direction of its edges. */
-export interface TreeOutput {
-  readonly offsets: readonly { readonly x: number; readonly y: number }[];
-  readonly direction?: string;
-}
-
-/** The value of the program at one child: its offset, and the direction, which is empty in the nested mode. */
+/** The value of the program at one child: its offset. */
 export interface TreeValue {
   readonly x: number;
   readonly y: number;
-  readonly direction: string;
+}
+
+/** The offset of each child. */
+export interface TreeOutput {
+  readonly offsets: readonly TreeValue[];
 }
 
 /** A row merges its packed bands when it has more bands than this number, as the function `pack` of ireko. */
@@ -230,12 +229,9 @@ const MOVE = {
   ),
 };
 
-/** The direction of the edges of a linked node, as `DIRECTION` of ireko. The nested mode has none. */
-const DIRECTION = when(v("$nested"), lit(""), when(isSide("bottom"), lit("down"), when(isSide("top"), lit("up"), v("side"))));
-
 /**
- * The program of the strategy `tree`. It evaluates at each child, and it gives the offset of the child and the direction
- * of the edges. The variables are the options, `mode`, `gap`, `selfW` and `selfH`.
+ * The program of the strategy `tree`. It evaluates at each child, and it gives the offset of the child. The
+ * variables are the options, `mode`, `gap`, `selfW` and `selfH`.
  */
 export const TREE_PROGRAM: Expr = bindAll(
   [
@@ -258,7 +254,6 @@ export const TREE_PROGRAM: Expr = bindAll(
   rec({
     x: when(v("$across"), v("$place"), v("$depth")),
     y: when(v("$across"), v("$depth"), v("$place")),
-    direction: DIRECTION,
   }),
 );
 
@@ -290,7 +285,5 @@ export function treeRun(input: TreeInput): { readonly space: Space; readonly var
 
 /** This function gives the record of ireko from the values of the program at the children. */
 export function treeOutput(values: readonly TreeValue[]): TreeOutput {
-  const offsets = values.map((o) => ({ x: o.x, y: o.y }));
-  const direction = values[0]?.direction ?? "";
-  return direction === "" ? { offsets } : { offsets, direction };
+  return { offsets: values.map((o) => ({ x: o.x, y: o.y })) };
 }
