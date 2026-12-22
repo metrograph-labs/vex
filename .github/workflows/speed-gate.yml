@@ -142,7 +142,7 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - run: pnpm install --frozen-lockfile
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
       # A dispatch with the input case measures only these cases of the compiler gate, so the core gate does not run.
       - if: ${{ !inputs.case }}
         run: pnpm --filter @mark1russell7/vex run bench:gate | tee gates.txt
@@ -200,7 +200,9 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - run: pnpm install --frozen-lockfile --filter @vex/pilots...
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+        with:
+          args: --frozen-lockfile --filter @vex/pilots...
       - name: The base
         run: |
           git worktree add -q ../base "$BASE"
