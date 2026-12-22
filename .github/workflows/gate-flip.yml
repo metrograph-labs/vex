@@ -40,6 +40,7 @@ jobs:
             packages/compiler/bench/gate.ts
             packages/compiler/bench/gate-processes.ts
             packages/compiler/bench/growth.ts
+            packages/compiler/bench/weekly-reach.ts
             packages/compiler/test/growth.ts
             packages/pilots/scripts/module-bytes.ts
             packages/testkit/src/fc-budget.ts
@@ -48,6 +49,7 @@ jobs:
             packages/testkit/test/budget-flip/flip.config.ts
             packages/testkit/src/workflow-faults.ts
             scripts/name-run.ts
+            scripts/weekly-summary.ts
             scripts/workflow-gate.ts
             vitest.config.ts
             scripts/gate-flip.ts

@@ -17,8 +17,8 @@ export interface Copy {
   readonly to: string;
   /** With true, the copy keeps the test files. */
   readonly tests: boolean;
-  /** The start of a relative import that the copy changes, and its new start. */
-  readonly imports?: readonly [string, string];
+  /** Each start of a relative import that the copy changes, and its new start. The first pair that fits an import holds. */
+  readonly imports?: readonly (readonly [string, string])[];
 }
 
 /**
@@ -38,7 +38,18 @@ export const COPIES: readonly Copy[] = [
   // The tests of the compiler read the gate of the names by the path "../test/names.ts". Stryker does not mutate this copy.
   // The files of that folder read the compiler by the path "../src/". The setup file mocks "../src/module.ts", and a mock
   // holds only for the file that a test imports. So in the lane, these files read the compiler of the tests (V-091).
-  { from: "packages/compiler/test", to: "work/test", tests: false, imports: ['"../src/', '"../compiler/'] },
+  // The gate of the keys calculates the plain key with a function of "scope-key.ts". It reads that function from the copy that
+  // Stryker does not mutate. Thus a mutant of the function changes one side of the comparison only.
+  { from: "packages/compiler/src", to: "compiler/src", tests: false },
+  {
+    from: "packages/compiler/test",
+    to: "work/test",
+    tests: false,
+    imports: [
+      ['"../src/scope-key.ts"', '"../../compiler/src/scope-key.ts"'],
+      ['"../src/', '"../compiler/'],
+    ],
+  },
 ];
 
 /**
@@ -46,6 +57,16 @@ export const COPIES: readonly Copy[] = [
  * CI. On 2026-11-05 the lane did not load `module-fault.setup.ts`, so each test of a module printed other code (V-091).
  */
 export const SETUP_FILES: readonly string[] = ["testkit/fc-setup.ts", "test/module-fault.setup.ts"];
+
+/**
+ * This function gives the path in tools/mutation of the copy of a setup file that the lane loads. Vitest 5 also follows the
+ * imports of the setup files. If one of them reaches a mutated file, Vitest selects each test file, and the check by name
+ * (LANE.FILES) sees no unread file. The setup of the testkit imports `fc-budget.ts`, so the lane loads it from the copy that
+ * Stryker does not mutate. Thus a mutant of that file also changes its own tests only, and not the setup of each test.
+ */
+export function setupPath(file: string): string {
+  return file.startsWith("testkit/") ? `testkit/src/${file.slice("testkit/".length)}` : `work/${file}`;
+}
 
 /** A relative import or export of a module: `from "./x"`, `import "./x"` or `import("./x")`. */
 const IMPORT = /(?:\bfrom|\bimport\(?)\s*["'](\.{1,2}\/[^"']+)["']/gu;
@@ -199,9 +220,18 @@ export function plainFlip(root: string): { readonly lines: readonly string[]; re
   return { lines, failed };
 }
 
-/** This function gives the text of a file in the copy, with the change of its imports. */
+/** The path in quotes of a mock, or of the read of the file that a mock replaces. */
+const MOCK_PATH = /(\bvi\.(?:mock|importActual(?:<[^>]*>)?)\()("[^"]+")/gu;
+
+/**
+ * This function gives the text of a file in the copy, with the change of its imports. The path of each mock becomes a computed
+ * path. Vitest 5 follows the mocks of a setup file, so with a literal path the setup `module-fault.setup.ts` reaches the printer
+ * and Vitest selects each test file for each mutant of the compiler. That setup loads the printer only for a test that imports
+ * the printer, and Vitest selects such a test by its own imports.
+ */
 export function textInCopy(copy: Copy, text: string): string {
-  return copy.imports === undefined ? text : text.replaceAll(copy.imports[0], copy.imports[1]);
+  if (copy.imports === undefined) return text;
+  return copy.imports.reduce((changed, [from, to]) => changed.replaceAll(from, to), text).replace(MOCK_PATH, "$1String($2)");
 }
 
 /** A relative path that a file reads by its own URL: `new URL("../x.json", import.meta.url)`. */
@@ -235,6 +265,39 @@ export function unresolvedImports(root: string): string[] {
     }
   }
   return out;
+}
+
+/** The first path of a mock that the runner can read: a literal text. */
+const LITERAL_MOCK = /\bvi\.(?:mock|doMock|importActual(?:<[^>]*>)?)\(\s*["'](\.{1,2}\/[^"']+)["']/gu;
+
+/**
+ * This function gives each mutated file that a setup file of the lane reaches, as `<setup file>: <mutated file>`, with paths
+ * in tools/mutation. Vitest 5 follows the relative imports and the literal mocks of a setup file. It then selects each test
+ * file for a mutant of such a file, and the check by name (LANE.FILES) cannot fail. This walk follows relative paths only. The
+ * load check reads the selection of Vitest, so it also sees an import by the name of a package.
+ */
+export function mutatedInSetups(root: string): string[] {
+  const lane = join(root, "tools", "mutation");
+  const out: string[] = [];
+  for (const setup of SETUP_FILES.map(setupPath)) {
+    const seen = new Set<string>();
+    const next = [setup];
+    for (let at = next.pop(); at !== undefined; at = next.pop()) {
+      const copy = COPIES.find((c) => (at ?? "").startsWith(`${c.to}/`));
+      if (seen.has(at) || copy === undefined) continue;
+      seen.add(at);
+      if (copy.tests) {
+        out.push(`${setup}: ${at}`);
+        continue;
+      }
+      const source = join(root, copy.from, at.slice(copy.to.length + 1));
+      if (!existsSync(source)) continue;
+      const text = textInCopy(copy, readFileSync(source, "utf8")).replace(NOT_LOADED, "");
+      const folder = dirname(join(lane, at));
+      for (const m of [...text.matchAll(IMPORT), ...text.matchAll(LITERAL_MOCK)]) next.push(relative(lane, resolve(folder, m[1] ?? "")).replaceAll("\\", "/"));
+    }
+  }
+  return out.toSorted();
 }
 
 /** An entry of a package of the repository in the lane: its import specifier, and its file as a path in `work/`. */
@@ -745,6 +808,7 @@ export const NOT_READ: Readonly<Record<string, string>> = {
   "packages/compiler/bench/gate-reads.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
   "packages/compiler/bench/gc.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
   "packages/compiler/bench/limit-walk.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
+  "packages/compiler/bench/weekly-reach.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
 };
 
 /** The folders of a package that hold no test file of the package. */

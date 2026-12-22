@@ -391,6 +391,8 @@ export type TextOps = {
   readonly lower: FnOp<string, TextFn1>;
   readonly trim: FnOp<string, TextFn1>;
   readonly contains: FnOp<string, (a: string, b: string) => boolean>;
+  readonly startsWith: FnOp<string, (a: string, b: string) => boolean>;
+  readonly slice: FnOp<string, (a: string, start: number, end?: number) => string>;
   readonly eq: FnOp<string, (a: string, b: string) => boolean>;
 };
 
@@ -488,10 +490,15 @@ export type XYOps = {
   readonly abs: FnOp<XY, XYFn1>;
   readonly sign: FnOp<XY, XYFn1>;
   readonly minAxis: FnOp<XY, XYFn1>;
+  readonly swap: FnOp<XY, XYFn1>;
+  readonly compose: FnOp<XY, (a: XY, main: number, cross: number) => XY>;
+  readonly select: FnOp<XY, (mask: XY, a: XY, b: XY) => XY>;
   readonly floor: FnOp<XY, XYFn1>;
   readonly ceil: FnOp<XY, XYFn1>;
   readonly round: FnOp<XY, XYFn1>;
   readonly dot: FnOp<XY, (a: XY, b: XY) => number>;
+  readonly along: FnOp<XY, (a: XY, dir: XY) => number>;
+  readonly across: FnOp<XY, (a: XY, dir: XY) => number>;
   readonly length: FnOp<XY, XYNum1>;
   readonly distance: FnOp<XY, (a: XY, b: XY) => number>;
   readonly area: FnOp<XY, XYNum1>;

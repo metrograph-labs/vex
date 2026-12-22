@@ -287,7 +287,7 @@ text.ok;                                                                        
 text.ok ? JSON.stringify(parse(text.value, [Vec2Domain])) === JSON.stringify({ ok: true, value: moved }) : false; // => true
 ```
 
-The languages of the family share one form: the documents of [coeval](https://github.com/mark1russell7/coeval). `toDocument` gives the document of a program, and `fromDocument` reads it back. Each term is an envelope `{ type, value }`. A reference is a path from `self` (the record where the program evaluates) or from `names` (a bound name). `compile`, `evaluate`, `explain`, `parse` and the compiler take a document too.
+The languages of the family share one form: the documents of [coeval](https://github.com/mark1russell7/coeval). `toDocument` gives the document of a program, and `fromDocument` reads it back. Each term is an envelope `{ type, value }`. A reference is a path from `self` (the record where the program evaluates) or from `names` (a bound name). `compile`, `evaluate`, `explain`, `parse` and the compiler take a document too. A literal that JSON cannot write has the encoding of coeval. `ext.number` holds `NaN`, `-0` and the infinities. `ext.domain` holds a value of a domain.
 
 ```ts doctest
 import { app, axes, each, fromDocument, ref, toDocument } from "@mark1russell7/vex";

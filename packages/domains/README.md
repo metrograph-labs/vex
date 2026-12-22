@@ -15,12 +15,12 @@ npm install @mark1russell7/vex @mark1russell7/vex-domains
 | Domain | Values | Example ops |
 |---|---|---|
 | `Vec2Domain` | `Vec2`: a 2D vector. In a standalone module, it is plain `{ x, y }` data. | `x`, `y`, `add`, `max`, `multiply`, `floor`, `length`, `dot`, `rotate` |
-| `XYDomain` | `{ x, y }`: a 2D vector as plain data in each tier | `x`, `y`, `add`, `max`, `multiply`, `floor`, `dot`, `length` |
+| `XYDomain` | `{ x, y }`: a 2D vector as plain data in each tier | `x`, `y`, `add`, `max`, `multiply`, `floor`, `dot`, `along`, `across`, `compose`, `select`, `length` |
 | `InsetsDomain` | `{ startX, startY, endX, endY }`: the four sides of an inset as plain data. A number lifts to four sides | `startX`, `start`, `end`, `add`, `scale` |
 | `NDVectorDomain` | `NDVector`: a vector with named components | `add`, `subtract`, `min`, `max`, `scale`, `dot`, `get` |
 | `NumDomain` | numbers | `add`, `multiply`, `min`, `max`, `sqrt`, `floor`, `gt`, `vec2`, `xy`, `insets`, `date` |
 | `BoolDomain` | booleans | `and`, `or`, `xor`, `not` |
-| `TextDomain` | texts | `concat`, `length`, `codePoints`, `epochMillis`, `upper`, `lower`, `trim`, `contains` |
+| `TextDomain` | texts | `concat`, `length`, `codePoints`, `epochMillis`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `slice` |
 | `DigraphDomain` | `{ nodes, froms, tos, costs }`: a directed graph as plain data. Put it before `JsonDomain`. | `from`, `to`, `cost`, `depthFirst`, `aStar` |
 | `JsonDomain` | JSON data: texts, numbers, booleans, arrays and plain objects. Put it last. | `kind`, `kinds`, `fields`, `field`, `leaves` |
 | `ColorDomain` | `Color`: an RGB color | `mix`, `add`, `multiply`, `luminance`, `relativeLuminance`, `contrast` |

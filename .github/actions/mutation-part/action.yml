@@ -28,7 +28,7 @@ runs:
   steps:
     - run: pnpm install --frozen-lockfile
       shell: bash
-    # Stryker with Vitest 4.1, in tools/mutation, until Stryker supports Vitest 5
+    # Stryker, in tools/mutation, with the Vitest of the repository
     # The number of the disabled mutants of each file. A new disable must also go into tools/mutation/disables.json.
     - name: The disabled mutants
       shell: bash

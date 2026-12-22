@@ -14,6 +14,7 @@ interface Layout {
   readonly missingPackages: (root: string) => readonly string[];
   readonly laneEntries: (root: string) => readonly { readonly specifier: string; readonly file: string }[];
   readonly missingSetups: (root: string) => readonly string[];
+  readonly mutatedInSetups: (root: string) => readonly string[];
   readonly printsModule: (file: string) => boolean;
   readonly plainFaults: (root: string) => readonly string[];
   readonly plainFlip: (root: string) => { readonly lines: readonly string[]; readonly failed: number };
@@ -145,6 +146,9 @@ const fileOfEntry = (entry: string): string => entry.split(":")[0] ?? entry;
 /** This function gives the name of a file in the folder of its package. */
 const lanePath = (name: string, file: string): string => `work/${name}/${file}`;
 
+/** This function gives the text of an import. The check V-072 reads the text of this file, so a sample has no path behind the word "from". */
+const sample = (names: string, path: string): string => `import ${names} from ${JSON.stringify(path)};\n`;
+
 describe("the copy of the mutation lane", () => {
   // A test file whose import finds no file does not load in the lane. Stryker sees no failed test, so each mutant
   // that the file kills survives. On 2026-11-03, three test files of the compiler did not load.
@@ -219,6 +223,30 @@ describe("the copy of the mutation lane", () => {
     const found = layout.missingSetups(other);
     rmSync(other, { recursive: true });
     expect(found).toEqual([`packages/compiler/${CONFIG}: compiler/not-in-the-lane.ts`]);
+  });
+
+  // Vitest 5 follows the imports and the mocks of the setup files. On 2026-12-22 the setups reached 3 mutated files, so Vitest
+  // selected all 131 test files, and the check by name (LANE.FILES) could not fail.
+  it("LANE.FILES: no setup file of the lane reaches a mutated file", async () => {
+    const layout = await loadLayout();
+    expect(layout.mutatedInSetups(repoRoot())).toEqual([]);
+  });
+
+  it("LANE.FILES: the check of the setups names a mutated file behind an import and behind a mock", async () => {
+    const layout = await loadLayout();
+    const other = mkdtempSync(join(tmpdir(), "vex-lane-"));
+    const write = (folder: string, name: string, text: string): void => {
+      mkdirSync(join(other, folder), { recursive: true });
+      writeFileSync(join(other, folder, name), text);
+    };
+    write("packages/testkit/src", "fc-setup.ts", sample("{ a }", "./fc-budget.ts"));
+    write("packages/testkit/src", "fc-budget.ts", "export const a = 1;\n");
+    write("packages/compiler/test", "module-fault.setup.ts", `${sample("{ a }", "./gate.ts")}vi.mock("../src/module.ts", () => vi.importActual<typeof Module>("../src/module.ts"));\n`);
+    write("packages/compiler/test", "gate.ts", sample("type { B }", "../src/types.ts") + sample("{ b }", "../src/keys.ts"));
+    for (const name of ["module.ts", "keys.ts", "types.ts"]) write("packages/compiler/src", name, "export const b = 1;\n");
+    const found = layout.mutatedInSetups(other);
+    rmSync(other, { recursive: true });
+    expect(found).toEqual(["work/test/module-fault.setup.ts: work/compiler/keys.ts"]);
   });
 
   // A module copies the text of each op function, and the counters of Stryker stop that copy. On 2026-11-05 the rule read the

@@ -1,0 +1,14 @@
+{
+  "schema": "weekly-needs/1",
+  "miss": 0.001,
+  "fault": {
+    "fault": "a fault that 1 of 1000 draws shows",
+    "oneIn": 1000
+  },
+  "faults": {
+    "@mark1russell7/vex-compiler > COMPILE.MODULE: random programs > V-081 V-086 COMPILE.MODULE: a module of each combination of the modes has no read of a name without a declaration": {
+      "fault": "V-086, which the name run found at draw 9133",
+      "oneIn": 9133
+    }
+  }
+}

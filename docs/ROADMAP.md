@@ -37,13 +37,11 @@ Mark chose a ladder of steps with a setting.
 
 | ID | Item | Area | Priority | Status | Needs |
 |---|---|---|---|---|---|
-| WEEKLYREDERIVE | A job after the Weekly reads the properties with no read. It dispatches their record runs and opens the pull request of the new minimums, so a new property needs no hand step. | quality | P2 | next | |
 
 ## Later
 
 | ID | Item | Area | Priority | Status | Needs |
 |---|---|---|---|---|---|
-| WEEKLYGATE | The Weekly gate reads a run count at a fixed time budget, so it also measures the speed of the runner. Measure the runs that catch a stated fault in a property, and read if the budget reaches them on the slowest CPU model, by 2026-11-21. Add the flip and the cost of the budget stops. | testkit | P2 | later | 0.18.0 |
 | BOUNDSCOST | Bring the print of each module over 1.10 of the base under 1.10 and remove its line in the gate, by 2026-11-12. Find the cause of the 1.5 ms of `bounds` outside `emitModule`. Find why `layers` went from 5 of 5 reads over its A/A arm to 0 of 5. The cause stays open: one read on a 7763 separates 5.5 %, and 2 % needs 8 reads there. | compiler | P1 | in progress | |
 | MODELGAIN | Find why the gain of `build` and `avoid` does not read on the CPU model 9V45, by 2026-11-19. Compute the limits again at 20 reads of that model. | compiler | P2 | later | |
 | ROUNDCOST | Let the bench add a cost in chosen rounds, as the control of the second pair clause. | compiler | P2 | later | |
@@ -58,7 +56,5 @@ Mark chose a ladder of steps with a setting.
 | MODULE-VALUES | Standalone modules for ops that give lists, for values of each kind and for records. | compiler | P2 | later | |
 | GATEPERCPU | A limit of the speed gate for each CPU model. | ci | P2 | later | |
 | XEONLINE | A speed line for a Xeon from 5 runs of main. | ci | P2 | later | |
-| GXY | The frame ops and `swap` in the XY domain. | domains | P2 | later | |
-| DDCODEC | One encoding of the literals, the same as in coeval. | kernel | P2 | later | coeval |
 | C5 | The later phase of the compiler: a `SheetRun` with `compile` reads its cells without the extension, a module of a sheet updates only the cells that a change reaches, and a second back end. Each part waits for a consumer that needs it. | compiler | P3 | later | |
-| DDSYNTAX | The formula syntax of Vex as a syntax profile of coeval. | kernel | P3 | later | DDCODEC |
+| DDSYNTAX | The formula syntax of Vex as a syntax profile of coeval. | kernel | P3 | later | |

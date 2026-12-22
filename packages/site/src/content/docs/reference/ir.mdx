@@ -267,7 +267,7 @@ Each term is an envelope `{ type, value }`. Another JSON value in the place of a
 
 | Expression | Document |
 |---|---|
-| `lit(v)` | `v`, or `{ type: "lit", value: v }` when `v` has the shape of an envelope. At the root, a literal is always an envelope. |
+| `lit(v)` | `v`, or `{ type: "lit", value: v }` when `v` has the shape of an envelope. At the root, a literal is always an envelope. A value that JSON cannot write has the form of coeval, as told below. |
 | `ref(path, at)` | `{ type: "ref", value: ["self", ...moves, ...path] }`: a path from the position where the program evaluates |
 | `v(name)` | `{ type: "ref", value: ["names", name] }`: a name of a `let`, a function, a loop or the caller |
 | `app(op, ...args)` | `{ type: ["ops", ...keys], value: args }`. The keys are the name of the op, split at its dots. |
@@ -284,7 +284,9 @@ Each term is an envelope `{ type, value }`. Another JSON value in the place of a
 
 A move is `{ type: ["moves", kind], value }`. The value of `key` or `index` is a term. A text key and a number position are fixed, and another term is a computed key or position, for example a term in an envelope. A literal of another kind gives `#VALUE!` at run time. The value of `offset` is its list of numbers, and the value of `other`, `origin` and `parent` is `null`. An axis is `{ type: ["axes", name], value: parameters }`, for example `{ type: ["axes", "window"], value: { from: -1, to: 0 } }`.
 
-A document is JSON data. The value of a literal has the JSON form of `serialize`, so a domain value needs `encode` and `decode`. `fromDocument` does not throw. A document that is not valid gives `#VALUE!` with the reason and the location of the part, as a JSON Pointer. Refer to the rules `DOC.*` of [the specification](../../spec/).
+A document is JSON data. A literal that JSON cannot write has the encoding of coeval, so each language of the family reads it. `NaN` is `{ type: ["ext", "number"], value: "NaN" }`, and so are `-0` and the infinities with their texts. A value of a domain is `{ type: ["ext", "domain"], value: { domain, data } }`, so the domain needs `encode` and `decode`. A list or a record with such a value is the construct `list` or `record`. `fromDocument` also reads the forms with the key `$vex` of the versions before 0.21.0. `serialize` keeps these forms.
+
+`fromDocument` does not throw. A document that is not valid gives `#VALUE!` with the reason and the location of the part, as a JSON Pointer. Refer to the rules `DOC.*` of [the specification](../../spec/).
 
 ### The kernel of coeval
 

@@ -35,7 +35,7 @@ import {
   ok,
 } from "@mark1russell7/coeval";
 import { asList, fillList, isFillCount, isIndexValue, listOfArray } from "./array-list.ts";
-import { decodeValue } from "./codec.ts";
+import { decodeExt, decodeValue } from "./codec.ts";
 import type { AnyDomain } from "./domain.ts";
 import { vexError, type ErrorCode, type ErrorDetails, type ErrorKind, type VexError } from "./errors.ts";
 import { limitError, overLimitMessage, worstError } from "./limit-error.ts";
@@ -51,7 +51,7 @@ import { applyMove, axisTargets, type Space } from "./space.ts";
 // ---------------------------------------------------------------- the contracts
 
 /** The kinds of the terms of Vex. A part in the position of a term has one of these kinds (DOC.TERM). */
-export const TERM_KINDS: readonly (readonly string[])[] = [["lit"], ["ref"], ["record"], ["let"], ["call"], ["each"], ["fold"], ["iterate"], ["fix"], ["last"], ["ops"], ["ext"]];
+export const TERM_KINDS: readonly (readonly string[])[] = [["lit"], ["ref"], ["record"], ["list"], ["let"], ["call"], ["each"], ["fold"], ["iterate"], ["fix"], ["last"], ["ops"], ["ext"]];
 
 /** A term: an envelope of a term kind, or a bare value, which is a literal. */
 const TERM: PartShape = { shape: "term", of: "lit", kinds: TERM_KINDS };
@@ -96,6 +96,7 @@ function worldOfVex(): World {
       lit: { verbs: { eval: "vex.lit" }, summary: "A literal: its value in the JSON form of IR.JSON." },
       ref: { verbs: { eval: "formula.ref" }, parts: { shape: "deep" }, summary: "A reference: the fields of self after its moves, or a name." },
       record: { verbs: { eval: "formula.record" }, parts: NAMES, summary: "A record of the values of its fields." },
+      list: { verbs: { eval: "formula.list" }, parts: TERMS, summary: "A list of literals: the value of a literal that JSON cannot write (DOC.LITERAL)." },
       let: {
         verbs: { eval: "formula.let" },
         parts: closed({ bind: { shape: "map", item: BIND }, body: TERM }, ["bind", "body"]),
@@ -1057,16 +1058,8 @@ const FORMS: Readonly<Record<string, LazyOp>> = {
   },
 };
 
-/**
- * This function gives the profile of Vex for the formula kit: the dispatch of the ops, the special forms and the
- * extensions. Two or more failed arguments or fields give `#ARGS` (CALL.ARGS, REC.FIELDS).
- */
-function profileOf(opts: CompileOptions): FormulaProfile {
-  // Stryker disable next-line ArrayDeclaration: a list with a value that is not a domain matches no value
-  const domains = opts.domains ?? [];
-  const fns = opts.fns ?? {};
-  const extensions = opts.extensions ?? {};
-  // Vex has no standard extension: each extension kind needs its handler, so the standard names give #NAME? too.
+/** This function gives the handler of each extension kind of the options. A standard name of coeval has no handler of its own in Vex. */
+function handlersOf(extensions: NonNullable<CompileOptions["extensions"]>): Readonly<Record<string, ExtFn>> {
   // A record without a prototype, so an extension kind such as `__proto__` is an own entry too.
   const ext = Object.create(null) as Record<string, ExtFn>;
   for (const name of Object.keys(STD_EXT)) ext[name] = () => failed("unknown-op", `no handler for the extension kind "${name}"`);
@@ -1081,6 +1074,24 @@ function profileOf(opts: CompileOptions): FormulaProfile {
       return { ok: false, error: toKernelError(r.error.origin === undefined ? { ...r.error, origin: self.origin, focus: self.focus } : r.error) };
     };
   }
+  return ext;
+}
+
+/** This function gives the reader of `ext.number` or `ext.domain` of a document (DOC.LITERAL). */
+const literalExt = (kind: "number" | "domain", domains: readonly AnyDomain[]): ExtFn => (data) => {
+  const decoded = decodeExt(kind, data, domains);
+  return decoded.ok ? ok(decoded.value) : { ok: false, error: toKernelError(decoded.error) };
+};
+
+/**
+ * This function gives the profile of Vex for the formula kit: the dispatch of the ops, the special forms and the
+ * extensions. The kinds `number` and `domain` of a document hold a literal (DOC.EXT.LITERAL). Two or more failed arguments or fields give `#ARGS` (CALL.ARGS, REC.FIELDS).
+ */
+function profileOf(opts: CompileOptions): FormulaProfile {
+  // Stryker disable next-line ArrayDeclaration: a list with a value that is not a domain matches no value
+  const domains = opts.domains ?? [];
+  const fns = opts.fns ?? {};
+  const ext: Readonly<Record<string, ExtFn>> = Object.assign(Object.create(null) as Record<string, ExtFn>, handlersOf(opts.extensions ?? {}), { number: literalExt("number", domains), domain: literalExt("domain", domains) });
   return {
     ops: (name) => dispatch(name, domains, fns),
     lazy: FORMS,
@@ -1098,10 +1109,20 @@ function literals(domains: readonly AnyDomain[]): Readonly<Record<string, EvalFn
       const decoded = decodeValue(doc.value, domains);
       return decoded.ok ? ok(decoded.value) : { ok: false, error: toKernelError(decoded.error) };
     },
+
     // A literal of an expression without a JSON form: its document holds the value of the host, with this own entry.
     "vex.host": ({ doc }) => ok(doc.value),
   };
 }
+
+/**
+ * This function gives the evaluator of an extension with the kind `number` or `domain` in an expression. Such an
+ * extension has its handler and not a literal, so the writer gives its document this own entry (DOC.EXT.LITERAL).
+ */
+const handlerEvaluator = (opts: CompileOptions): EvalFn => {
+  const ext = handlersOf(opts.extensions ?? {});
+  return ({ doc, typePath, context }) => (ext[String(typePath[1])] as ExtFn)(doc.value, context, undefined);
+};
 
 /**
  * The rules of the machines of Vex. The values of a space are data, so a field that has the shape of a reference stays
@@ -1115,7 +1136,7 @@ const RULES = { plain: true, roots: ["self", "names"], maxDepth: MAX_DOCUMENT_DE
  */
 export function vexMachine(opts: CompileOptions = {}): Machine {
   // Stryker disable next-line ArrayDeclaration: a list with a value that is not a domain matches no value
-  return { world: VEX_WORLD, evaluators: { ...formulaEvaluators(profileOf(opts)), ...literals(opts.domains ?? []), ...LOOPS, ...FUNCTIONS, "vex.axis": axisEvaluator }, walkers: WALKERS, ...RULES };
+  return { world: VEX_WORLD, evaluators: { ...formulaEvaluators(profileOf(opts)), ...literals(opts.domains ?? []), "vex.handler": handlerEvaluator(opts), ...LOOPS, ...FUNCTIONS, "vex.axis": axisEvaluator }, walkers: WALKERS, ...RULES };
 }
 
 /** The code of each evaluator and walker of the machine of the checks. A check uses only their names. */
