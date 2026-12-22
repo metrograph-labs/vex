@@ -1,4 +1,4 @@
-import { cpuEntry, processLimits, processNoiseCap, type JobReads, type ProcessLimits } from "@mark1russell7/rigor-bench";
+import { cpuEntry, processLimits, processNoiseCap, processVerdict, type JobReads, type ProcessLimits } from "@mark1russell7/rigor-bench";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LIMITS, RULE_CASES, type LimitCase } from "./gate-limits.ts";
@@ -14,6 +14,8 @@ interface LimitJob {
   readonly cpu: string;
   readonly node: string;
   readonly lines: "read" | "text";
+  /** With this mark, the job gives its reads to the entry of its CPU model only, and not to `other`. */
+  readonly only?: "model";
   readonly cases: Readonly<Record<string, readonly Read[]>>;
 }
 
@@ -45,6 +47,10 @@ function derive(c: string, group: readonly LimitJob[]): ProcessLimits | string {
   return fit.source === "jobs" ? fit.limits : `${String(group.length)} jobs are too few`;
 }
 
+/** This function gives the outcome of the share case with the limits `limits` in each job of the Intel Xeon 6973P-C. */
+const outcomes = (limits: ProcessLimits): readonly (string | undefined)[] =>
+  jobs.filter((j) => j.cpu.includes("6973P-C")).map((j) => processVerdict(readsOf(j, "share").reads, { k: K, limits }).cases[0]?.outcome);
+
 describe("the limits of the compiler gate", () => {
   it("has the reads of each derived case in each job", () => {
     expect(jobs.length).toBeGreaterThanOrEqual(MINIMUM);
@@ -74,10 +80,21 @@ describe("the limits of the compiler gate", () => {
     for (const c of derived) {
       const table: Readonly<Record<string, ProcessLimits>> = LIMITS[c];
       for (const [key, limits] of Object.entries(table)) {
-        const group = key === "other" ? jobs : jobs.filter((j) => cpuEntry<ProcessLimits>(LIMITS[c], j.cpu).model === key);
+        const group = key === "other" ? jobs.filter((j) => j.only !== "model") : jobs.filter((j) => cpuEntry<ProcessLimits>(LIMITS[c], j.cpu).model === key);
         expect({ c, key, limits }).toEqual({ c, key, limits: derive(c, group) });
       }
     }
+  });
+
+  it("keeps a job out of `other` only when its CPU model has its own entry", () => {
+    const marked = jobs.filter((j) => j.only === "model");
+    expect(marked.length).toBeGreaterThan(0);
+    for (const j of marked) for (const c of derived) expect({ c, job: j.job, model: cpuEntry<ProcessLimits>(LIMITS[c], j.cpu).model }).not.toMatchObject({ model: "other" });
+  });
+
+  it("decides the share case in each job of the Intel Xeon 6973P-C, and the noise cap of `other` does not", () => {
+    expect(outcomes(LIMITS.share["6973P-C"]).filter((o) => o !== "within")).toEqual([]);
+    expect(outcomes(LIMITS.share.other).filter((o) => o !== "within")).toHaveLength(2);
   });
 
   it("keeps the rule of each case with no jobs: the limit 1, and check (b) as a record only", () => {
