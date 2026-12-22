@@ -12,6 +12,7 @@ import { printJs } from "./js.ts";
 import type { LoopProgram } from "./loop.ts";
 import { lower, Unsupported } from "./lower.ts";
 import { createRuntime, FALLBACK } from "./runtime.ts";
+import { LOAD_STACK, LOWERING_STACK, stackReason } from "./stack.ts";
 
 /**
  * The output of `generate`: the loop IR and the source of a program, and the options that the source is for. Or else
@@ -43,8 +44,8 @@ export function generate(source: Expr | Envelope, options: GenerateOptions = {})
     if (size !== undefined) return { ok: false, reason: size };
     return { ok: true, program, source: printJs(program, facts), options };
   } catch (thrown) {
-    // A stack overflow in the lowering of a deep expression also goes to tier 1.
-    return { ok: false, reason: thrown instanceof Unsupported ? thrown.message : "the lowering threw an exception" };
+    // A stack overflow in the lowering of a deep expression also goes to tier 1, with its own reason (COMPILE.STACK).
+    return { ok: false, reason: thrown instanceof Unsupported ? thrown.message : stackReason(thrown, LOWERING_STACK, "the lowering threw an exception") };
   }
 }
 
@@ -76,7 +77,7 @@ export interface TierStats {
 export interface TieredProgram extends Program {
   /** The tier of the program: 2 when it has generated code, and else 1. */
   readonly tier: 1 | 2;
-  /** The reason that the program has no generated code. */
+  /** The reason that the program has no generated code, for example a call stack that is too small (COMPILE.STACK). */
   readonly reason?: string;
   readonly stats: TierStats;
 }
@@ -96,8 +97,8 @@ export function tiered(source: Expr | Envelope, options: GenerateOptions = {}): 
   if (generated.ok) {
     try {
       fast = link(generated);
-    } catch {
-      reason = "the page does not permit new Function";
+    } catch (thrown) {
+      reason = stackReason(thrown, LOAD_STACK, "the page does not permit new Function");
     }
   } else {
     reason = generated.reason;

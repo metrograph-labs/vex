@@ -272,7 +272,7 @@ Before this change, `chain` printed 23 MB at 499 levels and `constlet` printed 2
 
 The bytes of `wide`, `wideloop` and `constlet` are linear, but their time exponents are over 1.1 in both reads. The collector is not the cause. One job gives 1.25 for `wide` and 1.20 for `constlet` without the time of the collector. The collector is 11.8 % of the time of `wide` at 480 levels and 29.0 % of the time of `plain` at depth 14.
 
-The lowering runs on the call stack. A stack overflow gives tier 1, and the reason of `generate` states "the lowering threw an exception" (V-092). The default stack holds the largest size of each shape, and the gate fails a size with no source. A caller can have less stack than a fresh process. So the gate also prints the last level of `wide` with a source on half of the default stack.
+The lowering runs on the call stack. A stack overflow gives tier 1, and the reason of `generate` names the call stack (COMPILE.STACK, V-092). The default stack holds the largest size of each shape, and the gate fails a size with no source. A caller can have less stack than a fresh process. So the gate also prints the last level of `wide` with a source on half of the default stack.
 
 #### The time of a print of each module (COMPILE.MODULE.COST)
 

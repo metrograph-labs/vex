@@ -31,13 +31,14 @@
  * starts the search of `SheetRun`. Thus each cell on a cycle gives the error of Vex. A cell can hold a list, and a
  * formula reads it with the list ops (COMPILE.MODULE.SHEET.LIST).
  */
-import { addrExprs, type AnyDomain, app, type Axis, axisExprs, CELL_KIND, type CellFormulas, children, columnOrder, type Envelope, evaluate, type Expr, type ExprOf, fromDocument, isCellRef, isDocument, isFieldName, isListOp, isVexList, type ItemNames, joinKind, limitAxis, listOf, lit, MAX_ITERATIONS, monotoneError, type Move, moveExpr, type Names, nestingError, nestingOf, type PrimitiveKind, readsOf, rec, shapeError, sizeError, space as spaces, splitLimit, stepError, vexList, type VexList, type VexStep } from "@mark1russell7/vex";
+import { addrExprs, type AnyDomain, app, type Axis, axisExprs, CELL_KIND, type CellFormulas, children, columnOrder, type Envelope, evaluate, type Expr, type ExprOf, fromDocument, isCellRef, isDocument, isFieldName, isListOp, isStackOverflow, isVexList, type ItemNames, joinKind, limitAxis, listOf, lit, MAX_ITERATIONS, monotoneError, type Move, moveExpr, type Names, nestingError, nestingOf, type PrimitiveKind, readsOf, rec, shapeError, sizeError, space as spaces, splitLimit, stepError, vexList, type VexList, type VexStep } from "@mark1russell7/vex";
 import { factsOf, kindOfDomain, primitiveOf, type Facts, type Kind, type ListKind, type Schema } from "./facts.ts";
 import { functionText } from "./fn-text.ts";
 import { memoNodes } from "./memo.ts";
 import { deadConstants, keepFaults, namesOfCode, tidy, type Tidied, wordsOf } from "./module-tidy.ts";
 import { canonical, type KeyScope, KeyTable, keyText, NotStandalone } from "./scope-key.ts";
 import { keyOrderOf, readsFinished } from "./sheet-order.ts";
+import { LOWERING_STACK } from "./stack.ts";
 import { originalOf, placesRead, unsharedAll } from "./unshared.ts";
 // This import is the last one. Before the import of `@mark1russell7/vex`, it cost 2 to 6 % on two rows of the module bench (V-093).
 import { sameValue } from "@mark1russell7/coeval";
@@ -5464,12 +5465,18 @@ function copiesOf(program: object, exprs: readonly Expr[], starts: EmptyStarts, 
 
 /**
  * This function prints a module. With the option `keys`, it prints again with the keys of the run when the first print
- * reads a key (COMPILE.MODULE.KEYS). Thus a program that reads no key keeps its text.
+ * reads a key (COMPILE.MODULE.KEYS). Thus a program that reads no key keeps its text. A print that fills the call stack
+ * gives the reason, as `generate` does (COMPILE.STACK).
  */
 function keyedPrint(options: ModuleOptions, print: (keys: KeyPrint) => Emitted): Emitted {
   const keys = { keyed: false, read: false };
-  const first = print(keys);
-  return keys.read && options.keys === true ? print({ keyed: true, read: true }) : first;
+  try {
+    const first = print(keys);
+    return keys.read && options.keys === true ? print({ keyed: true, read: true }) : first;
+  } catch (thrown) {
+    if (isStackOverflow(thrown)) return { ok: false, reason: LOWERING_STACK };
+    throw thrown;
+  }
 }
 
 /**
