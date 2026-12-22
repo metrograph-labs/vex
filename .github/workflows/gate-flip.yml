@@ -95,7 +95,7 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - run: pnpm install --frozen-lockfile
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
       - run: node scripts/load-run-flip.ts
 
   load-lane:
@@ -116,7 +116,7 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - run: pnpm install --frozen-lockfile
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
       - run: node prepare.mjs && node load-check.ts --flip
         working-directory: tools/mutation
 
@@ -142,7 +142,7 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - run: pnpm install --frozen-lockfile
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
       - run: node scripts/gate-flip.ts 2>&1 | tee flip.txt
       - if: ${{ !cancelled() }}
         run: |
