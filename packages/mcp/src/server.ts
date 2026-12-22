@@ -5,7 +5,7 @@
  * Each tool is a procedure of `@procedures/client` in the module `vex`. The host of `@procedures/mcp-server` serves
  * the module, as the other procedure servers of the family do. The path `["vex", "check"]` gives the tool `vex_check`.
  */
-import { createRegistry, defineModule, defineProcedure, type ProcedureModule } from "@procedures/client";
+import { createRegistry, defineModule, defineProcedure, tracingInterceptor, type ProcedureModule } from "@procedures/client";
 import { createMcpHost, type McpHost, type McpHostOptions } from "@procedures/mcp-server";
 import { readFileSync } from "node:fs";
 import type { Schema } from "@mark1russell7/vex-compiler";
@@ -142,10 +142,15 @@ export const INSTRUCTIONS =
 /**
  * This function makes the host of the tools. It starts nothing: the caller starts it. The default face is the
  * standard input and output. The host stops when its client closes the standard input.
+ *
+ * With an SDK of OpenTelemetry, each call of a tool is a span of the kind `SERVER`, in the trace of the caller.
+ * The command `vex-mcp` starts the SDK. Without an SDK, the host records nothing.
+ * The parameter `modules` adds more procedures under the name `vex`, for example the procedure of a test.
  */
-export function createHost(faces: McpHostOptions["faces"] = { stdio: true }): McpHost {
+export function createHost(faces: McpHostOptions["faces"] = { stdio: true }, modules: readonly ProcedureModule[] = []): McpHost {
   return createMcpHost({
-    registry: createRegistry(vexModule),
+    registry: createRegistry(vexModule, ...modules),
+    interceptors: [tracingInterceptor({ onSpan: () => undefined })],
     // The registry also has the procedures of the client, so the surface keeps only the tools of Vex.
     surface: { namespaces: ["vex"] },
     toolName: (path) => path.join("_"),
