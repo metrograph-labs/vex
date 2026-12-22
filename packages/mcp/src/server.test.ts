@@ -60,6 +60,6 @@ describe("the MCP server of Vex", () => {
     await host.start();
     stdin.end();
     await host.closed;
-    expect(host.tools().map((t) => t.name)).toHaveLength(5);
+    expect(host.tools().map((t) => t.name)).toHaveLength(6);
   });
 });

@@ -55,11 +55,11 @@ function expectSame(before: SheetRun, after: SheetRun, fresh: SheetRun, reads: r
   return reads.filter((_r, i) => got[i] !== old[i]).map((r) => r.join(" "));
 }
 
-const textOf = (r: Result<unknown>): string => JSON.stringify(r);
+const resultText = (r: Result<unknown>): string => JSON.stringify(r);
 
 /** This function gives the reads whose result has another value or another error in a new run. */
 const different = (a: SheetRun, b: SheetRun, reads: readonly Read[]): readonly string[] =>
-  reads.filter(([c, k, t]) => textOf(a.cell(c, k, t)) !== textOf(b.cell(c, k, t))).map((r) => r.join(" "));
+  reads.filter(([c, k, t]) => resultText(a.cell(c, k, t)) !== resultText(b.cell(c, k, t))).map((r) => r.join(" "));
 
 const AXES: Readonly<Record<string, Axis>> = {
   all: axes.all,

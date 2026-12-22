@@ -230,7 +230,7 @@ function readersOf<T extends SheetPart>(tables: readonly T[]): readonly { readon
 }
 
 /** This function gives the value of the first field of a record, as a reference reads it, or a new symbol for no value. */
-function fieldOf(record: unknown, field: string): unknown {
+function guardField(record: unknown, field: string): unknown {
   if ((typeof record !== "object" && typeof record !== "function") || record === null) return Symbol(field);
   try {
     return Reflect.get(record, field);
@@ -293,7 +293,7 @@ export function reachedCells<T extends SheetPart>(run: SheetParts<T>, before: Sp
     if (field === undefined) return everyChange;
     let keys = byField.get(field);
     if (keys === undefined) {
-      keys = new Set(changedRecords.filter((k) => !Object.is(fieldOf(before.get(k), field), fieldOf(after.get(k), field))));
+      keys = new Set(changedRecords.filter((k) => !Object.is(guardField(before.get(k), field), guardField(after.get(k), field))));
       byField.set(field, keys);
     }
     return keys;

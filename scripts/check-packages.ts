@@ -38,7 +38,7 @@ async function checkCommand(main: string): Promise<void> {
   send({ method: "notifications/initialized" });
   send({ id: 2, method: "tools/list" });
   const names = JSON.stringify(await tools);
-  if (names !== JSON.stringify(["vex_catalog", "vex_check", "vex_evaluate", "vex_explain", "vex_module"])) throw new Error("vex-mcp listed the tools " + names);
+  if (names !== JSON.stringify(["vex_catalog", "vex_check", "vex_evaluate", "vex_explain", "vex_slope", "vex_module"])) throw new Error("vex-mcp listed the tools " + names);
   child.stdin.end();
   const timer = setTimeout(() => child.kill("SIGKILL"), 10_000);
   const end = await exited;

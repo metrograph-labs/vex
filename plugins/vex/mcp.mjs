@@ -1,6 +1,6 @@
 // This file is the build of mcp.ts. Do not edit it.
 // The start of the MCP server of Vex for the plugin. The one procedures server of `@procedures/mcp-dev-tools` with the
-// module entry of `@mark1russell7/vex-mcp` (`MCP_BUNDLES`) and the own server of the package give the same five tools,
+// module entry of `@mark1russell7/vex-mcp` (`MCP_BUNDLES`) and the own server of the package give the same six tools,
 // results and instructions (packages/mcp/src/one-server.test.ts).
 //
 // In a working copy of the repository with its packages installed, the launcher starts the one server, and the one

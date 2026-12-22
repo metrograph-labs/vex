@@ -62,14 +62,14 @@ await host.closed;
 
 ## The module entry
 
-The entry `@mark1russell7/vex-mcp/module` gives the five tools to a procedures server that loads modules. Then the tools of Vex need no second MCP server. The dev-tools server of [`@procedures/mcp-dev-tools`](https://www.npmjs.com/package/@procedures/mcp-dev-tools) loads the entry when `MCP_BUNDLES` names it:
+The entry `@mark1russell7/vex-mcp/module` gives the six tools to a procedures server that loads modules. Then the tools of Vex need no second MCP server. The dev-tools server of [`@procedures/mcp-dev-tools`](https://www.npmjs.com/package/@procedures/mcp-dev-tools) loads the entry when `MCP_BUNDLES` names it:
 
 ```json
 "env": { "MCP_BUNDLES": "@procedures/bundle-mcp,@mark1russell7/vex-mcp" }
 ```
 
 - The default export is `vexModule`.
-- `mcpNamespaces` is `["vex"]`, so the server exposes the five tools and no other procedure.
+- `mcpNamespaces` is `["vex"]`, so the server exposes the six tools and no other procedure.
 - `mcpInstructions` is the text of the instructions of the own server of Vex.
 - An import of the entry registers nothing and starts nothing.
 
