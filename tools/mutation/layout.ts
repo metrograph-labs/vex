@@ -351,10 +351,10 @@ const GROUPS: readonly string[] = ["core.kernel", "core.base", "domains", "testk
 
 /**
  * The count of the parts of each group with more than one part. The parts of a group are the cut with the smallest largest
- * cost under `costs.json` (LANE.CUT). Each count gives an estimate of 100 minutes or less for each part. A dispatch can name
+ * cost under `costs.json` (LANE.CUT). Each count gives an estimate of 85 minutes or less for each part (LANE.CLOCK). A dispatch can name
  * the group as one part.
  */
-const PART_COUNTS: Readonly<Record<string, number>> = { "core.kernel": 2, "core.base": 11, domains: 3, "compiler.module": 7, "compiler.rest": 5 };
+const PART_COUNTS: Readonly<Record<string, number>> = { "core.kernel": 2, "core.base": 15, domains: 3, "compiler.module": 7, "compiler.rest": 5 };
 
 /** A part with a number: `core.base.2`. */
 const NUMBERED = /^(.+)\.(\d+)$/u;
@@ -432,9 +432,12 @@ export function segmentsOf(text: string): Segment[] {
   return segments;
 }
 
-/** The cost map of a file: the planned net time of each segment, in milliseconds, from the plan of a dry run (LANE.COST). */
+/**
+ * The cost map of a file: the planned net time of each segment, in milliseconds. A dry run gives the time of its plan
+ * (LANE.COST). A full run gives the measured time as a planned time with the same clock (LANE.CLOCK).
+ */
 export interface CostMap {
-  /** This is the run of the dry run that gave the plan. */
+  /** This is the run that gave the plan or the measured times. */
   readonly run: string;
   readonly segments: Readonly<Record<string, number>>;
 }

@@ -22,6 +22,13 @@ export const STOP_MINUTES = 140;
 export const TARGET_MINUTES = 100;
 
 /**
+ * The minutes that a part can take at most under the cost maps of a full run (LANE.CLOCK). These maps hold the measured time
+ * on the median runner. In the runs 50460864886 and 50484284160, the slowest runner took 1.33 times that time. The maps of
+ * one run missed the clock of a part of the other run by 9 minutes in the mean and by 29 minutes at most.
+ */
+export const MEASURED_TARGET_MINUTES = 85;
+
+/**
  * The planned net time of one minute of the clock of a part. In Nightly 42443362759, the mutants that ended in the two
  * stopped parts of `compiler.module` had 11.7 and 9.8 times the planned time of their clock. The lower value gives the
  * longer estimate. A killed mutant stops at its first failed test, so its run takes less than its plan.
