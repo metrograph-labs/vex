@@ -186,6 +186,10 @@ jobs:
         run: COLD=1 BENCH_OUT=reports/schema-speed.json node packages/pilots/bench/schema-speed.ts | tee -a reports/bench.txt
       - if: ${{ !cancelled() }}
         run: BENCH_OUT=reports/schema-cold.json node packages/pilots/bench/schema-cold.ts | tee -a reports/bench.txt
+      # The router avoid of ireko against its module and against the kernel op aStar, over 4000 seeded edges. The step
+      # fails only when the module does not give the route of ireko. The time does not make it fail.
+      - if: ${{ !cancelled() }}
+        run: BENCH_OUT=reports/avoid-speed.json node packages/pilots/bench/avoid-speed.ts | tee -a reports/bench.txt
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -195,6 +199,7 @@ jobs:
             reports/in-app.json
             reports/schema-speed.json
             reports/schema-cold.json
+            reports/avoid-speed.json
 
   typescript-next:
     name: typescript@next

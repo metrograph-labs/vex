@@ -960,7 +960,7 @@ The first kernels are the bands of ireko for `tree`, and a sweep over boxes for 
 
 Two searches are kernel ops too: `depthFirst` and `aStar` of `DigraphDomain`. A search with `iterate` makes a new list for each step, and each step is a set of nodes of the program. A kernel op writes into arrays that no other code sees, so it stays a pure function. The specification fixes the order of ties (DIGRAPH.DFS, DIGRAPH.ASTAR.TIES). The back arcs give the same layers as the search of the strategy `layers` of ireko, and a property test holds this.
 
-The router `avoid` keeps its program. Its costs need the direction of the last step, so a node is a pair of a point and a direction. A move to `aStar` needs a timed comparison with the hand code in CI.
+The router `avoid` keeps its program. Its costs need the direction of the last step, so a node is a pair of a point and a direction. The op finds a route of equal cost, but not always the route of ireko (§13.3).
 
 The kinds of domains are done (KIND.DOMAIN): a module holds the values of a kernel, also through a fold. Three needs of the kernels are decisions of the owner:
 
@@ -1982,6 +1982,8 @@ The pilot found these gaps:
 - A step of a loop changes one item of a list with `setNth`. This op copies the array of the list for each change, and the code of ireko writes into its array.
 
 On 4000 seeded edges with up to 34 obstacles, the module takes 8.6 times the time of ireko. This is the median of 9 processes in CI, with arms in one process, and the worst process gives 9.8. The A/A arm gives 1.002. With an `each` for each change, the module took 103 times the time of ireko. One local profile gives shares only: 16 % of the time for the copy of `setNth` and 7 % for the garbage collector. The other time has no single large part, so an update in place does not bring the module near to ireko. The hand-written router of ireko stays.
+
+A move of the search to the kernel op `aStar` does not keep the routes. `ireko-star.ts` makes the graph of the search and calls the op, and each route has the cost of the route of ireko. But ireko breaks a tie by the order of its heap, and the op breaks a tie by the lower node (DIGRAPH.ASTAR.TIES). On the 4000 seeded edges, the op finds a path for 1822 edges, and 29 of these routes have other points. A module of ireko must give the same bits, so the program keeps its search. The nightly bench `avoid-speed.ts` times the module, the op with its graph and the op alone against ireko. If ireko accepts another route of equal cost, these numbers tell the gain of the move.
 
 The source of the module of `avoid` has approximately 44 kB, with `lists: "plain"`. The modules of `straight` and `orthogonal` have approximately 5 kB and 8 kB. ireko does not use the modules yet. It needs a decision about their size budget and a speed check in CI.
 
