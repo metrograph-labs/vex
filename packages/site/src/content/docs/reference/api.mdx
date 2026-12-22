@@ -160,7 +160,7 @@ rows.from("n").functions({ scaled }, (c, call) => call.scaled(c)).at("1"); // =>
 | `any()`, `all()`, `none()` | A boolean, as an `Optional` |
 | `reduce(op)` | The left fold with a domain op |
 | `map(f)` | A new traversal. If `f` throws, the item gets the error `#CALC!`. |
-| `fold(monoid, f)` | The fold of the values with a monoid |
+| `fold(monoid, f)` | The fold of the values with a monoid: `{ empty, combine }` |
 | `strict()` | A traversal whose reductions give the first error |
 
 ### Sheets

@@ -28,6 +28,7 @@ ChainContext: build/index.d.ts#ChainContext
 ChainOf: build/index.d.ts#ChainOf
 CompileFn: build/index.d.ts#CompileFn
 CompileOptions: build/index.d.ts#CompileOptions
+ConcatMonoid: build/index.d.ts#ConcatMonoid
 DEFAULT_MAX_STEP: build/index.d.ts#DEFAULT_MAX_STEP
 DataLimit: build/ir.chunk.d.ts#DataLimit
 DeclaredType: build/index.d.ts#DeclaredType
@@ -406,6 +407,12 @@ export type CompileFn = (expr: Expr, options: CompileOptions) => Program;
 ### build/index.d.ts#CompileOptions
 export type CompileOptions = Pick<EvalOptions, "domains" | "fns" | "extensions" | "maxStep">;
 
+### build/index.d.ts#ConcatMonoid
+export interface ConcatMonoid<M> {
+  readonly empty: M;
+  readonly concat: (a: M, b: M) => M;
+}
+
 ### build/index.d.ts#DEFAULT_MAX_STEP
 export declare const DEFAULT_MAX_STEP: VexStep;
 
@@ -637,7 +644,7 @@ export type MethodKeys<D> = { [P in keyof D]-?: D[P] extends ((...args: never[])
 ### build/index.d.ts#Monoid
 export interface Monoid<M> {
   readonly empty: M;
-  readonly concat: (a: M, b: M) => M;
+  readonly combine: (a: M, b: M) => M;
 }
 
 ### build/index.d.ts#MonotoneOptions
@@ -867,7 +874,7 @@ export interface Traversal<K extends string, T> {
   reduce(op: string): Optional<T>;
   reduceResult(op: "count" | "sum" | "mean" | "min" | "max" | "any" | "all" | "none" | "reduce", reduceOp?: string): Result<unknown>;
   map<U>(f: (value: T, key: K) => U): Traversal<K, U>;
-  fold<M>(monoid: Monoid<M>, f: (value: T) => M): M;
+  fold<M>(monoid: Monoid<M> | ConcatMonoid<M>, f: (value: T) => M): M;
 }
 
 ### build/index.d.ts#TraversalItem
@@ -1087,10 +1094,10 @@ export declare function matchesKind(kind: ParamKind, value: unknown, domain: Any
 
 ### build/index.d.ts#monoids
 export declare const monoids: {
-  readonly sum: Monoid<number>;
-  readonly product: Monoid<number>;
-  readonly all: Monoid<boolean>;
-  readonly any: Monoid<boolean>;
+  readonly sum: Monoid<number> & ConcatMonoid<number>;
+  readonly product: Monoid<number> & ConcatMonoid<number>;
+  readonly all: Monoid<boolean> & ConcatMonoid<boolean>;
+  readonly any: Monoid<boolean> & ConcatMonoid<boolean>;
 };
 
 ### build/index.d.ts#monotoneError
