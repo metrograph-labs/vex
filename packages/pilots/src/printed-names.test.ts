@@ -3,13 +3,12 @@
  * without a declaration. A module of a test of this package goes through the same gate in the setup of the tests. The
  * gate misses a read before a declaration through a closure, a TypeError, a RangeError and a wrong value with no exception.
  */
-import { app, ref } from "@mark1russell7/vex";
+import { app, defineDomain, ref, type AnyDomain } from "@mark1russell7/vex";
 import type { Schema } from "@mark1russell7/vex-compiler";
 import { emitModule } from "@mark1russell7/vex-compiler/module";
 import { NumDomain } from "@mark1russell7/vex-domains";
 import { domainsOf, programOf } from "@mark1russell7/vex-mcp";
 import { describe, expect, it } from "vitest";
-import { leaky } from "../../compiler/test/leaky.ts";
 import { nameFaults } from "../../compiler/test/names.ts";
 import { readCorpora, type CorpusProgram } from "./corpus.ts";
 import { IREKO_COMMITTED, IREKO_NOT_COMMITTED, irekoSource, type Faults } from "./ireko-modules.ts";
@@ -39,6 +38,13 @@ function spaceOf(c: CorpusProgram): { readonly space?: "array" | "tree" | "graph
   return space === "array" || space === "tree" || space === "graph" ? { space } : {};
 }
 
+/** This function gives a domain with an op that reads a name outside itself. No sample of the check of a copy reaches the read. */
+function leaky(): AnyDomain {
+  const outside = { k: 1 };
+  // oxlint-disable-next-line typescript/no-implied-eval -- the test makes an op that reads a name outside itself.
+  const read = new Function("outside", "return (a) => (a === 999 ? outside.k : a);") as (o: unknown) => (a: number) => number;
+  return defineDomain({ name: "Leaky", is: (u: unknown): u is number => typeof u === "number", primitive: "number", ops: { peek: { fn: read(outside), params: ["number"], returns: "number" } } }) as AnyDomain;
+}
 describe("V-081 COMPILE.MODULE: the names of the printed modules", () => {
   it("V-081: the setup of the tests puts each module of this package through the gate", () => {
     expect(() => emitModule(app("peek", ref("n")), { domains: [NumDomain, leaky()], schema: { fields: { n: "number" } } })).toThrow(/a printed module has a fault of a name:\n.*outside/);

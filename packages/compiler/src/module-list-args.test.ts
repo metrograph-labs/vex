@@ -188,9 +188,7 @@ describe("COMPILE.MODULE.LIST.ARG: a list as an argument of an op or of a call",
   });
 
   it("COMPILE.MODULE.LIST.ARG: a copy of an op takes samples of each list: no items, values of the kind of the items, and an error item", async () => {
-    // A read that no sample reaches stays in the text of the copy, and then the check of the names refuses the module
-    // (COMPILE.MODULE.NAMES). The setup of the tests makes an error of that reason, so these prints do not use it.
-    const UNREAD = /^the printed module has a fault of a name: line \d+: the name outside has no declaration$/;
+    // A read that no sample reaches stays in the text of the copy, so these prints do not go through the gate of the names.
     const { emitModule: print } = await vi.importActual<typeof Module>("./module.ts");
     const refused = (e: Expr, o: ModuleOptions): string => {
       const m = print(e, o);
@@ -220,12 +218,12 @@ describe("COMPILE.MODULE.LIST.ARG: a list as an argument of an op or of a call",
     expect(refused(op("none", n, ns), options)).toBe(leaks("none"));
     expect(refused(op("error", n, ns), options)).toBe(leaks("error"));
     expect(refused(op("text", n, texts), options)).toBe(leaks("text"));
-    expect(refused(op("text", n, ns), options)).toMatch(UNREAD);
+    expect(refused(op("text", n, ns), options)).toBe("");
     // A list without a kind of its items has numbers as samples, and a list of lists has lists.
     expect(refused(op("number", n, MIXED), options)).toBe(leaks("number"));
-    expect(refused(op("number", n, texts), options)).toMatch(UNREAD);
+    expect(refused(op("number", n, texts), options)).toBe("");
     expect(refused(op("list", n, nested), options)).toBe(leaks("list"));
-    expect(refused(op("list", n, ns), options)).toMatch(UNREAD);
+    expect(refused(op("list", n, ns), options)).toBe("");
   });
 });
 

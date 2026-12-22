@@ -35,7 +35,6 @@ import { addrExprs, type AnyDomain, app, type Axis, axisExprs, CELL_KIND, type C
 import { factsOf, kindOfDomain, primitiveOf, type Facts, type Kind, type ListKind, type Schema } from "./facts.ts";
 import { functionText } from "./fn-text.ts";
 import { memoNodes } from "./memo.ts";
-import { nameFaultReason } from "./module-names.ts";
 import { deadConstants, keepFaults, namesOfCode, tidy, type Tidied, wordsOf } from "./module-tidy.ts";
 import { canonical, type KeyScope, KeyTable, keyText, NotStandalone } from "./scope-key.ts";
 import { keyOrderOf, readsFinished } from "./sheet-order.ts";
@@ -5474,15 +5473,6 @@ function keyedPrint(options: ModuleOptions, print: (keys: KeyPrint) => Emitted):
 }
 
 /**
- * This function gives the reason of a printed module with a fault of a name in place of the module (COMPILE.MODULE.NAMES).
- * Such a read throws at a run, and a catch of the module can give it as an error value.
- */
-function namesChecked(m: Emitted): Emitted {
-  const reason = m.ok ? nameFaultReason(m.source) : undefined;
-  return reason === undefined ? m : { ok: false, reason };
-}
-
-/**
  * This function prints a program as a standalone ES module. The module exports `VexContractError`, `VEX_ERROR` and a
  * function that takes the records and the variables and gives the value at each key. A module of a tree space takes
  * the parents too. The function is pure, so a build can use it. The program can be an expression or a document
@@ -5494,7 +5484,7 @@ function namesChecked(m: Emitted): Emitted {
  * path keeps the printed module, and it does not print for each request.
  */
 export function emitModule(source: Expr | Envelope, options: ModuleOptions): Emitted {
-  return namesChecked(keyedPrint(options, (keys) => settledPrint((starts) => printProgram(source, options, keys, starts))));
+  return keyedPrint(options, (keys) => settledPrint((starts) => printProgram(source, options, keys, starts)));
 }
 
 /** This function prints a program for one state of the keys, with the facts `starts`, for `emitModule`. */
@@ -5573,7 +5563,7 @@ const columnList = (l: ListInfo): ListInfo => ({ item: l.item, inner: l.inner ==
  * cycle of reads gives `VEX_ERROR`.
  */
 export function emitSheetModule(columns: ReadonlyMap<string, Expr>, options: SheetModuleOptions): Emitted {
-  return namesChecked(keyedPrint(options, (keys) => settledPrint((starts) => printSheet(columns, options, keys, starts))));
+  return keyedPrint(options, (keys) => settledPrint((starts) => printSheet(columns, options, keys, starts)));
 }
 
 /** This function prints the columns of a sheet for one state of the keys, with the facts `starts`, for `emitSheetModule`. */

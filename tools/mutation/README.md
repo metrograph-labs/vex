@@ -45,7 +45,7 @@ Each job has one part, so that each job stays in its time limit of 150 minutes. 
 | `domains.1` to `domains.3` | The modules of the domains |
 | `testkit` | The test kit |
 | `compiler.module.1` to `compiler.module.7` | `module.ts` |
-| `compiler.rest.1` to `compiler.rest.7` | The other modules of the compiler |
+| `compiler.rest.1` to `compiler.rest.5` | The other modules of the compiler |
 
 `layout.ts` gives the parts. It cuts each group by the cost of its lines in `costs.json` (`LANE.CUT`). The files of a group follow one another in the order of their names. A part ends at an end line: the closing line of a method, or the last line of a file. Thus a part holds whole files, and a range of lines of a file at each end. A mutant of the body of a method stays in one part. Of all such cuts, `layout.ts` takes the cut with the smallest largest part, and of these the cut with the smallest sum of squares. A file that no map names has the mean cost of a line of its group. The variable `VEX_MUTATE` names the packages or the parts of a run. It also takes a whole group, for example `core.base`, or one module of the domains, for example `domains.schema`.
 
