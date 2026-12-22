@@ -95,7 +95,7 @@ For the four sides of an inset, use `InsetsDomain` and the op `insets`. A number
 
 For a push along the smallest axis, as in a force separation, use `overlap._.minAxis()._.multiply(gap._.sign())._.multiply(overlap)`. `minAxis` gives (1, 0) or (0, 1), a tie gives (1, 0), and it compares signed values. The sign of 0 is 0, so a gap of 0 gives no push.
 
-For a standalone module, use `XYDomain` and the op `xy` instead: their vectors are plain `{ x, y }` data. Refer to [make a domain](reference/domains.md#a-domain-for-a-standalone-module).
+For a standalone module, use `XYDomain` and the op `xy` instead: their vectors are plain `{ x, y }` data. `XYDomain` also has `swap`, `along`, `across`, `compose` and `select` (the next release). Refer to [make a domain](reference/domains.md#a-domain-for-a-standalone-module).
 
 ## The IR
 

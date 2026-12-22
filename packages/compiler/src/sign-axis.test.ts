@@ -1,7 +1,8 @@
 /**
  * `sign` and `minAxis` in each tier (NUM.SIGN, VEC2.SIGN, VEC2.MINAXIS, XY.SIGN). Tier 2 and a standalone module give
  * the result of the interpreter, on values and on errors (P17). A module holds a vector of `Vec2Domain` as plain data
- * (COMPILE.MODULE.FORM), and the plain data of `XYDomain` is the same in each tier.
+ * (COMPILE.MODULE.FORM), and the plain data of `XYDomain` is the same in each tier. The ops of the axes of `XYDomain`
+ * (XY.AXES) have the same checks.
  */
 import { app, evaluate, lit, ref, space, type AnyDomain, type Expr, type Space } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain, Vec2, Vec2Domain, XYDomain } from "@mark1russell7/vex-domains";
@@ -62,6 +63,20 @@ function moduleValues(e: Expr, records: readonly unknown[]): { readonly got: rea
   return { got: made.run(records, {}), expected };
 }
 
+/** The programs of the ops of the axes over the vector `P`, with a fixed vector, with the fields and with a unit axis. */
+const DIR = app("xy", lit(0), lit(1));
+const AXES: readonly Expr[] = [
+  app("swap", P),
+  app("along", P, app("xy", lit(2), lit(3))),
+  app("across", P, app("xy", lit(2), lit(3))),
+  app("compose", app("xy", lit(2), lit(3)), ref("x"), ref("y")),
+  app("select", P, app("xy", lit(2), lit(3)), app("xy", lit(5), lit(7))),
+  // The parts along the axis and across it give the vector again.
+  app("compose", DIR, app("along", P, DIR), app("across", P, DIR)),
+  // An open bound: the mask (0, 1) bounds only y.
+  app("ifError", app("select", DIR, app("min", P, app("xy", lit(1), lit(1))), P), app("xy", lit(9), lit(9))),
+];
+
 describe("tier 2", () => {
   const edges = space.array(classOf(PAIRS));
   const plain = space.array(plainOf(PAIRS));
@@ -87,6 +102,15 @@ describe("tier 2", () => {
       const r = runs(e, plain, PLAIN.domains);
       expect(r.tier).toBe(2);
       expect(r.fast).toStrictEqual(r.slow);
+    }
+  });
+
+  it("P17 XY.AXES: tier 2 gives the values and the errors of the interpreter", () => {
+    for (const e of AXES) {
+      const r = runs(e, plain, PLAIN.domains);
+      expect(r.tier).toBe(2);
+      expect(r.fast).toStrictEqual(r.slow);
+      expect(r.slow.some((x) => (x as { readonly ok: boolean }).ok)).toBe(true);
     }
   });
 
@@ -126,6 +150,16 @@ describe("a standalone module", () => {
       }),
       { numRuns: 30 },
     );
+  });
+
+  it("P17 XY.AXES: a module gives the values and the errors of the interpreter", () => {
+    for (const e of AXES) {
+      const { got, expected } = moduleValues(e, plainOf(PAIRS));
+      expect(got).toStrictEqual(expected);
+    }
+    // The stack rule of a column in a module: the size (3, 4) has 4 along the axis (0, 1) and 3 across it.
+    const parts = app("compose", app("xy", lit(1), lit(0)), app("along", P, DIR), app("across", P, DIR));
+    expect(moduleValues(parts, plainOf([[3, 4]])).got).toEqual([{ x: 4, y: 3 }]);
   });
 
   it("P17 VEC2.SIGN VEC2.MINAXIS COMPILE.MODULE.FORM: a module of `Vec2` values gives the values and the errors of the interpreter", () => {

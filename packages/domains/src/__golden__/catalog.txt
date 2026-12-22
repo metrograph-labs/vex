@@ -113,10 +113,15 @@ XY (fromScalar -, valid yes, encode -, methods -)
   abs() | no lift | no laws | no identity | fn
   sign() | no lift | no laws | no identity | fn
   minAxis() | no lift | no laws | no identity | fn
+  swap() | no lift | no laws | no identity | fn
+  compose(number, number) | no lift | no laws | no identity | fn
+  select(domain, domain) | no lift | no laws | no identity | fn
   floor() | no lift | no laws | no identity | fn
   ceil() | no lift | no laws | no identity | fn
   round() | no lift | no laws | no identity | fn
   dot(domain) | no lift | laws [commutative] | no identity | fn
+  along(domain) | no lift | no laws | no identity | fn
+  across(domain) | no lift | no laws | no identity | fn
   length() | no lift | no laws | no identity | fn
   distance(domain) | no lift | laws [commutative] | no identity | fn
   area() | no lift | no laws | no identity | fn

@@ -288,6 +288,7 @@ A layout rule often works along a main axis and a cross axis, for example the to
 - **[VEC2.ALONG]** `along(v, dir)` gives `dot(v, dir)`: the component of `v` along the unit axis `dir`. `across(v, dir)` gives `dot(v, swap(dir))`: the component on the other axis. On the axis (1, 0), `along` gives x and `across` gives y.
 - **[VEC2.COMPOSE]** `compose(dir, main, cross)` gives `dir * main + swap(dir) * cross`. On a unit axis, `along` of the result gives `main`, and `across` of the result gives `cross`.
 - **[VEC2.SELECT]** `select(mask, a, b)` gives the component of `a` where the component of `mask` is not 0, and the component of `b` where it is 0. A number argument becomes a vector with that number twice.
+- **[XY.AXES]** `swap`, `along`, `across`, `compose` and `select` of `XYDomain` give the components of the same ops of `Vec2Domain`. No op of `XYDomain` lifts a number, so a number argument of `select` gives `#VALUE!`. Each one is a function of plain data, so a standalone module can copy it.
 - **[VEC2.FINITE]** A `Vec2` with a component that is not finite is not valid, so an op that gives one gives `#NUM!`. Thus a bound cannot be infinite. An open bound uses `select`: `select(vec2(0, 1), max(v, lo), v)` bounds only y, and `select(hi, min(v, hi), v)` sets no bound where `hi` has a 0.
 
 ### 7.2 The domain `JsonDomain`

@@ -160,7 +160,18 @@ describe("the ops of XYDomain", () => {
     ["floor", [], { x: 3, y: -4 }],
     ["ceil", [], { x: 3, y: -4 }],
     ["round", [], { x: 3, y: -4 }],
+    ["swap", [], { x: -4, y: 3 }],
+    ["compose", [2, 5], { x: -14, y: 7 }],
+    ["select", [{ x: 1, y: 2 }, { x: 5, y: 6 }], { x: 1, y: 2 }],
+    // No op of XYDomain lifts a number (XY.AXES).
+    ["select", [7, { x: 5, y: 6 }], "#VALUE! not-instance"],
     ["dot", [{ x: 1, y: 2 }], -5],
+    ["along", [{ x: 1, y: 0 }], 3],
+    ["along", [{ x: 0, y: 1 }], -4],
+    ["along", [{ x: 2, y: 3 }], -6],
+    ["across", [{ x: 1, y: 0 }], -4],
+    ["across", [{ x: 0, y: 1 }], 3],
+    ["across", [{ x: 2, y: 3 }], 1],
     ["length", [], 5],
     ["distance", [{ x: 0, y: 0 }], 5],
     ["distance", [{ x: 6, y: -8 }], 5],
@@ -172,6 +183,13 @@ describe("the ops of XYDomain", () => {
   ];
   it.each(rows)("XY %s", (op, args, expected) => {
     expect(value(run([XYDomain], p, op, ...args))).toEqual(expected);
+  });
+
+  it("XY.AXES: select takes the second vector at each component of the mask that is 0", () => {
+    const [a, b] = [{ x: 1, y: 2 }, { x: 5, y: 6 }];
+    expect(value(run([XYDomain], { x: 0, y: 1 }, "select", a, b))).toEqual({ x: 5, y: 2 });
+    expect(value(run([XYDomain], { x: -1, y: 0 }, "select", a, b))).toEqual({ x: 1, y: 6 });
+    expect(value(run([XYDomain], { x: 0, y: -0 }, "select", a, b))).toEqual(b);
   });
 
   it("accepts plain objects with the numbers x and y only, and xy of NumDomain makes one", () => {
@@ -187,7 +205,8 @@ describe("the ops of XYDomain", () => {
     expect(samples.every((s) => XYDomain.is(s) && XYDomain.valid?.(s) === true)).toBe(true);
     expect(Object.entries(XYDomain.ops).map(([name, op]) => `${name}: ${op.returns ?? "?"}`)).toEqual([
       "x: number", "y: number", "add: domain", "subtract: domain", "multiply: domain", "divide: domain", "min: domain", "max: domain", "scale: domain", "negate: domain",
-      "abs: domain", "sign: domain", "minAxis: domain", "floor: domain", "ceil: domain", "round: domain", "dot: number", "length: number", "distance: number", "area: number", "sum: number", "equals: boolean",
+      "abs: domain", "sign: domain", "minAxis: domain", "swap: domain", "compose: domain", "select: domain", "floor: domain", "ceil: domain", "round: domain", "dot: number", "along: number",
+      "across: number", "length: number", "distance: number", "area: number", "sum: number", "equals: boolean",
     ]);
   });
 });

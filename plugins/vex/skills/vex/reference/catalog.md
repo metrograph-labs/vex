@@ -197,10 +197,15 @@ Texts. `epochMillis` reads an ISO 8601 time with `Z` or an offset, and cuts a fr
 | `abs` | `abs(XY)` | XY |  |  |  |  |
 | `sign` | `sign(XY)` | XY |  |  |  |  |
 | `minAxis` | `minAxis(XY)` | XY |  |  |  |  |
+| `swap` | `swap(XY)` | XY |  |  |  |  |
+| `compose` | `compose(XY, number, number)` | XY |  |  |  |  |
+| `select` | `select(XY, XY, XY)` | XY |  |  |  |  |
 | `floor` | `floor(XY)` | XY |  |  |  |  |
 | `ceil` | `ceil(XY)` | XY |  |  |  |  |
 | `round` | `round(XY)` | XY |  |  |  |  |
 | `dot` | `dot(XY, XY)` | number |  | commutative |  |  |
+| `along` | `along(XY, XY)` | number |  |  |  |  |
+| `across` | `across(XY, XY)` | number |  |  |  |  |
 | `length` | `length(XY)` | number |  |  |  |  |
 | `distance` | `distance(XY, XY)` | number |  | commutative |  |  |
 | `area` | `area(XY)` | number |  |  |  |  |

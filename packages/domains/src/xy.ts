@@ -1,8 +1,9 @@
 import { defineDomain, type Domain, type FnOp } from "@mark1russell7/vex";
 
 /**
- * A 2D vector as plain data. `XYDomain` has the component-wise ops of `Vec2Domain`, but each op is a function of plain
- * data. Thus a standalone module of `@mark1russell7/vex-compiler` can copy the domain, and a 2D program can be a module.
+ * A 2D vector as plain data. `XYDomain` has the component-wise ops and the ops of the axes of `Vec2Domain`, but each op is
+ * a function of plain data. Thus a standalone module of `@mark1russell7/vex-compiler` can copy the domain, and a 2D
+ * program can be a module.
  */
 export interface XY {
   readonly x: number;
@@ -28,10 +29,15 @@ export type XYOps = {
   readonly abs: FnOp<XY, XYFn1>;
   readonly sign: FnOp<XY, XYFn1>;
   readonly minAxis: FnOp<XY, XYFn1>;
+  readonly swap: FnOp<XY, XYFn1>;
+  readonly compose: FnOp<XY, (a: XY, main: number, cross: number) => XY>;
+  readonly select: FnOp<XY, (mask: XY, a: XY, b: XY) => XY>;
   readonly floor: FnOp<XY, XYFn1>;
   readonly ceil: FnOp<XY, XYFn1>;
   readonly round: FnOp<XY, XYFn1>;
   readonly dot: FnOp<XY, (a: XY, b: XY) => number>;
+  readonly along: FnOp<XY, (a: XY, dir: XY) => number>;
+  readonly across: FnOp<XY, (a: XY, dir: XY) => number>;
   readonly length: FnOp<XY, XYNum1>;
   readonly distance: FnOp<XY, (a: XY, b: XY) => number>;
   readonly area: FnOp<XY, XYNum1>;
@@ -69,10 +75,16 @@ export const XYDomain: Domain<"XY", XY, XYOps> = defineDomain<"XY", XY, XYOps>({
     sign: { fn: (a: XY): XY => ({ x: Math.sign(a.x), y: Math.sign(a.y) }), params: [], returns: "domain" },
     // The rules of minAxis of Vec2 (VEC2.MINAXIS). NaN components fail the check of the result, so `NaN` gives #NUM!.
     minAxis: { fn: (a: XY): XY => (Number.isNaN(a.x) || Number.isNaN(a.y) ? { x: Number.NaN, y: Number.NaN } : a.x <= a.y ? { x: 1, y: 0 } : { x: 0, y: 1 }), params: [], returns: "domain" },
+    // The axes of a layout, with the rules of Vec2 (VEC2.ALONG, VEC2.COMPOSE, VEC2.SELECT). No op lifts a number (XY.AXES).
+    swap: { fn: (a: XY): XY => ({ x: a.y, y: a.x }), params: [], returns: "domain" },
+    compose: { fn: (a: XY, main: number, cross: number): XY => ({ x: a.x * main + a.y * cross, y: a.y * main + a.x * cross }), params: ["number", "number"], returns: "domain" },
+    select: { fn: (mask: XY, a: XY, b: XY): XY => ({ x: mask.x !== 0 ? a.x : b.x, y: mask.y !== 0 ? a.y : b.y }), params: ["domain", "domain"], returns: "domain" },
     floor: { fn: (a: XY): XY => ({ x: Math.floor(a.x), y: Math.floor(a.y) }), params: [], returns: "domain" },
     ceil: { fn: (a: XY): XY => ({ x: Math.ceil(a.x), y: Math.ceil(a.y) }), params: [], returns: "domain" },
     round: { fn: (a: XY): XY => ({ x: Math.round(a.x), y: Math.round(a.y) }), params: [], returns: "domain" },
     dot: { fn: (a: XY, b: XY): number => a.x * b.x + a.y * b.y, laws: ["commutative"], params: ["domain"], returns: "number" },
+    along: { fn: (a: XY, dir: XY): number => a.x * dir.x + a.y * dir.y, params: ["domain"], returns: "number" },
+    across: { fn: (a: XY, dir: XY): number => a.x * dir.y + a.y * dir.x, params: ["domain"], returns: "number" },
     length: { fn: (a: XY): number => Math.hypot(a.x, a.y), params: [], returns: "number" },
     distance: { fn: (a: XY, b: XY): number => Math.hypot(a.x - b.x, a.y - b.y), laws: ["commutative"], params: ["domain"], returns: "number" },
     area: { fn: (a: XY): number => a.x * a.y, params: [], returns: "number" },
