@@ -1,50 +1,12 @@
 /**
- * The import and export of documents: CSV (RFC 4180), JSON, a share link, and the automatic save in the browser.
+ * The import and export of documents: CSV (RFC 4180), JSON, a share link, and the automatic save in the browser. The
+ * reader and the writer of CSV are the functions of `@procedures/json`.
  */
+import { parseCsv, stringifyCsv } from "@procedures/json/csv";
 import { toBook, type Book } from "./book.ts";
 import { emptyDoc, isSheetDoc, nextId, uniqueNames, type Column, type Row, type SheetDoc, type ValueType } from "./doc.ts";
 import type { Evaluation } from "./engine.ts";
 import { formatValue, parseValue } from "./values.ts";
-
-/** This function reads CSV text into rows of fields. A quoted field can have commas, quotes and line breaks. */
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let field = "";
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i] ?? "";
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else if (c === '"') quoted = false;
-      else field += c;
-      continue;
-    }
-    if (c === '"' && field === "") quoted = true;
-    else if (c === ",") {
-      row.push(field);
-      field = "";
-    } else if (c === "\n" || c === "\r") {
-      if (c === "\r" && text[i + 1] === "\n") i++;
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = "";
-    } else field += c;
-  }
-  if (field !== "" || row.length > 0) {
-    row.push(field);
-    rows.push(row);
-  }
-  return rows;
-}
-
-const csvField = (s: string): string => (/[",\r\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s);
-
-/** This function writes rows of fields as CSV text. */
-export const toCsv = (rows: readonly (readonly string[])[]): string => rows.map((r) => r.map(csvField).join(",")).join("\r\n") + "\r\n";
 
 /**
  * This function exports a document as CSV. The first two columns are `id` and `parent`, so an import keeps the tree.
@@ -61,7 +23,7 @@ export function exportCsv(doc: SheetDoc, ev: Evaluation): string {
       return res === undefined ? "" : res.ok ? formatValue(res.value) : res.error.code;
     }),
   ]);
-  return toCsv([header, ...body]);
+  return stringifyCsv([header, ...body]);
 }
 
 /** This function guesses the type of a column from its texts: the first type that reads each text that is not empty. */
@@ -74,7 +36,10 @@ function guessType(texts: readonly string[]): ValueType {
 /** This function tells if the rows of a document keep the blocks of the tree. */
 const keepsTree = (doc: SheetDoc): boolean => isSheetDoc(doc);
 
-/** This function imports CSV text as a document. With the columns `id` and `parent`, it keeps the tree of the rows. */
+/**
+ * This function imports CSV text as a document. With the columns `id` and `parent`, it keeps the tree of the rows. A
+ * text that is not valid CSV throws a `JsonError` with the line of the fault, for example a quote with no closing quote.
+ */
 export function importCsv(text: string, title = "Imported"): SheetDoc {
   const [header = [], ...lines] = parseCsv(text).filter((r) => r.some((f) => f.trim() !== ""));
   const idAt = header.indexOf("id");

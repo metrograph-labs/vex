@@ -34,6 +34,7 @@
   "dependencies": {
     "@mark1russell7/vex": "workspace:*",
     "@mark1russell7/vex-domains": "workspace:*",
+    "@procedures/json": "^0.71.1",
     "@vex/formula": "workspace:*",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"

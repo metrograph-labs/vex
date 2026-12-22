@@ -5,6 +5,7 @@
  *
  * A book has one or more tables, and the screen shows one of them. Each edit changes the table on the screen.
  */
+import { JsonError } from "@procedures/json/csv";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactElement } from "react";
 import { activeOf, addTable, bookOf, removeTable, showTable, withActive, type Book } from "../book.ts";
 import { defaultChart } from "../chart.ts";
@@ -274,7 +275,14 @@ export function SheetApp(props: SheetAppProps): ReactElement {
       const d = importJson(text);
       if (d === undefined) setNote(`"${f.name}" is not a valid sheet.`);
       else load(d, `Opened "${f.name}".`);
-    } else load(bookOf(importCsv(text, f.name.replace(/\.[^.]*$/, ""))), `Imported "${f.name}".`);
+      return;
+    }
+    try {
+      load(bookOf(importCsv(text, f.name.replace(/\.[^.]*$/, ""))), `Imported "${f.name}".`);
+    } catch (error) {
+      if (!(error instanceof JsonError)) throw error;
+      setNote(`"${f.name}" is not a valid CSV file. ${error.message}`);
+    }
   };
 
   return (
