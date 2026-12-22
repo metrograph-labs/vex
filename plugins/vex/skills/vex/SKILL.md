@@ -95,7 +95,7 @@ For the four sides of an inset, use `InsetsDomain` and the op `insets`. A number
 
 For a push along the smallest axis, as in a force separation, use `overlap._.minAxis()._.multiply(gap._.sign())._.multiply(overlap)`. `minAxis` gives (1, 0) or (0, 1), a tie gives (1, 0), and it compares signed values. The sign of 0 is 0, so a gap of 0 gives no push.
 
-For a standalone module, use `XYDomain` and the op `xy` instead: their vectors are plain `{ x, y }` data. Refer to [make a domain](reference/domains.md#a-domain-for-a-standalone-module).
+For a standalone module, use `XYDomain` and the op `xy` instead: their vectors are plain `{ x, y }` data. `XYDomain` also has `swap`, `along`, `across`, `compose` and `select` (the next release). Refer to [make a domain](reference/domains.md#a-domain-for-a-standalone-module).
 
 ## The IR
 
@@ -134,6 +134,8 @@ An array of a field or of a name is a list where a list op or the axis `list` ne
 `includes(list, value)` gives `true` when an item equals the value by the op `eq` of the domain of the value (the next release). Thus `includes(["ask", "request"], ref("kind"))` tests a field against some values in one op.
 
 `epochMillis(text)` of `TextDomain` reads an ISO 8601 time, with `Z` or an offset, and gives the milliseconds since 1970 (the next release). Compare two times with `lt` and `gt` of the numbers, not with the order of the texts. A time without a zone gives `#CALC!`. Refer to [a filter of records](reference/recipes.md#a-filter-of-records).
+
+`startsWith(text, prefix)` of `TextDomain` tests the start of a text, and `slice(text, start, end)` gives a part of it (the next release). Thus `startsWith(ref("day"), "2026-12-")` finds the days of a month. `end` is optional, and a negative position counts back from the end.
 
 `distinct(list)` keeps the first item of each value. `group(list, keys)` gives a list of lists, one for each text key at the same position. `join(list, sep)` joins texts. A list chain has `distinct()`, `group(keys)` and `join(sep)` (0.15.0). On a Vex list, these ops come before a function of the host with the same name.
 

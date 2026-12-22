@@ -1,6 +1,6 @@
 // This script copies the sources and the tests of the four published packages to work/, and the other folders of
 // COPIES (layout.ts). Stryker reads only the files under its working folder, and its Vitest runner loads the Vitest
-// of that folder (4.1, not 5). Stryker does not mutate the copies outside work/.
+// of that folder. Stryker does not mutate the copies outside work/.
 import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COPIES, ENTRIES_FILE, laneEntries, textInCopy, unresolvedImports } from "./layout.ts";

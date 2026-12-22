@@ -2,12 +2,14 @@
  * The documents of Vex (spec §4.1): the coeval form of each kind of expression, the round trip, the entry points that
  * take a document, and the errors of a document that is not valid.
  */
+import { check, decodeValue, encodeValue, formulaMachine, type Domain, type Json } from "@mark1russell7/coeval";
 import { describe, expect, it } from "vitest";
 import { fromDocument, isDocument, toDocument, type Envelope } from "./document.ts";
-import { MAX_DOCUMENT_DEPTH } from "./kernel.ts";
+import { MAX_DOCUMENT_DEPTH, vexMachine } from "./kernel.ts";
+import { kernelPlan } from "./plan.ts";
 import { compile, evaluate, explain } from "./evaluate.ts";
 import { app, axes, call, each, ext, fn, fold, index, iterate, key, let_, lit, offset, origin, other, parent, rec, ref, shapeError, v, type Axis, type Expr } from "./ir.ts";
-import { parse } from "./json.ts";
+import { parse, serialize } from "./json.ts";
 import { space } from "./space.ts";
 import { error, Pt, PtDomain, value } from "./test-support.ts";
 
@@ -22,6 +24,15 @@ const reason = (d: unknown): string => error(fromDocument(d, [PtDomain])).messag
 
 /** The steps of the moves of a reference, without its root and its field. */
 const steps = (e: Expr): unknown => (doc(e).value as readonly unknown[]).slice(1, -1);
+
+/** This function gives each value alone, in a list and in a record. */
+const wrap = (xs: readonly unknown[]): readonly unknown[] => xs.flatMap((x) => [x, [x], [0, x], { a: x }, { type: "b", value: x }]);
+
+/** A document with a list of literals in an op, with the part `x` as its second item. */
+const list = (x: unknown): unknown => ({ type: ["ops", "f"], value: [{ type: "list", value: [1, x] }] });
+
+/** The reason of a list with a term of a type that is not a literal. */
+const only = (type: string): string => `the type "${type}" is not a literal. A list of a document holds only literals`;
 
 /** The message of a document that is not valid at `where`. */
 const at = (where: string, why: string): string => `the document is not valid at ${where === "" ? "its root" : `"${where}"`}: ${why}`;
@@ -66,11 +77,12 @@ const CORPUS: readonly Expr[] = [
   lit([1, { type: "a", value: 2 }]),
   lit({ a: 1, b: [true, null] }),
   lit({ type: "ref", value: ["self", "x"] }),
-  lit({ $vex: "domain", domain: "Pt", value: [1, 2] }),
   lit(Number.NaN),
   lit(-0),
   lit(Number.POSITIVE_INFINITY),
   lit(new Pt(3, 4)),
+  lit([1, Number.NaN, [new Pt(5, 6), { a: -0, b: [2] }], { type: "a", value: 1 }]),
+  lit([{ $vex: "domain", domain: "Pt", value: [1, 2] }]),
   ref("x"),
   ref("pos.x"),
   ref([]),
@@ -140,14 +152,85 @@ describe("the documents of the expressions (DOC.*)", () => {
     expect(value(fromDocument({ type: { type: "ref", value: ["world", "ops", "add"] }, value: [1, 2] }))).toEqual(app("add", lit(1), lit(2)));
   });
 
-  it("DOC.LITERAL: the value of a literal has the JSON form of IR.JSON", () => {
-    expect(doc(lit(Number.NaN))).toEqual({ type: "lit", value: { $vex: "number", value: "NaN" } });
-    expect(doc(app("f", lit(-0)))).toEqual({ type: ["ops", "f"], value: [{ $vex: "number", value: "-0" }] });
-    expect(doc(lit(new Pt(1, 2)))).toEqual({ type: "lit", value: { $vex: "domain", domain: "Pt", value: [1, 2] } });
-    expect(doc(lit({ $vex: 1 }))).toEqual({ type: "lit", value: { $vex: "escape", value: { $vex: 1 } } });
-    const back = value(fromDocument({ type: ["ops", "f"], value: [{ $vex: "domain", domain: "Pt", value: [1, 2] }] }, [PtDomain]));
+  it("DOC.LITERAL: a value that JSON cannot write has the form of an extension, and a list or a record around it is a construct", () => {
+    expect([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -0].map((n) => doc(lit(n)))).toEqual(["NaN", "Infinity", "-Infinity", "-0"].map((n) => ({ type: ["ext", "number"], value: n })));
+    expect(doc(app("f", lit(-0)))).toEqual({ type: ["ops", "f"], value: [{ type: ["ext", "number"], value: "-0" }] });
+    expect(doc(lit(new Pt(1, 2)))).toEqual({ type: ["ext", "domain"], value: { domain: "Pt", data: [1, 2] } });
+    // The plain items stay as they are, and an item with the shape of an envelope is a literal in an envelope.
+    expect(doc(lit([1, -0, { type: "a", value: 1 }, [2]]))).toEqual({ type: "list", value: [1, { type: ["ext", "number"], value: "-0" }, { type: "lit", value: { type: "a", value: 1 } }, [2]] });
+    expect(doc(lit({ a: -0, b: { c: 1 } }))).toEqual({ type: "record", value: { a: { type: ["ext", "number"], value: "-0" }, b: { c: 1 } } });
+    const back = value(fromDocument(doc(app("f", lit(new Pt(1, 2)))), [PtDomain]));
     expect(back.tag === "app" && back.args[0]?.tag === "lit" ? back.args[0].value : undefined).toBeInstanceOf(Pt);
-    expect(error(toDocument(lit(new Pt(1, 2))))).toMatchObject({ code: "#VALUE!", kind: "bad-expression", message: "a literal value is not JSON data and no domain encodes it" });
+    for (const bad of [new Pt(1, 2), [new Pt(1, 2)], { a: new Pt(1, 2) }, undefined]) {
+      expect(error(toDocument(lit(bad)))).toMatchObject({ code: "#VALUE!", kind: "bad-expression", message: "a literal value is not JSON data and no domain encodes it" });
+    }
+  });
+
+  it("DOC.LITERAL: a document of a literal is the document of coeval, and a machine of coeval reads its value", () => {
+    const Point: Domain = { is: (u) => u instanceof Pt, codec: { encode: (u) => PtDomain.encode?.(u as Pt) as Json, decode: (data) => PtDomain.decode?.(data) } };
+    const machine = formulaMachine({}, { domains: { Pt: Point } });
+    const leaves: readonly unknown[] = [1, "x", true, null, -0, Number.NaN, Number.NEGATIVE_INFINITY, new Pt(1, 2), [], {}, { type: "a", value: 1 }, { type: "ref", value: ["self", "x"] }];
+    const cases = wrap(wrap(leaves));
+    expect(cases).toHaveLength(300);
+    for (const x of cases) {
+      const [arg] = doc(app("f", lit(x))).value as readonly unknown[];
+      expect(arg).toEqual(encodeValue(machine, x));
+      expect(decodeValue(machine, arg)).toEqual({ ok: true, value: x });
+      // The kernel of Vex and the closure compiler give the same value for the document.
+      const root = doc(lit(x));
+      const here = { space: space.record({ A: {} }), origin: "A" };
+      expect(check(vexMachine({ domains: [PtDomain] }), root, { declaredType: "lit" })).toEqual([]);
+      expect(evaluate(root, { ...here, domains: [PtDomain] })).toEqual({ ok: true, value: x });
+      expect(kernelPlan(root, { domains: [PtDomain] }).agree(here, () => ({ ok: true, value: x }))).toMatchObject({ ok: true });
+    }
+  });
+
+  it("DOC.LITERAL DOC.ROUND-TRIP: a record with a value that JSON cannot write gives a rec of literals, with the same value and the same document", () => {
+    const e = lit({ a: Number.NaN, b: [1], c: { d: new Pt(1, 2) } });
+    const back = value(fromDocument(doc(e), [PtDomain]));
+    expect(back).toEqual(rec({ a: lit(Number.NaN), b: lit([1]), c: rec({ d: lit(new Pt(1, 2)) }) }));
+    expect(doc(back)).toEqual(doc(e));
+    const opts = { space: space.record({ A: {} }), origin: "A", domains: [PtDomain] };
+    expect(evaluate(back, opts)).toEqual(evaluate(e, opts));
+    // In a list, a record is a part of the literal, so the expression stays the same.
+    expect(value(fromDocument(doc(lit([{ a: Number.NaN }]))))).toEqual(lit([{ a: Number.NaN }]));
+  });
+
+  it("DOC.LITERAL.KEY: a record with the key $vex is the construct record, so its data does not read back as a number or a value of a domain (V-045)", () => {
+    const opts = { space: space.record({ A: {} }), origin: "A", domains: [PtDomain] };
+    for (const data of [{ $vex: "number", value: "NaN" }, { $vex: "domain", domain: "Pt", value: [1, 2] }, { $vex: "escape", value: { $vex: 1 } }, { $vex: 1 }]) {
+      for (const x of [data, [data], { a: data }]) {
+        const d = doc(app("values", lit([x])));
+        expect(evaluate(d, { ...opts, fns: { values: (u: unknown) => u } })).toEqual({ ok: true, value: [x] });
+        expect(evaluate(doc(lit(x)), opts)).toEqual({ ok: true, value: x });
+        expect(kernelPlan(doc(lit(x)), { domains: [PtDomain] }).run(opts)).toEqual({ ok: true, value: x });
+      }
+      expect(doc(lit(data))).toEqual({ type: "record", value: Object.fromEntries(Object.entries(data).map(([k, u]) => [k, typeof u === "object" && !Array.isArray(u) ? { type: "record", value: u } : u])) });
+    }
+  });
+
+  it("DOC.LITERAL.OLD: fromDocument reads the forms with the key $vex of a document from an older version, also in a list", () => {
+    const old = { $vex: "domain", domain: "Pt", value: [1, 2] };
+    expect(value(fromDocument({ type: ["ops", "f"], value: [old, { $vex: "number", value: "-0" }, { $vex: "escape", value: { $vex: 1 } }] }, [PtDomain]))).toEqual(app("f", lit(new Pt(1, 2)), lit(-0), lit({ $vex: 1 })));
+    expect(value(fromDocument({ type: "lit", value: [old] }, [PtDomain]))).toEqual(lit([new Pt(1, 2)]));
+    expect(value(fromDocument({ type: "list", value: [old, { type: "lit", value: old }] }, [PtDomain]))).toEqual(lit([new Pt(1, 2), new Pt(1, 2)]));
+    // The text of serialize keeps its form, and it is not a document.
+    expect(JSON.parse(value(serialize(lit(-0))))).toEqual({ tag: "lit", value: { $vex: "number", value: "-0" } });
+  });
+
+  it("DOC.EXT.LITERAL: the kinds number and domain of a document hold a literal, and an extension with one of these kinds has no document", () => {
+    for (const kind of ["number", "domain"]) {
+      expect(error(toDocument(ext(kind, "NaN")))).toMatchObject({ code: "#VALUE!", kind: "bad-expression", message: `the extension kind "${kind}" has no document: a document uses it for a literal` });
+      // The kernel and the closure compiler use the handler of the extension, or they both have no handler.
+      const where = { space: space.record({ A: {} }), origin: "A" };
+      expect(kernelPlan(ext(kind, "NaN")).run(where)).toMatchObject({ ok: false, error: { code: "#NAME?" } });
+      expect(evaluate(ext(kind, "NaN"), where)).toMatchObject({ ok: false, error: { code: "#NAME?" } });
+      const extensions = { [kind]: (data: unknown) => ({ ok: true as const, value: [data] }) };
+      expect(kernelPlan(ext(kind, "NaN"), { extensions }).run(where)).toEqual({ ok: true, value: ["NaN"] });
+    }
+    // Only the full kind holds a literal.
+    expect(doc(ext("number.x", 1))).toEqual({ type: ["ext", "number", "x"], value: 1 });
+    expect(value(fromDocument(doc(ext("number.x", 1))))).toEqual(ext("number.x", 1));
   });
 
   it("DOC.OPS: an op is a type under ops, with the name split at its dots", () => {
@@ -439,6 +522,19 @@ describe("the errors of the documents (DOC.ERROR)", () => {
       { type: "iterate", value: { limit: 100_000, init: { n: 0 }, step: { n: 1 }, result: { type: "ref", value: ["names", "n"] } } },
     ];
     for (const d of docs) expect(shapeError(value(fromDocument(d)))).toBeUndefined();
+  });
+
+  it("DOC.LITERAL DOC.ERROR: an extension of a literal with a bad value, and a list with a term that is not a literal, give their reasons", () => {
+    for (const data of ["nan", 1, null]) expect(reason({ type: ["ext", "number"], value: data })).toBe(at("/value", "the value of ext.number is NaN, Infinity, -Infinity or -0"));
+    const shape = "the value of ext.domain is a record with only the text domain and the data";
+    for (const data of [1, [], { domain: "Pt" }, { domain: 1, data: 1 }, { domain: "Pt", data: [1, 2], more: 1 }]) expect(reason({ type: ["ext", "domain"], value: data })).toBe(at("/value", shape));
+    expect(reason({ type: ["ext", "domain"], value: { domain: "Other", data: 1 } })).toBe(at("/value", 'no domain "Other" decodes a literal'));
+    expect(reason(list({ type: "ref", value: ["self", "x"] }))).toBe(at("/value/0/value/1", only("ref")));
+    expect(reason(list({ type: ["ext", "a"], value: 1 }))).toBe(at("/value/0/value/1", only("ext.a")));
+    expect(reason(list({ type: "record", value: { "a/b": { type: ["ops", "g"], value: [] } } }))).toBe(at("/value/0/value/1/value/a~1b", only("ops.g")));
+    expect(reason(list({ type: ["ext", "number"], value: "x" }))).toBe(at("/value/0/value/1/value", "the value of ext.number is NaN, Infinity, -Infinity or -0"));
+    expect(reason(list({ type: "lit", value: 1, own: {} }))).toBe(at("/value/0/value/1", "a term of Vex has no name and no own entries"));
+    expect(fault({ type: "list", value: 1 })).toEqual(invalid("/value"));
   });
 
   it("DOC.ERROR: a literal without a decoder, a decoder that throws and a deep document give their errors", () => {

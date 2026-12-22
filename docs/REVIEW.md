@@ -520,7 +520,7 @@ Vex has no runtime dependencies. The update is the move to the template toolchai
 | Vitest | 3.2.4, watch mode as `test` (V-031) | 5.0.3 with `vitest run`. Note: `clearMocks` is on by default, and an async assertion without `await` fails. |
 | Modules | CommonJS by default, `bundler` resolution | `"type": "module"`, `nodenext`, `verbatimModuleSyntax` |
 | Funk | git submodule with an SSH URL | two vendored files, no submodules |
-| New tools | — | `fast-check` 4.10, `@fast-check/vitest` 0.5, `@vitest/coverage-v8` 5.0, `oxlint` 1.87 with type-aware rules, TSTyche 7.2, Stryker 10 (on its own Vitest 4.1 lane, refer to §8.6) |
+| New tools | — | `fast-check` 4.10, `@fast-check/vitest` 0.5, `@vitest/coverage-v8` 5.0, `oxlint` 1.87 with type-aware rules, TSTyche 7.2, Stryker 10 (in its own package, refer to §8.6) |
 | Later (P5) | — | tsdown 0.23 for builds, Changesets 3, npm trusted publishing |
 
 **Code lint.** The family has no code linter at this time. Vex needs one: the July audit found 106 `as any` casts. Oxlint 1.87 runs type-aware rules on TS 7, with the full `no-unsafe-*` family. typescript-eslint does not support TS 7. Use Oxlint as the gate, and offer it to the template later.
@@ -618,7 +618,7 @@ Each defect from V-001 to V-042 gets one test that names its ID. The July audit 
 
 ### 8.6 Known tool problems
 
-- Stryker 10 gives false scores near zero with Vitest 5 (stryker-js issue 6210). Run mutation tests from `tools/mutation` with Vitest 4.1.12 until a read shows the fix. The issue closed on 2026-10-23, and Stryker 10.1 came out that day. The lane has not read that release.
+- Stryker 10.0 gives false scores near zero with Vitest 5 (stryker-js issue 6210). Stryker 10.1 has the fix. On 2026-12-22, a read of 1253 mutants in 6 files gave each mutant the same status with Vitest 4.1.12 and with Vitest 5.1.2. The lane uses the Vitest of the repository from that day.
 - The docs tools that need the TypeScript compiler API (twoslash, TypeDoc, `@typescript/vfs`, TSTyche) do not work on TS 7.0. TS 7.1, planned for 2026-11-24, adds an API. Pin TS 6.0.3 in those packages until then.
 - A `@ts-expect-error` line passes for any error, also a typo. For negative type tests, use TSTyche, which checks the error text.
 
@@ -876,7 +876,7 @@ Decision D13 of coeval says that the languages evaluate through the kernel. The 
 | §8.2 L3: doc tests | A code block with the meta word `doctest` is a test. `// =>` compares a value, `// :` compares a type, and `// type error` adds `@ts-expect-error`. | The doc tests found a defect in the README sample: it gave the class `Vec2` where the domain `Vec2Domain` is necessary. |
 | §8.2 L4: TSTyche for negative type tests | The lines with `// type error` in the doc tests, and `expectTypeOf` in the unit tests | TSTyche needs the compiler API, and TS 7.0 has no compiler API. |
 | §8.2 L6: golden traces | `formatTrace` gives a text form of a trace. Four programs have a golden IR file and a golden trace file. | None |
-| §8.6: Stryker in `tools/mutation` with Vitest 4.1 | The same, and the lane copies the sources to `tools/mutation/work/` first. | The Vitest runner of Stryker loads the Vitest of its working folder. At the root, that Vitest is version 5, and the scores are false. |
+| §8.6: Stryker in `tools/mutation` | The same, and the lane copies the sources to `tools/mutation/work/` first. | Stryker reads only the files under its working folder. The copy also keeps files that Stryker does not mutate beside the mutated files. |
 | §8.2 L1: coverage of `@vex/core` | The root `vitest.config.ts` starts the tests of three packages and measures `@vex/core`. | The property tests of `@vex/testkit` find many paths of the core. |
 
 ### 14.3 Measurements

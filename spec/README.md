@@ -73,7 +73,7 @@ Since decision D13 of coeval, the kernel is the core of Vex. It checks and analy
 
 | Expression | Document |
 |---|---|
-| `lit` | the JSON value, or `{ "type": "lit", "value": v }` |
+| `lit` | the JSON value, `{ "type": "lit", "value": v }`, or a form of DOC.LITERAL |
 | `ref` | `{ "type": "ref", "value": ["self", ...moves, ...fields] }` |
 | `var` | `{ "type": "ref", "value": ["names", name] }` |
 | `app` | `{ "type": ["ops", ...keys], "value": [...args] }` |
@@ -90,9 +90,11 @@ Since decision D13 of coeval, the kernel is the core of Vex. It checks and analy
 | a move | `{ "type": ["moves", kind], "value": v }` |
 | an axis | `{ "type": ["axes", name], "value": { ...parameters } }` |
 
-- **[DOC.ROUND-TRIP]** `fromDocument(toDocument(e))` gives `e`, if each literal is JSON data or a value of a domain with `encode` and `decode`. A document is JSON data, so it can go through JSON text.
+- **[DOC.ROUND-TRIP]** `fromDocument(toDocument(e))` gives `e`, if each literal is JSON data or a value of a domain with `encode` and `decode`. One case differs. A literal that has the construct `record` (DOC.LITERAL) gives a `rec` of literals. Its value and its document are the same. A document is JSON data, so it can go through JSON text.
 - **[DOC.TERM]** In a position that holds terms, an envelope is a term, and another JSON value is a literal. A literal with the shape of an envelope is `{ "type": "lit", "value": v }`. The root of a document from `toDocument` is always an envelope. A term has no `name` and no `own` entries. A type can be a text, a list of keys or a reference into the world.
-- **[DOC.LITERAL]** The value of a literal has the JSON form of IR.JSON. Thus a domain value, `-0`, `NaN` and the infinities have the forms with the key `$vex`.
+- **[DOC.LITERAL]** The value of a literal has the encoding of coeval, so each language of the family reads it. JSON data stays as it is. `-0`, `NaN` and the infinities are `{ "type": ["ext", "number"], "value": text }`. A domain value is `{ "type": ["ext", "domain"], "value": { "domain": name, "data": d } }`, with the `encode` of the domain. A list with such a value is `{ "type": "list", "value": items }`, and a record with such a value is `{ "type": "record", "value": fields }`. The items of a `list` are literals only.
+- **[DOC.LITERAL.KEY]** A record of a literal with the key `$vex` is also the construct `record`. Thus `fromDocument` does not read its data as an old form.
+- **[DOC.LITERAL.OLD]** `fromDocument` also reads the forms of IR.JSON with the key `$vex` in the plain data of a literal. A document from a version before 0.21.0 has these forms.
 - **[DOC.OPS]** The type of an op is `["ops", ...keys]`. The keys are the name of the op, split at its dots. The value is the list of the arguments.
 - **[DOC.REF]** A reference is a path from a root. A reference from `self` has the moves of its address and then the segments of its path. A reference from `names` has one step: a name of a `let`, a function, a loop or the caller. Vex reads from no other root.
 - **[DOC.MOVE]** The value of the move `key` or `index` is a term. A text key and a number position are fixed. Another term is a computed key or position, for example a term in an envelope. A literal of another kind gives `#VALUE!` at run time (NAV.COMPUTED). The value of `offset` is the list of its numbers. The value of `other`, `origin` and `parent` is `null`.
@@ -102,6 +104,7 @@ Since decision D13 of coeval, the kernel is the core of Vex. It checks and analy
 - **[DOC.CALL]** The field `fn` of `call` is a reference to a name: `{ "type": "ref", "value": ["names", name] }`. Thus a call applies a function that a `let` binds.
 - **[DOC.AXIS]** The value of an axis is a record of its parameters, with the same names as the fields of the axis. An axis without parameters has the value `{}`. `list` and `test` are terms, and `axis` is an axis.
 - **[DOC.EXT]** The type of an extension is `["ext", ...keys]`. The keys are the kind, split at its dots. The value is the data, without a change.
+- **[DOC.EXT.LITERAL]** The kinds `number` and `domain` of a document hold a literal (DOC.LITERAL). `toDocument` gives `#VALUE!` for an extension with one of these kinds.
 - **[DOC.ENTRY]** `compile`, `evaluate`, `explain` and `parse` take a document or an expression. For a document, they give the results of its expression. `tiered`, `generate` and `emitModule` of the compiler also take a document.
 - **[DOC.ERROR]** `fromDocument` does not throw. A document that is not valid gives `#VALUE!` with the reason and its location as a JSON Pointer. A document nested deeper than `MAX_DOCUMENT_DEPTH` documents gives `#DEPTH!`. The expression of a valid document is valid, as EVAL.SHAPE tells. `toDocument` gives `#VALUE!` for an expression that is not valid, or for a literal without a JSON form. It writes an expression of any depth.
 - **[DOC.CHECK]** `VEX_WORLD` gives the contract of each kind as data: the shape of its parts, the data of its fields and its names. The `check` of the kernel reads it before `fromDocument` reads the expression. Thus the kernel finds each kind that Vex does not have, and each missing or extra field. It also finds each value of a field of the wrong type, and each part of a kind that its position does not permit. Only the grammar of Vex stays in `fromDocument`: the steps of a reference, the address, the function of a call and the loop names.
@@ -277,10 +280,12 @@ The node `fix` makes a column: one value for each row of the space. It repeats a
 - **[KIND.RETURNS]** An op with `returns` gives a result of that kind, or an error. The law checker checks each such op on random values. The kind `domain:Name` is a value of the domain `Name`, for example the op `xy` of `NumDomain` gives a value of `XYDomain`. The law checker checks such an op when its option `domains` has that domain.
 - **[KIND.RETURNS.LIST]** The kind `list:number`, `list:string` or `list:boolean` is a `vex.list` with items of that primitive type. An error item does not break the kind. The law checker checks such an op on random values.
 
-### 7.0 The ops `codePoints` and `epochMillis` of `TextDomain`
+### 7.0 The ops `codePoints`, `epochMillis`, `startsWith` and `slice` of `TextDomain`
 
 - **[TEXT.CODEPOINTS]** `codePoints(text)` gives a list of numbers with one item for each code point of the text, in order. The key of an item is its position, from `"0"`. A pair of surrogates is one item, and a lone surrogate is an item with its own value. The empty text gives the empty list. The op has the kind `list:number`. A receiver that is not a text has no op.
 - **[TEXT.EPOCHMILLIS]** `epochMillis(text)` reads an ISO 8601 time and gives the number of milliseconds since `1970-01-01T00:00:00Z`, so the ops of numbers compare two times. The text is `YYYY-MM-DD`, or `YYYY-MM-DDTHH:MM`, an optional `:SS` and an optional fraction, then `Z` or an offset `±HH:MM`. A `t` and a `z` in lower case are the same as `T` and `Z` (RFC 3339 §5.6). A date alone is 00:00 UTC of the day. Only the first three digits of a fraction count, so the op cuts a fraction to milliseconds and does not round it. A time without `Z` or an offset gives an error, because a local time depends on the computer (EVAL.PURE). Any other text gives `#CALC!`, also a day or an hour that does not exist, for example `2026-02-30`.
+- **[TEXT.STARTSWITH]** `startsWith(text, prefix)` gives `true` when the first characters of the text are `prefix`, and else `false`. The case of the letters counts. Each text starts with the empty text. A `prefix` that is not a text gives `#VALUE!`.
+- **[TEXT.SLICE]** `slice(text, start, end)` gives the part of the text from the position `start` to the position before `end`. Without `end`, the part goes to the end of the text. A position counts UTF-16 code units from 0, as `length` does. A negative position counts back from the end of the text. The op removes the fraction of a position. A position past an end of the text is that end, and an `end` that is not after `start` gives the empty text. A position that is not a number gives `#VALUE!`. A part can cut a pair of surrogates.
 
 ### 7.1 The axes of `Vec2Domain`
 
@@ -289,6 +294,7 @@ A layout rule often works along a main axis and a cross axis, for example the to
 - **[VEC2.ALONG]** `along(v, dir)` gives `dot(v, dir)`: the component of `v` along the unit axis `dir`. `across(v, dir)` gives `dot(v, swap(dir))`: the component on the other axis. On the axis (1, 0), `along` gives x and `across` gives y.
 - **[VEC2.COMPOSE]** `compose(dir, main, cross)` gives `dir * main + swap(dir) * cross`. On a unit axis, `along` of the result gives `main`, and `across` of the result gives `cross`.
 - **[VEC2.SELECT]** `select(mask, a, b)` gives the component of `a` where the component of `mask` is not 0, and the component of `b` where it is 0. A number argument becomes a vector with that number twice.
+- **[XY.AXES]** `swap`, `along`, `across`, `compose` and `select` of `XYDomain` give the components of the same ops of `Vec2Domain`. No op of `XYDomain` lifts a number, so a number argument of `select` gives `#VALUE!`. Each one is a function of plain data, so a standalone module can copy it.
 - **[VEC2.FINITE]** A `Vec2` with a component that is not finite is not valid, so an op that gives one gives `#NUM!`. Thus a bound cannot be infinite. An open bound uses `select`: `select(vec2(0, 1), max(v, lo), v)` bounds only y, and `select(hi, min(v, hi), v)` sets no bound where `hi` has a 0.
 
 ### 7.2 The domain `JsonDomain`

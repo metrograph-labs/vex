@@ -110,7 +110,7 @@ Booleans. The values are of the type `boolean`.
 
 ## `TextDomain`
 
-Texts. `epochMillis` reads an ISO 8601 time with `Z` or an offset, and cuts a fraction to milliseconds: it does not round it. The values are of the type `string`.
+Texts. `epochMillis` reads an ISO 8601 time with `Z` or an offset, and cuts a fraction to milliseconds: it does not round it. `slice` takes a start and an optional end, and a negative position counts back from the end. The values are of the type `string`.
 
 | Op | Call | Result | Lifts numbers | Laws | Identity | Moves |
 |---|---|---|---|---|---|---|
@@ -122,6 +122,8 @@ Texts. `epochMillis` reads an ISO 8601 time with `Z` or an offset, and cuts a fr
 | `lower` | `lower(string)` | string |  |  |  |  |
 | `trim` | `trim(string)` | string |  |  |  |  |
 | `contains` | `contains(string, string)` | boolean |  |  |  |  |
+| `startsWith` | `startsWith(string, string)` | boolean |  |  |  |  |
+| `slice` | `slice(string, number, number)` | string |  |  |  |  |
 | `eq` | `eq(string, string)` | boolean |  | commutative |  |  |
 
 ## `Vec2Domain`
@@ -197,10 +199,15 @@ Texts. `epochMillis` reads an ISO 8601 time with `Z` or an offset, and cuts a fr
 | `abs` | `abs(XY)` | XY |  |  |  |  |
 | `sign` | `sign(XY)` | XY |  |  |  |  |
 | `minAxis` | `minAxis(XY)` | XY |  |  |  |  |
+| `swap` | `swap(XY)` | XY |  |  |  |  |
+| `compose` | `compose(XY, number, number)` | XY |  |  |  |  |
+| `select` | `select(XY, XY, XY)` | XY |  |  |  |  |
 | `floor` | `floor(XY)` | XY |  |  |  |  |
 | `ceil` | `ceil(XY)` | XY |  |  |  |  |
 | `round` | `round(XY)` | XY |  |  |  |  |
 | `dot` | `dot(XY, XY)` | number |  | commutative |  |  |
+| `along` | `along(XY, XY)` | number |  |  |  |  |
+| `across` | `across(XY, XY)` | number |  |  |  |  |
 | `length` | `length(XY)` | number |  |  |  |  |
 | `distance` | `distance(XY, XY)` | number |  | commutative |  |  |
 | `area` | `area(XY)` | number |  |  |  |  |
