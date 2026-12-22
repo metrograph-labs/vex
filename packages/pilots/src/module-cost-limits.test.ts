@@ -17,20 +17,20 @@ interface ReadJob {
   readonly rows: Readonly<Record<string, readonly [number, number]>>;
 }
 
-/** The jobs that gave the limits. */
-const JOBS = (JSON.parse(readFileSync(new URL("../bench/module-cost-reads.json", import.meta.url), "utf8")) as { readonly jobs: readonly ReadJob[] }).jobs;
+/** The jobs that gave the limits. The jobs of `gainJobs` have the older reads of the model 9V45, for the rows with a gain. */
+const { jobs: JOBS, gainJobs: GAIN_JOBS } = JSON.parse(readFileSync(new URL("../bench/module-cost-reads.json", import.meta.url), "utf8")) as { readonly jobs: readonly ReadJob[]; readonly gainJobs: readonly ReadJob[] };
 
 /** This function gives the two limits of a row from the reads of the jobs. */
-const derived = (module: string): readonly [number, number] => {
-  const reads = JOBS.map((job) => job.rows[module] ?? [Number.NaN, Number.NaN]);
+const derived = (module: string, jobs: readonly ReadJob[] = JOBS): readonly [number, number] => {
+  const reads = jobs.map((job) => job.rows[module] ?? [Number.NaN, Number.NaN]);
   return [limitFromReads(reads.map(([ratio]) => ratio)), limitFromReads(reads.map(([, second]) => second))];
 };
 
 /** A model where the reads show the gain. */
 const HELD = "AMD EPYC 7763 64-Core Processor";
 
-/** The model where the reads do not show the gain. */
-const NOT_HELD = "AMD EPYC 9V45 96-Core Processor";
+/** A model with no reads of the gain. */
+const NOT_HELD = "a model with no reads";
 
 /** This function gives the orders of the arms of the old harness for `rounds` rounds: `armOrder(ARMS, round)`. */
 function oldOrders(rounds: number): readonly (readonly string[])[] {
@@ -302,22 +302,28 @@ describe("COMPILE.MODULE.COST", () => {
   });
 
   it("COMPILE.MODULE.COST: the line of the row of one process holds the gain", () => {
-    expect(faultsOf([row(0.979, BUILD_ROW)])).toEqual([]);
-    expect(faultsOf([row(0.99, BUILD_ROW)])).toEqual(["build: the median ratio 0.990 is over the limit 0.980"]);
+    expect(faultsOf([row(0.919, BUILD_ROW)])).toEqual([]);
+    expect(faultsOf([row(0.93, BUILD_ROW)])).toEqual(["build: the median ratio 0.930 is over the limit 0.920"]);
+  });
+
+  it("COMPILE.MODULE.COST: the reads of each model hold the gain, and they give the limits of the two gain rows", () => {
+    const jobs = [...JOBS, ...GAIN_JOBS];
+    expect([derived("avoid", jobs)[0], derived(BUILD_ROW, jobs)[0]]).toEqual([limitOf("avoid", true).median, limitOf(BUILD_ROW, true).median]);
+    expect(jobs.filter((job) => !GAIN_MODELS.has(job.cpu))).toEqual([]);
+    expect(jobs.filter((job) => job.cpu.includes("9V45"))).toHaveLength(9);
+    expect(limitOf("avoid", true).why).toContain(`${String(jobs.length)} reads of CI on ${String(new Set(jobs.map((job) => job.cpu)).size)} CPU models`);
   });
 
   it("COMPILE.MODULE.COST: a model outside the list reads the ceiling of a gain row, and that row does not read the gain", () => {
     expect(GAIN_MODELS.has(NOT_HELD)).toBe(false);
-    for (const model of [NOT_HELD, "a model with no reads"]) {
-      expect(faultsOf([row(1.039, BUILD_ROW)], model)).toEqual([]);
-      expect(faultsOf([row(1.05, BUILD_ROW)], model)).toEqual(["build: the median ratio 1.050 is over the limit 1.040"]);
-      expect(faultsOf([row(1.029, "avoid")], model)).toEqual([]);
-      expect(faultsOf([row(1.04, "avoid")], model)).toEqual(["avoid: the median ratio 1.040 is over the limit 1.030"]);
-      expect(ceilingOnly(limitOf(BUILD_ROW, true), model)).toBe(true);
-      expect(medianLimit(limitOf("avoid", true), model)).toBe(1.03);
-    }
+    expect(faultsOf([row(1.039, BUILD_ROW)], NOT_HELD)).toEqual([]);
+    expect(faultsOf([row(1.05, BUILD_ROW)], NOT_HELD)).toEqual(["build: the median ratio 1.050 is over the limit 1.040"]);
+    expect(faultsOf([row(1.029, "avoid")], NOT_HELD)).toEqual([]);
+    expect(faultsOf([row(1.04, "avoid")], NOT_HELD)).toEqual(["avoid: the median ratio 1.040 is over the limit 1.030"]);
+    expect(ceilingOnly(limitOf(BUILD_ROW, true), NOT_HELD)).toBe(true);
+    expect(medianLimit(limitOf("avoid", true), NOT_HELD)).toBe(1.03);
     expect(ceilingOnly(limitOf(BUILD_ROW, true), HELD)).toBe(false);
-    expect(medianLimit(limitOf("avoid", true), HELD)).toBe(0.89);
+    expect(medianLimit(limitOf("avoid", true), HELD)).toBe(0.84);
   });
 
   it("COMPILE.MODULE.COST: the rows that do not read their gain give one line of a no read, and a model of the list gives none", () => {

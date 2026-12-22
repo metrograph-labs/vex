@@ -294,7 +294,11 @@ Each read prints the first row of each round and the times of each row. It also 
 
 The rows `build` and `avoid` have a limit under 1, so they hold a gain against the fixed commit 8ae233b.
 
-A limit under 1 holds the gain only on a CPU model of `GAIN_MODELS`. The median of the 5 reads on the model 9V45 is 0.946 on `build` and 0.916 on `avoid`. The median of each other model is at most 0.928 and 0.840. Those reads do not give a cause. So on 9V45 and on a model with no reads, the row uses a ceiling and prints `gain not read on this model, ceiling only`. A pass on such a model does not show that the gain holds. Each gain row also prints the fixed commit, the CPU model and the version of Node.js.
+A limit under 1 holds the gain only on a CPU model of `GAIN_MODELS`. The list has each model with a read of this gate. In 92 jobs from 2026-11-25 to 2026-12-22, the largest median ratio of a job is 0.837 on `build` and 0.751 on `avoid`. The two are reads of the model 9V45.
+
+The model 9V45 was not in the list before. Its first 5 reads had a median of 0.946 on `build` and 0.916 on `avoid`, too near to 1 to hold a limit. A later cut of the print made the gain larger on each model. The 9 reads of today have a median of 0.814 on `build` and 0.730 on `avoid`. The medians of the 4 other models with more than one read are 0.772 to 0.791 and 0.674 to 0.706. So the gain on 9V45 is real, and it is smaller by 0.02 to 0.06. The reads do not give the cause of that difference.
+
+The limits 0.92 and 0.84 come from 22 reads: the 14 jobs of the other limits and 8 older jobs on 9V45. On a model with no reads, the row uses a ceiling and prints `gain not read on this model, ceiling only`. A pass on such a model does not show that the gain holds. Each gain row also prints the fixed commit, the CPU model and the version of Node.js.
 
 The cap `AA_CAP` is 1.18: the third quartile of the 26 reads plus 3 times their interquartile range, rounded up. This formula came after those reads. The rule of the worst read plus the spread gave 1.577, and that value took in the loud read. So `AA_CAP` is a choice from the data, and later reads test it.
 
@@ -304,7 +308,7 @@ A pull request reads this step only if it changes a file of the gate. A miss by 
 
 #### What the gate holds
 
-`Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 1.10 to 1.19, and the gain rows `build` and `avoid` have 0.98 and 0.89 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`.
+`Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 1.10 to 1.19, and the gain rows `build` and `avoid` have 0.92 and 0.84 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`.
 
 A line holds the cost of today. In the 14 reads, the median read of each module is at most 1.083. Three reads are over 1.10: one of `shape` (1.112), one of `bounds` (1.108) and one of `between` (1.105). Seven modules do not hold the target with their spread, so they have a line. ROADMAP.md has the work that brings them under the target.
 
@@ -334,14 +338,14 @@ The 57 reads of this step in CI from 2026-11-05 to 2026-11-14 show the reason. T
 | `measure` | 36.11 | 39.99 | 1.108 | 1.13 | 1.19 |
 | `straight` | 27.61 | 29.19 | 1.060 | 1.15 | 1.17 |
 | `orthogonal` | 33.64 | 36.81 | 1.094 | 1.10 | 1.20 |
-| `avoid` | 206.09 | 172.48 | 0.833 | 0.89 | 1.09 |
+| `avoid` | 206.09 | 172.48 | 0.833 | 0.84 | 1.09 |
 | `direction` | 15.65 | 15.88 | 1.038 | 1.10 | 1.20 |
 | `label` | 24.51 | 26.14 | 1.061 | 1.13 | 1.15 |
 | `obstacles` | 40.24 | 44.95 | 1.082 | 1.10 | 1.20 |
 | `overlap` | 61.18 | 64.99 | 1.062 | 1.10 | 1.20 |
 | `bounds` | 25.97 | 29.83 | 1.149 | 1.16 | 1.23 |
 | `between` | 32.23 | 35.26 | 1.068 | 1.18 | 1.21 |
-| `build` | 463.74 | 428.00 | 0.929 | 0.98 | 1.19 |
+| `build` | 463.74 | 428.00 | 0.929 | 0.92 | 1.19 |
 | `build-no-avoid` | 310.20 | 318.80 | 1.016 | 1.10 | 1.20 |
 
 5 reads separate 1.0 % to 2.4 %, by row (2.8 x the spread of the A/A arm of the row / sqrt 5). A ratio under that of its row is read against the limit, not as a change. The rows `layers` and `tree` are under their size, and `build-no-avoid` is at its size of 1.6 %. These sizes pool the CPU models.

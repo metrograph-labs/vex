@@ -71,12 +71,12 @@ export const AA_CAP = 1.18;
 export const GAIN_BASE = "8ae233be3bd54744ae558020e5584975b4dfefee";
 
 /**
- * The models where the reads show the gain of the rows with a limit under 1. The model 9V45 is not here. The median of its
- * 5 reads is 0.946 on `build` and 0.916 on `avoid`. The median of each other model is at most 0.928 on `build` and 0.840 on
- * `avoid`. Those reads do not give a cause.
+ * The models where the reads show the gain of the rows with a limit under 1: each model with a read. The gain on the model
+ * 9V45 is the smallest one, but its 9 reads are far under the limits. A model with no reads reads the ceiling of a row.
  */
 export const GAIN_MODELS: ReadonlySet<string> = new Set([
   "AMD EPYC 7763 64-Core Processor",
+  "AMD EPYC 9V45 96-Core Processor",
   "AMD EPYC 9V74 80-Core Processor",
   "Intel(R) Xeon(R) 6973P-C",
   "Intel(R) Xeon(R) 6975P-C",
@@ -92,6 +92,9 @@ const READS = "14 reads of CI on 6 CPU models with Node.js v26.15.0";
 
 /** The reason of each line. */
 const FROM_READS = `The worst value of ${READS}, plus the spread of those reads, rounded up. The gate holds the cost of today.`;
+
+/** The source of a limit that holds a gain. The rows have the reads of `jobs` and of `gainJobs` in `module-cost-reads.json`. */
+const GAIN_READS = "It is the worst value of 22 reads of CI on 6 CPU models, plus the spread of those reads, rounded up.";
 
 /**
  * This function gives a limit from the values of the reads: the worst value plus the spread, rounded up to two decimals.
@@ -117,19 +120,19 @@ export const MODULE_LINES: Readonly<Record<string, ModuleLimit>> = {
   measure: lineOf(1.13, 1.19),
   straight: lineOf(1.15, 1.17),
   avoid: {
-    median: 0.89,
+    median: 0.84,
     ceiling: 1.03,
     second: 1.09,
-    why: "The limit 0.89 holds the gain against 8ae233b on the models of GAIN_MODELS. The ceiling 1.03 comes from 5 reads and no cause, so it holds no gain.",
+    why: `The limit 0.84 holds the gain against 8ae233b on the models of GAIN_MODELS. ${GAIN_READS} The ceiling 1.03 is for a model with no reads, and it holds no gain.`,
   },
   label: lineOf(1.13, 1.15),
   bounds: lineOf(1.16, 1.23),
   between: lineOf(1.18, 1.21),
   [BUILD_ROW]: {
-    median: 0.98,
+    median: 0.92,
     ceiling: 1.04,
     second: 1.19,
-    why: "This row is the cost that a build pays: one process, with the first run of new code once. The limit 0.98 holds the gain against 8ae233b on the models of GAIN_MODELS. The ceiling 1.04 comes from 5 reads and no cause, so it holds no gain.",
+    why: `This row is the cost that a build pays: one process, with the first run of new code once. The limit 0.92 holds the gain against 8ae233b on the models of GAIN_MODELS. ${GAIN_READS} The ceiling 1.04 is for a model with no reads, and it holds no gain.`,
   },
 };
 
