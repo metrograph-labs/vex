@@ -35,7 +35,7 @@ import { addrExprs, type AnyDomain, app, type Axis, axisExprs, CELL_KIND, type C
 import { factsOf, kindOfDomain, primitiveOf, type Facts, type Kind, type ListKind, type Schema } from "./facts.ts";
 import { functionText } from "./fn-text.ts";
 import { memoNodes } from "./memo.ts";
-import { deadConstants, keepFaults, namesOfCode, NO_KEY, tidy, type Tidied, wordsOf } from "./module-tidy.ts";
+import { deadConstants, deadKeys, keepFaults, liveDecls, namesOfCode, NO_KEY, tidy, type Tidied, wordsOf } from "./module-tidy.ts";
 import { canonical, type KeyScope, KeyTable, keyText, NotStandalone } from "./scope-key.ts";
 import { keyOrderOf, readsFinished } from "./sheet-order.ts";
 import { LOWERING_STACK } from "./stack.ts";
@@ -564,6 +564,9 @@ const KEY_PARTS = /\u0001[^\u0002]*\u0002|\u0005[^\u0006]*\u0006|[\u0003\u0004]/
 
 /** This function gives the code of an item of a list: a pair of its key and its value, or only its value (`itemsAs`). */
 const itemPair = (key: string, value: string): string => `${PAIR_START}${key}${PAIR_VALUE}${value}${PAIR_END}`;
+
+/** This function tells if a part of the code reads a key of a list that has no keys. */
+const readsKey = (code: Iterable<string>): boolean => [...code].some((x) => x.includes(NO_KEY));
 
 /** This function gives code that is in a module only when its lists are arrays of pairs (`itemsAs`). */
 const onlyPairs = (code: string): string => `${PAIRS_START}${code}${PAIRS_END}`;
@@ -5435,16 +5438,19 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
     small = { ...all, lines: deadConstants(all.lines) };
   } else {
     // A list has no keys when no part of the code reads one (COMPILE.MODULE.FUSE.VALUES). The pass removes each read of
-    // a key that no code uses, so a mark that stays is a read of a key.
-    small = tidied(!p.readsPairs);
-    const keyless = !p.readsPairs && ![...small.decls.values(), ...small.lines].some((x) => x.includes(NO_KEY));
-    if (!keyless && !p.readsPairs) small = tidied(false);
+    // a key that no code uses, so a mark that stays is a read of a key. A mark in the statements that stay without the
+    // dead constants shows this before the pass, so most modules need the pass one time.
+    const values = !p.readsPairs && !readsKey(deadConstants(deadKeys(formOfLists(true).lines)));
+    small = tidied(values);
+    const keyless = values && !readsKey(small.decls.values()) && !readsKey(small.lines);
+    if (values && !keyless) small = tidied(false);
     // The code changes only an array that it made, so a list of values of the input needs no copy. But a helper that
     // keeps a note on the array of a list must not write to the array of a host (COMPILE.MODULE.FUSE.INPUT).
     const shares = keyless && small.decls.has("LA") && ![...small.decls.values()].some((x) => LIST_NOTE().test(x));
     if (shares && trust) {
+      // Only the text that the pass keeps is new, so the statements stay and only the dead helpers go.
       start = startOf(true);
-      small = tidied(true);
+      small = { ...small, decls: liveDecls(small.decls, [...start, ...small.lines].join("\n")) };
     } else if (shares) {
       small = { ...small, decls: new Map([...small.decls].map(([x, text]) => [x, x === "LA" ? (flat ? flatInput(SHARED_INPUT) : SHARED_INPUT) : text])) };
     }

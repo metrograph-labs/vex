@@ -168,12 +168,12 @@ function writesOf(lines: readonly string[]): ReadonlyMap<string, readonly number
   return writes;
 }
 
-/** This function tells if a line declares a name, also as a parameter of a function. */
-function binds(line: string, name: string): boolean {
-  // Stryker disable next-line ConditionalExpression: a line without the name has no declaration of it, so this test only saves the pattern.
-  if (!line.includes(name)) return false;
+/** This function gives the test that tells if a line declares a name, also as a parameter of a function. The pattern of the name is made one time. */
+function binderOf(name: string): (line: string) => boolean {
   const word = `(?<![\\w$])${name}(?![\\w$])`;
-  return new RegExp(`\\b(?:const|let)\\s+(?:[^;=]*,\\s*|\\[[^\\]]*)?${word}|\\([^()]*${word}[^()]*\\)\\s*=>|${word}\\s*=>|\\bfunction\\b[^(]*\\([^)]*${word}`).test(line);
+  const pattern = new RegExp(`\\b(?:const|let)\\s+(?:[^;=]*,\\s*|\\[[^\\]]*)?${word}|\\([^()]*${word}[^()]*\\)\\s*=>|${word}\\s*=>|\\bfunction\\b[^(]*\\([^)]*${word}`);
+  // Stryker disable next-line ConditionalExpression: a line without the name has no declaration of it, so this test only saves the pattern.
+  return (line) => line.includes(name) && pattern.test(line);
 }
 
 /** A statement that gives a new name to a fresh name, or to `o`, the key of a run. */
@@ -189,7 +189,8 @@ function keeps(lines: readonly string[], writes: readonly number[], name: string
   if (writes.length === 0) return true;
   if (writes.some((x) => x > at && x < end) || lines.slice(at, end).some((x) => x.includes("=>") || /\bfunction\b/.test(x))) return false;
   const home = functionOf(lines, at);
-  const declared = lines.flatMap((x, i) => (binds(x, name) ? [i] : []));
+  const binds = binderOf(name);
+  const declared = lines.flatMap((x, i) => (binds(x) ? [i] : []));
   return declared.length > 0 && [...writes, ...declared].every((x) => !(lines[x] as string).includes("=>") && functionOf(lines, x) === home);
 }
 
@@ -210,7 +211,7 @@ export function aliases(lines: readonly string[]): readonly string[] {
     const block = out.slice(i + 1, end);
     // Each read of the alias must be in its block, and no line of that block can give either name another meaning. The
     // printer prints the steps of a stopped walk two times, so a nested block can declare the alias again (V-073).
-    if (countOf(out, alias) !== 1 + countOf(block, alias) || block.some((x) => binds(x, name) || binds(x, alias)) || !keeps(out, writes.get(name) ?? [], name, i, end)) continue;
+    if (countOf(out, alias) !== 1 + countOf(block, alias) || block.some(binderOf(name)) || block.some(binderOf(alias)) || !keeps(out, writes.get(name) ?? [], name, i, end)) continue;
     for (let k = i + 1; k < end; k++) {
       const x = out[k] as string;
       // Stryker disable next-line ConditionalExpression: a line without the alias stays as it is, so this test only saves the pattern.
@@ -302,8 +303,9 @@ const COLUMN_SITE = (): RegExp => /^(\s*(?:(?:const )?\w+ = |\w+\.push\())G\(col
  */
 export function onceColumns(lines: readonly string[]): readonly string[] {
   let out = lines;
+  const first = COLUMN();
   for (let i = 0; i < out.length; i++) {
-    const column = COLUMN().exec(out[i] as string);
+    const column = first.exec(out[i] as string);
     if (column === null) continue;
     const [, indent, name] = column as unknown as readonly [string, string, string];
     if (countOf(out, name) !== 2) continue;
@@ -316,7 +318,7 @@ export function onceColumns(lines: readonly string[]): readonly string[] {
     const body = out.slice(i + 1, last);
     const value = /^\s*return (.*);$/.exec(body.at(-1) as string)?.[1];
     // A second `return` has no place at the read. No line of the body can give one of the two names another meaning.
-    if (value === undefined || body.slice(0, -1).some((x) => /\breturn\b/.test(x)) || body.some((x) => binds(x, from) || binds(x, target))) continue;
+    if (value === undefined || body.slice(0, -1).some((x) => /\breturn\b/.test(x)) || body.some(binderOf(from)) || body.some(binderOf(target))) continue;
     const at = (x: string): string => (from === target ? x : renamed(x, from, target));
     let printed: readonly string[];
     if (body.length === 1) printed = [rewritten(line, new RegExp(`(?<![\\w$.])G\\(${name}\\(\\w+\\)\\)`, "g"), () => `G(${at(value)})`)];
