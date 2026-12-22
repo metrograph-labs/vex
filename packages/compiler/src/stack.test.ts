@@ -7,7 +7,7 @@ import { NumDomain } from "@mark1russell7/vex-domains";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emitModule, emitSheetModule, type Emitted } from "./module.ts";
 import { LOAD_STACK, LOWERING_STACK } from "./stack.ts";
-import { generate, tiered, type Generated } from "./tiers.ts";
+import { generate, tiered, type Generated, type GenerateOptions, type TieredProgram } from "./tiers.ts";
 
 const OPTIONS = { domains: [NumDomain], schema: { fields: { n: "number" } } } as const;
 const RUN = { space: space.record({ A: { n: 1 } }), origin: "A" };
@@ -40,6 +40,20 @@ function fromEachStack<T>(run: () => T): readonly T[] {
   return out;
 }
 
+/** This function calls itself until the call stack is full, so the engine itself throws the exception. */
+const fillStack = (): NonNullable<GenerateOptions["schema"]> => {
+  const [schema] = [fillStack()];
+  return schema;
+};
+
+/** Options that fill the call stack in the lowering, on each engine. Only the lowering reads the schema. */
+const FULL_IN_LOWERING: GenerateOptions = {
+  domains: [NumDomain],
+  get schema() {
+    return fillStack();
+  },
+};
+
 const reasonOf = (r: Generated | Emitted): string => (r.ok ? "code" : r.reason);
 
 describe("the compiler on a small call stack", () => {
@@ -50,24 +64,41 @@ describe("the compiler on a small call stack", () => {
   it("COMPILE.STACK V-092: generate and tiered name a call stack that is too small as the reason [COMPILE.STACK]", () => {
     // The two results: the reason from a small stack, and code from a large stack.
     expect(new Set(fromEachStack(() => reasonOf(generate(deep, OPTIONS))))).toEqual(new Set(["code", LOWERING_STACK]));
+    // `tiered` compiles tier 1 first, on the same stack. When tier 1 needs more of the stack than the lowering, each
+    // small stack stops tier 1, and no size of the stack gives the reason. So the options fill the stack in the lowering.
+    const full = tiered(deep, FULL_IN_LOWERING);
+    expect([full.tier, full.reason]).toEqual([1, LOWERING_STACK]);
+    expect(full.run(RUN)).toEqual(evaluate(deep, { ...OPTIONS, ...RUN }));
+  });
+
+  it("COMPILE.STACK V-092: a tiered program from each size of the call stack has code or a reason of the stack [COMPILE.STACK]", () => {
     const programs = fromEachStack(() => tiered(deep, OPTIONS));
-    expect(new Set(programs.map((p) => p.reason))).toEqual(new Set([undefined, LOWERING_STACK]));
+    expect(programs.map((p) => p.reason)).toContain(undefined);
     for (const p of programs) {
+      expect([undefined, LOWERING_STACK, LOAD_STACK]).toContain(p.reason);
       expect(p.tier).toBe(p.reason === undefined ? 2 : 1);
       expect(p.run(RUN)).toEqual(evaluate(deep, { ...OPTIONS, ...RUN }));
     }
   });
 
   it("COMPILE.STACK COMPILE.ADAPT: an adaptive program that loads on a small call stack has the reason, and tells it [COMPILE.STACK]", () => {
-    const told: (string | undefined)[] = [];
-    const programs = fromEachStack(() => {
-      const p = tiered(deep, { ...OPTIONS, after: 0, onTier: (x) => told.push(x.reason) });
-      p.run(RUN);
+    const told = new Map<TieredProgram, string | undefined>();
+    const adaptive = (): TieredProgram => tiered(deep, { ...OPTIONS, after: 0, onTier: (x) => told.set(x, x.reason) });
+    // Tier 1 comes from the full stack, so only the load is on a small stack. The smallest stacks get these programs.
+    const waiting = Array.from({ length: 30 }, adaptive);
+    const loaded = fromEachStack(() => {
+      const p = waiting.pop();
+      p?.run(RUN);
       return p;
-    });
-    expect(new Set(programs.map((p) => p.reason))).toEqual(new Set([undefined, LOWERING_STACK]));
-    expect(new Set(told)).toEqual(new Set([undefined, LOWERING_STACK]));
-    for (const p of programs) {
+    }).filter((p) => p !== undefined);
+    expect(loaded.map((p) => p.reason)).toContain(LOWERING_STACK);
+    const large = adaptive();
+    large.run(RUN);
+    expect(large.tier).toBe(2);
+    for (const p of [...loaded, large]) {
+      expect(told.has(p)).toBe(true);
+      expect(told.get(p)).toBe(p.reason);
+      expect([undefined, LOWERING_STACK, LOAD_STACK]).toContain(p.reason);
       expect(p.tier).toBe(p.reason === undefined ? 2 : 1);
       expect(p.run(RUN)).toEqual(evaluate(deep, { ...OPTIONS, ...RUN }));
     }
