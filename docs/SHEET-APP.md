@@ -84,3 +84,33 @@ The owner made these decisions on 2026-10-11:
 - A formula reads another table with `table("title")`: an aggregate over its rows, or one row by its name (spec `FORMULA.TABLE.*`). One run of Vex has all the tables (spec `SHEET.TABLES`), so a cycle across tables gives `#CYCLE!`.
 - A new title of a table does not change the formulas that read it, so they give an error with the reason.
 - The chart is a part of the document. Thus undo, the share link and the JSON file keep it.
+
+## 10. The sheet as a component
+
+The folder `packages/sheet-app/src/component/` has the sheet as a component for a catalog of `@mark1russell7/splay`. A page shows it over any table, with no React and no bundler.
+
+- `SHEET_RECORD` is the record of the component: `table.sheet`. It accepts the shape `table` with 2,000 rows at most.
+- `mountSheet(element, { props, rows, emit, theme })` draws the sheet and gives `update` and `destroy`. The call `update(rows)` keeps the elements of the page and writes only the cells that are different.
+- `sheetText(props, rows)` gives the sheet as lines of text, for a search or for a reader that sees no picture. It needs no DOM.
+- `pnpm --filter @vex/sheet-app build:component` makes `sheet.js` and `sheet.css` in `build/component/`. The host serves them below `/shared/vex/` and loads the styles.
+
+The prop `columns` gives the columns. Without it, each field of the rows is a column.
+
+```json
+{
+  "label": "An order",
+  "columns": [
+    { "name": "Item" },
+    { "name": "Qty", "total": "SUM(all.Qty)" },
+    { "name": "Price" },
+    { "name": "Cost", "formula": "Qty * Price", "total": "SUM(all.Cost)" }
+  ]
+}
+```
+
+- The formula of a column evaluates at each row. The formula of a total evaluates at the total row, one time.
+- In a total, the axes `all`, `others`, `children` and `descendants` are the rows of the sheet. A name with no axis reads the total of that column. Thus `Paid / Due` in a total is the rate of the two totals.
+- `FOLD` does not work over the rows in a total, because it cannot read another table (spec `FORMULA.FOLD`). The cell shows the error.
+- A wrong formula shows its error code in each of its cells. The reason is the tooltip of the cell and the note below the sheet.
+- After an edit, the event `change` comes one time for each cell with a new value or a new error. The edited cell comes first. An `update` of the host gives no event.
+- Each render gives the span `vex.sheet.render` and the metrics `vex.sheet.renders` and `vex.sheet.render.duration`. The host gives the tracer and the meter. No signal has a name, a formula or a value of the sheet.

@@ -1,0 +1,113 @@
+/*
+ * The styles of the sheet component. The tokens of the page set the colors. A page with no tokens gets the default of
+ * each color, for the light and the dark scheme.
+ */
+.vex-sheet {
+  --vex-page: var(--color-page, light-dark(#ffffff, #14161c));
+  --vex-raised: var(--color-surface-sunken, light-dark(#f1f3f7, #1e222c));
+  --vex-ink: var(--color-ink, light-dark(#151c2e, #e6e9f3));
+  --vex-muted: var(--color-ink-muted, light-dark(#5f6880, #949cb3));
+  --vex-rule: var(--color-rule, light-dark(#d6dbe5, #2b3350));
+  --vex-accent: var(--color-accent, light-dark(#2346c4, #93abff));
+  --vex-bad: light-dark(#b3261e, #ffb4ab);
+  --vex-bad-wash: light-dark(#fdecea, #43201d);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  /* The theme of the sheet can differ from the theme of its page, so the sheet paints its own background. */
+  background: var(--vex-page);
+  color: var(--vex-ink);
+  font-size: 0.875rem;
+}
+.vex-sheet[data-theme="light"] {
+  color-scheme: light;
+}
+.vex-sheet[data-theme="dark"] {
+  color-scheme: dark;
+}
+.vex-sheet p {
+  margin: 0;
+}
+.vex-sheet-title {
+  font-weight: 700;
+}
+.vex-sheet-scroll {
+  max-height: 32rem;
+  overflow: auto;
+  border: 1px solid var(--vex-rule);
+  border-radius: 6px;
+}
+.vex-sheet-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--vex-page);
+}
+.vex-sheet-table :is(th, td) {
+  height: 1.25rem;
+  padding: 0.35rem 0.6rem;
+  border-right: 1px solid var(--vex-rule);
+  border-bottom: 1px solid var(--vex-rule);
+  text-align: left;
+  white-space: nowrap;
+}
+.vex-sheet-table :is(th, td):last-child {
+  border-right: 0;
+}
+.vex-sheet-table th {
+  background: var(--vex-raised);
+  font-weight: 600;
+}
+.vex-sheet-table .vex-sheet-index {
+  width: 1%;
+  color: var(--vex-muted);
+  font-weight: 400;
+  text-align: right;
+}
+.vex-sheet-head th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+}
+.vex-sheet-total :is(th, td) {
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--vex-rule);
+  border-bottom: 0;
+  background: var(--vex-raised);
+  font-weight: 600;
+}
+.vex-sheet-table .vex-sheet-number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.vex-sheet-table .vex-sheet-error {
+  background: var(--vex-bad-wash);
+  color: var(--vex-bad);
+}
+.vex-sheet-cell:focus,
+.vex-sheet-cell:focus-within {
+  outline: 2px solid var(--vex-accent);
+  outline-offset: -2px;
+}
+.vex-sheet-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 4rem;
+  margin: -0.2rem 0;
+  padding: 0.1rem 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}
+.vex-sheet-summary {
+  color: var(--vex-muted);
+}
+.vex-sheet-note {
+  min-height: 1.4em;
+  overflow-wrap: anywhere;
+}
