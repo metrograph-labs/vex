@@ -238,6 +238,16 @@ A test of the shapes prints the largest size with no gate, because the gate of t
 
 The limit of the time exponent is 1.1, and the shape `origin` has its own limit of 1.25. Five reads of CI (run 41912930573) give these limits: the worst read of the shapes plus the largest spread of a shape, 0.12. The worst read is 0.98 for `wideorigin` and 1.13 for `origin`. The time of `origin` follows its text.
 
+**The measure job that stopped on 2026-11-04.** A job of a branch measured the share of the keys in the time of the property tests. It stopped after 49 minutes with no log and no step result (run 41895713690, job 126804531241). GitHub gives this annotation: "The hosted runner lost communication with the server."
+
+The work of the job is not the probable cause:
+
+- The seed was fixed, and the other jobs of the same work ended in 3 to 11 minutes.
+- The peak memory of the same work was 1.4 to 1.7 GB on the tree `4e3c1af`. The runner has 16 GB.
+- A Node process that uses too much memory stops at the limit of its own heap, and the job then has a log.
+
+So the probable cause is the loss of the machine by the host. The job has no record of its memory, so this is an inference and not a proof. A step with a time limit of 30 minutes and a record of the memory came with `745fcf5e`. The job did not become a part of this repository.
+
 #### The size of the source of tier 2 (COMPILE.SOURCE.SIZE)
 
 Tier 2 gives a string of JavaScript to `new Function`. A line of that string has no indent, so the block nesting of a line does not change its size. The golden files read the form with an indent, `printJs(p, facts, true)`. A property test holds that the two forms differ only in the spaces at the start of a line.
@@ -388,9 +398,23 @@ This table gives the lowest and the highest worst sample of three runs, each of 
 | constant, depth 14 | record | 920 to 1,065 MB | 145 MB | none |
 | loop, depth 14 | record | 790 to 881 MB | 91 MB | 143 MB |
 
-Each row of the gate keeps a margin of at least 3 times the widest spread of the gate rows. The cause of the spread is not known.
+Each row of the gate keeps a margin of at least 3 times the widest spread of the gate rows. 
 
-The row of constant depth 14 sits at the line, and the noise of the row is wider than the margin. Its last reading of 1,006 MB is 18 MB under the line, which is 1.8 %. One reading of this row decides nothing. If this row becomes a gate, it needs a median of repeats, not one reading.
+**The cause of the spread is the garbage collector on its own threads.** V8 marks the heap at the same time as the compile runs. The timing of these threads decides at which size of the heap the last major collection starts. The program and the hash seed are not the cause: the same program gives a different memory in each process.
+
+This table gives the peak memory of fresh processes on Node 26.15.0, on one Linux machine, for the shape `constant` on tier 2. The limit was removed, and the flags are flags of V8.
+
+| Flags | Depth 13 | Depth 14, 10 processes | Major collections at depth 14 |
+| --- | --- | --- | --- |
+| none | 471 to 487 MB | 706 to 838 MB, a spread of 132 MB | 3, the last one starts at 411 to 701 MB |
+| `--single-threaded-gc` | a spread of 19 MB | 840 to 864 MB, a spread of 24 MB | 2 |
+| `--no-concurrent-recompilation` | a spread of 27 MB | 753 to 858 MB, a spread of 105 MB | 3 |
+| both | 461 to 463 MB | 851 to 860 MB, a spread of 9 MB | 2, at the same sizes |
+| `--single-threaded` | a spread of 3 MB | 852 to 859 MB, a spread of 7 MB | 2, at the same sizes |
+
+At depth 14, the collector gives most of the spread. The compile of V8 on its own thread gives the rest. At depth 13, one flag alone does not remove the spread, and the two flags together do.
+
+The row of constant depth 14 sits at the line, and the noise of the row is wider than the margin. Its last reading of 1,006 MB is 18 MB under the line, which is 1.8 %. One reading of this row decides nothing. If this row becomes a gate, start its processes with the two flags of the table, because the spread is then 9 MB. The numbers of these flags are not the numbers of a default run, so the line needs a new measure.
 
 #### The faults of a module (COMPILE.MODULE.FAULT)
 
@@ -869,7 +893,7 @@ The status on 2026-10-17:
 
 - The reverse axis is done (AXIS.REVERSE). A module prints a loop from the end.
 - Functions are done in the interpreter, in `deps`, in tier 2 and in a module (FN.BIND, FN.CALL, FN.TOTAL, FN.ARGS and FN.VALUE). Tier 2 puts the body at each call. A module prints one JavaScript function for each function and each set of kinds of its arguments. With functions, the radial module went from 2940 B to 1960 B of minified gzip.
-- Lists as values are done in the interpreter (LIST.VALUE, AXIS.LIST, LIST.SORT, LIST.TAKE and LIST.NTH). The op of the proposal `at` has the name `nth`, because the builder has the method `at(key)`. Tier 2 has them too (COMPILE.LIST.VALUE, §4.1), but not the axis `list` yet. A module keeps each list as an array of pairs of a key and a value, and an error item holds the error sentinel. A list of the run, for example the sorted boxes, evaluates once for each run. A list is a value only in a binding, as the head of a list op and as the list of the axis list.
+- Lists as values are done in the interpreter (LIST.VALUE, AXIS.LIST, LIST.SORT, LIST.TAKE and LIST.NTH). The op of the proposal `at` has the name `nth`, because the builder has the method `at(key)`. Tier 2 has them too (COMPILE.LIST.VALUE, §4.1), with the axis `list` (COMPILE.LIST.AXIS). A module keeps each list as an array of pairs of a key and a value, and an error item holds the error sentinel. A list of the run, for example the sorted boxes, evaluates once for each run. A list is a value only in a binding, as the head of a list op and as the list of the axis list.
 - The list ops that build lists are done in the interpreter (LIST.DROP, LIST.APPEND, LIST.WITHOUT, LIST.FLAT and LIST.BUILD). They are the first block of design E of the study of recursion. Tier 2 gives them with the code of the interpreter (COMPILE.LIST.VALUE).
 - `setNth` is done in the interpreter, tier 2 and a module (LIST.SETNTH, LOOP.SIZE.SETNTH, COMPILE.MODULE.SETNTH). A step replaces one item of a list without an `each`. The size rule counts the list and the value one time each. A `rec` of the fields of one old record is valid (LOOP.SIZE.PART). A `rec` of two whole old records stays refused.
 - Arrays as lists are done in the interpreter (LIST.ARRAY, LIST.INDEXOF and LIST.FILL). An array of a field or of a name is a list where a list op or the axis `list` needs one. Its keys are its positions. A domain or a function of the host with the op comes first, so each earlier result stays. Tier 2 gives `indexOf`, `includes`, `fill`, `distinct`, `group` and `join` (COMPILE.LIST.VALUE). Tier 2 gives a list op on an array with the code of the interpreter (COMPILE.LIST.ARRAY), so the two tiers give the same result (P17). A module has `indexOf` over a list since block 3, and `fill` since 2026-10-27 (COMPILE.MODULE.FILL, §13.3), but not `includes`, `distinct`, `group` or `join` yet (LIST.INCLUDES, LIST.DISTINCT, LIST.GROUP, LIST.JOIN). An array is not a list of a module, so the kinds of an array do not decide an op of a module.
@@ -1873,7 +1897,7 @@ A tree of 111 nodes with three children for each node took approximately 5.3 ms 
 
 #### setNth (COMPILE.MODULE.SETNTH)
 
-`setNth` replaces one item of a list (LIST.SETNTH). Tier 2 needs no change: a list op goes through the generic call of the list ops, and an array goes to tier 1. A module has two helpers:
+`setNth` replaces one item of a list (LIST.SETNTH). Tier 2 needs no change: a list op goes through the generic call of the list ops, also on an array (COMPILE.LIST.ARRAY). A module has two helpers:
 
 - `SN` removes the error items with `V`, copies the array and puts a new pair at the position. `SNC` has no scan, for a list that the facts prove clean (COMPILE.MODULE.FUSE.CLEAN).
 - The copy costs one array of pairs at each call. The pairs of the other items are shared, because no helper changes a pair.
