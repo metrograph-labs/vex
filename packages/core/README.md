@@ -61,6 +61,8 @@ fromDocument(doc);  // => { ok: true, value: next }
 evaluate(doc, { space: space.array([{ n: 2 }]), origin: "0", domains: [NumDomain] }); // => { ok: true, value: 3 }
 ```
 
+A literal that JSON cannot write has the encoding of coeval. `NaN` is `{ type: ["ext", "number"], value: "NaN" }`, and a value of a domain is `{ type: ["ext", "domain"], value: { domain, data } }`. Thus each language of the family reads the literals of a document.
+
 A document that is not valid gives the error `#VALUE!` with the reason and the location of the part. The rules are in [the specification](https://github.com/metrograph-labs/vex/blob/main/spec/README.md#41-documents).
 
 ## Queries of records

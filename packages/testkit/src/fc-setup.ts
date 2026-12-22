@@ -4,9 +4,9 @@
  * 10000). Without `FC_SEED`, each run gets a new seed, and the setup prints it.
  *
  * The variable `FC_TIME_LIMIT_MS` gives each property a time budget (the weekly run of one million runs). A property
- * that reaches the budget fails when it did fewer runs than its minimum in the file of `FC_MIN_RUNS_FILE`
- * (`fc-budget.ts`). An ungated property passes, and the run names it in its log and in its job summary. With
- * `FC_RECORD_ONLY` set to `1` or `true`, no minimum applies. `FC_RECORD_FILE` gets one record for each property, and
+ * that reaches the budget fails when it did fewer runs than its stated fault needs. The file of `FC_NEEDS_FILE` has the
+ * faults (`fc-budget.ts`), and without it no need applies. With `FC_RECORD_ONLY` set to `1` or `true`, no need applies
+ * too. `FC_RECORD_FILE` gets one record for each property, and
  * `scripts/weekly-summary.ts` counts these records for the job summary.
  * A counterexample is a failure, as without a budget.
  *
@@ -18,9 +18,9 @@ import { cpus } from "node:os";
 import { createPrinter } from "@mark1russell7/text/print";
 import * as fc from "fast-check";
 import { expect, vi } from "vitest";
-import { noReadNote, recordOnlyOf, ungatedNote, verdict, type Gates, type RunRecord } from "./fc-budget.ts";
+import { recordOnlyOf, verdict, type Needs, type RunRecord } from "./fc-budget.ts";
 
-/** The lines of the setup for the person who reads the test log: the seed, the stops of the time budget and the notes. */
+/** The lines of the setup for the person who reads the test log: the seed and the stops of the time budget. */
 const printer = createPrinter({ out: process.stdout, err: process.stderr });
 
 const seed = Number(process.env["FC_SEED"] ?? Math.floor(Math.random() * 2 ** 31));
@@ -29,9 +29,8 @@ const limit = process.env["FC_TIME_LIMIT_MS"] === undefined ? undefined : Number
 
 /** This function gives the reporter of a run with a time budget. It replaces the default one, so it throws for a failure as the default does. */
 function budgetReporter(budget: number): (details: fc.RunDetails<unknown>) => void {
-  const file = process.env["FC_MIN_RUNS_FILE"];
-  const gates: Gates = file === undefined ? { minimums: {} } : (JSON.parse(readFileSync(file, "utf8")) as Gates);
-  const summary = process.env["GITHUB_STEP_SUMMARY"];
+  const file = process.env["FC_NEEDS_FILE"];
+  const needs = file === undefined ? undefined : (JSON.parse(readFileSync(file, "utf8")) as Needs);
   const recordOnly = recordOnlyOf(process.env["FC_RECORD_ONLY"]);
   const out = process.env["FC_RECORD_FILE"];
   const cpu = cpus()[0]?.model.trim() || "unknown";
@@ -41,23 +40,11 @@ function budgetReporter(budget: number): (details: fc.RunDetails<unknown>) => vo
     const test = `${process.env["npm_package_name"] ?? "?"} > ${expect.getState().currentTestName ?? "?"}`;
     const place = seen.get(test) ?? 0;
     seen.set(test, place + 1);
-    const record: RunRecord = { key: place === 0 ? test : `${test} #${String(place + 1)}`, runs: details.numRuns, target: numRuns, interrupted: details.interrupted, failed: details.failed, cpu };
+    const record: RunRecord = { key: place === 0 ? test : `${test} #${String(place + 1)}`, runs: details.numRuns, target: numRuns, interrupted: details.interrupted, failed: details.failed, cpu, budgetMs: budget };
     if (out !== undefined) appendFileSync(out, `${JSON.stringify(record)}\n`);
     if (details.failed) throw new Error(fc.defaultReportMessage(details), { cause: details.errorInstance });
     if (details.interrupted) printer.line(`fast-check: the time budget of ${String(budget)} ms stopped "${record.key}" after ${String(details.numRuns)} of ${String(numRuns)} runs`);
-    const note = ungatedNote(record, gates);
-    if (note !== undefined) {
-      printer.line(`fast-check: ${note}`);
-      if (summary !== undefined) appendFileSync(summary, `- ${note}
-`);
-    }
-    const noRead = noReadNote(record, gates, recordOnly);
-    if (noRead !== undefined) {
-      printer.line(`fast-check: ${noRead}`);
-      if (summary !== undefined) appendFileSync(summary, `- ${noRead}
-`);
-    }
-    const message = verdict(record, gates, recordOnly);
+    const message = needs === undefined ? undefined : verdict(record, needs, recordOnly);
     if (message !== undefined) throw new Error(message);
   };
 }

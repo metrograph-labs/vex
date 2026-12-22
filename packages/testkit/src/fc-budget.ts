@@ -1,8 +1,9 @@
 /**
- * The minimum of runs of the weekly long run (`docs/QUALITY-PLAN.md` §8). Each property has a time budget. A property
- * that reaches its budget fails when it did fewer runs than its minimum. The minimum comes from 5 or more green runs of
- * the weekly, with the margin on the safe side. This module is not a part of the API
- * of the test kit: `fc-setup.ts` and `scripts/weekly-minimums.ts` use it.
+ * The runs that a property of the weekly long run needs (`docs/QUALITY-PLAN.md` §8). Each property has a time budget and
+ * a stated fault: a fault that 1 of N draws shows. The need is the count of draws that catch this fault with a stated
+ * chance of a miss. A property that its budget stops before its need fails. The need comes from the fault, and not from
+ * the speed of an earlier run. This module is not a part of the API of the test kit: `fc-setup.ts` and the scripts of the
+ * weekly use it.
  */
 
 /** The record of one property in one run of the weekly. */
@@ -19,48 +20,70 @@ export interface RunRecord {
   readonly failed: boolean;
   /** The model of the CPU of the runner. */
   readonly cpu: string;
+  /** The time budget of the property, in ms. A record from before this field has the budget of the weekly. */
+  readonly budgetMs?: number;
 }
 
-/** The minimums of runs, with their derivation. */
-export interface Minimums {
-  readonly schema: "weekly-runs/1";
-  /** The rule that gives each minimum. */
-  readonly derivation: string;
-  /** The sets of records that gave the minimums. */
-  readonly sources: readonly string[];
-  /** The minimum of runs of each property that reached its budget in a source. */
-  readonly minimums: Readonly<Record<string, number>>;
-  /** This field names each property whose noise is as large as its worst number of runs. Each run names it again. */
-  readonly ungated: Readonly<Record<string, Ungated>>;
+/** A fault that a property must catch, as the share of its draws that show it. */
+export interface StatedFault {
+  /** The words that tell the fault. */
+  readonly fault: string;
+  /** The fault shows in 1 of this count of draws. */
+  readonly oneIn: number;
+}
+
+/** The stated faults of the properties: `spec/weekly-needs.json`. */
+export interface Needs {
+  readonly schema: "weekly-needs/1";
+  /** The largest chance that the needed runs miss the stated fault. */
+  readonly miss: number;
+  /** The fault of each property that `faults` does not name. */
+  readonly fault: StatedFault;
+  /** The faults of the properties with a fault of their own, by the key of the property. */
+  readonly faults: Readonly<Record<string, StatedFault>>;
 }
 
 /**
- * A property without a minimum, because the spread of its runs is as large as its worst number of runs. A minimum of 0
- * cannot fail, so the file names the property, as "cannot decide" in rule a2aa4cec. More reps or a larger budget fix it.
+ * This function gives the least count of draws that miss a fault with the chance `miss` or less. The fault shows in 1 of
+ * `oneIn` draws. The draws are independent, so `n` draws miss the fault with the chance (1 − 1 / oneIn)^n. A value out of
+ * its range throws a `RangeError`, because such a need cannot fail.
  */
-export interface Ungated {
-  readonly reason: "not gated (noise > worst)";
-  /** The worst number of runs over the sets. */
-  readonly worst: number;
-  /** The largest minus the smallest number of runs of the sets where the budget stopped the property. */
-  readonly spread: number;
+export function runsToCatch(oneIn: number, miss: number): number {
+  if (!Number.isFinite(oneIn) || oneIn < 1) throw new RangeError(`runsToCatch: the fault shows in 1 of ${String(oneIn)} draws. Use a number of 1 or more.`);
+  checkMiss(miss);
+  return Math.max(1, Math.ceil(Math.log(miss) / Math.log1p(-1 / oneIn)));
 }
 
-/** These are the parts of `Minimums` that a run of the weekly reads. A file without `ungated` has no ungated property. */
-export type Gates = Pick<Minimums, "minimums"> & Partial<Pick<Minimums, "ungated">>;
+/** This function gives the rarest fault that a count of draws catches: the largest `n` where `runsToCatch(n, miss)` is at most `runs`. */
+export function rarestFault(runs: number, miss: number): number {
+  if (!Number.isFinite(runs) || runs < 1) throw new RangeError(`rarestFault: ${String(runs)} runs. Use a number of 1 or more.`);
+  checkMiss(miss);
+  return Math.floor(-1 / Math.expm1(Math.log(miss) / runs));
+}
 
-/** The number of green runs that a derivation needs. */
-export const minimumSources = 5;
-/** The margin of a minimum: the worst number of runs, divided by 1.1. */
-export const minimumMargin = 1.1;
+/** This function throws a `RangeError` for a chance of a miss that is not between 0 and 1. */
+function checkMiss(miss: number): void {
+  if (!(miss > 0 && miss < 1)) throw new RangeError(`The chance of a miss is ${String(miss)}. Use a number between 0 and 1.`);
+}
+
+/** This function gives the fault that a property must catch. */
+export function faultOf(key: string, needs: Needs): StatedFault {
+  return needs.faults[key] ?? needs.fault;
+}
+
+/** This function gives the count of runs that a property needs. */
+export function needOf(key: string, needs: Needs): number {
+  return runsToCatch(faultOf(key, needs).oneIn, needs.miss);
+}
+
 /**
  * This function reads the variable `FC_RECORD_ONLY`. The values `1` and `true` turn on the mode, and no value, `0` and
- * `false` keep each minimum. Another value throws a `RangeError`, so a typing error does not turn off the gate.
+ * `false` keep each need. Another value throws a `RangeError`, so a typing error does not turn off the gate.
  */
 export function recordOnlyOf(value: string | undefined): boolean {
   if (value === undefined || value === "" || value === "0" || value === "false") return false;
   if (value === "1" || value === "true") return true;
-  throw new RangeError(`FC_RECORD_ONLY is "${value}". Use 1 or true for the mode, or 0, false or no value for the minimums.`);
+  throw new RangeError(`FC_RECORD_ONLY is "${value}". Use 1 or true for the mode, or 0, false or no value for the needs.`);
 }
 
 /** This function gives each key that more than one record of one run has, in the order of the records. */
@@ -71,59 +94,32 @@ export function sharedKeys(records: readonly RunRecord[]): readonly string[] {
   return [...shared];
 }
 
-/** The words at the start of the message of a property with no minimum. Such a message tells of the file of the minimums, and not of the code. */
-const noMinimumYet = "no minimums yet";
-
 /**
- * This function gives the message of a failure for a record, or `undefined` when the record passes. With `recordOnly`,
- * no minimum applies: the runs that collect the records use it. An ungated property passes, and `ungatedNote` names it.
- * A property with no minimum gives no read, not a failure, and `noReadNote` names it. The record runs of the minimums did
- * all its runs, so they did not measure its speed. A slower runner is no fault of the code.
+ * This function gives the message of a failure for a record, or `undefined` when the record passes. A property that did
+ * all its runs passes. With `recordOnly`, no need applies: a run that collects the times of the CPU models uses it.
  */
-export function verdict(record: RunRecord, gates: Gates, recordOnly: boolean): string | undefined {
-  if (!record.interrupted || recordOnly || gates.ungated?.[record.key] !== undefined) return undefined;
-  const least = gates.minimums[record.key];
-  if (least === undefined) return undefined;
-  return record.runs < least ? `${stoppedText(record)}. Its minimum is ${String(least)} runs.` : undefined;
+export function verdict(record: RunRecord, needs: Needs, recordOnly: boolean): string | undefined {
+  if (!record.interrupted || recordOnly) return undefined;
+  const need = needOf(record.key, needs);
+  if (record.runs >= need) return undefined;
+  const { fault, oneIn } = faultOf(record.key, needs);
+  return `The property "${record.key}" stopped at its time budget after ${String(record.runs)} of ${String(record.target)} runs. It needs ${String(need)} runs to catch its stated fault: ${fault} (1 of ${String(oneIn)} draws). Make a run of the property cheaper, or give it more time.`;
 }
 
-/** This function gives the text of a record that stopped at its time budget. */
-const stoppedText = (record: RunRecord): string =>
-  `The property "${record.key}" stopped at its time budget after ${String(record.runs)} of ${String(record.target)} runs`;
-
-/**
- * This function gives the note of a record that stopped at its time budget with no minimum of runs, or `undefined`. The
- * gate gives such a property no read: no pass and no failure. The record goes to the next derivation of the minimums.
- */
-export function noReadNote(record: RunRecord, gates: Gates, recordOnly: boolean): string | undefined {
-  if (!record.interrupted || recordOnly || gates.ungated?.[record.key] !== undefined || gates.minimums[record.key] !== undefined) return undefined;
-  return `${noMinimumYet}, so no read: ${stoppedText(record)}, and it has no minimum of runs. Derive the minimums with scripts/weekly-minimums.ts.`;
-}
-
-/**
- * This function gives the lines of the summary of a run. The counts are apart, so a file with no minimums does not
- * read as a fault of the code. Each failed property has a line with its key.
- */
-export function runSummary(records: readonly RunRecord[], gates: Gates, recordOnly: boolean): string[] {
+/** This function gives the lines of the summary of a run. Each failed property has a line with its key, and each property under its need too. */
+export function runSummary(records: readonly RunRecord[], needs: Needs, recordOnly: boolean): string[] {
   const failed = records.filter((r) => r.failed);
-  const under = records.filter((r) => !r.failed && verdict(r, gates, recordOnly) !== undefined).length;
-  const waiting = records.filter((r) => !r.failed && noReadNote(r, gates, recordOnly) !== undefined).length;
+  const under = records.filter((r) => !r.failed && verdict(r, needs, recordOnly) !== undefined);
+  const stopped = records.filter((r) => !r.failed && r.interrupted).length;
   const shared = sharedKeys(records);
   return [
     `- Failed properties, each with a counterexample: ${String(failed.length)} of ${String(records.length)}.`,
     ...failed.map((r) => `  - ${r.key}`),
-    `- Properties under their minimum of runs: ${String(under)}.`,
-    `- Properties that stopped at the budget, with ${noMinimumYet}, so no read: ${String(waiting)}.`,
-    // Two tests in two files of one package can have one name. Then one minimum gates two properties.
-    ...(shared.length === 0 ? [] : [`- Keys of more than one property, so one minimum gates each of them: ${String(shared.length)}. Give each test a different name.`, ...shared.map((k) => `  - ${k}`)]),
+    `- Properties that stopped at the budget: ${String(stopped)}. Under the runs that catch their stated fault: ${String(under.length)}.`,
+    ...under.map((r) => `  - ${r.key}: ${String(r.runs)} of ${String(needOf(r.key, needs))} runs`),
+    // Two tests in two files of one package can have one name. Then one need gates two properties.
+    ...(shared.length === 0 ? [] : [`- Keys of more than one property, so one need gates each of them: ${String(shared.length)}. Give each test a different name.`, ...shared.map((k) => `  - ${k}`)]),
   ];
-}
-
-/** This function gives the note of a record of an ungated property that reached its budget, or `undefined`. */
-export function ungatedNote(record: RunRecord, gates: Gates): string | undefined {
-  const u = gates.ungated?.[record.key];
-  if (!record.interrupted || u === undefined) return undefined;
-  return `The property "${record.key}" is ${u.reason}: ${String(record.runs)} of ${String(record.target)} runs, worst ${String(u.worst)}, spread ${String(u.spread)}. Add reps or a larger budget.`;
 }
 
 /** This function reads the records of one file, one JSON object on each line. */
@@ -132,53 +128,4 @@ export function parseRecords(text: string): RunRecord[] {
     .split("\n")
     .filter((line) => line.trim() !== "")
     .map((line) => JSON.parse(line) as RunRecord);
-}
-
-/**
- * This function gives the minimums from the sets of records, one set for each green run of the weekly. The sets are
- * A/A runs, so their spread is the noise. A minimum is the lower of the worst number of runs divided by 1.1, and the
- * worst number minus the spread. The spread comes from the sets where the budget stopped the property. A count at the
- * target is not a measure of the speed. The result is rounded down. A result under 1 cannot fail, so the property
- * goes to `ungated` with its numbers.
- *
- * Only a property that reached its budget in a set gets a minimum. A property must be in each set. Fewer than 5 sets, a
- * set with a failure, or a property not in each set throws a `RangeError`. A key of more than one property in a set throws it too.
- */
-export function deriveMinimums(sets: Readonly<Record<string, readonly RunRecord[]>>): Minimums {
-  const sources = Object.keys(sets);
-  if (sources.length < minimumSources) throw new RangeError(`weekly-minimums: ${String(sources.length)} sets of records. A derivation needs ${String(minimumSources)} or more.`);
-  const runs = new Map<string, number[]>();
-  const stopped = new Map<string, number[]>();
-  for (const source of sources) {
-    const shared = sharedKeys(sets[source] ?? []);
-    if (shared.length > 0) throw new RangeError(`weekly-minimums: in the set ${source}, more than one property has the key "${shared.join('", "')}". Give each test a different name.`);
-    for (const r of sets[source] ?? []) {
-      if (r.failed) throw new RangeError(`weekly-minimums: the set ${source} has a failure of "${r.key}". Use only green runs.`);
-      runs.set(r.key, [...(runs.get(r.key) ?? []), r.runs]);
-      if (r.interrupted) stopped.set(r.key, [...(stopped.get(r.key) ?? []), r.runs]);
-    }
-  }
-  const keys = [...stopped.keys()];
-  // The type-aware lint does not have Array#toSorted, and sort() changes only the copy.
-  // oxlint-disable-next-line unicorn/no-array-sort
-  keys.sort();
-  const minimums: Record<string, number> = {};
-  const ungated: Record<string, Ungated> = {};
-  for (const key of keys) {
-    const xs = runs.get(key) ?? [];
-    if (xs.length !== sources.length) throw new RangeError(`weekly-minimums: the property "${key}" is in ${String(xs.length)} of ${String(sources.length)} sets.`);
-    const measured = stopped.get(key) ?? [];
-    const worst = Math.min(...xs);
-    const spread = Math.max(...measured) - Math.min(...measured);
-    const least = Math.floor(Math.min(worst / minimumMargin, worst - spread));
-    if (least >= 1) minimums[key] = least;
-    else ungated[key] = { reason: "not gated (noise > worst)", worst, spread };
-  }
-  return {
-    schema: "weekly-runs/1",
-    derivation: `For each property over ${String(sources.length)} green runs of the weekly: the lower of the worst number of runs divided by ${String(minimumMargin)}, and the worst number minus the spread of the runs that the budget stopped, rounded down (rule 1e10f489). A property with a spread as large as its worst number is not gated: ungated names it.`,
-    sources,
-    minimums,
-    ungated,
-  };
 }

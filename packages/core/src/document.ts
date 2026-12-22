@@ -5,7 +5,7 @@
  *
  * | Expression | Document |
  * |---|---|
- * | `lit` | the JSON value of the literal. A value with the shape of an envelope is `{ "type": "lit", "value": x }`. |
+ * | `lit` | the JSON value of the literal. A value with the shape of an envelope is `{ "type": "lit", "value": x }`. A value that JSON cannot write has the encoding of coeval: `ext.number`, `ext.domain`, `list` and `record` (DOC.LITERAL). |
  * | `ref` | `{ "type": "ref", "value": ["self", ...moves, ...fields] }` |
  * | `var` | `{ "type": "ref", "value": ["names", name] }` |
  * | `app` | `{ "type": ["ops", ...keys], "value": [...args] }`. The keys are the name of the op, split at its dots. |
@@ -31,7 +31,7 @@
  * names of the items.
  */
 import { check, isEnvelope, typeName, typePath, type Envelope, type Issue, type Key, type Machine } from "@mark1russell7/coeval";
-import { decodeValue } from "./codec.ts";
+import { decodeExt, decodeValue, isLiteralKind } from "./codec.ts";
 import type { AnyDomain } from "./domain.ts";
 import { isStackOverflow, vexError, type VexError } from "./errors.ts";
 import { app, call, dataLimit, each, ext, fix, fn, fold, index, iterate, key, last, let_, lit, offset, origin, other, parent, rec, ref, shapeError, v, type Addr, type Axis, type DataLimit, type Expr, type FixJoin, type ItemNames, type Move, type Names } from "./ir.ts";
@@ -86,7 +86,7 @@ export function isDocument(u: unknown): u is Envelope {
 
 /**
  * This function gives the document of an expression (DOC.TERM). The root is always an envelope, so `compile` can tell a
- * document from the tagged IR. A literal value has the JSON form of IR.JSON, so a domain value needs `encode` (DOC.LITERAL).
+ * document from the tagged IR. A literal value has the encoding of coeval, so a domain value needs `encode` (DOC.LITERAL).
  * An expression that is not valid, or a literal without a JSON form, gives the error `#VALUE!` (DOC.ERROR).
  */
 // Stryker disable next-line ArrayDeclaration: a list with a value that is not a domain encodes no value
@@ -156,6 +156,7 @@ class Reader {
     // The contracts permit only the kinds of the terms in the position of a term. The root has no position. The check gave
     // the type a kind of the world, so the first key tells if the type is a term.
     if (!TERMS.has(head)) return bad(where, `the type "${typeName(u.type)}" is not a term of Vex`);
+    if (head === "list" || (head === "ext" && isLiteralKind(keys[1]) && keys.length === 2)) return lit(this.#literal(u, where));
     if (head === "ops" || head === "ext") {
       const name = this.#name(keys.slice(1), into(where, "type"));
       return head === "ops" ? app(name, ...(u.value as readonly unknown[]).map((x, i) => this.term(x, into(at, i)))) : ext(name, u.value);
@@ -211,7 +212,30 @@ class Reader {
     return keys.every((k) => typeof k === "string") ? keys.join(".") : bad(where, "a key of the name is not a text");
   }
 
-  /** This method gives the value of a literal from its JSON form (DOC.LITERAL). */
+  /**
+   * This method gives the value of a literal from its document (DOC.LITERAL). The items of a `list` are literals too.
+   * Vex has no term that makes a list from other terms, so another term in a `list` is not valid.
+   */
+  #literal(u: unknown, where: string): unknown {
+    if (!isDocument(u)) return this.#value(u, where);
+    const at = into(where, "value");
+    const [head, kind] = this.#type(u, where);
+    switch (String(head)) {
+      case "lit":
+        return this.#value(u.value, at);
+      case "list":
+        return (u.value as readonly unknown[]).map((x, i) => this.#literal(x, into(at, i)));
+      case "record":
+        return Object.fromEntries(Object.entries(u.value as Readonly<Record<string, unknown>>).map(([name, x]) => [name, this.#literal(x, into(at, name))]));
+      default: {
+        if (head !== "ext" || !isLiteralKind(kind)) return bad(where, `the type "${typeName(u.type)}" is not a literal. A list of a document holds only literals`);
+        const r = decodeExt(kind, u.value, this.#domains);
+        return r.ok ? r.value : bad(at, r.error.message);
+      }
+    }
+  }
+
+  /** This method gives the value of a literal from its plain data, also with the old forms of `$vex` (DOC.LITERAL.OLD). */
   #value(u: unknown, where: string): unknown {
     const r = decodeValue(u, this.#domains);
     return r.ok ? r.value : bad(where, r.error.message);

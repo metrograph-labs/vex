@@ -1,6 +1,6 @@
 packages:
   - "packages/*"
-  # The mutation lane (Stryker with Vitest 4.1)
+  # The mutation lane (Stryker)
   - "tools/*"
 
 # Packages allowed to run install scripts. Since pnpm 11 every other package that has one fails the install.
