@@ -1,6 +1,7 @@
 /**
  * The sort of a fresh list (docs/COMPILER.md §7.6, step 8). A list of 64 items or fewer gets an insertion sort, and a
- * longer list gets the sort of the engine (COMPILE.MODULE.FUSE.SORT). Each test compares the module of `fuse` true and
+ * longer list gets the sort of the engine. With the option `by`, each list gets a merge of its sorted runs
+ * (COMPILE.MODULE.FUSE.SORT). Each test compares the module of `fuse` true and
  * the module of `fuse` false with the interpreter (P17), at the limit and around it.
  */
 import * as fc from "fast-check";
@@ -154,22 +155,50 @@ describe("COMPILE.MODULE.FUSE.SORT: the sort of a fresh list", () => {
 
   it("COMPILE.MODULE.FUSE.SORT: the programs of this file sort in place", () => {
     for (const e of [FIRST_NUMBER_SORT, FIRST_TEXT_SORT]) expect(sourceOf(e, true)).toContain("function SBI(l) {");
-    for (const e of [...NUMBER_SORTS.slice(1), ...TEXT_SORTS.slice(1)]) expect(sourceOf(e, true)).toContain("function SKI(l, f) {");
+    // A sort value with the kind "number" has the check of its kind, so its helper has no check of the kinds.
+    for (const name of ["abs", "negate", "big", "fails", "sqrt"]) expect(sourceOf(op("sortBy", NUMBERS, by(name)), true)).toMatch(/function SKN\(l, f\) \{(?!.*typeof)/);
+    expect(sourceOf(op("sortBy", TEXTS, by("length")), true)).toContain("function SKN(l, f) {");
+    for (const name of ["mixed", "flag", "lost"]) expect(sourceOf(op("sortBy", NUMBERS, by(name)), true)).toContain("function SKI(l, f) {");
+    expect(sourceOf(op("sortBy", TEXTS, by("upper")), true)).toContain("function SKI(l, f) {");
     expect(sourceOf(FIRST_NUMBER_SORT, false)).not.toContain("SBI");
   });
 
   it("COMPILE.MODULE.FUSE.SORT: a list of 64 items or fewer calls no sort of the engine, and a longer list calls it once", () => {
-    for (const e of [op("sortBy", NUMBERS), op("sortBy", NUMBERS, by("abs"))]) {
-      for (const size of [1, 2, 63, LIMIT]) expect(sortsOf(e, [recordOf(numbersOf((i) => -i, size))])).toBe(0);
-      for (const size of [LIMIT + 1, LIMIT + 2]) expect(sortsOf(e, [recordOf(numbersOf((i) => -i, size))])).toBe(1);
+    const e = op("sortBy", NUMBERS);
+    for (const size of [1, 2, 63, LIMIT]) expect(sortsOf(e, [recordOf(numbersOf((i) => -i, size))])).toBe(0);
+    for (const size of [LIMIT + 1, LIMIT + 2]) expect(sortsOf(e, [recordOf(numbersOf((i) => -i, size))])).toBe(1);
+  });
+
+  it("COMPILE.MODULE.FUSE.SORT: a sort with the option by calls no sort of the engine, at each size", () => {
+    for (const size of SIZES) {
+      expect(sortsOf(op("sortBy", NUMBERS, by("abs")), [recordOf(numbersOf((i) => -i, size))])).toBe(0);
+      expect(sortsOf(op("sortBy", TEXTS, by("upper")), [recordOf([], Array.from({ length: size }, (_x, i) => String(-i)))])).toBe(0);
+    }
+  });
+
+  it("COMPILE.MODULE.FUSE.SORT: the option by applies one time to each item, in order, and a sorted list needs one pass", () => {
+    const text = sourceOf(op("sortBy", NUMBERS, by("abs")), true);
+    const helper = /function SKN\(l, f\) \{[\s\S]*?\n\}/.exec(text)?.[0] ?? "";
+    // oxlint-disable-next-line typescript/no-implied-eval -- the source comes from the printer, as in a build.
+    const sort = new Function(`${helper}\nreturn SKN;`)() as (l: [string, number][], f: (x: number) => number) => [string, number][];
+    for (const { of } of ORDERS) {
+      for (const size of SIZES) {
+        const items = numbersOf(of, size).map((x, i): [string, number] => [String(i), x]);
+        const seen: number[] = [];
+        const sorted = sort(items.slice(), (x) => {
+          seen.push(x);
+          return x;
+        });
+        expect(seen).toStrictEqual(items.map((x) => x[1]));
+        expect(sorted).toStrictEqual(items.toSorted((a, b) => a[1] - b[1]));
+      }
     }
   });
 
   it("COMPILE.MODULE.FUSE.SORT: the limit counts the items with values, because the list has no error item at the sort", () => {
-    for (const e of [op("sortBy", NUMBERS), op("sortBy", NUMBERS, by("abs"))]) {
-      expect(sortsOf(e, [recordOf(failed(numbersOf((i) => -i, LIMIT)))])).toBe(0);
-      expect(sortsOf(e, [recordOf(failed(numbersOf((i) => -i, LIMIT + 1)))])).toBe(1);
-    }
+    const e = op("sortBy", NUMBERS);
+    expect(sortsOf(e, [recordOf(failed(numbersOf((i) => -i, LIMIT)))])).toBe(0);
+    expect(sortsOf(e, [recordOf(failed(numbersOf((i) => -i, LIMIT + 1)))])).toBe(1);
   });
 
   it("COMPILE.MODULE.FUSE.SORT LIST.SORT: a list of numbers gets the order of the interpreter at each size", () => {
@@ -185,7 +214,7 @@ describe("COMPILE.MODULE.FUSE.SORT: the sort of a fresh list", () => {
   it("COMPILE.MODULE.FUSE.SORT LIST.SORT.BY: a list of equal items keeps its order, and an empty list gives an empty list", () => {
     const filled = op("fill", ref("n"), ref("n"));
     for (const e of [op("sortBy", filled), op("sortBy", filled, by("abs")), op("sortBy", filled, by("lost")), op("sortBy", filled, by("flag"))]) {
-      expect(sourceOf(e, true)).toMatch(/S[BK]I\(/);
+      expect(sourceOf(e, true)).toMatch(/S(?:[BK]I|KN)\(/);
       for (const size of SIZES) expectSame(e, [{ n: size, s: "", xs: input([]), ts: input([]) }]);
     }
   });
@@ -229,7 +258,7 @@ describe("COMPILE.MODULE.FUSE.SORT: the sort of a fresh list", () => {
         }
       }
     }
-    expect(sourceOf(op("sortBy", NUMBERS, by("fails")), true)).toContain("SKI(");
+    expect(sourceOf(op("sortBy", NUMBERS, by("fails")), true)).toContain("SKN(");
   });
 
   it("COMPILE.MODULE.FUSE.SORT LIST.LENIENT: an error item of the input is not in the sort, at each size", () => {
@@ -252,6 +281,6 @@ describe("COMPILE.MODULE.FUSE.SORT: the sort of a fresh list", () => {
       }),
       { seed: 20261103, numRuns: 400 },
     );
-    expect(programs.every((e) => /S[BK]I\(/.test(sourceOf(e, true)))).toBe(true);
+    expect(programs.every((e) => /S(?:[BK]I|KN)\(/.test(sourceOf(e, true)))).toBe(true);
   });
 });

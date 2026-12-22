@@ -380,7 +380,7 @@ const has = (source: string, part: string | RegExp): boolean => (typeof part ===
 const FORMS: readonly { readonly name: string; readonly of: (l: Expr) => Expr; readonly clean?: string; readonly plain: string | RegExp }[] = [
   // The array of fill is fresh, so sortBy sorts it in place (COMPILE.MODULE.FUSE).
   { name: "sortBy", of: (l) => op("sortBy", l), clean: "SBI(", plain: "SB(" },
-  { name: "sortBy by", of: (l) => op("sortBy", l, lit({ by: "negate" })), clean: "SKI(", plain: "SK(" },
+  { name: "sortBy by", of: (l) => op("sortBy", l, lit({ by: "negate" })), clean: "SKN(", plain: "SK(" },
   { name: "take", of: (l) => op("take", l, lit(1)), clean: "TKC(", plain: "TK(" },
   { name: "drop", of: (l) => op("drop", l, lit(1)), clean: "DRC(", plain: "DR(" },
   { name: "append", of: (l) => op("append", l, two), clean: ".concat(", plain: "AP(" },
@@ -695,14 +695,14 @@ describe("COMPILE.MODULE.FUSE: a chain of append is one output", () => {
   it("COMPILE.MODULE.FUSE LIST.SORT: sortBy sorts a fresh array in place, and it copies each other array", () => {
     const fresh = op("append", one, op("fill", lit(1), ref("w")));
     expect(printed(op("sortBy", fresh), true)).toContain("SBI(");
-    expect(printed(op("sortBy", fresh, lit({ by: "negate" })), true)).toContain("SKI(");
+    expect(printed(op("sortBy", fresh, lit({ by: "negate" })), true)).toContain("SKN(");
     // The value of AP and a name that is read two times are not fresh, so sortBy copies them.
     expect(printed(op("sortBy", op("append", xs, xs)), true)).toContain("SBC(");
     const shared = let_({ ys: fresh }, op("add", op("sum", op("sortBy", v("ys"))), op("count", v("ys"))));
     expect(printed(shared, true)).toContain("SBC(");
     expect(printed(shared, true)).not.toContain("SBI(");
     // With fuse false, the helpers of the sort in place are not in the module.
-    expect(printed(op("sortBy", fresh), false)).not.toMatch(/SBI\(|SKI\(/);
+    expect(printed(op("sortBy", fresh), false)).not.toMatch(/SBI\(|SKI\(|SKN\(/);
     for (const x of [op("sortBy", fresh), op("sortBy", fresh, lit({ by: "negate" })), shared, op("sortBy", op("append", xs, xs))]) expectSame(x);
   });
 
@@ -716,7 +716,7 @@ describe("COMPILE.MODULE.FUSE: a chain of append is one output", () => {
     const lists = [op("append", one, xs), op("append", op("append", xs, one), op("fill", lit(1), ref("w")))];
     for (const l of lists) {
       expect(printed(op("sortBy", l), true)).toContain("SBI(");
-      expect(printed(op("sortBy", l, lit({ by: "abs" })), true)).toContain("SKI(");
+      expect(printed(op("sortBy", l, lit({ by: "abs" })), true)).toContain("SKN(");
       for (const x of [op("sortBy", l), op("sortBy", l, lit({ by: "abs" })), op("sortBy", l, lit({ by: "negate" }))]) expectSame(x, records);
     }
   });

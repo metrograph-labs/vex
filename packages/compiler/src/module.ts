@@ -526,7 +526,7 @@ interface Spec {
 }
 
 /** The name of a helper of the generated code. */
-type Helper = "F" | "C" | "T" | "L" | "Q" | "G" | "B" | "U" | "X" | "I" | "K" | "M" | "M1" | "S" | "V" | "SB" | "SK" | "TK" | "VW" | "NT" | "CT" | "FS" | "FI" | "FN" | "TN" | "LI" | "LA" | "LP" | "LS" | "KC" | "KP" | BuildHelper | TreeHelper | GraphHelper | SheetHelper | CleanHelper | "SBI" | "SKI" | "PF" | "QA" | "AI" | "AW" | "KS";
+type Helper = "F" | "C" | "T" | "L" | "Q" | "G" | "B" | "U" | "X" | "I" | "K" | "M" | "M1" | "S" | "V" | "SB" | "SK" | "TK" | "VW" | "NT" | "CT" | "FS" | "FI" | "FN" | "TN" | "LI" | "LA" | "LP" | "LS" | "KC" | "KP" | BuildHelper | TreeHelper | GraphHelper | SheetHelper | CleanHelper | "SBI" | "SKI" | "SKN" | "PF" | "QA" | "AI" | "AW" | "KS";
 
 /**
  * The helpers of the clean form (COMPILE.MODULE.FUSE.CLEAN). Each one is the helper without the last letter `C`, for
@@ -1006,6 +1006,32 @@ function helperTexts3() {
   } satisfies HelperTexts;
 }
 
+/** This function gives the text of the helper `name`, a sort in place by a key. The lines `check` test the sort values. */
+function keySort(name: string, check: readonly string[]): string {
+  return [
+    `function ${name}(l, f) {`,
+    "  const n = l.length;",
+    "  let k = new Array(n), b = new Array(n), h = new Array(n);",
+    `  for (let i = 0; i < n; i++) k[i] = f(l[i]${AT});`,
+    ...check,
+    "  for (let c = 2; c > 1; [l, b, k, h] = [b, l, h, k]) {",
+    "    c = 0;",
+    "    for (let i = 0; i < n; c++) {",
+    "      let m = i + 1;",
+    "      while (m < n && k[m - 1] <= k[m]) m++;",
+    "      let p = i, q = m, e = m + 1;",
+    "      while (e < n && k[e - 1] <= k[e]) e++;",
+    "      for (e = Math.min(e, n); i < e; i++) {",
+    "        const s = p < m && (q >= e || k[p] <= k[q]) ? p++ : q++;",
+    "        h[i] = k[s]; b[i] = l[s];",
+    "      }",
+    "    }",
+    "  }",
+    "  return l;",
+    "}",
+  ].join("\n");
+}
+
 /** This function gives a part of the texts of the helpers, in the order of `HELPERS`. */
 function helperTexts4() {
   return {
@@ -1037,28 +1063,13 @@ function helperTexts4() {
       "}",
     ].join("\n"),
     // The option by: the array k holds the sort value of each item, so the sort makes no pair for an item. f runs once
-    // for each item, in order, and the array l does not change before the check of the sort values. A long list sorts an
-    // array of indices by k, and then reads the items from a copy of l.
-    SKI: () => [
-      "function SKI(l, f) {",
-      "  const n = l.length, k = new Array(n);",
-      `  for (let i = 0; i < n; i++) k[i] = f(l[i]${AT});`,
-      "  const t = n > 0 ? typeof k[0] : \"number\";",
-      "  for (const v of k) if (typeof v !== t || (t !== \"number\" && t !== \"string\") || v !== v) F();",
-      "  if (n > 64) {",
-      "    const o = new Array(n), c = l.slice();",
-      "    for (let i = 0; i < n; i++) o[i] = i;",
-      "    o.sort((a, b) => (k[a] < k[b] ? -1 : k[a] > k[b] ? 1 : 0));",
-      "    for (let i = 0; i < n; i++) l[i] = c[o[i]];",
-      "  } else for (let i = 1; i < n; i++) {",
-      "    const v = k[i], x = l[i];",
-      "    let j = i - 1;",
-      "    for (; j >= 0 && k[j] > v; j--) { k[j + 1] = k[j]; l[j + 1] = l[j]; }",
-      "    k[j + 1] = v; l[j + 1] = x;",
-      "  }",
-      "  return l;",
-      "}",
-    ].join("\n"),
+    // for each item, in order, and the array l does not change before the check of the sort values. The sort is a merge of
+    // sorted runs, with no call of a comparator. Each pass reads two runs from i: they end before m and before e. It puts
+    // their merge into b, and it puts the sort values into h. Of two equal values, the item of the first run comes first.
+    // The passes end when a pass finds two runs or fewer. A sorted list needs one pass.
+    SKI: () => keySort("SKI", ['  const t = n > 0 ? typeof k[0] : "number";', '  for (const v of k) if (typeof v !== t || (t !== "number" && t !== "string") || v !== v) F();']),
+    // Each sort value has the kind "number", and the check of that kind refuses each value that is not finite.
+    SKN: () => keySort("SKN", []),
     TKC: () => "function TKC(l, n) { return Number.isSafeInteger(n) && n >= 0 ? l.slice(0, n) : F(); }",
     DRC: () => "function DRC(l, n) { return Number.isSafeInteger(n) && n >= 0 ? l.slice(n) : F(); }",
     // The loop reads n items, so it ends also if o is l.
@@ -1417,7 +1428,7 @@ const NEEDS: Readonly<Record<Helper, readonly Helper[]>> = {
   GI: [], RB: [],
   KC: ["C"], KP: ["F"], SH: [], KO: [], DO: [], LO: [], LS: [], LC: ["LO"], LV: [], LCP: ["LP"],
   SBC: ["F"], SKC: ["F"], TKC: ["F"], DRC: ["F"], AOC: [], WOC: [], FLC: [], IXC: ["F"], NTC: ["F"], SNC: ["F"], FSC: ["F"], LOC: [], LSC: [], LVC: [], LPC: [],
-  SBI: ["F"], SKI: ["F"], QA: [], AW: ["V"], AI: ["AW"], AWC: [], AIC: [], KS: [],
+  SBI: ["F"], SKI: ["F"], SKN: [], QA: [], AW: ["V"], AI: ["AW"], AWC: [], AIC: [], KS: [],
 };
 
 /**
@@ -2489,12 +2500,13 @@ class Printer {
    * This method gives the code of a list that is the value of the run at a key. With `fuse`, a `vex.list` that reads no
    * key evaluates once, on its first read, so each key gets one object (COMPILE.MODULE.FUSE.OUT). The keys share that
    * object, so only that object is frozen. A plain array stays one array for each key, because a host can change an array.
+   * With `input` at `trust`, the keys share a plain array too, because that caller keeps the promises of the run.
    */
   runList(v: Value, plain: boolean): string {
     // A list with no keys that no other part holds is the plain array itself (COMPILE.MODULE.FUSE.VALUES). A pair needs LPC.
     if (plain && v.deps.size > 0 && v.list?.fresh === true && v.list.inner === undefined && this.#clean(v.list)) return `${onlyPairs(`${this.use("LPC")}(`)}${v.code}${onlyPairs(", 0)")}`;
-    if (plain || !this.#fuse || v.deps.size > 0) return this.envelope(v, plain ? "LP" : "LO");
-    return this.#hoist(bare({ ...v, code: this.envelope(v, "LS"), plain: false }), true).v.code;
+    if ((plain && !this.#trust) || !this.#fuse || v.deps.size > 0) return this.envelope(v, plain ? "LP" : "LO");
+    return this.#hoist(bare({ ...v, code: this.envelope(v, plain ? "LP" : "LS"), plain: false }), true).v.code;
   }
 
   /** This method gives the name of a part of the tree, for example `H` for the children, and marks the part as read. */
@@ -4527,10 +4539,10 @@ class Printer {
     const clean = this.#clean(list.v.list);
     // sortBy is the sink of a chain: a clean list that is fresh is its own sort buffer (COMPILE.MODULE.FUSE).
     const inPlace = op === "sortBy" && clean && list.v.list?.fresh === true;
-    const helper = inPlace ? (by === undefined ? "SBI" : "SKI") : clean ? (`${plain}C` as const) : plain;
-    const args = [...parts.map((x) => x.v.code), ...(clean ? [] : [String(strict)]), ...(by === undefined ? [] : [by])];
-    // The new list has some items of the list, so it keeps the facts of the list. V removes each error item. A sort in
-    // place gives the array of its list, which no other part holds.
+    const helper = inPlace ? (by === undefined ? "SBI" : by.number ? "SKN" : "SKI") : clean ? (`${plain}C` as const) : plain;
+    const args = [...parts.map((x) => x.v.code), ...(clean ? [] : [String(strict)]), ...(by === undefined ? [] : [by.code])];
+    // The new list has some items of the list, so it keeps the facts of the list. V removes each error item. The array
+    // of a sort in place is new, or no other part holds it.
     const facts: ListInfo = { ...(list.v.list as ListInfo), clean: true, fresh: inPlace };
     return { s: stmtsOf(...parts), v: { code: `${this.use(helper)}(${args.join(", ")})`, kind: undefined, safe: false, deps, list: facts } };
   }
@@ -4562,7 +4574,7 @@ class Printer {
    * This method gives the function of the option `by` of `sortBy` (COMPILE.MODULE.SORT.BY), or undefined without the
    * option. The function applies the op of the static site of the kind of the items. An empty list applies no op.
    */
-  #sortValue(options: readonly Expr[], info: ListInfo): string | undefined {
+  #sortValue(options: readonly Expr[], info: ListInfo): { readonly code: string; readonly number: boolean } | undefined {
     const by = (options[0] as { readonly value?: { readonly by?: unknown } } | undefined)?.value?.by;
     if (by === undefined) return undefined;
     if (typeof by !== "string") throw new NotStandalone('the option "by" of "sortBy" is not a literal text');
@@ -4570,7 +4582,7 @@ class Printer {
     if (info.item === undefined) throw new NotStandalone(`the kinds of the items of "sortBy" do not decide the op "${by}" of the option by`);
     const x = this.fresh("x");
     const value = this.#opCall(by, [bare({ code: x, kind: info.item, safe: true, deps: NO_DEPS, plain: true })], NO_DEPS);
-    return `((${x}) => ${value.v.code})`;
+    return { code: `((${x}) => ${value.v.code})`, number: value.v.kind === "number" };
   }
 
   /**

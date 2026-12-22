@@ -518,6 +518,20 @@ describe("COMPILE.MODULE.INPUT: the option input", () => {
     }
   });
 
+  it("COMPILE.MODULE.INPUT COMPILE.MODULE.FUSE.OUT: with trust, the keys share the plain list of a value that reads no key", () => {
+    const whole = op("append", op("fill", lit(1), v("a")), op("fill", lit(2), v("a")));
+    const lists = (options: object): readonly unknown[] => make(sourceOf(emitModule(whole, { ...PLAIN, ...options }))).run(goodRecords(), { a: 4, vs: [] }) as readonly unknown[];
+    const [first, ...others] = lists({ input: "trust" });
+    expect(first).toStrictEqual([4, 4, 4]);
+    for (const x of others) expect(x).toBe(first);
+    // With check, a host can change the array of one key, so each key has an array of its own.
+    expect(others.length).toBeGreaterThan(0);
+    expect(new Set(lists({})).size).toBe(others.length + 1);
+    expect(new Set(lists({ input: "trust", fuse: false })).size).toBe(others.length + 1);
+    // A list that reads the record is not the same at each key.
+    expect(make(sourceOf(emitModule(op("fill", lit(1), n), { ...PLAIN, input: "trust" }))).run([{ n: 1 }, { n: 2 }], { a: 4 })).toStrictEqual([[1], [2]]);
+  });
+
   it("COMPILE.MODULE.INPUT: the checks of the parents, the edges and the keys stay with trust", () => {
     const parents = make(sourceOf(emitModule(op("sum", each(axes.children, n)), { ...PLAIN, space: "tree", input: "trust" })));
     expect(() => parents.run([{ n: 1 }, { n: 2 }], { a: 1 }, [1, 0])).toThrow(/parent/);
