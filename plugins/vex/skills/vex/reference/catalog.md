@@ -18,7 +18,7 @@ These ops apply to each value. They are not ops of a domain.
 |---|---|
 | `if(test, then, otherwise)` | `then` or `otherwise`. Only the selected branch evaluates. |
 | `and(...)`, `or(...)` | A boolean. The evaluation stops at the first value that decides. |
-| `ifError(value, fallback)` | `fallback` when `value` gives an error. It does not hide `#DEPTH!`. It gives the default of a missing field: `ifError(ref("state"), "")` is the empty text for a record without `state`. |
+| `ifError(value, fallback)` | `fallback` when `value` gives an error. It does not hide `#DEPTH!` or `#WORK!`. It gives the default of a missing field: `ifError(ref("state"), "")` is the empty text for a record without `state`. |
 | `count`, `values`, `keys`, `errors`, `first` | A fact of a list, for each kind of item |
 | `sum`, `mean`, `min`, `max` | A number from a list of numbers. Other items give an error. |
 | `any`, `all`, `none` | A boolean from a list of booleans |

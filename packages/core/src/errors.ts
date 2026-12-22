@@ -3,10 +3,10 @@ import type { KernelCode } from "@mark1russell7/coeval";
 /**
  * The error codes of Vex. The names come from the spreadsheet error values, because a Vex program is a spreadsheet
  * formula over records. Each code is a code of the kernel of coeval with the same meaning. For example, `#N/A` is a step
- * that reaches nothing, and `#DEPTH!` is a full call stack. The type checks it: a code that the kernel does not have is
- * not a member.
+ * that reaches nothing, `#DEPTH!` is a full call stack, and `#WORK!` is the limit of the work. The type checks it: a
+ * code that the kernel does not have is not a member.
  */
-export type ErrorCode = Extract<KernelCode, "#REF!" | "#N/A" | "#VALUE!" | "#NAME?" | "#NUM!" | "#CALC!" | "#ARGS" | "#CYCLE!" | "#DEPTH!">;
+export type ErrorCode = Extract<KernelCode, "#REF!" | "#N/A" | "#VALUE!" | "#NAME?" | "#NUM!" | "#CALC!" | "#ARGS" | "#CYCLE!" | "#DEPTH!" | "#WORK!">;
 
 /** The cause of an error, in more detail than the code. */
 export type ErrorKind =
@@ -32,7 +32,8 @@ export type ErrorKind =
   | "cycle"
   | "depth"
   | "bad-expression"
-  | "limit";
+  | "limit"
+  | "work";
 
 const CODE_OF: Readonly<Record<ErrorKind, ErrorCode>> = {
   "unknown-key": "#REF!",
@@ -58,6 +59,7 @@ const CODE_OF: Readonly<Record<ErrorKind, ErrorCode>> = {
   args: "#ARGS",
   cycle: "#CYCLE!",
   depth: "#DEPTH!",
+  work: "#WORK!",
 };
 
 /**
@@ -72,7 +74,7 @@ export function isStackOverflow(thrown: unknown): boolean {
 /** This function tells if an error is `#DEPTH!`. `ifError` and the reductions that skip errors do not hide it (EVAL.DEPTH). */
 export const isDepthError = (e: VexError): boolean => e.kind === "depth";
 
-/** A Vex error. It is a value: a program can catch it with `ifError`, except `#DEPTH!`. */
+/** A Vex error. It is a value: a program can catch it with `ifError`, except `#DEPTH!` and `#WORK!`. */
 export interface VexError {
   /** The spreadsheet-style code, for example `#REF!`. */
   readonly code: ErrorCode;

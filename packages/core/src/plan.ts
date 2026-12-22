@@ -14,10 +14,14 @@ import { sameVex } from "./same.ts";
 import { monotoneError } from "./monotone.ts";
 import { sizeError } from "./size.ts";
 import { stepError } from "./steps.ts";
+import { maxWorkError, metered, Meter } from "./work.ts";
 import { writeDocument } from "./write.ts";
 
 /** The options of a run of a plan of the kernel: the options of a run without a trace. */
 export type KernelRunOptions = Omit<RunOptions, "trace">;
+
+/** A result of the kernel. A run with the option `maxWork` also gives its work (WORK.SPENT). */
+export type WorkedOutcome = Outcome & { readonly work?: number };
 
 /** A program in the kernel: its document, and a run at an origin of a space. */
 export interface KernelPlan {
@@ -26,19 +30,19 @@ export interface KernelPlan {
   /** This method evaluates the program at an origin. It does not throw. */
   run(opts: KernelRunOptions): Result<unknown>;
   /** This method evaluates the program at an origin, and gives the result of the kernel with its own code. */
-  evaluate(opts: KernelRunOptions): Outcome;
+  evaluate(opts: KernelRunOptions): WorkedOutcome;
   /**
    * This method evaluates the program at an origin with the reference interpreter of the kernel. The reference reads
    * the document by the rules of the kernel, and it compiles nothing. Thus it shares no compiler with `evaluate`.
    */
-  reference(opts: KernelRunOptions): Outcome;
+  reference(opts: KernelRunOptions): WorkedOutcome;
   /**
    * This method compares the tiers of the kernel at an origin (`agree` of coeval). The tiers are `evaluate`, the
    * reference interpreter, the traced evaluation and a second evaluation. The tier `other` of the caller is the last
    * tier. The method gives the result, or the first tier that gives another result. Two errors agree when they have the
-   * same code.
+   * same code. A comparison has no limit of work, because the tiers of the kernel share one call.
    */
-  agree(opts: KernelRunOptions, other?: () => Result<unknown>): Agreement;
+  agree(opts: Omit<KernelRunOptions, "maxWork">, other?: () => Result<unknown>): Agreement;
 }
 
 /** This function gives the context of the kernel at an origin: the position of the origin, and the names of the caller. */
@@ -80,15 +84,28 @@ export function kernelPlan(source: Expr | Envelope, opts: CompileOptions = {}): 
     if (!space.has(origin)) return { ok: false, error: toKernelError(vexError("unknown-key", `the space has no key "${origin}"`, { origin, focus: origin })) };
     return bad === undefined ? undefined : { ok: false, error: toKernelError(bad) };
   };
-  const evaluate = (r: KernelRunOptions): Outcome => early(r) ?? plan.evaluate(contextOf(r));
-  const reference = (r: KernelRunOptions): Outcome => early(r) ?? kernelReference(machine, doc, contextOf(r), { definitions: vexDefinitions(opts) });
-  const agree = (r: KernelRunOptions, other?: () => Result<unknown>): Agreement => {
+  // WORK.LIMIT: a rule for errors can hide the error of the stop, for example in a list. The meter keeps the stop.
+  const limited = (r: KernelRunOptions, tier: () => Outcome): WorkedOutcome => {
+    if (r.maxWork === undefined) return early(r) ?? metered(undefined, tier);
+    const wrong = maxWorkError(r.maxWork);
+    if (wrong !== undefined) return { ok: false, error: toKernelError(wrong) };
+    const meter = new Meter(r.maxWork);
+    const result = early(r) ?? metered(meter, tier);
+    return { ...(meter.over ? { ok: false, error: toKernelError(meter.error(r.origin)) } : result), work: meter.work };
+  };
+  const evaluate = (r: KernelRunOptions): WorkedOutcome => limited(r, () => plan.evaluate(contextOf(r)));
+  const reference = (r: KernelRunOptions): WorkedOutcome => limited(r, () => kernelReference(machine, doc, contextOf(r), { definitions: vexDefinitions(opts) }));
+  const agree = (r: Omit<KernelRunOptions, "maxWork">, other?: () => Result<unknown>): Agreement => {
     const tier = other === undefined ? {} : { other: (): Outcome => toOutcome(other()) };
     const first = early(r);
-    if (first === undefined) return kernelAgree(machine, doc, contextOf(r), { definitions: vexDefinitions(opts), equal: sameVex, ...tier });
+    if (first === undefined) return metered(undefined, () => kernelAgree(machine, doc, contextOf(r), { definitions: vexDefinitions(opts), equal: sameVex, ...tier }));
     // The kernel does not evaluate the program, so only the tier can give another result.
     const second = tier.other?.() ?? first;
     return !second.ok && second.error.code === first.error.code ? { ok: true, result: first, effects: [] } : { ok: false, tier: "other", plan: first, other: second, reason: "The plan does not evaluate the program, and the tier gives another result." };
   };
-  return { doc, evaluate, reference, agree, run: (r) => toVexResult(evaluate(r)) };
+  const run = (r: KernelRunOptions): Result<unknown> => {
+    const { work, ...result } = evaluate(r);
+    return work === undefined ? toVexResult(result) : { ...toVexResult(result), work };
+  };
+  return { doc, evaluate, reference, agree, run };
 }

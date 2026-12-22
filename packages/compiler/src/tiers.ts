@@ -83,8 +83,8 @@ export interface TieredProgram extends Program {
 
 /**
  * This function compiles an expression or a document into tier 2 if it can, and else into tier 1 (DOC.ENTRY). Tier 2
- * gives a value or an error. When it gives no result, tier 1 does that evaluation again. A run with a trace and
- * `explain` always use tier 1, because tier 2 makes no trace.
+ * gives a value or an error. When it gives no result, tier 1 does that evaluation again. A run with a trace, a
+ * run with the option `maxWork` and `explain` always use tier 1. Tier 2 makes no trace, and it counts no work.
  */
 export function tiered(source: Expr | Envelope, options: GenerateOptions = {}): TieredProgram {
   const slow = compile(source, options);
@@ -110,7 +110,8 @@ export function tiered(source: Expr | Envelope, options: GenerateOptions = {}): 
     stats,
     run(r) {
       stats.runs++;
-      if (fast === undefined || r.trace !== undefined) return slow.run(r);
+      // WORK.TIERS: generated code counts no work, so tier 1 gives each run with a limit.
+      if (fast === undefined || r.trace !== undefined || r.maxWork !== undefined) return slow.run(r);
       const value = fast.run(r.space, r.origin, r.vars, r.tables);
       if (value !== FALLBACK) return ok(value);
       const error = fast.take();

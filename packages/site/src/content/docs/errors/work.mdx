@@ -1,0 +1,69 @@
+---
+title: "#WORK!: the limit of the work"
+description: The run needs more work than the limit that the host set with maxWork. No fallback hides this code, because the host stopped the run.
+sidebar:
+  label: "#WORK!"
+  order: 10
+---
+
+`#WORK!` means that a run needed more work than the option `maxWork` permits. The host sets this option, and a run without it has no limit. Thus only a host that asks for a limit sees this code.
+
+## Why a limit helps
+
+Each Vex program stops, but a small program can need hours. A loop has a limit of 100000 steps, and an axis can hold 100000 items. A loop in the body of such an axis makes 10,000,000,000 steps, and each limit still holds.
+
+A service that evaluates the programs of its users sets `maxWork`. The run then stops after that quantity of work, and the service continues with the next program.
+
+```ts doctest
+const long = each({ t: "list", list: app("fill", lit(100000), lit(0)) }, iterate(100000, { s: lit(0) }, { s: app("add", v("s"), lit(1)) }, v("s")));
+const service = { space: space.record(boxes), origin: "A", domains: [NumDomain], maxWork: 200000 };
+
+evaluate(long, service); // => { ok: false, error: { code: "#WORK!", ... }, work: 200000 }
+```
+
+## What a point is
+
+One point is one application of a body. The table gives each kind of application.
+
+| Part of the program | Points |
+|---|---|
+| A call of a function of `let` | 1 |
+| `each` or `fold` | 1 for each target |
+| `where` | 1 for each target that it tests |
+| `iterate` | 1 for each step |
+| `fix` | 1 for each row of each round, and 1 for each row of `init` |
+| `fill(n, value)` | `n` |
+
+An op and a read cost nothing. A list op on a long list also costs nothing, so `maxWork` is a count of the program, not a time. The count does not change with the computer, the engine or the tier.
+
+## Measure a program
+
+The result of a run with `maxWork` has the field `work`: the points that the run spent. The value `Infinity` measures a run and does not limit it.
+
+```ts doctest
+const steps = iterate(12, { s: lit(0) }, { s: app("add", v("s"), lit(1)) }, v("s"));
+const measured = { space: space.record(boxes), origin: "A", domains: [NumDomain], maxWork: Infinity };
+
+evaluate(steps, measured); // => { ok: true, value: 12, work: 12 }
+```
+
+## Kinds
+
+| Kind | Cause |
+|---|---|
+| `work` | The run needs more points than `maxWork`. |
+
+## Why ifError does not hide it
+
+The host stopped the run, so the run has no value. If `ifError` could hide the stop, a program gives a fallback that depends on the limit. `#WORK!` is thus the result of the whole run.
+
+## The fix
+
+- Measure the program with `maxWork: Infinity`, and compare its work with the limit.
+- Move a loop out of the body of an axis. A name of `let` around the axis evaluates one time.
+- Put the test of `where` before the loop, so that the loop evaluates only at the targets that need it.
+- Set a higher `maxWork` if the program is right and the host has the time.
+
+The compiled code of tier 2 counts no work. A run of `tiered` with `maxWork` uses the interpreter, so it is slower than a run without the option.
+
+Refer to [error values](../../learn/errors/) for the other codes.

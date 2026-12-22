@@ -8,8 +8,11 @@ import type { VexError } from "./errors.ts";
  */
 export type Optional<T> = FamilyOptional<T>;
 
-/** A value, or the error that tells why there is no value. The interpreter uses this type. */
-export type Result<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: VexError };
+/**
+ * A value, or the error that tells why there is no value. The interpreter uses this type. The result of a run with the
+ * option `maxWork` also has the field `work`: the points of work of the run (WORK.SPENT).
+ */
+export type Result<T> = { readonly ok: true; readonly value: T; readonly work?: number } | { readonly ok: false; readonly error: VexError; readonly work?: number };
 
 const NONE: Optional<never> = Object.freeze({ tag: "none" });
 

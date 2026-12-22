@@ -120,7 +120,7 @@ Since decision D13 of coeval, the kernel is the core of Vex. It checks and analy
 - **[EVAL.LOCATION]** An error value has the path of the node that made it, and the origin and the focus of the evaluation at that node. An extension handler can give an error without an origin. Then the interpreter adds the path, the origin and the focus of the extension node.
 - **[EVAL.COMPILE]** `compile(e, options)` gives a program. Its `run` and `explain` give the same results and the same traces as `evaluate` and `explain`. One program evaluates at each origin of each space, and one evaluation does not change a later evaluation.
 - **[EVAL.REFERENCE]** The interpreter of `@mark1russell7/vex`, the compiler of `@mark1russell7/vex-compiler` and the reference tier give the same value or the same error code. The reference tier is the kernel of coeval. `kernelPlan` gives the plan of a program in the kernel, with the machine `vexMachine`. Its `evaluate` evaluates the plan. Its `reference` reads the document with the reference interpreter of the kernel, which compiles nothing. `referenceEvaluate` of `@mark1russell7/vex-testkit` uses `reference`.
-- **[EVAL.AGREE]** `agree` of a plan of the kernel evaluates the program with `evaluate`, `reference`, the traced evaluation of the kernel and a second evaluation. Then it evaluates the tier of the caller, when the caller gives one. It gives the result, or the first tier that gives another result. Two errors agree when they have the same code. Two values of one class agree when their fields agree.
+- **[EVAL.AGREE]** `agree` of a plan of the kernel evaluates the program with `evaluate`, `reference`, the traced evaluation of the kernel and a second evaluation. Then it evaluates the tier of the caller, when the caller gives one. It gives the result, or the first tier that gives another result. Two errors agree when they have the same code. Two values of one class agree when their fields agree. A comparison has no limit of work (WORK.LIMIT).
 
 ### 5.1 References
 
@@ -263,6 +263,20 @@ The node `fix` makes a column: one value for each row of the space. It repeats a
 - **[FIX.ERROR]** Each row evaluates in each round, also after an error of another row. One failed row gives its error, and two or more give `#ARGS` with each error as a cause. `#DEPTH!` wins over each other error (EVAL.DEPTH), and `#CYCLE!` wins next (SHEET.CYCLE). An error of a row fails the column, so `last` does not read an error. A row catches its own error with `ifError`.
 - **[FIX.ORDER]** The rounds do not read the order of the rows. Each round reads only the last round, and an op that reads the order of the items has no rule. `sum` has no rule too, because the rounding of floats depends on that order. A part that does not read the last round can read the order, as in each program.
 - **[FIX.TRACE]** `explain` records an event for each round after the event of its reads. The field `round` holds its count from 0 and the keys of the rows that it changed. The result of the event is the column as a list. The node then records its usual event.
+
+### 5.10 The limit of the work
+
+A program can need more time than a host has, although each of its loops is in its own limit. An `each` over `fill(100000, 0)` with an `iterate` of 100000 steps in its body makes 10,000,000,000 steps. The option `maxWork` of a run stops such a program. The code `#WORK!` and the name of the option come from the kernel of coeval.
+
+- **[WORK.UNIT]** The work of a run is a count of points, and one point is one application of a body. A call of a function of `let` is an application. The body of an axis at a target and the test of `where` at a target are applications. A step of `iterate`, a row in a round of `fix` (also in round 0) and an item of `fill` are applications too. The test `until` is a part of its step. An op, a read and a list op on a list are not applications, so they cost nothing. Work that does not start costs nothing, for example a call with a wrong number of arguments.
+- **[WORK.LIMIT]** A run with the option `maxWork` gives `#WORK!` of the kind `work` when it needs more points than `maxWork`. A run that needs `maxWork` points or fewer gives the result of a run without the option. The run spends the points before the work, so it does not make a list or a step above the limit. The error has the origin of the run as its focus, and an empty path.
+- **[WORK.STOP]** `#WORK!` is the result of the whole run. `ifError`, a list with an error item, a reduction that skips errors and `#ARGS` do not hide it. The cause is the limit of the host, not the data.
+- **[WORK.SPENT]** The result of a run with the option has the field `work`: the points that the run spent. The field is there for a value and for an error. After `#WORK!` it is the limit. The value `Infinity` measures a run and does not limit it. A result of a run without the option does not have the field.
+- **[WORK.OPTION]** `maxWork` is a whole number from 0, or `Infinity`. Each other value gives `#VALUE!` with the reason, and the evaluation does not start.
+- **[WORK.DEFAULT]** A run without the option has no limit in each tier. The limit that the kernel has for its own documents does not apply to Vex.
+- **[WORK.AGREES]** The interpreter, the plan of the kernel and its reference interpreter spend the same points for each program. Thus a limit stops the same programs in each of these tiers.
+- **[WORK.TIERS]** The code of tier 2 counts no work. A run of `tiered` with the option uses tier 1, so its result agrees with `evaluate`. The run does not count as a fallback of `TierStats`. A standalone module has no option `maxWork`.
+- **[WORK.RUN]** Each run has its own count. An evaluation that an extension handler starts does not spend the points of the run around it.
 
 ## 6. Folds
 
