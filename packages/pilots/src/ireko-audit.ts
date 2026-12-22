@@ -7,8 +7,8 @@
  * `escapes` follows the code of ireko step by step. `ESCAPE_PROGRAM` is one Vex program that evaluates at each node,
  * and it reads the container at the position `c`. The tests compare the two.
  *
- * This file also has three other programs of the engine of ireko. The test file holds a copy of each function of ireko,
- * and the tests compare the bits.
+ * This file also has three other programs of the engine of ireko. The test file holds a copy of each function that
+ * ireko does not export, and the tests compare the bits.
  *
  * - `OVERLAP_PROGRAM` is the check `OVERLAP`: the sweep over the sorted boxes, with the same pairs in the same order.
  *   A filter of the open boxes keeps the cost of ireko, O(n log n + k) for k candidate pairs.
