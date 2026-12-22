@@ -6,6 +6,8 @@
 
 ## . (build/index.d.ts): names
 
+DEFAULT_AFTER: build/index.d.ts#DEFAULT_AFTER
+type DefaultTierOptions: build/index.d.ts#DefaultTierOptions
 type ErrorSite: build/index.d.ts#ErrorSite
 FALLBACK: build/index.d.ts#FALLBACK
 type Fail: build/index.d.ts#Fail
@@ -23,11 +25,16 @@ type RuntimeOptions: build/index.d.ts#RuntimeOptions
 type Schema: build/facts.chunk.d.ts#Schema
 type Tier2: build/index.d.ts#Tier2
 type TierStats: build/index.d.ts#TierStats
+type TieredOptions: build/index.d.ts#TieredOptions
 type TieredProgram: build/index.d.ts#TieredProgram
 createRuntime: build/index.d.ts#createRuntime
 generate: build/index.d.ts#generate
+installTier2: build/index.d.ts#installTier2
 load: build/index.d.ts#load
 tiered: build/index.d.ts#tiered
+
+## ./default (build/default-entry.d.ts): names
+
 
 ## ./module (build/module-entry.d.ts): names
 
@@ -54,6 +61,12 @@ interface Schema {
   readonly fields?: Readonly<Record<string, Kind | ListKind>>;
   readonly vars?: Readonly<Record<string, Kind | ListKind>>;
 }
+
+### build/index.d.ts#DEFAULT_AFTER
+export declare const DEFAULT_AFTER = 64;
+
+### build/index.d.ts#DefaultTierOptions
+type DefaultTierOptions = Pick<TieredOptions, "after" | "onTier">;
 
 ### build/index.d.ts#ErrorSite
 type ErrorSite = {
@@ -341,6 +354,12 @@ interface TierStats {
   readonly fallbacks: number;
 }
 
+### build/index.d.ts#TieredOptions
+type TieredOptions = GenerateOptions & {
+  readonly after?: number;
+  readonly onTier?: (program: TieredProgram) => void;
+};
+
 ### build/index.d.ts#TieredProgram
 interface TieredProgram extends Program {
   readonly tier: 1 | 2;
@@ -354,13 +373,16 @@ export declare function createRuntime(options: RuntimeOptions): Runtime;
 ### build/index.d.ts#generate
 export declare function generate(source: Expr | Envelope, options?: GenerateOptions): Generated;
 
+### build/index.d.ts#installTier2
+export declare function installTier2(options?: DefaultTierOptions): () => void;
+
 ### build/index.d.ts#load
 export declare function load(generated: Extract<Generated, {
   readonly ok: true;
 }>): Tier2;
 
 ### build/index.d.ts#tiered
-export declare function tiered(source: Expr | Envelope, options?: GenerateOptions): TieredProgram;
+export declare function tiered(source: Expr | Envelope, options?: TieredOptions): TieredProgram;
 
 ### build/module-entry.d.ts#DispatchModuleOptions
 interface DispatchModuleOptions extends Omit<ModuleOptions, "dispatch" | "schema"> {

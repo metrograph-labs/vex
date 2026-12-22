@@ -106,6 +106,7 @@ ParamKind: build/ir.chunk.d.ts#ParamKind
 Position: build/index.d.ts#Position
 PrimitiveKind: build/ir.chunk.d.ts#PrimitiveKind
 Program: build/index.d.ts#Program
+type ProgramCompiler: build/index.d.ts#ProgramCompiler
 ProgramStep: build/index.d.ts#ProgramStep
 Read: build/index.d.ts#Read
 ReduceOpts: build/index.d.ts#ReduceOpts
@@ -161,6 +162,7 @@ children: build/ir.chunk.d.ts#children
 codeOf: build/index.d.ts#codeOf
 columnOrder: build/index.d.ts#columnOrder
 compile: build/index.d.ts#compile
+compileTier1: build/index.d.ts#compileTier1
 dataLimit: build/ir.chunk.d.ts#dataLimit
 defineDomain: build/ir.chunk.d.ts#defineDomain
 deps: build/index.d.ts#deps
@@ -237,6 +239,7 @@ resolveOp: build/ir.chunk.d.ts#resolveOp
 ruleOf: build/index.d.ts#ruleOf
 safeIs: build/index.d.ts#safeIs
 serialize: build/index.d.ts#serialize
+setDefaultCompiler: build/index.d.ts#setDefaultCompiler
 shapeError: build/ir.chunk.d.ts#shapeError
 sizeError: build/index.d.ts#sizeError
 sizeOf: build/index.d.ts#sizeOf
@@ -687,6 +690,9 @@ export interface Program {
   explain(opts: Omit<RunOptions, "trace">): Trace;
 }
 
+### build/index.d.ts#ProgramCompiler
+type ProgramCompiler = (source: Expr | Envelope, options: CompileOptions) => Program;
+
 ### build/index.d.ts#ProgramStep
 export interface ProgramStep {
   readonly step: VexStep;
@@ -958,6 +964,9 @@ export declare function columnOrder(columns: ReadonlyMap<string, Expr>, cells: C
 ### build/index.d.ts#compile
 export declare function compile(source: Expr | Envelope, opts?: CompileOptions): Program;
 
+### build/index.d.ts#compileTier1
+export declare function compileTier1(source: Expr | Envelope, opts?: CompileOptions): Program;
+
 ### build/index.d.ts#deps
 export declare function deps(e: Expr): readonly Dependency[];
 
@@ -1137,6 +1146,9 @@ export declare function safeIs(d: AnyDomain, value: unknown): boolean;
 
 ### build/index.d.ts#serialize
 export declare function serialize(e: Expr, domains?: readonly AnyDomain[]): Result<string>;
+
+### build/index.d.ts#setDefaultCompiler
+export declare function setDefaultCompiler(compiler: ProgramCompiler | undefined): ProgramCompiler | undefined;
 
 ### build/index.d.ts#sizeError
 export declare function sizeError(e: Expr, opts?: SizeOptions): string | undefined;

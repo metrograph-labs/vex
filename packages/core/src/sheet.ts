@@ -9,6 +9,7 @@
  * A cell can have its own formula. That formula replaces the formula of the column at the key of the cell. A
  * spreadsheet has the same thing: a cell with a formula that is different from the other formulas of its column.
  */
+import { defaultCompiler } from "./default-compiler.ts";
 import { vexError } from "./errors.ts";
 import { evaluate, explain, nestingOf, type CompileOptions, type EvalOptions, type ExtHandler, type Program } from "./evaluate.ts";
 import { addrExprs, app, axes, children, each, ext, isFixedAddr, isMove, listOf, lit, moveExpr, shapeError, splitLimit, type Addr, type Axis, type Expr, type FixedMove, type Move } from "./ir.ts";
@@ -66,8 +67,8 @@ export type SheetOptions = Omit<EvalOptions, "origin" | "trace" | "tables"> & {
   readonly tables?: ReadonlyMap<string, SheetTable>;
   /**
    * The compiler of the formulas of the columns (SHEET.COMPILE), for example `tiered` of `@mark1russell7/vex-compiler`.
-   * Without a compiler, the interpreter evaluates each formula. The compiled program must give the results of the
-   * interpreter.
+   * Without it, the run uses the default compiler (EVAL.COMPILER), or else the interpreter. The compiled program must
+   * give the results of the interpreter.
    */
   readonly compile?: CompileFn;
 };
@@ -79,7 +80,7 @@ export type CompileFn = (expr: Expr, options: CompileOptions) => Program;
  * The compiled programs of the formulas of the columns: one entry for each formula, for the last compiler and options.
  * A compiled program reads the cells of the active run, so each run with the same compiler and options can use it.
  */
-const PROGRAMS = new WeakMap<Expr, { readonly compile: CompileFn; readonly domains: unknown; readonly fns: unknown; readonly extensions: unknown; readonly program: Program }>();
+const PROGRAMS = new WeakMap<Expr, { readonly compile: CompileFn; readonly domains: unknown; readonly fns: unknown; readonly extensions: unknown; readonly maxStep: unknown; readonly program: Program }>();
 
 /** The key of the options without extensions, for the extensions of the compiled programs. */
 const NO_EXTENSIONS = {};
@@ -456,15 +457,15 @@ export class SheetRun {
    * compiles once for each compiler and options, also across runs.
    */
   #compiled(t: Table, column: string, program: Expr): Program | undefined {
-    const compile = this.#compile;
+    const compile = this.#compile ?? defaultCompiler();
     // The formula of a cell evaluates once in a run, so the run compiles only the formulas of the columns.
     // V-056: a formula that is not an object cannot be a key of the cache, so the interpreter gives its error.
     if (compile === undefined || t.columns.get(column) !== program || typeof program !== "object" || program === null) return undefined;
-    const { domains, fns, extensions } = this.#compileOptions;
+    const { domains, fns, extensions, maxStep } = this.#compileOptions;
     const hit = PROGRAMS.get(program);
-    if (hit !== undefined && hit.compile === compile && hit.domains === domains && hit.fns === fns && hit.extensions === extensions) return hit.program;
+    if (hit !== undefined && hit.compile === compile && hit.domains === domains && hit.fns === fns && hit.extensions === extensions && hit.maxStep === maxStep) return hit.program;
     const compiled = compile(program, this.#compileOptions);
-    PROGRAMS.set(program, { compile, domains, fns, extensions, program: compiled });
+    PROGRAMS.set(program, { compile, domains, fns, extensions, maxStep, program: compiled });
     return compiled;
   }
 

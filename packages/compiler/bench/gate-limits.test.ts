@@ -80,10 +80,12 @@ describe("the limits of the compiler gate", () => {
     }
   });
 
-  it("COMPILE.MODULE.DISPATCH.SPEED: keeps the rule of each case with no jobs, and its check (b) as a record only", () => {
-    expect(RULE_CASES).toEqual(["walk", "schema"]);
+  it("COMPILE.MODULE.DISPATCH.SPEED COMPILE.DEFAULT.SPEED: keeps the rule of each case with no jobs, and its check (b) as a record only", () => {
+    expect(RULE_CASES).toEqual(["walk", "schema", "default"]);
     expect(LIMITS.walk).toEqual({ other: { limit: 1, slow: 1 } });
     // The module of the schema roll-up takes at most 0.6 of the time of the interpreter.
     expect(LIMITS.schema).toEqual({ other: { limit: 0.6, slow: 0.6 } });
+    // An evaluation on the default path takes at most 0.25 of the time of tier 1.
+    expect(LIMITS.default).toEqual({ other: { limit: 0.25, slow: 0.25 } });
   });
 });

@@ -20,10 +20,11 @@
  * With `GATE_LIMIT_WALK=1`, the walk of a data limit gives two more cases (limit-walk.ts, LIMITCOST). Their second arm is
  * the module with a count at each key, not hand-written loops. Their limit is 1: the fix must not cost time. Check (b)
  * is a record only. No pull request starts these cases.
- * The last case before the growth case is the schema module against the interpreter (COMPILE.MODULE.DISPATCH.SPEED).
+ * The last two cases before the growth case have no hand-written loops. They are the schema module against the
+ * interpreter (COMPILE.MODULE.DISPATCH.SPEED), and the default path against tier 1 (COMPILE.DEFAULT.SPEED).
  * Start: node packages/compiler/bench/gate.ts
  */
-import type { Space } from "@mark1russell7/vex";
+import { compileTier1, evaluate, type Space } from "@mark1russell7/vex";
 import { LIFE, NEAREST } from "../../core/bench/programs.ts";
 import { PtDomain } from "../../core/src/test-support.ts";
 import { schemaSample } from "../../pilots/src/inputs.ts";
@@ -34,7 +35,7 @@ import { countAtEachKey, loadWalk, walkRecords } from "./limit-walk.ts";
 import { MAX_BANDS, SHAPE_COLUMNS, SHAPE_DOMAINS, SHAPE_KINDS, SHAPE_SCHEMA, shapesTree, type ShapeRecord } from "../../pilots/src/ireko-shapes.ts";
 import { app, axes, each, rec, ref, space } from "@mark1russell7/vex";
 import { NumDomain } from "@mark1russell7/vex-domains";
-import { tiered } from "../src/index.ts";
+import { DEFAULT_AFTER, installTier2, tiered, type TieredProgram } from "../src/index.ts";
 import { emitModule, emitSheetModule } from "../src/module.ts";
 import { cpuEntry, type CpuEntry, type ProcessLimits } from "@mark1russell7/rigor-bench";
 import { benchEnv } from "@mark1russell7/rigor-bench/fresh";
@@ -194,6 +195,27 @@ const schemaCase = (): Case => {
   return { title: "the schema roll-up of 20 documents of 30 fields, against the interpreter", compiled: { run: () => run([{}], { docs }), tier: 2, fallbacks: () => 0 }, hand: () => schemaOf(docs), limits: limitsOf("schema") };
 };
 
+// The default path (COMPILE.DEFAULT.SPEED): `evaluate` of the core with tier 2 as its default compiler, against tier 1.
+// The case first starts the program until it loads tier 2, so the ratio is the ratio of a program that a host uses often.
+const defaultCase = (): Case => {
+  const { program } = NEAREST.chain;
+  const { space: s } = NEAREST.root;
+  const domains = [PtDomain];
+  const loaded: TieredProgram[] = [];
+  installTier2({ onTier: (p) => loaded.push(p) });
+  const run = (): void => {
+    for (const origin of s.keys) evaluate(program, { space: s, origin, domains });
+  };
+  const slow = compileTier1(program, { domains });
+  for (let i = 0; i <= DEFAULT_AFTER; i += s.keys.length) run();
+  const [p] = loaded;
+  if (p === undefined) throw new Error("gate: the program of the default path did not load tier 2.");
+  const hand = (): void => {
+    for (const origin of s.keys) slow.run({ space: s, origin });
+  };
+  return { title: "the nearest other box on the default path, against tier 1", compiled: { run, tier: p.tier, fallbacks: () => p.stats.fallbacks }, hand, limits: limitsOf("default") };
+};
+
 // Each case is a function that makes the case, so a process makes only its own case (MODELLIMITS). When each process made
 // all cases, the three ablation variants ran in the process of the shapes case too. Its ratio on the 7763 went from 1.58
 // to 1.66 (7 runs) to 1.67 to 1.77 (6 runs with GATE_ABLATE=1).
@@ -217,7 +239,7 @@ const CASES_BASE: readonly (() => Case)[] = [
 ];
 const CASES_ABLATE: readonly (() => Case)[] = process.env["GATE_ABLATE"] === "1" ? [() => ablationCase("hand sum", handSum), () => ablationCase("hand pairs", handPairs), () => ablationCase("hand both", handBoth)] : [];
 const CASES_WALK: readonly (() => Case)[] = process.env["GATE_LIMIT_WALK"] === "1" ? [() => walkCase(10, 3), () => walkCase(10, 4)] : [];
-const CASES: readonly (() => Case)[] = [...CASES_BASE, ...CASES_ABLATE, ...CASES_WALK, schemaCase];
+const CASES: readonly (() => Case)[] = [...CASES_BASE, ...CASES_ABLATE, ...CASES_WALK, schemaCase, defaultCase];
 
 // With the case n as the first argument, or else GATE_CASE=n, the process measures only case n (from 0, and CASES.length
 // is the growth case), so no other case changes its heap. gate-processes.ts gives the argument, and a person can give either. Measured cases before the tree case made V8 tenure an allocation site in 9 of 40 processes (run

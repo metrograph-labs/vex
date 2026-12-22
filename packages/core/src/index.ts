@@ -12,6 +12,7 @@ export * from "./list.ts";
 export { asList } from "./array-list.ts";
 export * from "./trace.ts";
 export * from "./evaluate.ts";
+export { setDefaultCompiler, type ProgramCompiler } from "./default-compiler.ts";
 export * from "./deps.ts";
 export * from "./json.ts";
 export * from "./document.ts";

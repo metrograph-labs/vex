@@ -55,6 +55,44 @@ A tier-2 program is specialized to the kinds of values that it expects. A check 
 
 A build is tier 2 with declared kinds in place of observed kinds. Thus the run-time compiler and the build-time compiler are one design.
 
+### 2.2 Tier 2 by default (COMPILE.DEFAULT)
+
+The core has one runtime dependency, and it does not import the compiler. Thus the core cannot start tier 2 itself. Three designs were possible:
+
+| Design | Result |
+|---|---|
+| The core depends on the compiler | Refused. The core gets a dependency, and each page loads the compiler. |
+| The compiler moves into the core | Refused. Each page loads the compiler, also a page that does not permit `new Function`. |
+| The core has a place for one default compiler | Accepted. The core gets no dependency, and a host adds tier 2 with one import. |
+
+```ts
+import "@mark1russell7/vex-compiler/default";
+```
+
+After this import, `compile`, `evaluate`, the builder and `SheetRun` use tier 2. No other code of the host changes. A host that needs options calls `installTier2({ after, onTier })` of the root entry. `onTier` gets each program that loads tier 2 or goes back, with its tier and its reason. Thus a host can count the programs that stay in tier 1, by reason.
+
+**When a program loads tier 2 (COMPILE.ADAPT).** The load of tier 2 costs 4 to 30 times the load of tier 1. A program that runs one time does not pay this back. Thus a program starts in tier 1, and it loads tier 2 after 64 runs (`DEFAULT_AFTER`). A local read of 2026-12-22 gave the runs that pay back the load, for 26 programs of the pilots and of the corpus:
+
+| Quantile of the programs | Runs that pay back the load |
+|---|---|
+| 10 % | 6 |
+| 25 % | 25 |
+| 50 % | 88 |
+| 75 % | 414 |
+| 90 % | 6912 |
+
+Two of the programs do not pay back the load. The computer had other work during this read, so the figures are approximate. The value 64 is near the median.
+
+A program goes back to tier 1 when tier 2 gives no result for most of its runs. The rule needs 16 fallbacks, so a few bad records at the start do not stop tier 2.
+
+**Limits of the default path:**
+
+- The core and the compiler must use the same copy of `@mark1russell7/vex`. A second copy has its own place for a compiler, so its programs stay in tier 1.
+- A page with a content security policy that forbids `new Function` stays in tier 1. Each program that gets to the load makes one report of the policy. Such a page does not import the entry.
+- A run with a trace uses tier 1 (COMPILE.TRACE).
+
+The speed gate has a case for the default path (COMPILE.DEFAULT.SPEED). It compares `evaluate` after the load with tier 1, and its limit is 0.25. The record of the share (§10.1) has the runs that tier 2 finishes on the default path.
+
 ## 3. The stages
 
 ### 3.1 The Vex IR
@@ -964,9 +1002,13 @@ The file `packages/pilots/share-record.json` keeps the share of tier 2 for each 
 
 - the programs and the programs of tier 2, and the program share,
 - the runs, the runs with a value, the values of tier 2, and the value share,
-- the reasons of the programs of tier 1, by count.
+- the reasons of the programs of tier 1, by count,
+- the site and the reason of each value that tier 1 gave for a program of tier 2, by count (`fallbackSites`),
+- the runs that tier 2 finishes on the default path (§2.2), and their share of the runs (`defaultShare`).
 
-The public sources are the pilots, the example sheets and each corpus file in `packages/pilots/corpus`. A corpus file holds programs with the input of the tool `vex_evaluate`, and a line on each program. The test `share-record.test.ts` computes the public rows again with a fixed seed. It fails when a share is lower than its record.
+`defaultShare` is lower than the other shares, because the first 64 runs of each program stay in tier 1. The cases of the record start many programs only a few times.
+
+The public sources are the pilots, the example sheets and each corpus file in `packages/pilots/corpus`. A corpus file holds programs with the input of the tool `vex_evaluate`, and a line on each program. The test `share-record.test.ts` computes the public rows again with a fixed seed. It fails when a share is lower than its record, or when a fallback has a new site.
 
 A row with `ci: false` comes from a private source. Its counts come from a local computer, and CI does not compute them.
 

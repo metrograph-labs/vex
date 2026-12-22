@@ -15,6 +15,9 @@
  * - `schema` has the limit 0.6 and no jobs. Its second arm is the interpreter, not hand-written loops. The module took
  *   0.17 to 0.46 of the time of the interpreter on a busy machine on 2026-12-22. A module that loses its gain fails.
  *
+ * - `default` has the limit 0.25 and no jobs. Its second arm is tier 1 (`compileTier1`), and its first arm is `evaluate`
+ *   on the default path of `installTier2`. A program that stays in tier 1 has a ratio near 1, so it fails.
+ *
  * The 12 jobs from 15:10 have read lines at full precision. The 8 earlier jobs have text lines with 2 decimals. With 5
  * or 6 jobs for each model, some values of `maxSlow` are 5 or more, so their check (b) adds nothing to check (a). More
  * jobs make the Wilson interval narrower. To add jobs, add their reads to `limit-jobs.json` and change the table until
@@ -68,10 +71,11 @@ export const LIMITS = {
   },
   walk: { other: { limit: 1, slow: 1 } },
   schema: { other: { limit: 0.6, slow: 0.6 } },
+  default: { other: { limit: 0.25, slow: 0.25 } },
 } as const satisfies Readonly<Record<string, Readonly<Record<string, ProcessLimits>> & { readonly other: ProcessLimits }>>;
 
 /** The name of a case of the limits. */
 export type LimitCase = keyof typeof LIMITS;
 
 /** The cases with no jobs. Their limits are a rule, not a derivation. */
-export const RULE_CASES: readonly LimitCase[] = ["walk", "schema"];
+export const RULE_CASES: readonly LimitCase[] = ["walk", "schema", "default"];
