@@ -1073,6 +1073,8 @@ The input `alloc` of `profile.yml` measures the allocations of one case, and it 
 
 The artifact keeps the JSON record of each process.
 
+An app does not give each program its own process. Thus `bench/in-app.ts` runs all cases of the gate in one process, in the gate order, and repeats that in 11 processes. The record gives the count of slow processes of each case. A process is slow when its ratio is above the slow line of the gate. This is a record, not a gate.
+
 The plan had the kinds (§3.2) and the inline forms (§7.1) in this phase. A spike measured each change: the fast paths and the records by index give the target without them. The kinds are necessary for a module without a runtime, so they move to phase C3. The inline forms change the API of the domains, and they give more speed than the target, so they moved to phase C5. Later they moved to phase C3, after the kinds: a value in its components needs its kind.
 
 #### The memo of each space

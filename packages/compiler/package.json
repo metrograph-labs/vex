@@ -57,6 +57,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "bench:gate": "node bench/gate-processes.ts",
+    "bench:in-app": "node bench/in-app.ts",
     "bench:places": "node bench/places.ts",
     "bench:growth": "node bench/growth.ts",
     "bench:growth:gates": "node bench/growth.ts gates",
