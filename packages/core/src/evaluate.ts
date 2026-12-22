@@ -250,7 +250,10 @@ function compiled(expr: Expr | Envelope, opts: CompileOptions): Program {
   return program;
 }
 
-/** This function evaluates an expression or a document at the origin of a space. It does not throw. */
+/**
+ * This function evaluates an expression or a document at the origin of a space. It does not throw. It keeps the compiled
+ * program for the object `expr`, so a host does not change `expr` after the call (EVAL.FIXED).
+ */
 export function evaluate(expr: Expr | Envelope, opts: EvalOptions): Result<unknown> {
   return compiled(expr, opts).run(opts);
 }
