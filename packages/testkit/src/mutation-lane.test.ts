@@ -1011,8 +1011,8 @@ describe("the partial read of a part that reached its stop", () => {
 
 /** This function gives a file with one segment for each entry: its key, and the planned cost of each of its lines. */
 function costedFile(path: string, rows: readonly (readonly [key: string, weights: readonly number[]])[]): CostedFile {
-  let end = 0;
-  const segments = rows.map(([key, weights]) => ({ key, start: end, end: (end += weights.length) }));
+  let next = 0;
+  const segments = rows.map(([key, weights]) => ({ key, start: next, end: (next += weights.length) }));
   return { path, segments, weights: rows.flatMap(([, weights]) => [...weights]) };
 }
 

@@ -775,9 +775,9 @@ export function mutateOf(root: string, part: string): string[] {
 }
 
 /** This function gives the sum of the weights of the lines of the entries of a part. The files are all files of its group. */
-function weightOfPart(root: string, part: string, filesOf: (group: string) => readonly WeightedFile[]): number {
+function weightOfPart(root: string, part: string, weighted: (group: string) => readonly WeightedFile[]): number {
   const group = GROUPS.find((name) => part === name || part.startsWith(`${name}.`)) ?? part;
-  const files = new Map(filesOf(group).map((file) => [file.path, file]));
+  const files = new Map(weighted(group).map((file) => [file.path, file]));
   return mutateOf(root, part).reduce((sum, entry) => {
     const [path = entry, range] = entry.split(":");
     const weights = files.get(path)?.weights ?? [];
