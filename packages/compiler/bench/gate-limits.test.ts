@@ -9,6 +9,17 @@ const jobs = readJobs();
 /** The jobs of each CPU name. */
 const byCpu = Map.groupBy(jobs, (j) => j.cpu);
 
+/** This function gives a job with the same ratio in each process of the case `nearest`. */
+const job = (n: number, cpu: string, ratio: number): LimitJob => ({
+  job: String(n),
+  run: "1",
+  at: "2026-01-01T00:00:00Z",
+  cpu,
+  node: "v26.0.0",
+  lines: "read",
+  cases: { nearest: Array.from({ length: K }, (_, p) => [p + 1, ratio, 0.99, 1.01] as const) },
+});
+
 describe("the limits of the compiler gate", () => {
   it("has the reads of each derived case in each job", () => {
     expect(jobs.length).toBeGreaterThanOrEqual(MINIMUM);
@@ -46,15 +57,6 @@ describe("the limits of the compiler gate", () => {
 
   it("does not let the difference between two models make the limit of `other` higher", () => {
     // One group of jobs is 1.5 times slower than the other. In each group, the medians are the same.
-    const job = (n: number, cpu: string, ratio: number): LimitJob => ({
-      job: String(n),
-      run: "1",
-      at: "2026-01-01T00:00:00Z",
-      cpu,
-      node: "v26.0.0",
-      lines: "read",
-      cases: { nearest: Array.from({ length: K }, (_, p) => [p + 1, ratio, 0.99, 1.01] as const) },
-    });
     const two = [1, 2, 3, 4, 5].flatMap((n) => [job(n, "AMD EPYC 7763 64-Core Processor", 1), job(n + 5, "AMD EPYC 9V45 96-Core Processor", 1.5)]);
     const table = deriveCase(two, "nearest");
     expect(Object.keys(table).toSorted()).toEqual(["7763", "9V45", "other"]);
@@ -66,10 +68,10 @@ describe("the limits of the compiler gate", () => {
     const read = (c: number, p: number): string => `  c${String(c)} p${String(p)} ${readLine({ case: derived[c] ?? "", ratio: 1.25, aa: [0.98, 1.02], tier: 2, fallbacks: 0, limits })}`;
     const lines = derived.flatMap((_, c) => Array.from({ length: K }, (__, p) => read(c, p + 1)));
     const facts = { job: "2", run: "1", at: "2026-01-01T00:00:00Z", cpu: "AMD EPYC 7763 64-Core Processor", node: "v26.0.0" };
-    const job = compilerJob({ ...facts, lines: ["a line of another step", ...lines] });
-    expect(job).toMatchObject(facts);
-    expect(Object.keys(job?.cases ?? {})).toEqual([...derived]);
-    expect(job?.cases["life"]?.[1]).toEqual([2, 1.25, 0.98, 1.02]);
+    const made = compilerJob({ ...facts, lines: ["a line of another step", ...lines] });
+    expect(made).toMatchObject(facts);
+    expect(Object.keys(made?.cases ?? {})).toEqual([...derived]);
+    expect(made?.cases["life"]?.[1]).toEqual([2, 1.25, 0.98, 1.02]);
     expect(compilerJob({ ...facts, lines: lines.slice(1) })).toBeUndefined();
   });
 

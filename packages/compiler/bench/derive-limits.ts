@@ -11,7 +11,7 @@
 import { cpuEntry, processLimits, processNoiseCap, processVerdict, type JobReads, type ProcessLimits } from "@mark1russell7/rigor-bench";
 import { readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
-import { addJobs, jobsText, MINIMUM, modelKey, otherLimit, readLog, type JobFacts, type JobLog } from "../../core/bench/limit-rows.ts";
+import { addJobs, jobsByModel, jobsText, MINIMUM, otherLimit, readLog, type JobFacts, type JobLog } from "../../core/bench/limit-rows.ts";
 import { LIMITS, RULE_CASES, type LimitCase } from "./gate-limits.ts";
 import { parseReads } from "./gate-reads.ts";
 
@@ -93,7 +93,7 @@ function jobMedian(job: LimitJob, c: string, noiseCap: number | undefined): numb
  *   limit of `otherLimit`: the worst job median plus the largest spread of the job medians in one model.
  */
 export function deriveCase(jobs: readonly LimitJob[], c: string): Readonly<Record<string, ProcessLimits>> {
-  const byModel = [...Map.groupBy(jobs, (j) => modelKey(j.cpu))].toSorted(([a], [b]) => a.localeCompare(b));
+  const byModel = jobsByModel(jobs);
   const shared = jobs.filter((j) => j.only !== "model");
   const capOfAll = groupCap(c, shared);
   const rows = byModel

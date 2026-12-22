@@ -87,7 +87,7 @@ export function inAppLines(record: InAppRecord): readonly string[] {
 
 if (import.meta.main) {
   const n = Number(process.argv[2] ?? "11");
-  if (!Number.isInteger(n) || n < 1) throw new RangeError(`in-app: the count of processes is "${String(process.argv[2])}", not a whole number of 1 or more.`);
+  if (!Number.isInteger(n) || n < 1) throw new RangeError(`in-app: the count of processes is "${process.argv[2] ?? ""}", not a whole number of 1 or more.`);
   const gate = fileURLToPath(new URL("gate.ts", import.meta.url));
   console.info(envLine("fresh"));
   const outputs: ParsedReads[] = [];

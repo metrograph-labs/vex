@@ -41,7 +41,8 @@ export function readLog(path: string, text: string): JobLog {
 /** This function adds jobs to the jobs of a file, in the order of their times. A job that the file has stays as it is. */
 export function addJobs<T extends JobFacts>(old: readonly T[], more: readonly T[]): T[] {
   const known = new Set(old.map((j) => j.job));
-  return [...old, ...more.filter((j) => !known.has(j.job))].toSorted((a, b) => a.at.localeCompare(b.at) || a.job.localeCompare(b.job));
+  // oxlint-disable-next-line unicorn/no-array-sort -- the lint has no toSorted for this folder, and the array is new.
+  return [...old, ...more.filter((j) => !known.has(j.job))].sort((a, b) => a.at.localeCompare(b.at) || a.job.localeCompare(b.job));
 }
 
 /** This function gives the text of a file of jobs, with one job on each line, so a change of one job is a change of one line. */
@@ -52,6 +53,19 @@ export function jobsText(reads: string, jobs: readonly JobFacts[]): string {
 /** This function gives the part of a CPU name that is the key of its row, for example `7763` or `6975P-C`. */
 export function modelKey(cpu: string): string {
   return /\b\d{4}[A-Z]?(?:-[A-Z])?\b|\b\d[A-Z]\d{2}\b/u.exec(cpu)?.[0] ?? cpu;
+}
+
+/** This function gives the jobs of each CPU model, in the order of the names of the models. */
+export function jobsByModel<T extends JobFacts>(jobs: readonly T[]): readonly (readonly [string, readonly T[]])[] {
+  const models = new Map<string, T[]>();
+  for (const j of jobs) {
+    const key = modelKey(j.cpu);
+    const group = models.get(key);
+    if (group === undefined) models.set(key, [j]);
+    else group.push(j);
+  }
+  // oxlint-disable-next-line unicorn/no-array-sort -- the lint has no toSorted for this folder, and the array is new.
+  return [...models].sort(([a], [b]) => a.localeCompare(b));
 }
 
 /**

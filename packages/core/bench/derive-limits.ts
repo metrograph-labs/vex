@@ -12,7 +12,7 @@ import { aaLimits, cpuEntry, runLimit, type CaseAaStat } from "@mark1russell7/ri
 import { readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { CORE_CASES, isQuiet, type CoreCase, type CoreLimits, type CoreTable } from "./gate-limits.ts";
-import { addJobs, jobsText, MINIMUM, modelKey, otherLimit, readLog, type JobFacts, type JobLog } from "./limit-rows.ts";
+import { addJobs, jobsByModel, jobsText, MINIMUM, otherLimit, readLog, type JobFacts, type JobLog } from "./limit-rows.ts";
 
 /** One read of a case in one job: the ratio, and the median, the spread and the rounds of its A/A pair (`aaStats`). */
 export type CoreJobRead = readonly [ratio: number, median: number, spread: number, rounds: number];
@@ -56,12 +56,10 @@ export function deriveCase(jobs: readonly CoreJob[], name: CoreCase): Readonly<R
     { minimum: MINIMUM, digits: 2 },
   ).fallback.noiseCap.limit;
   const quiet = jobs.filter((j) => isQuiet(aaOf(name, j.cases[name]), noiseCap));
-  const byModel = Map.groupBy(quiet, (j) => modelKey(j.cpu));
-  const ratios = [...byModel].map(([model, group]) => [model, group.map((j) => j.cases[name][0])] as const);
+  const ratios = jobsByModel(quiet).map(([model, group]) => [model, group.map((j) => j.cases[name][0])] as const);
   const rows = ratios
     .filter(([, values]) => values.length >= MINIMUM)
-    .map(([model, values]) => [model, { limit: runLimit(values, { minimum: MINIMUM, digits: DIGITS }).limit, noiseCap }] as const)
-    .toSorted(([a], [b]) => a.localeCompare(b));
+    .map(([model, values]) => [model, { limit: runLimit(values, { minimum: MINIMUM, digits: DIGITS }).limit, noiseCap }] as const);
   const other = {
     limit: otherLimit(
       ratios.map(([, values]) => values),

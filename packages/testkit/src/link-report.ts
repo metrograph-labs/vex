@@ -11,7 +11,7 @@ import { join } from "node:path";
 /** One link that did not pass in the report of lychee. */
 export interface FailedLink {
   readonly url: string;
-  /** The status of the report: a code such as `404`, or a word such as `TIMEOUT` or `ERROR`. */
+  /** The status of the report: a code (`404`) or a word (`TIMEOUT` or `ERROR`). */
   readonly status: string;
 }
 
@@ -35,8 +35,10 @@ function countOf(report: string, name: string): number | undefined {
 }
 
 /**
- * This function reads the markdown report of lychee. The report is not a check when it has no summary table, when its list
- * has fewer links than its table counts, or when half of the links or more gave no read (then the runner had no network).
+ * This function reads the markdown report of lychee. The report is not a check in three cases:
+ * - It has no summary table.
+ * - Its list has fewer links than its table counts.
+ * - Half of the links or more gave no read. The runner then had no network.
  */
 export function linkOutcome(report: string): LinkOutcome {
   const [total, errors, timeouts] = [countOf(report, "Total"), countOf(report, "Errors"), countOf(report, "Timeouts")];
