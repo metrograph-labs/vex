@@ -116,7 +116,6 @@ function lineOf(limit: number, second: number): ModuleLimit {
  */
 export const MODULE_LINES: Readonly<Record<string, ModuleLimit>> = {
   radial: lineOf(1.11, 1.14),
-  shape: lineOf(1.19, 1.21),
   measure: lineOf(1.13, 1.19),
   straight: lineOf(1.15, 1.17),
   avoid: {
@@ -136,7 +135,10 @@ export const MODULE_LINES: Readonly<Record<string, ModuleLimit>> = {
   },
 };
 
-/** The share of added work of each module in the read that tests the gate. With this share `radial` reads under its limit, and that states what a limit lets through. */
+/**
+ * The share of added work of each module in the read that tests the gate. The best read of a module that must fail, with this
+ * share, is over its limit. A test holds that, so a cut of the print of that module needs a lower limit. With this share `radial` reads under its limit, and that states what a limit lets through.
+ */
 export const CATCH_ADD: Readonly<Record<string, number>> = { grid: 0.2, radial: 0.11, shape: 0.2 };
 
 /** The modules that the gate must fail in the read that tests it. */

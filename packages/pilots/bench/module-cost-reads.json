@@ -1,5 +1,11 @@
 {
   "reads": "each row is [the median ratio, the second pair]: the values ratio and secondPair of the line of the module in the log",
+  "laterReads": {
+    "why": "a cut of the print made these modules cheaper, so these reads replace the rows of the module in jobs, and those rows stay as a record",
+    "jobs": [
+      {"job":"157516991999","run":"51019818819","at":"2026-12-22T09:18:58Z","cpu":"AMD EPYC 9V74 80-Core Processor","node":"v26.15.0","rows":{"shape":[0.983,0.985]}}
+    ]
+  },
   "jobs": [
     {"job":"155304079006","run":"50344061715","at":"2026-12-18T16:58:45Z","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","node":"v26.15.0","rows":{"grid":[0.978,0.999],"radial":[0.972,0.985],"layers":[0.796,0.825],"tree":[0.907,0.923],"shape":[1.043,1.065],"place":[1.033,1.049],"measure":[1.078,1.105],"straight":[1.078,1.081],"orthogonal":[1.035,1.049],"avoid":[0.671,0.687],"direction":[0.975,1.001],"label":[1.022,1.06],"obstacles":[1.038,1.046],"overlap":[1.034,1.042],"bounds":[1.06,1.081],"between":[1.039,1.057],"build":[0.766,0.777],"build-no-avoid":[0.912,0.923]}},
     {"job":"155499642646","run":"50399894617","at":"2026-12-18T22:16:23Z","cpu":"Intel(R) Xeon(R) 6975P-C","node":"v26.15.0","rows":{"grid":[1.002,1.025],"radial":[0.966,1.007],"layers":[0.812,0.856],"tree":[0.915,0.94],"shape":[1.085,1.107],"place":[1.034,1.044],"measure":[1.064,1.087],"straight":[1.075,1.077],"orthogonal":[1.022,1.037],"avoid":[0.667,0.687],"direction":[0.951,0.954],"label":[1.03,1.043],"obstacles":[1.029,1.04],"overlap":[1.042,1.052],"bounds":[1.078,1.095],"between":[1.072,1.102],"build":[0.78,0.781],"build-no-avoid":[0.904,0.907]}},

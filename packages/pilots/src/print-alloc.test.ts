@@ -11,18 +11,19 @@ const PRINT_ALLOC_FLAGS = ["--expose-gc", "--single-threaded", "--min-semi-space
 const GATE_NODE = "26";
 
 /**
- * The limit of the heap bytes of the first print of `bounds`: 2918296 bytes plus 2 %, up to the next 10000. Three
- * parts of the printer hold it. They are the count through the samples of an op, the comparison of two flat records
- * (both in `module-copy.ts`) and the bound of zero in `join` (`size.ts`). Without one of them, a print has 3083880
- * bytes or more.
+ * The limits of the heap bytes of the first print of two modules: the bytes of today plus 2 %, up to the next 10000. The
+ * print of `bounds` has 2918296 bytes, and it had 3476032. The print of `shape` has 14705704 bytes, and it had 24417080.
+ * That cut holds the limit of `shape` in `module-cost-limits.ts` on each CPU model. Three parts of the printer hold the bytes. They are the count through the samples of an op, the comparison of two flat records
+ * (both in `module-copy.ts`) and the bound of zero in `join` (`size.ts`). Without one of them, a print of
+ * `bounds` has 3083880 bytes or more.
  */
-const LIMIT = 2_980_000;
+const LIMITS = { bounds: 2_980_000, shape: 15_000_000 };
 
 describe("the heap bytes of a print in a fresh process (COMPILE.MODULE.COST)", () => {
-  it.runIf(process.versions.node.split(".")[0] === GATE_NODE)("COMPILE.MODULE.COST: the first print of bounds keeps its limit of heap bytes", () => {
-    const bytes = Number(execFileSync(process.execPath, [...PRINT_ALLOC_FLAGS, SCRIPT, "bounds"], { encoding: "utf8" }));
+  it.runIf(process.versions.node.split(".")[0] === GATE_NODE).each(Object.entries(LIMITS))("COMPILE.MODULE.COST: the first print of %s keeps its limit of heap bytes", (module, limit) => {
+    const bytes = Number(execFileSync(process.execPath, [...PRINT_ALLOC_FLAGS, SCRIPT, module], { encoding: "utf8" }));
     // A collection in the window gives a small or a negative count, so a count far under the limit is a fault too.
-    expect(bytes).toBeGreaterThan(LIMIT / 2);
-    expect(bytes).toBeLessThanOrEqual(LIMIT);
+    expect(bytes).toBeGreaterThan(limit / 2);
+    expect(bytes).toBeLessThanOrEqual(limit);
   });
 });

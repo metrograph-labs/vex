@@ -354,11 +354,13 @@ The workflow holds the base as a fixed commit, so the base does not move with ma
 
 The gate reads each module alone, with no average over the modules. The rule is `tailLimitVerdict` of `@mark1russell7/rigor-bench`. A module has a median limit and a limit for its second pair. The median is the median of the ratios of the rounds, not a ratio of two medians. The second pair is the second largest ratio of one round, so one slow process cannot move it. A second pair is a fault only if it is also over the worst second pair of the A/A arm of the same run. The worst pair is a record. A real cost in 1 round of 7 cannot be told from noise at 7 rounds.
 
-A row can move with no change of the printer. The process imports the source of the compiler before the window opens, and these imports fill a part of the new space of V8. A print that does not fit in the rest pays for a garbage collection in its window. For `bounds` that is 1.1 to 1.6 ms of 20 ms. On 2026-12-22 a set of changes added new source files. The ratio of `bounds` went from at most 1.108 to 1.160, with almost the same calls. The repair was a print with 16 % fewer heap bytes. The test `packages/pilots/src/print-alloc.test.ts` holds the heap bytes of that print.
+A row can move with no change of the printer. The process imports the source of the compiler before the window opens, and these imports fill a part of the new space of V8. A print that does not fit in the rest pays for a garbage collection in its window. For `bounds` that is 1.1 to 1.6 ms of 20 ms. On 2026-12-22 a set of changes added new source files. The ratio of `bounds` went from at most 1.108 to 1.160, with almost the same calls. The repair was a print with 16 % fewer heap bytes. The same repair cut the heap bytes of `shape` by 40 %, from 24.4 to 14.7 MB. The test `packages/pilots/src/print-alloc.test.ts` holds the heap bytes of both prints.
 
 A read has no power if the worst second pair of its A/A arm is over the cap `AA_CAP`. Such a read prints `UNDECIDED`. It is not a pass, and it does not count. The gate takes another read, up to 3 reads, and it fails if no read decides.
 
 The target of each module is a median ratio of 1.10 or less, with a second pair of 1.20 or less. The limits come from the reads in `packages/pilots/bench/module-cost-reads.json`: 14 jobs of CI on 6 CPU models, from 2026-12-18 to 2026-12-22. The limit of a module from its reads is the worst read plus the spread of the reads, rounded up. A module with a limit of 1.10 or less from its reads has the target as its limit. Each other module has its own line, with a cap of 1.25. A line holds the cost of today.
+
+A cut of the print of a module makes its old reads too high. The field `laterReads` of that file holds the reads after the cut, and they replace the old reads of the module. The module `shape` has one such read: 0.983 on the 9V74, where its 3 old reads are 1.084 to 1.096. So `shape` no longer has a line, and its limit went from 1.19 to the target of 1.10. The heap bytes do not depend on the CPU model, but the ratio does. Thus the reads of the other models must come from the next jobs.
 
 A fresh process charges the first run of new code to each module, and that charge is largest on a small module. The row `build` prints the 14 modules with a shared object in one process, in the order of the table. That total is the cost that a build pays. The row `build-no-avoid` leaves out `avoid`, because the total of `build` does not show that each module is cheap.
 
@@ -376,13 +378,13 @@ The cap `AA_CAP` is 1.18: the third quartile of the 26 reads plus 3 times their 
 
 The step `The gate fails a known cost` tests the gate. The branch arm adds 20 % of work in `grid` and `shape`, and the step fails if the gate passes either module. The same read adds 11 % in `radial`, near its limit, and it prints that row as a record. The step holds the median clause, and it does not hold the second pair clause. A cost in each round moves the median first.
 
-A pull request reads this step only if it changes a file of the gate. A miss by noise must not block each pull request. A dispatch and the weekly run read it in each rep. With the limits before 2026-12-22, the gate failed each module on 20 of 20 reads at an added 15 %. At an added 20 %, the step failed on 5 of 5 reads of run 41985651921. The limits of today are the same on `shape` and lower on `grid`.
+A pull request reads this step only if it changes a file of the gate. A miss by noise must not block each pull request. A dispatch and the weekly run read it in each rep. With the limits before 2026-12-22, the gate failed each module on 20 of 20 reads at an added 15 %. At an added 20 %, the step failed on 5 of 5 reads of run 41985651921. The limits of today are lower on both modules. A cut of the print can hide the added work under an old limit. On 2026-12-22 `shape` with the added 20 % read 1.162, under its limit of 1.19, and this step failed. The repair was the limit of 1.10. A test holds that the best read of each module, with an added 15 %, is over its limit.
 
 #### What the gate holds
 
-`Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 1.10 to 1.19, and the gain rows `build` and `avoid` have 0.92 and 0.84 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`.
+`Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 1.10 to 1.18, and the gain rows `build` and `avoid` have 0.92 and 0.84 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`.
 
-A line holds the cost of today. In the 14 reads, the median read of each module is at most 1.083. Three reads are over 1.10: one of `shape` (1.112), one of `bounds` (1.108) and one of `between` (1.105). Seven modules do not hold the target with their spread, so they have a line. ROADMAP.md has the work that brings them under the target.
+A line holds the cost of today. In the 14 reads, the median read of each module is at most 1.083. Three reads are over 1.10: one of `shape` (1.112), one of `bounds` (1.108) and one of `between` (1.105). The read of `shape` is from before the cut of its print. Six modules do not hold the target with their spread, so they have a line. ROADMAP.md has the work that brings them under the target.
 
 **The version of Node.js moves these ratios.** On 2026-12-18, CI went from Node.js v26.13.1 to v26.15.0, with no change of the compiler. On each of the 5 CPU models with reads of both versions, the base arm of `bounds` got slower and the branch arm got faster. The median ratio of `bounds` went from 1.172 (7 reads from 2026-12-08) to 1.079, and that of `label` from 1.151 to 1.034. Thus a part of the cost over the base is a property of the engine. After an update of Node.js, read the limits again from new jobs.
 
@@ -395,7 +397,7 @@ The step `The gate fails a known cost` holds the median clause only. The step `T
 
 When both conditions hold, the step fails if the second pair clause does not fail the module alone. When a condition does not hold, the noise of the read decides the clause. The module is then a no read with a warning, and a no read is not a pass. The function is `roundReads`.
 
-The 57 reads of this step in CI from 2026-11-05 to 2026-11-14 show the reason. These reads are on 43 commits and 6 models. The clean round of `shape` at the rank of the median reads up to 1.192, against its limit of 1.19. The worst read plus the spread of the reads is over that limit on 5 of the 6 models. On the 9V45 the worst read plus the spread is 1.313. Thus no module of this read has a margin on each model. The old rule failed 3 of the 57 reads by noise. The new rule fails none of them, and it gives 3 no reads of one module. In each of those 3 reads, the other module passes.
+The 57 reads of this step in CI from 2026-11-05 to 2026-11-14 show the reason. These reads are on 43 commits and 6 models. The clean round of `shape` at the rank of the median reads up to 1.192, against its limit of that time, 1.19. The worst read plus the spread of the reads is over that limit on 5 of the 6 models. On the 9V45 the worst read plus the spread is 1.313. Thus no module of this read has a margin on each model. The old rule failed 3 of the 57 reads by noise. The new rule fails none of them, and it gives 3 no reads of one module. In each of those 3 reads, the other module passes.
 
 `emitModule` is a tool of a build. A caller on a request path keeps the printed module. This table gives the median of 5 reads of run 41985651921, against the base 8ae233b. The Module cost jobs had the models 8573C, 9V74 and 7763, so this table has no read on 9V45. The rows `build` and `build-no-avoid` read the modules in one process.
 
@@ -405,7 +407,7 @@ The 57 reads of this step in CI from 2026-11-05 to 2026-11-14 show the reason. T
 | `radial` | 56.00 | 57.44 | 1.044 | 1.11 | 1.14 |
 | `layers` | 110.94 | 112.43 | 1.008 | 1.10 | 1.20 |
 | `tree` | 125.44 | 123.63 | 0.986 | 1.10 | 1.20 |
-| `shape` | 72.79 | 79.42 | 1.088 | 1.19 | 1.21 |
+| `shape` | 72.79 | 79.42 | 1.088 | 1.10 | 1.20 |
 | `place` | 17.49 | 18.88 | 1.080 | 1.10 | 1.20 |
 | `measure` | 36.11 | 39.99 | 1.108 | 1.13 | 1.19 |
 | `straight` | 27.61 | 29.19 | 1.060 | 1.15 | 1.17 |

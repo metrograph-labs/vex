@@ -18,11 +18,17 @@ interface ReadJob {
 }
 
 /** The jobs that gave the limits. The jobs of `gainJobs` have the older reads of the model 9V45, for the rows with a gain. */
-const { jobs: JOBS, gainJobs: GAIN_JOBS } = JSON.parse(readFileSync(new URL("../bench/module-cost-reads.json", import.meta.url), "utf8")) as { readonly jobs: readonly ReadJob[]; readonly gainJobs: readonly ReadJob[] };
+const { jobs: JOBS, gainJobs: GAIN_JOBS, laterReads: { jobs: LATER_JOBS } } = JSON.parse(readFileSync(new URL("../bench/module-cost-reads.json", import.meta.url), "utf8")) as { readonly jobs: readonly ReadJob[]; readonly gainJobs: readonly ReadJob[]; readonly laterReads: { readonly jobs: readonly ReadJob[] } };
 
-/** This function gives the two limits of a row from the reads of the jobs. */
+/** This function gives the reads of a row that count: the later reads of a module replace its rows in the jobs. */
+const readsOf = (module: string, jobs: readonly ReadJob[] = JOBS): readonly (readonly [number, number])[] => {
+  const later = LATER_JOBS.flatMap((job) => (job.rows[module] === undefined ? [] : [job.rows[module]]));
+  return later.length > 0 ? later : jobs.map((job) => job.rows[module] ?? [Number.NaN, Number.NaN]);
+};
+
+/** This function gives the two limits of a row from its reads. */
 const derived = (module: string, jobs: readonly ReadJob[] = JOBS): readonly [number, number] => {
-  const reads = jobs.map((job) => job.rows[module] ?? [Number.NaN, Number.NaN]);
+  const reads = readsOf(module, jobs);
   return [limitFromReads(reads.map(([ratio]) => ratio)), limitFromReads(reads.map(([, second]) => second))];
 };
 
@@ -108,9 +114,11 @@ describe("COMPILE.MODULE.COST", () => {
   });
 
   it("COMPILE.MODULE.COST: each recorded read passes the gate, and the reason of a line names the reads", () => {
-    const failed = JOBS.flatMap((job) => Object.entries(job.rows).filter(([module, [ratio, second]]) => ratio > medianLimit(limitOf(module, true), job.cpu) || second > limitOf(module, true).second).map(([module]) => module));
+    const replaced = new Set(LATER_JOBS.flatMap((job) => Object.keys(job.rows)));
+    const counted = [...JOBS.map((job) => ({ cpu: job.cpu, rows: Object.fromEntries(Object.entries(job.rows).filter(([module]) => !replaced.has(module))) })), ...LATER_JOBS];
+    const failed = counted.flatMap((job) => Object.entries(job.rows).filter(([module, [ratio, second]]) => ratio > medianLimit(limitOf(module, true), job.cpu) || second > limitOf(module, true).second).map(([module]) => module));
     expect(failed).toEqual([]);
-    expect(new Set(JOBS.map((job) => job.node))).toEqual(new Set(["v26.15.0"]));
+    expect(new Set([...JOBS, ...LATER_JOBS].map((job) => job.node))).toEqual(new Set(["v26.15.0"]));
     expect(MODULE_LINES["bounds"]?.why).toContain(`${String(JOBS.length)} reads of CI on ${String(new Set(JOBS.map((job) => job.cpu)).size)} CPU models with Node.js v26.15.0`);
   });
 
@@ -283,6 +291,13 @@ describe("COMPILE.MODULE.COST", () => {
     expect(CATCH_MUST_FAIL.filter((module) => !Object.hasOwn(CATCH_ADD, module))).toEqual([]);
   });
 
+  it("COMPILE.MODULE.COST: the best read of each module that must fail, with 15 % of added work, is over its limit", () => {
+    // A cut of the print makes a module cheaper. With its old limit, the gate then passes the added work, and only a lower limit repairs that.
+    const passes = CATCH_MUST_FAIL.filter((module) => Math.min(...readsOf(module).map(([ratio]) => ratio)) * 1.15 <= limitOf(module, true).median);
+    expect(passes).toEqual([]);
+    expect(CATCH_MUST_FAIL.filter((module) => (CATCH_ADD[module] ?? 0) < 0.15)).toEqual([]);
+  });
+
   it("COMPILE.MODULE.COST: a case of 1.12 on a limit of 1.13 passes, and that is what the limit lets through", () => {
     expect(limitOf("measure", true).median).toBe(1.13);
     expect(faultsOf([row(1.12, "measure")])).toEqual([]);
@@ -335,9 +350,9 @@ describe("COMPILE.MODULE.COST", () => {
 
   it("COMPILE.MODULE.COST: a row with no ceiling has one limit on each model", () => {
     expect(Object.keys(MODULE_LINES).filter((module) => limitOf(module, true).ceiling !== undefined)).toEqual(["avoid", BUILD_ROW]);
-    expect(ceilingOnly(limitOf("shape", true), NOT_HELD)).toBe(false);
-    expect(medianLimit(limitOf("shape", true), NOT_HELD)).toBe(1.19);
-    expect(faultsOf([row(1.2, "shape")], NOT_HELD)).toEqual(["shape: the median ratio 1.200 is over the limit 1.190"]);
+    expect(ceilingOnly(limitOf("between", true), NOT_HELD)).toBe(false);
+    expect(medianLimit(limitOf("between", true), NOT_HELD)).toBe(1.18);
+    expect(faultsOf([row(1.19, "between")], NOT_HELD)).toEqual(["between: the median ratio 1.190 is over the limit 1.180"]);
   });
 
   it("COMPILE.MODULE.COST: the fixed commit of the limits is the commit that the job of the gate checks out", () => {
