@@ -6,7 +6,7 @@
  * ireko does not export the functions of its shapes. Thus the tests of the shapes make a layout with strategies of their
  * own, and the engine gives the shape of each child to them.
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { contains, createEngine, defineStrategy, gridStrategy, layersStrategy, radialStrategy, type MeasuredChild, type NodeSpec, type Point, type Shape } from "ireko";
 import { describe, expect, it } from "vitest";
 import { auditTree, gridInput, layersInput, radialLarge, radialRing, shapeCoord } from "./inputs.ts";
@@ -80,7 +80,7 @@ function measure(nodes: readonly Planned[]): Measured {
 function compareShapes(nodes: readonly Planned[]): readonly (Shape | undefined)[] {
   const { records, shapes } = measure(nodes);
   const own = shapesTree(records);
-  const asked = nodes.flatMap((n, i) => (n.p >= 0 && nodes[n.p]?.wants === true ? [i] : []));
+  const asked = nodes.flatMap((n, i) => (n.p >= 0 && nodes[n.p]?.wants ? [i] : []));
   expect([...shapes.keys()].toSorted((a, b) => a - b)).toStrictEqual(asked);
   expect(asked.map((i) => own[i])).toStrictEqual(asked.map((i) => shapes.get(i)));
   return own;
@@ -93,7 +93,7 @@ describe("the hand code of the pilots gives the results of the published ireko",
   it("the shapes of random trees: the box, the move, the join and the merge of the bands", () => {
     fc.assert(
       fc.property(plannedTree(14), (nodes) => {
-        compareShapes(nodes);
+        expect(compareShapes(nodes)).toHaveLength(nodes.length);
       }),
     );
   });

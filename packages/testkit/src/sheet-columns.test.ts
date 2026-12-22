@@ -1,7 +1,7 @@
 /**
  * The order of the columns of a sheet (SHEET.FILL) on random sheets. The layers of coeval give the order.
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { app, cell, columnOrder, lit, type Expr } from "@mark1russell7/vex";
 import { describe, expect, it } from "vitest";
 

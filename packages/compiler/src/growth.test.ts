@@ -18,6 +18,9 @@ const sourceRow = (places: number, ms: number, loadMs: number, bytes: number): G
 const HELD: GrowthShape = { ...SHAPE, source: { bytes: 1.04, generate: 1.1, why: "a reason" } };
 const LOAD_HELD: GrowthShape = { ...SHAPE, source: { bytes: 1.04, load: 1.1, why: "a reason" } };
 
+/** This function gives the count of the repeats of `generate` in the flip of the gate: one for each 8 levels. */
+const repeats = (levels: number): number => Math.max(1, Math.floor(levels / 8));
+
 describe("COMPILE.GROWTH", () => {
   it.each(GROWTH_SHAPES.map((s) => [s.name, s] as const))("COMPILE.GROWTH: the sizes of %s are legal, and they print", async (_name, shape) => {
     const large = JSON.parse(JSON.stringify(shape.make(shape.large))) as ReturnType<GrowthShape["make"]>;
@@ -182,7 +185,6 @@ describe("COMPILE.SOURCE.SIZE", () => {
     // The fault of the flip repeats `generate` once for each 8 levels, so the time of the large size grows by the ratio of the repeats.
     const small = sourceRow(shape.small, 100, 100, 1000);
     const clean = sourceRow(shape.large, 100 * (shape.large / shape.small) ** (worstRead("generate", name) ?? Number.NaN), 100, 1000);
-    const repeats = (levels: number): number => Math.max(1, Math.floor(levels / 8));
     const faulted = { ...clean, ms: ((clean.ms ?? 0) * repeats(shape.large)) / repeats(shape.small) };
     expect(sourceVerdict(shape, small, clean).faults).toStrictEqual([]);
     // The doubling shapes have 14 levels at most, so the repeats of the flip do not change them.

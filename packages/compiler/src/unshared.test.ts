@@ -81,7 +81,7 @@ describe("V-080 UNSHARED: each place of a program has its own object", () => {
   it("V-080: tier 2 gives one source for a program with shared objects and for the same program from JSON", () => {
     const shared = doubling(ref("n"), 6);
     const [one, two] = [shared, JSON.parse(JSON.stringify(shared)) as Expr].map((e) => generate(e, OPTIONS));
-    if (one?.ok !== true || two?.ok !== true) throw new Error("tier 2 gives no source");
+    if (!one?.ok || !two?.ok) throw new Error("tier 2 gives no source");
     expect(one.source).toBe(two.source);
   });
 
