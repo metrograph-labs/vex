@@ -281,11 +281,32 @@ describe("the ops of TextDomain", () => {
     ["upper", [], "VEX"],
     ["lower", [], "vex"],
     ["contains", ["ex"], true],
+    ["startsWith", ["Ve"], true],
+    ["startsWith", ["ex"], false],
+    ["startsWith", [""], true],
+    ["startsWith", ["Vex!"], false],
+    ["startsWith", [1], "#VALUE! kind-mismatch"],
+    ["slice", [1], "ex"],
+    ["slice", [0, 2], "Ve"],
+    ["slice", [-2], "ex"],
+    ["slice", [0, -1], "Ve"],
+    ["slice", [2, 1], ""],
+    ["slice", [5], ""],
+    ["slice", [0, 9], "Vex"],
+    ["slice", [1.9, 2.9], "e"],
+    ["slice", ["1"], "#VALUE! kind-mismatch"],
+    ["slice", [0, "2"], "#VALUE! kind-mismatch"],
     ["eq", ["Vex"], true],
     ["eq", ["vex"], false],
   ];
   it.each(rows)("Text %s %j", (op, args, expected) => {
     expect(value(run([TextDomain], "Vex", op, ...args))).toEqual(expected);
+  });
+
+  it("TEXT.STARTSWITH TEXT.SLICE: each op compares and counts UTF-16 units, with no change of the case", () => {
+    expect(value(run([TextDomain], "vex", "startsWith", "V"))).toBe(false);
+    expect(value(run([TextDomain], "😀a", "slice", 2))).toBe("a");
+    expect(value(run([TextDomain], "😀a", "slice", 0, 1))).toBe("\uD83D");
   });
 
   it("concat gives the own text of a domain value, trim removes the spaces at the ends, and length counts UTF-16 units", () => {

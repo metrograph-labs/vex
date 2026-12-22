@@ -59,5 +59,6 @@ The four packages `vex`, `vex-domains`, `vex-testkit` and `vex-compiler` have on
 | `includes(list, value)`: a test of a value against the items of a list, by the op `eq` of the domain of the value, in the interpreter, the reference tier and tier 2 | the next release |
 | `epochMillis` of `TextDomain`: the milliseconds since 1970 of an ISO 8601 time, in each tier and in a module | the next release |
 | `swap`, `along`, `across`, `compose` and `select` of `XYDomain`: the ops of the axes on plain data, also in a module | the next release |
+| `startsWith(text, prefix)` and `slice(text, start, end)` of `TextDomain`, in each tier and in a module. `end` is optional | the next release |
 
 A feature of the main branch that is not on npm yet has the version "the next release". Until it is on npm, a project can use it only from a local copy of the repository, for example with `pnpm link`. Do not write a workaround for a missing feature without a note. Tell the user which version has it.

@@ -135,6 +135,8 @@ An array of a field or of a name is a list where a list op or the axis `list` ne
 
 `epochMillis(text)` of `TextDomain` reads an ISO 8601 time, with `Z` or an offset, and gives the milliseconds since 1970 (the next release). Compare two times with `lt` and `gt` of the numbers, not with the order of the texts. A time without a zone gives `#CALC!`. Refer to [a filter of records](reference/recipes.md#a-filter-of-records).
 
+`startsWith(text, prefix)` of `TextDomain` tests the start of a text, and `slice(text, start, end)` gives a part of it (the next release). Thus `startsWith(ref("day"), "2026-12-")` finds the days of a month. `end` is optional, and a negative position counts back from the end.
+
 `distinct(list)` keeps the first item of each value. `group(list, keys)` gives a list of lists, one for each text key at the same position. `join(list, sep)` joins texts. A list chain has `distinct()`, `group(keys)` and `join(sep)` (0.15.0). On a Vex list, these ops come before a function of the host with the same name.
 
 Thus a force layout keeps all positions in one name of `iterate`, and each step reads the old positions by key. `get` takes the key as a value, so put the key of each record in a field, for example `id`. From 0.13.1, a standalone module runs these programs as plain loops. Tier 2 gives a reason for them, and tier 1 evaluates them. From 0.13.3, a cell of a sheet module and the value of a module can be a list.

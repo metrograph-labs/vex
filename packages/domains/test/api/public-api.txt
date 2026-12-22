@@ -364,6 +364,8 @@ export type TextOps = {
   readonly lower: FnOp<string, TextFn1>;
   readonly trim: FnOp<string, TextFn1>;
   readonly contains: FnOp<string, (a: string, b: string) => boolean>;
+  readonly startsWith: FnOp<string, (a: string, b: string) => boolean>;
+  readonly slice: FnOp<string, (a: string, start: number, end?: number) => string>;
   readonly eq: FnOp<string, (a: string, b: string) => boolean>;
 };
 

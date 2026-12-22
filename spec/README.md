@@ -276,10 +276,12 @@ The node `fix` makes a column: one value for each row of the space. It repeats a
 - **[KIND.RETURNS]** An op with `returns` gives a result of that kind, or an error. The law checker checks each such op on random values. The kind `domain:Name` is a value of the domain `Name`, for example the op `xy` of `NumDomain` gives a value of `XYDomain`. The law checker checks such an op when its option `domains` has that domain.
 - **[KIND.RETURNS.LIST]** The kind `list:number`, `list:string` or `list:boolean` is a `vex.list` with items of that primitive type. An error item does not break the kind. The law checker checks such an op on random values.
 
-### 7.0 The ops `codePoints` and `epochMillis` of `TextDomain`
+### 7.0 The ops `codePoints`, `epochMillis`, `startsWith` and `slice` of `TextDomain`
 
 - **[TEXT.CODEPOINTS]** `codePoints(text)` gives a list of numbers with one item for each code point of the text, in order. The key of an item is its position, from `"0"`. A pair of surrogates is one item, and a lone surrogate is an item with its own value. The empty text gives the empty list. The op has the kind `list:number`. A receiver that is not a text has no op.
 - **[TEXT.EPOCHMILLIS]** `epochMillis(text)` reads an ISO 8601 time and gives the number of milliseconds since `1970-01-01T00:00:00Z`, so the ops of numbers compare two times. The text is `YYYY-MM-DD`, or `YYYY-MM-DDTHH:MM`, an optional `:SS` and an optional fraction, then `Z` or an offset `±HH:MM`. A `t` and a `z` in lower case are the same as `T` and `Z` (RFC 3339 §5.6). A date alone is 00:00 UTC of the day. Only the first three digits of a fraction count, so the op cuts a fraction to milliseconds and does not round it. A time without `Z` or an offset gives an error, because a local time depends on the computer (EVAL.PURE). Any other text gives `#CALC!`, also a day or an hour that does not exist, for example `2026-02-30`.
+- **[TEXT.STARTSWITH]** `startsWith(text, prefix)` gives `true` when the first characters of the text are `prefix`, and else `false`. The case of the letters counts. Each text starts with the empty text. A `prefix` that is not a text gives `#VALUE!`.
+- **[TEXT.SLICE]** `slice(text, start, end)` gives the part of the text from the position `start` to the position before `end`. Without `end`, the part goes to the end of the text. A position counts UTF-16 code units from 0, as `length` does. A negative position counts back from the end of the text. The op removes the fraction of a position. A position past an end of the text is that end, and an `end` that is not after `start` gives the empty text. A position that is not a number gives `#VALUE!`. A part can cut a pair of surrogates.
 
 ### 7.1 The axes of `Vec2Domain`
 

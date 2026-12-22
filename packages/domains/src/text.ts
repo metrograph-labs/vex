@@ -16,6 +16,8 @@ export type TextOps = {
   readonly lower: FnOp<string, TextFn1>;
   readonly trim: FnOp<string, TextFn1>;
   readonly contains: FnOp<string, (a: string, b: string) => boolean>;
+  readonly startsWith: FnOp<string, (a: string, b: string) => boolean>;
+  readonly slice: FnOp<string, (a: string, start: number, end?: number) => string>;
   readonly eq: FnOp<string, (a: string, b: string) => boolean>;
 };
 
@@ -76,6 +78,10 @@ export const TextDomain: Domain<"Text", string, TextOps> = defineDomain<"Text", 
     lower: { fn: (a: string): string => a.toLowerCase(), returns: "string", size: { size: [1] } },
     trim: { fn: (a: string): string => a.trim(), returns: "string", size: { size: [1] } },
     contains: { fn: (a: string, b: string): boolean => a.includes(b), params: ["string"], returns: "boolean" },
+    startsWith: { fn: (a: string, b: string): boolean => a.startsWith(b), params: ["string"], returns: "boolean" },
+    // The positions count UTF-16 code units, like `length`. Without `end`, the part goes to the end of the text
+    // (TEXT.SLICE). A part is not longer than its text, and the numbers add nothing to its size.
+    slice: { fn: (a: string, start: number, end?: number): string => a.slice(start, end), params: ["number", "number"], returns: "string", size: { size: [1, 0, 0] } },
     eq: { fn: (a: string, b: string): boolean => a === b, laws: ["commutative"], params: ["string"], returns: "boolean" },
   },
 });

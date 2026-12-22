@@ -48,6 +48,8 @@ Text (fromScalar -, valid -, encode -, methods -)
   lower(?) | no lift | no laws | no identity | fn
   trim(?) | no lift | no laws | no identity | fn
   contains(string) | no lift | no laws | no identity | fn
+  startsWith(string) | no lift | no laws | no identity | fn
+  slice(number, number) | no lift | no laws | no identity | fn
   eq(string) | no lift | laws [commutative] | no identity | fn
 
 Vec2 (fromScalar (2, 2), valid yes, encode yes, methods -)
