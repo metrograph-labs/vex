@@ -97,6 +97,14 @@ export interface ModuleOptions {
    * of the printed code does not become a value. An exception of a function of a domain stays an error of Vex.
    */
   readonly faults?: "value" | "throw";
+  /**
+   * Who checks the records and the variables against the schema (COMPILE.MODULE.INPUT). The default `check` checks them
+   * at the start of each run, and an input against the schema throws a `VexContractError`. With `trust`, the caller
+   * promises that they keep the schema and that no list of them has an error item. The run then has no such check, and an
+   * input that breaks the promise gives a wrong value or an exception. The checks of the parents, the edges and the keys
+   * stay.
+   */
+  readonly input?: "check" | "trust";
 }
 
 /**
@@ -1415,8 +1423,35 @@ const NEEDS: Readonly<Record<Helper, readonly Helper[]>> = {
  */
 const FLAT_LIST_HELPERS: Readonly<Record<"LI" | "LA", () => string>> = {
   LI: () => HELPERS.LI().replace("LI(x, h, t)", "LI(x, t)").replace("h > 0 ? LI(r.value, h - 1, t) : ", ""),
-  LA: () => HELPERS.LA().replace("LA(x, h, t)", "LA(x, t)").replace("h > 0 ? LA(y, h - 1, t) : ", ""),
+  LA: () => flatInput(HELPERS.LA()),
 };
+
+/** This function gives a text of `LA` with no argument for the depth (COMPILE.MODULE.SIZE.FLAT). */
+const flatInput = (text: string): string => text.replace("LA(x, h, t)", "LA(x, t)").replace("h > 0 ? LA(y, h - 1, t) : ", "");
+
+/**
+ * The form of `LA` that gives the array of the input itself (COMPILE.MODULE.FUSE.INPUT). It makes a copy only for a list
+ * with an error item. A list of lists is a copy only when one of its lists is a copy.
+ */
+const SHARED_INPUT = [
+  "function LA(x, h, t) {",
+  "  if (!Array.isArray(x)) return undefined;",
+  "  let o = x;",
+  "  for (let i = 0; i < x.length; i++) {",
+  "    const y = x[i];",
+  "    const v = y === VEX_ERROR ? E : h > 0 ? LA(y, h - 1, t) : y !== undefined && t(y) ? y : undefined;",
+  "    if (v === undefined) return undefined;",
+  "    if (v !== y) {",
+  "      if (o === x) o = x.slice();",
+  "      o[i] = v;",
+  "    }",
+  "  }",
+  "  return o;",
+  "}",
+].join("\n");
+
+/** A write to a field of the array of a list. A helper keeps a scan, an index or an object of a list there. */
+const LIST_NOTE = (): RegExp => /\bl\.(?:vw|vl|ix) = o|\bl\.ix = x/;
 
 /** The clean form of each helper that gives a list of the code to the outside (COMPILE.MODULE.FUSE.CLEAN). */
 const CLEAN_FORMS = { LO: "LOC", LS: "LSC", LV: "LVC", LP: "LPC" } as const;
@@ -2269,6 +2304,8 @@ class Printer {
   readonly treeParts = new Set<TreePart>();
   /** True for a graph space, and true when the program reads the predecessors of a graph (COMPILE.MODULE.GRAPH). */
   readonly #graph: boolean;
+  /** True when the caller promises the input (COMPILE.MODULE.INPUT). */
+  readonly #trust: boolean;
   readonly #keys: KeyPrint;
   into = false;
   /** True when the code reads the keys of the run (COMPILE.MODULE.KEYS). */
@@ -2375,10 +2412,18 @@ class Printer {
     this.#memo = memoOf(expr);
     this.#tree = options.space === "tree";
     this.#graph = options.space === "graph";
+    this.#trust = options.input === "trust";
     this.#sheet = sheet;
     this.#noting = recorder !== undefined;
     this.#reads = this.#noting ? readCounts(expr) : new Map();
     recorder?.push(this);
+  }
+
+  /** This method gives the facts of a list of the input. A list that the caller promises has no error item (COMPILE.MODULE.INPUT). */
+  #inputList(kind: ListKind): ListInfo {
+    const cleaned = (l: ListInfo): ListInfo => ({ ...l, clean: true, ...(l.inner === undefined ? {} : { inner: cleaned(l.inner) }) });
+    const info = listOfKind(kind, true);
+    return this.#trust ? cleaned(info) : info;
   }
 
   /** This method gives the facts of fusion of each list node that the printer printed (COMPILE.MODULE.FUSE.FACTS). */
@@ -3108,7 +3153,7 @@ class Printer {
     // The interpreter evaluates the expressions of the address before its moves, and the first error stops them.
     const parts = this.#addressParts(at, values, deps);
     const address = this.#address(at, ctx, parts);
-    if (typeof kind === "object") return { s: stmtsOf(...parts), v: { code: `${input as string}[${address}]`, kind: undefined, safe, deps, list: listOfKind(kind, true) } };
+    if (typeof kind === "object") return { s: stmtsOf(...parts), v: { code: `${input as string}[${address}]`, kind: undefined, safe, deps, list: this.#inputList(kind) } };
     return { s: stmtsOf(...parts), v: { code: `R[${address}][${JSON.stringify(field)}]`, kind, safe, deps } };
   }
 
@@ -3161,7 +3206,7 @@ class Printer {
       this.vars.set(name, code);
     }
     // The check of the run keeps the array of a list of the variables (COMPILE.MODULE.LIST.VAR).
-    return typeof kind === "object" ? { ...plainValue(code, undefined), list: listOfKind(kind, true) } : plainValue(code, kind);
+    return typeof kind === "object" ? { ...plainValue(code, undefined), list: this.#inputList(kind) } : plainValue(code, kind);
   }
 
   /**
@@ -4244,11 +4289,12 @@ class Printer {
     const lead = [...([...skips, ...item].some((x) => at.test(x)) ? key : []), ...skips];
     const flag = strict && !safeItem && parts.some((d) => d.has(CELLS)) ? this.fresh("f") : undefined;
     let loop: string[];
-    if (safeItem) loop = [...lead, ...check, ...item];
+    // With `strict`, the error of an item is the error of the chain, and the code around the loop catches it.
+    if (safeItem || (strict && flag === undefined)) loop = [...lead, ...check, ...item];
     else {
       // An item of a filter in place puts at most one item, at its end. Thus an item that fails puts no item.
       const m = strict || place !== undefined ? undefined : this.fresh("m");
-      const caught = flag !== undefined ? [`${flag} = true;`] : strict ? [`${this.use("F")}();`] : m === undefined ? [] : [`${o}.length = ${m};`];
+      const caught = flag !== undefined ? [`${flag} = true;`] : m === undefined ? [] : [`${o}.length = ${m};`];
       // A check that cannot throw comes before the try.
       const [before, inside] = checkSafe ? [check, item] : [[], [...check, ...item]];
       loop = [...lead, ...before, ...(m === undefined ? [] : [`const ${m} = ${o}.length;`]), "try {", ...ind(inside), "} catch {", ...ind(caught), "}"];
@@ -4295,7 +4341,10 @@ class Printer {
 
   /** This method gives the node `e` when a fused loop can print it as a stage, and undefined when the loop reads its array. */
   #stageOf(e: Expr, ctx: Ctx): ExprOf<"app"> | undefined {
-    return e.tag === "app" && !this.#memo.has(e) && !ctx.keys.has(e) && !this.#constant.has(originalOf(e)) && (this.#work(e, ctx.fns) < COLUMN_WORK || !readsFocus(e)) ? e : undefined;
+    if (e.tag !== "app" || this.#memo.has(e) || ctx.keys.has(e) || this.#constant.has(originalOf(e))) return undefined;
+    // A value of `fill(1, x)` can still be a column of the run. Its list of one item is no value to keep.
+    const single = e.op === "fill" && e.args.length === 2 && isOne(e.args[0]);
+    return single || this.#work(e, ctx.fns) < COLUMN_WORK || !readsFocus(e) ? e : undefined;
   }
 
   /**
@@ -5251,8 +5300,12 @@ function runOf(options: ModuleOptions | DispatchModuleOptions): Run | { readonly
   if (lists !== "envelope" && lists !== "plain") return { reason: `the option "lists" is ${String(lists)}, not "envelope" or "plain"` };
   const keys: unknown = options.keys ?? false;
   if (typeof keys !== "boolean") return { reason: `the option "keys" is ${String(keys)}, not true or false` };
+  const input: unknown = options.input ?? "check";
+  if (input !== "check" && input !== "trust") return { reason: `the option "input" is ${String(input)}, not "check" or "trust"` };
   const dispatch: unknown = options.dispatch ?? "print";
   if (dispatch !== "print" && dispatch !== "run") return { reason: `the option "dispatch" is ${String(dispatch)}, not "print" or "run"` };
+  // A module that finds each domain in the run reads the kinds of its input, so it cannot trust them.
+  if (dispatch === "run" && input === "trust") return { reason: 'the option "input" at "trust" needs the option "dispatch" at "print"' };
   const open = Object.entries({ ...options.schema.fields, ...options.schema.vars }).find(([, k]) => k === "any");
   if (dispatch === "print" && open !== undefined) return { reason: `the schema gives "${open[0]}" the kind any, which needs the option "dispatch" at "run"` };
   return { name, tree: space === "tree", graph: space === "graph", plain: lists === "plain" };
@@ -5322,11 +5375,13 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   const vars = Object.entries(schema.vars ?? {});
   // With no other depth, the list helpers have no argument for the depth (COMPILE.MODULE.SIZE.FLAT).
   const flat = options.fuse !== false && !p.opList && [...fields, ...vars].every(([, k]) => typeof k !== "object" || depthOf(listOfKind(k)) === 0);
-  let fieldChecks: string;
-  let varChecks: string;
+  // With `trust`, only a list that the code reads has a conversion, and the conversion keeps its check (COMPILE.MODULE.INPUT).
+  const trust = options.input === "trust";
+  let fieldChecks: readonly string[];
+  let varChecks: readonly string[];
   try {
-    fieldChecks = fields.map(([f, k]) => ` || ${fieldCheck(p, f, k, run.plain, flat)}`).join("");
-    varChecks = vars.map(([v, k]) => ` || ${varCheck(p, v, k, run.plain, flat)}`).join("");
+    fieldChecks = fields.filter(([f]) => !trust || p.inputs.has(f)).map(([f, k]) => fieldCheck(p, f, k, run.plain, flat));
+    varChecks = vars.filter(([v, k]) => !trust || (typeof k === "object" && p.vars.has(v))).map(([v, k]) => varCheck(p, v, k, run.plain, flat));
   } catch (thrown) {
     return reasonOf(thrown);
   }
@@ -5347,17 +5402,22 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   if (bad !== undefined) return { ok: false, reason: bad };
   const textOf = (h: Helper): string => (h === "S" ? helperS(p.features) : flat && (h === "LI" || h === "LA") ? FLAT_LIST_HELPERS[h]() : HELPERS[h]());
   const params = `(records, vars${tree ? ", parents" : graph ? ", edges" : ""}${p.runKeys ? ", keys" : ""}) {`;
-  const start = [
-    '  if (!Array.isArray(records)) C("the records are not an array");',
+  const objects = trust ? [] : ['typeof r !== "object"', "r === null"];
+  const holds = trust ? [] : ['typeof vars !== "object"', "vars === null"];
+  /** The statements before the body. With `direct`, a list of a trusted input is the array of the caller. */
+  const startOf = (direct: boolean): readonly string[] => [
+    ...(trust ? [] : ['  if (!Array.isArray(records)) C("the records are not an array");']),
     "  const R = records;",
     "  const n = R.length;",
-    ...[...p.inputs.values()].map((x) => `  const ${x} = [];`),
-    "  for (let i = 0; i < n; i++) {",
-    "    const r = R[i];",
-    `    if (typeof r !== "object" || r === null${fieldChecks}) C(\`the record \${i} does not keep the schema\`);`,
-    "  }",
-    ...[...p.vars].filter(([v]) => isListVar(v)).map(([, code]) => `  let ${code};`),
-    `  if (typeof vars !== "object" || vars === null${varChecks}) C("the variables do not keep the schema");`,
+    ...[...p.inputs].map(([f, x]) => (direct ? `  const ${x} = R.map((r) => r[${JSON.stringify(f)}]);` : `  const ${x} = [];`)),
+    ...(direct || objects.length + fieldChecks.length === 0 ? [] : [
+      "  for (let i = 0; i < n; i++) {",
+      "    const r = R[i];",
+      `    if (${[...objects, ...fieldChecks].join(" || ")}) C(\`the record \${i} does not keep the schema\`);`,
+      "  }",
+    ]),
+    ...[...p.vars].filter(([v]) => isListVar(v)).map(([v, code]) => (direct ? `  const ${code} = vars[${JSON.stringify(v)}];` : `  let ${code};`)),
+    ...(direct || holds.length + varChecks.length === 0 ? [] : [`  if (${[...holds, ...varChecks].join(" || ")}) C("the variables do not keep the schema");`]),
     ...(tree ? ["  const P = PT(parents, n);", ...parts.map((x) => `  ${TREE_PARTS[x][1]}`)] : []),
     ...(graph ? ["  const GO = GR(edges, n);", ...(p.into ? ["  const GN = GI(GO, n);"] : [])] : []),
     ...(p.runKeys ? ["  const KM = KC(keys, n);"] : []),
@@ -5366,6 +5426,7 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   // The copy of a function of a domain has no mark of the printer, and it keeps each character.
   const texts = [...[...helpers].map((h) => [h as string, textOf(h)] as const), ...p.top];
   const formOfLists = (values: boolean): Tidied => ({ decls: new Map<string, string>(texts.map(([x, text]) => [x, p.copies.has(x) ? text : itemsAs(text, values)])), lines: [...ind(p.run), ...ind(body)].map((x) => itemsAs(x, values)) });
+  let start = startOf(false);
   const tidied = (values: boolean): Tidied => tidy({ ...formOfLists(values), kept: start.join("\n"), globals: MODULE_GLOBALS }, options.faults);
   let small: Tidied;
   if (options.fuse === false) {
@@ -5376,7 +5437,17 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
     // A list has no keys when no part of the code reads one (COMPILE.MODULE.FUSE.VALUES). The pass removes each read of
     // a key that no code uses, so a mark that stays is a read of a key.
     small = tidied(!p.readsPairs);
-    if ([...small.decls.values(), ...small.lines].some((x) => x.includes(NO_KEY))) small = tidied(false);
+    const keyless = !p.readsPairs && ![...small.decls.values(), ...small.lines].some((x) => x.includes(NO_KEY));
+    if (!keyless && !p.readsPairs) small = tidied(false);
+    // The code changes only an array that it made, so a list of values of the input needs no copy. But a helper that
+    // keeps a note on the array of a list must not write to the array of a host (COMPILE.MODULE.FUSE.INPUT).
+    const shares = keyless && small.decls.has("LA") && ![...small.decls.values()].some((x) => LIST_NOTE().test(x));
+    if (shares && trust) {
+      start = startOf(true);
+      small = tidied(true);
+    } else if (shares) {
+      small = { ...small, decls: new Map([...small.decls].map(([x, text]) => [x, x === "LA" ? (flat ? flatInput(SHARED_INPUT) : SHARED_INPUT) : text])) };
+    }
   }
   const { decls, lines: statements } = options.faults === "throw" ? keepFaults(small, p.copies) : small;
   const textWith = (head: string, tail: readonly string[]): string => [

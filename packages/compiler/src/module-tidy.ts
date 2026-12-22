@@ -233,9 +233,9 @@ const ONCE_BLOCK = (): RegExp => /^\s*(?:try \{|\} catch \{|\} else \{|(?:\} els
 /** The statements that can run a part of their line more than once. */
 const LOOP_LINE = (): RegExp => /^\s*(?:for|while|do)\b|=>/;
 
-/** This function tells if the statement at the line `at` runs at most once in a run. */
-function runsOnce(lines: readonly string[], at: number): boolean {
-  if (LOOP_LINE().test(lines[at] as string)) return false;
+/** This function tells if the statement at the line `at` runs at most once in a run. With `head`, the line is the head of a loop, and the loop starts at most once. */
+function runsOnce(lines: readonly string[], at: number, head = false): boolean {
+  if (!head && LOOP_LINE().test(lines[at] as string)) return false;
   const cell = ANY_CELL();
   const once = ONCE_BLOCK();
   for (let k = openerOf(lines, at); k >= 0; k = openerOf(lines, k)) {
@@ -268,14 +268,75 @@ export function onceCells(lines: readonly string[]): readonly string[] {
   return out;
 }
 
+/** The first line of a column at each depth, with its indent and its name. A column does not run until a read calls it. */
+const COLUMN = (): RegExp => /^( *)const (col\d+) = Q\(\(\w+\) => \{$/;
+
+/** The head of a loop that takes each target one time, with the name of its target. */
+const TARGET_LOOP = (): RegExp => /^\s*for \(let (\w+) = .*; \1(?:\+\+|--)\) \{$/;
+
+/** The first line of a column, with the name of its target. */
+const COLUMN_TARGET = (): RegExp => /^\s*const col\d+ = Q\(\((\w+)\) => \{$/;
+
+/**
+ * This function tells if the statement at the line `at` runs at most once for each value of the target `target` in a
+ * run. The blocks around it are the loop over that target or a column at that target, and blocks that run once.
+ */
+function runsOnceAt(lines: readonly string[], at: number, target: string): boolean {
+  if (LOOP_LINE().test(lines[at] as string)) return false;
+  const once = ONCE_BLOCK();
+  let k = openerOf(lines, at);
+  while (k >= 0 && once.test(lines[k] as string)) k = openerOf(lines, k);
+  const head = lines[k] ?? "";
+  if (COLUMN_TARGET().exec(head)?.[1] === target) return true;
+  return TARGET_LOOP().exec(head)?.[1] === target && runsOnce(lines, k, true);
+}
+
+/** A statement that only stores or pushes the value of a read of a column: the text before the read, and the text after it. */
+const COLUMN_SITE = (): RegExp => /^(\s*(?:(?:const )?\w+ = |\w+\.push\())G\(col\d+\(\w+\)\)(\)?;)$/;
+
+/**
+ * This function prints a column with one read at that read (COMPILE.MODULE.SIZE.COLUMN). The read must be `G(col(j))`,
+ * and it must run at most once for each target. Then the array of the column saves no work, and the run needs no
+ * function and no array for it. A column of one `return` goes into each statement. A column with more statements goes
+ * before a statement that only keeps the value, so the order of the code stays the same.
+ */
+export function onceColumns(lines: readonly string[]): readonly string[] {
+  let out = lines;
+  for (let i = 0; i < out.length; i++) {
+    const column = COLUMN().exec(out[i] as string);
+    if (column === null) continue;
+    const [, indent, name] = column as unknown as readonly [string, string, string];
+    if (countOf(out, name) !== 2) continue;
+    const from = (COLUMN_TARGET().exec(out[i] as string) as RegExpExecArray)[1] as string;
+    const last = out.indexOf(`${indent}});`, i);
+    const site = out.findIndex((x, k) => k !== i && x.includes(name));
+    const line = out[site] as string;
+    const target = new RegExp(`(?<![\\w$.])G\\(${name}\\((\\w+)\\)\\)`).exec(codeOf(line))?.[1];
+    if (target === undefined || !runsOnceAt(out, site, target)) continue;
+    const body = out.slice(i + 1, last);
+    const value = /^\s*return (.*);$/.exec(body.at(-1) as string)?.[1];
+    // A second `return` has no place at the read. No line of the body can give one of the two names another meaning.
+    if (value === undefined || body.slice(0, -1).some((x) => /\breturn\b/.test(x)) || body.some((x) => binds(x, from) || binds(x, target))) continue;
+    const at = (x: string): string => (from === target ? x : renamed(x, from, target));
+    let printed: readonly string[];
+    if (body.length === 1) printed = [rewritten(line, new RegExp(`(?<![\\w$.])G\\(${name}\\(\\w+\\)\\)`, "g"), () => `G(${at(value)})`)];
+    else {
+      const keep = COLUMN_SITE().exec(line);
+      if (keep === null) continue;
+      const shift = " ".repeat(indentOf(line));
+      printed = [...body.slice(0, -1).map((x) => shift + at(x).slice(indent.length + 2)), `${keep[1] as string}G(${at(value)})${keep[2] as string}`];
+    }
+    out = out.flatMap((x, k) => (k === site ? printed : k >= i && k <= last ? [] : [x]));
+    i = -1;
+  }
+  return out;
+}
+
 /** A constant of the run on one line, with its name. */
 const CONSTANT = (): RegExp => /^ {2}const (c\d+) = (?:T\(\(\) => .*\)|\[\]);$/;
 
 /** The first line of a constant of the run with a `try`, with its name. */
 const HELD = (): RegExp => /^ {2}let (c\d+);$/;
-
-/** The first line of a column at each depth, with its indent and its name. A column does not run until a read calls it. */
-const COLUMN = (): RegExp => /^( *)const (col\d+) = Q\(\(\w+\) => \{$/;
 
 /** The variable of the pack of a column at each depth, with its name. */
 const PACK = (): RegExp => /^ *let (PK\d+);$/;
@@ -498,7 +559,7 @@ export function keepFaults(parts: Tidied, copies: ReadonlySet<string>): Tidied {
  * `throw`, each function of a domain stays a declaration, so the wrapper of `keepFaults` holds each of its exceptions.
  */
 export function tidy(parts: TidyParts, faults: "value" | "throw" = "value"): Tidied {
-  const lines = deadConstants(onceCells(deadConstants(aliases(deadKeys(parts.lines)))));
+  const lines = deadConstants(onceColumns(onceCells(deadConstants(aliases(deadKeys(parts.lines))))));
   const live = liveDecls(parts.decls, [parts.kept, ...lines].join("\n"));
   const small = faults === "throw" ? { decls: live, lines } : inlineOps({ ...parts, decls: live, lines });
   return { decls: liveDecls(small.decls, [parts.kept, ...small.lines].join("\n")), lines: small.lines };

@@ -3,14 +3,14 @@
  * not fire. Each program gives the values of the interpreter (P17). The functions of the last pass also have tests on
  * lines of code, because these tests can reach each case of a rule.
  */
-import { app, axes, call, defineDomain, each, evaluate, fn, fold, isVexList, let_, lit, rec, ref, space, v, vexList, type AnyDomain, type Expr } from "@mark1russell7/vex";
+import { app, axes, call, defineDomain, each, evaluate, fn, fold, isVexList, let_, lit, rec, ref, space, v, vexList, type AnyDomain, type Axis, type Expr } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain, TextDomain } from "@mark1russell7/vex-domains";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { NODE_SCHEMA, NODE_SHAPE, SHAPE_DOMAINS } from "../../pilots/src/ireko-shapes.ts";
 import { propertyTimeout } from "../../testkit/src/fc-timeout.ts";
 import { emitModule, emitSheetModule, type Emitted, type ModuleOptions } from "./module.ts";
-import { aliases, deadConstants, deadKeys, inlineOps, liveDecls, onceCells, tidy } from "./module-tidy.ts";
+import { aliases, deadConstants, deadKeys, inlineOps, liveDecls, onceCells, onceColumns, tidy } from "./module-tidy.ts";
 
 interface Span {
   readonly lo: number;
@@ -309,6 +309,86 @@ describe("COMPILE.MODULE.SIZE.ONCE: a lazy cell with one read", () => {
       ["  {", "    const c1 = L(() => {", "      return 1;", "    });", "    use(G(c1()));", "  }"],
     ];
     for (const lines of refused) expect(onceCells(lines)).toStrictEqual(lines);
+  });
+});
+
+/** The lines of a column with the target `j1` and one `return`. */
+const oneReturn = (name: string, value: string, indent = "  "): readonly string[] => [`${indent}const ${name} = Q((j1) => {`, `${indent}  return ${value};`, `${indent}});`];
+
+/** The lines of a column with a statement before its `return`. */
+const longColumn: readonly string[] = ["  const col1 = Q((j1) => {", "    let b3;", "    try {", "      b3 = f(R[j1], a.j1);", "    } catch {", "      b3 = E;", "    }", "    return g(b3, j1);", "  });"];
+
+/** A loop over the targets `j2` with the lines of its body. */
+const overTargets = (...body: readonly string[]): readonly string[] => ["  for (let j2 = 0; j2 < n; j2++) {", ...body, "  }"];
+
+/** The lines of the loop over the targets after `longColumn` goes before the statement. */
+const longPrint = (statement: string): readonly string[] => overTargets("    let b3;", "    try {", "      b3 = f(R[j2], a.j1);", "    } catch {", "      b3 = E;", "    }", `    ${statement}`);
+
+describe("COMPILE.MODULE.SIZE.COLUMN: a column with one read for each target", () => {
+  it("COMPILE.MODULE.SIZE.COLUMN P17: a costly part of a loop that runs once has no column, and a loop at each key keeps it", () => {
+    const part = op("add", op("multiply", n, n), op("subtract", op("multiply", n, lit(3)), op("add", n, lit(1))));
+    const total = (axis: Axis, value: Expr): Expr => op("sum", op("flat", each(axis, op("fill", lit(1), value))));
+    const share = op("divide", lit(6), part);
+    // The part evaluates once for each record in the loop over all records. The window reads each record at more keys.
+    expect(expectSame(total(axes.all, share))).not.toContain("= Q(");
+    expect(expectSame(total(axes.window(-1, 1), share))).toContain("= Q(");
+    // Two loops share one column.
+    expect(expectSame(op("add", total(axes.all, share), op("max", op("flat", each(axes.all, op("fill", lit(1), op("add", lit(6), share))))))).match(/ = Q\(/g)).toHaveLength(1);
+    // The part has statements of its own: a loop over a list. They go before a statement that only keeps the value.
+    const steps = op("sum", each(axes.list(op("fill", lit(3), part)), op("add", v("y"), lit(2)), undefined, ["y"]));
+    const text = expectSame(total(axes.all, steps));
+    expect(expectSame(total(axes.all, op("add", lit(6), steps)))).toContain("= Q(");
+    expect(text).not.toContain("= Q(");
+  });
+
+  it("COMPILE.MODULE.SIZE.COLUMN: the pass prints a column at a read in the loop over its target, in a block that runs once", () => {
+    const open = "  for (let j2 = 0; j2 < n; j2++) {";
+    expect(onceColumns([...oneReturn("col1", "f(R[j1])"), open, "    use(G(col1(j2)));", "  }"])).toStrictEqual([open, "    use(G(f(R[j2])));", "  }"]);
+    expect(onceColumns([...oneReturn("col1", "f(R[j1])"), "  try {", `  ${open}`, "      if (t) {", "        use(G(col1(j2)));", "      }", "    }", "  } catch {", "  }"])).toStrictEqual(["  try {", `  ${open}`, "      if (t) {", "        use(G(f(R[j2])));", "      }", "    }", "  } catch {", "  }"]);
+    // A loop in a lazy cell runs once too, and a target can have the name of the column.
+    const cellLoop = ["  const c1 = L(() => {", "    for (let j1 = n - 1; j1 >= 0; j1--) {", "      use(G(col1(j1)));", "    }", "    return 1;", "  });"];
+    expect(onceColumns([...oneReturn("col1", '"$&" + j1'), ...cellLoop])).toStrictEqual(cellLoop.map((x) => x.replace("G(col1(j1))", () => 'G("$&" + j1)')));
+    // A column at the target of another column, also in a chain.
+    expect(onceColumns([...oneReturn("col1", "f(j1)"), ...oneReturn("col2", "G(col1(j1)) + 1"), ...oneReturn("col3", "G(col2(j1)) + 2"), "  use(col3, col3);"])).toStrictEqual([...oneReturn("col3", "G(G(f(j1)) + 1) + 2"), "  use(col3, col3);"]);
+    // The columns of a function are at the start of its body.
+    expect(onceColumns(["  const fn2 = (p1) => {", ...oneReturn("col1", "p1 + j1", "    "), ...oneReturn("col2", "G(col1(j1))", "    "), "    return h(col2, col2);", "  };"])).toStrictEqual(["  const fn2 = (p1) => {", ...oneReturn("col2", "G(p1 + j1)", "    "), "    return h(col2, col2);", "  };"]);
+  });
+
+  it("COMPILE.MODULE.SIZE.COLUMN: the statements of a column go before a statement that only keeps its value", () => {
+    expect(onceColumns([...longColumn, ...overTargets("    o4.push(G(col1(j2)));")])).toStrictEqual(longPrint("o4.push(G(g(b3, j2)));"));
+    expect(onceColumns([...longColumn, ...overTargets("    const x4 = G(col1(j2));")])).toStrictEqual(longPrint("const x4 = G(g(b3, j2));"));
+    expect(onceColumns([...longColumn, ...overTargets("    x4 = G(col1(j2));")])).toStrictEqual(longPrint("x4 = G(g(b3, j2));"));
+    // Each other statement can fail or stop before the read, so the column stays.
+    for (const x of ["o4.push(h(G(col1(j2))));", "x4 = t ? G(col1(j2)) : 0;", "if (t) x4 = G(col1(j2));", "x4 += G(col1(j2));", "o4.push(G(col1(j2)), 1);"]) {
+      const lines = [...longColumn, ...overTargets(`    ${x}`)];
+      expect(onceColumns(lines)).toStrictEqual(lines);
+    }
+  });
+
+  it("COMPILE.MODULE.SIZE.COLUMN: the column stays when a target can read it again, or when its code has no place at the read", () => {
+    const read = oneReturn("col1", "f(j1)");
+    const refused: readonly (readonly string[])[] = [
+      // Two reads, a read of the value with its sentinel, and a read in a word or a text.
+      [...read, ...overTargets("    use(G(col1(j2)));", "    use(G(col1(j2)));")],
+      [...read, ...overTargets("    use(col1(j2));")],
+      [...read, ...overTargets("    use(BG(col1(j2)));")],
+      [...read, ...overTargets('    use("G(col1(j2))");')],
+      // A loop in the loop over the target, a loop over the loop, a function, and a line with an arrow.
+      [...read, ...overTargets("    for (let q3 = 0; q3 < 2; q3++) {", "      use(G(col1(j2)));", "    }")],
+      [...read, "  for (let o = 0; o < n; o++) {", ...overTargets("    use(G(col1(j2)));").map((x) => `  ${x}`), "  }"],
+      [...read, "  const f3 = (j2) => {", "    use(G(col1(j2)));", "  };"],
+      [...read, "  const f3 = () => {", ...overTargets("    use(G(col1(j2)));").map((x) => `  ${x}`), "  };"],
+      [...read, ...overTargets("    use(() => G(col1(j2)));")],
+      // Another target than the target of the loop or of the column, and a read at the top of the run.
+      [...read, ...overTargets("    use(G(col1(k2)));")],
+      [...read, ...oneReturn("col2", "G(col1(k2))"), "  use(col2, col2);"],
+      [...read, "  use(G(col1(k2)));"],
+      // A line of the column that gives a name another meaning, and a second return.
+      ["  const col1 = Q((j1) => {", "    return f((j2) => j1 + j2);", "  });", ...overTargets("    use(G(col1(j2)));")],
+      ["  const col1 = Q((j1) => {", "    return f((j1) => j1);", "  });", ...overTargets("    use(G(col1(j2)));")],
+      ["  const col1 = Q((j1) => {", "    if (t) return 1;", "    return f(j1);", "  });", ...overTargets("    x4 = G(col1(j2));")],
+    ];
+    for (const lines of refused) expect(onceColumns(lines)).toStrictEqual(lines);
   });
 });
 

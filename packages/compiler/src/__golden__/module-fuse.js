@@ -30,7 +30,6 @@ function LI(x, t) {
   return o;
 }
 function LSC(l, h) { return Object.freeze({ kind: "vex.list", items: Object.freeze(l.map(([k, v]) => ({ key: `${k}`, result: { ok: true, value: h > 0 ? LSC(v, h - 1) : v } }))) }); }
-function Q(f) { const m = []; return (j) => { let v = m[j]; if (v === undefined) { try { v = f(j); } catch { v = E; } m[j] = v; } return v; }; }
 function SKI(l, f) {
   const n = l.length, k = new Array(n);
   for (let i = 0; i < n; i++) k[i] = f(l[i][1]);
@@ -74,25 +73,6 @@ export function nodeShape(records, vars) {
   const v0 = vars["h"];
   const v1 = vars["w"];
   const v2 = vars["limit"];
-  const col13 = Q((j1) => {
-    const b4 = LF3[j1];
-    const b5 = R[j1]["oy"];
-    const b6 = R[j1]["ox"];
-    const L11 = [];
-    for (let q9 = 0; q9 < b4.length; q9++) {
-      const j7 = b4[q9][0];
-      let x12;
-      try {
-        if (b4[q9][1] === E) F();
-        const y10 = b4[q9][1];
-        x12 = k_domain_Band(op_3_1(y10, b5, b6));
-      } catch {
-        x12 = E;
-      }
-      L11.push([j7, x12]);
-    }
-    return L11;
-  });
   let c16;
   try {
     const o0 = [];
@@ -100,7 +80,23 @@ export function nodeShape(records, vars) {
     for (let j1 = 0; j1 < n; j1++) {
       const m15 = o0.length;
       try {
-        const z14 = G(col13(j1));
+        const b4 = LF3[j1];
+        const b5 = R[j1]["oy"];
+        const b6 = R[j1]["ox"];
+        const L11 = [];
+        for (let q9 = 0; q9 < b4.length; q9++) {
+          const j7 = b4[q9][0];
+          let x12;
+          try {
+            if (b4[q9][1] === E) F();
+            const y10 = b4[q9][1];
+            x12 = k_domain_Band(op_3_1(y10, b5, b6));
+          } catch {
+            x12 = E;
+          }
+          L11.push([j7, x12]);
+        }
+        const z14 = G(L11);
         for (let i = 0; i < z14.length; i++) if (z14[i][1] !== E) o0.push(z14[i]);
       } catch {
         o0.length = m15;
@@ -287,25 +283,6 @@ export function nodeShape(records, vars) {
     }
     return l93;
   };
-  const col122 = Q((j110) => {
-    const b113 = LF112[j110];
-    const b114 = R[j110]["ox"];
-    const b115 = R[j110]["oy"];
-    const L120 = [];
-    for (let q118 = 0; q118 < b113.length; q118++) {
-      const j116 = b113[q118][0];
-      let x121;
-      try {
-        if (b113[q118][1] === E) F();
-        const y119 = b113[q118][1];
-        x121 = k_domain_Band(op_3_1(y119, b114, b115));
-      } catch {
-        x121 = E;
-      }
-      L120.push([j116, x121]);
-    }
-    return L120;
-  });
   let c125;
   try {
     const o109 = [];
@@ -313,7 +290,23 @@ export function nodeShape(records, vars) {
     for (let j110 = 0; j110 < n; j110++) {
       const m124 = o109.length;
       try {
-        const z123 = G(col122(j110));
+        const b113 = LF112[j110];
+        const b114 = R[j110]["ox"];
+        const b115 = R[j110]["oy"];
+        const L120 = [];
+        for (let q118 = 0; q118 < b113.length; q118++) {
+          const j116 = b113[q118][0];
+          let x121;
+          try {
+            if (b113[q118][1] === E) F();
+            const y119 = b113[q118][1];
+            x121 = k_domain_Band(op_3_1(y119, b114, b115));
+          } catch {
+            x121 = E;
+          }
+          L120.push([j116, x121]);
+        }
+        const z123 = G(L120);
         for (let i = 0; i < z123.length; i++) if (z123[i][1] !== E) o109.push(z123[i]);
       } catch {
         o109.length = m124;

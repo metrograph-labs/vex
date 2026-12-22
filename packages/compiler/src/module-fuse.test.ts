@@ -610,7 +610,10 @@ describe("COMPILE.MODULE.FUSE.ITEM: the error items of a fused flat", () => {
     const strict = op("ifError", flatOf(body, STRICT), NONE);
     // The lenient loop puts the length of the output back, and the strict loop raises the error.
     expect(printed(lenient, true)).toMatch(/\.length = m\d+;/);
-    expect(printed(strict, true)).toMatch(/catch \(\$f\) \{ FK\(\$f\);\n\s+F\(\);/);
+    // The error of an item with strict leaves the loop, so the loop has no catch of its own.
+    expect(printed(strict, true)).not.toMatch(/for \(let j\d+ [^\n]*\n\s*try \{/);
+    expect(printed(lenient, true)).toMatch(/for \(let j\d+ [^\n]*\n[^\n]*\n\s*try \{/);
+    expect(printed(strict, true)).not.toMatch(/\.length = m\d+;/);
     // The branches of a filter can throw too: the condition, and the value of the target.
     const filter = flatOf(op("if", op("gt", op("divide", lit(1), ref("w")), lit(0)), op("fill", lit(1), op("divide", n, ref("w"))), NONE));
     for (const x of [lenient, strict, filter, op("ifError", op("flat", each(axes.all, op("if", op("gt", op("divide", lit(1), ref("w")), lit(0)), op("fill", lit(1), n), NONE)), STRICT), NONE)]) expectSame(x);

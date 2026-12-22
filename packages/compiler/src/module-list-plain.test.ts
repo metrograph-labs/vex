@@ -386,3 +386,148 @@ describe("COMPILE.MODULE.LIST.PLAIN: plain lists in a module of a sheet", () => 
     expect(sourceOf(emitSheetModule(columns, { ...tree, lists: "envelope" }))).toContain('"head": LC(DO(D[1]), 0)');
   });
 });
+
+/** Records of the plain form with no error item. */
+const goodRecords = (): readonly Record<string, unknown>[] => [
+  { n: 1, xs: [3, 1, 2], ps: [{ x: 1, y: 2 }, { x: -1, y: 0.5 }], nest: [[1, 2], []] },
+  { n: 2, xs: [5, -1], ps: [], nest: [[4]] },
+  { n: 0, xs: [], ps: [], nest: [] },
+];
+
+/** Programs over the lists of the input: a loop, an op that changes a new list, a list of lists and the list itself. */
+const INPUT_PROGRAMS: readonly Expr[] = [
+  op("sum", xs),
+  op("append", xs, op("fill", lit(1), n)),
+  op("sortBy", op("take", xs, lit(2))),
+  op("flat", nest),
+  op("count", op("nth", nest, lit(0))),
+  fold(axes.list(xs), { out: xs }, { out: op("append", v("out"), op("fill", lit(1), v("y"))) }, v("out"), undefined, ["y"]),
+  xs,
+  nest,
+  op("sum", v("vs")),
+  op("append", v("vs"), xs),
+];
+const WITH_LIST_VAR = { fields: SCHEMA.fields, vars: { a: "number", vs: { list: "number" } } } as const;
+
+/** This function freezes an array and each array in it. */
+function frozen<T>(x: T): T {
+  if (Array.isArray(x)) for (const y of x) frozen(y);
+  return Array.isArray(x) ? Object.freeze(x) : x;
+}
+
+/** The check of a list of the input in a module, with the two values of an error item. */
+interface InputCheck {
+  readonly LA: (x: unknown, ...rest: readonly unknown[]) => unknown;
+  readonly E: unknown;
+  readonly VEX_ERROR: unknown;
+}
+
+/** This function gives the check of a list of the input from the source of a module. */
+function checkOf(source: string): InputCheck {
+  // oxlint-disable-next-line typescript/no-implied-eval -- the source comes from emitModule, as in a build.
+  return new Function(`${source.replaceAll(/^export /gm, "")}\nreturn { LA, E, VEX_ERROR };`)() as InputCheck;
+}
+
+/** The test of a number, as a module has it. */
+const isNumber = (y: unknown): boolean => typeof y === "number";
+
+/** This function compares the values of a module with the interpreter over frozen lists of the host (P17). */
+function expectOverFrozen(e: Expr, options: ModuleOptions, records: (X: unknown) => readonly Record<string, unknown>[]): void {
+  const m = make(sourceOf(emitModule(e, options)));
+  const plain = records(m.VEX_ERROR).map((r) => Object.fromEntries(Object.entries(r).map(([k, x]) => [k, frozen(x)])));
+  const s = space.array(envelopesOf(plain, m.VEX_ERROR));
+  const expected = s.keys.map((origin) => {
+    const r = evaluate(e, { space: s, origin, vars: { a: 2, vs: envelopeOf([4, 2], 0, m.VEX_ERROR) }, domains: options.domains ?? [] });
+    return r.ok ? plainOf(r.value, m.VEX_ERROR) : m.VEX_ERROR;
+  });
+  const vs = frozen([4, 2]);
+  const got = m.run(plain, { a: 2, vs }) as readonly unknown[];
+  expect(got).toStrictEqual(expected);
+  // The result holds no array of the host, so a write to it does not change the input.
+  const host = new Set<unknown>([vs, ...plain.flatMap((r) => [r["xs"], r["nest"], ...(r["nest"] as readonly unknown[])])]);
+  expect(got.flatMap((x) => (Array.isArray(x) ? [x, ...(x as readonly unknown[])] : [])).filter((x) => Array.isArray(x) && host.has(x))).toStrictEqual([]);
+}
+
+describe("COMPILE.MODULE.FUSE.INPUT: a list of values of the input is the array of the host", () => {
+  const options: ModuleOptions = { ...PLAIN, schema: WITH_LIST_VAR };
+
+  it("COMPILE.MODULE.FUSE.INPUT: the check of a plain list makes no copy, and it copies only a list with an error item", () => {
+    const text = sourceOf(emitModule(op("sum", xs), { ...PLAIN, schema: { fields: { xs: { list: "number" } } } }));
+    const check = checkOf(text);
+    const good = frozen([1, 2, 3]);
+    expect(check.LA(good, isNumber)).toBe(good);
+    const bad = frozen([1, check.VEX_ERROR, 3, check.VEX_ERROR]);
+    expect(check.LA(bad, isNumber)).toStrictEqual([1, check.E, 3, check.E]);
+    for (const x of [[1, "2"], [1, undefined], "12", undefined]) expect(check.LA(x, isNumber)).toBeUndefined();
+  });
+
+  it("COMPILE.MODULE.FUSE.INPUT: a list of lists is a copy only when one of its lists is a copy", () => {
+    const text = sourceOf(emitModule(op("sum", op("flat", nest)), { ...PLAIN, schema: { fields: { nest: { list: { list: "number" } } } } }));
+    const check = checkOf(text);
+    const good = frozen([[1, 2], []]);
+    expect(check.LA(good, 1, isNumber)).toBe(good);
+    const bad = frozen([[1, 2], [check.VEX_ERROR]]);
+    const copy = check.LA(bad, 1, isNumber) as readonly unknown[];
+    expect(copy).toStrictEqual([[1, 2], [check.E]]);
+    expect(copy[0]).toBe(bad[0]);
+  });
+
+  it("COMPILE.MODULE.FUSE.INPUT P17: no module writes to a list of the host, and no result holds one", () => {
+    expect(INPUT_PROGRAMS).toHaveLength(10);
+    for (const e of INPUT_PROGRAMS) expectOverFrozen(e, options, recordsOf);
+  });
+
+  it("COMPILE.MODULE.FUSE.INPUT: a module with a helper that keeps a note on a list makes its own copy of each list", () => {
+    // `nth` keeps the items with values on a list that can have an error item, so the array of the host cannot be the list.
+    const reads = let_({ l: xs }, op("sum", each(axes.list(v("l")), op("nth", v("l"), op("mod", v("y"), lit(2))), undefined, ["y"])));
+    const noted = sourceOf(emitModule(reads, options));
+    expect(noted).toContain("l.vw = o;");
+    expect(noted).not.toContain("let o = x;");
+    expectOverFrozen(reads, options, recordsOf);
+  });
+});
+
+describe("COMPILE.MODULE.INPUT: the option input", () => {
+  const programs = [...INPUT_PROGRAMS, n, op("add", n, v("a")), rec({ n, k: op("count", nest) }), op("sum", each(axes.all, n))];
+
+  it("COMPILE.MODULE.INPUT: the default is check, and check prints the same module", () => {
+    for (const e of programs) {
+      const options = { ...PLAIN, schema: WITH_LIST_VAR };
+      expect(sourceOf(emitModule(e, { ...options, input: "check" }))).toBe(sourceOf(emitModule(e, options)));
+    }
+  });
+
+  it("COMPILE.MODULE.INPUT P17: with trust, the values stay the values of the interpreter, in each form of the lists", () => {
+    for (const e of programs) for (const fuse of [true, false]) expectOverFrozen(e, { ...PLAIN, schema: WITH_LIST_VAR, input: "trust", fuse }, goodRecords);
+    for (const e of [op("sum", xs), op("append", xs, op("fill", lit(1), n)), op("add", n, v("a"))]) {
+      const m = make(sourceOf(emitModule(e, { ...OPTIONS, input: "trust" })));
+      const records = envelopesOf(goodRecords(), m.VEX_ERROR);
+      const checked = make(sourceOf(emitModule(e, OPTIONS)));
+      expect(m.run(records, { a: 2 })).toStrictEqual(checked.run(records, { a: 2 }));
+    }
+  });
+
+  it("COMPILE.MODULE.INPUT: a module with trust has no check of the schema, and a module with check keeps it", () => {
+    for (const e of [op("sum", xs), op("add", n, v("a")), op("sum", v("vs"))]) {
+      const options = { ...PLAIN, schema: WITH_LIST_VAR };
+      expect(sourceOf(emitModule(e, options))).toContain("the record ${i} does not keep the schema");
+      const text = sourceOf(emitModule(e, { ...options, input: "trust" }));
+      expect(text).not.toContain("do not keep the schema");
+      expect(text).not.toContain("the record ${i}");
+      expect(text).not.toContain("the records are not an array");
+    }
+  });
+
+  it("COMPILE.MODULE.INPUT: the checks of the parents, the edges and the keys stay with trust", () => {
+    const parents = make(sourceOf(emitModule(op("sum", each(axes.children, n)), { ...PLAIN, space: "tree", input: "trust" })));
+    expect(() => parents.run([{ n: 1 }, { n: 2 }], { a: 1 }, [1, 0])).toThrow(/parent/);
+    expect(parents.run([{ n: 1 }, { n: 2 }], { a: 1 }, [-1, 0])).toStrictEqual([2, 0]);
+  });
+
+  it("COMPILE.MODULE.INPUT: a value that is not check or trust gives a reason, and trust needs the domains in the print", () => {
+    for (const bad of ["yes", true, 0, null]) expect(emitModule(n, { ...PLAIN, input: bad as never })).toStrictEqual(bad === null ? emitModule(n, PLAIN) : { ok: false, reason: `the option "input" is ${String(bad)}, not "check" or "trust"` });
+    expect(emitModule(n, { ...PLAIN, dispatch: "run", input: "trust" } as never)).toStrictEqual({ ok: false, reason: 'the option "input" at "trust" needs the option "dispatch" at "print"' });
+    const sheet: SheetModuleOptions = { ...PLAIN, kinds: { t: "number" } } as never;
+    expect(emitSheetModule(new Map([["t", n]]), { ...sheet, input: "all" as never })).toStrictEqual({ ok: false, reason: 'the option "input" is all, not "check" or "trust"' });
+  });
+});

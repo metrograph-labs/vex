@@ -246,20 +246,22 @@ describe("the ireko tree pilot", () => {
     }
   });
 
-  it("COMPILE.MODULE.APPEND.LET COMPILE.MODULE.APPEND.READ: each print of the function pack appends the moved bands into the packed list of its loop", () => {
+  it("COMPILE.MODULE.APPEND.LET COMPILE.MODULE.APPEND.READ: the function pack appends the moved bands into the packed list of its loop", () => {
     // The step of the place reads the packed list first. The step of the packed list binds the append to a new name.
-    // Thus the append pushes into the array of the loop, and no append copies the packed list.
+    // Thus the append pushes into the array of the loop, and no append copies the packed list. The two calls share one print.
     const source = irekoSource("tree", "value");
-    expect(source.match(/\(w\d+ = AO\(l\d+, L\d+, false, w\d+\)\)/g)).toHaveLength(2);
+    const own = [...source.matchAll(/const (o\d+) = AWC\(l\d+, (w\d+)\);/g)];
+    expect(own).toHaveLength(1);
+    expect(source).toContain(`${own[0]?.[2]} = ${own[0]?.[1]};`);
     expect(source).not.toMatch(/\bAP\(l\d+/);
   });
 
   it("COMPILE.MODULE.FILL.RANGE: the pack and the merge loop over the counts of their ranges of fill, with no array", () => {
-    // Each print of pack loops over the positions of a fill of 2n items. Each print of the merge loops over a take of a fill.
+    // The print of pack loops over the positions of a fill of 2n items. The print of the merge loops over a take of a fill.
     const source = irekoSource("tree", "value");
-    expect(source.match(/= FN\(k_number\(\(2\) \* /g)).toHaveLength(2);
-    expect(source.match(/= TN\(\d+, /g)).toHaveLength(2);
-    // Only the lists of one item keep FI, because an append reads them.
+    expect(source.match(/= FN\(k_number\(\(2\) \* /g)).toHaveLength(1);
+    expect(source.match(/= TN\(\d+, /g)).toHaveLength(1);
+    // No list keeps FI.
     expect(source.match(/(?<!function )\bFI\((?!1, )/g)).toBeNull();
   });
 

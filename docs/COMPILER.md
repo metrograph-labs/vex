@@ -687,6 +687,7 @@ The clean form does not move a part of the code. Thus each part evaluates in the
 - **One envelope for each run (COMPILE.MODULE.FUSE.OUT).** A value of the run that does not depend on the key gets one `LS` for each run. Each key gets that object. The printer tests the levels of the value: a value with no levels reads no key. The `L` of the envelope evaluates on the first read, so a run with no keys makes no envelope. An error stays the error of each key. `LS` and `LSC` give a frozen list, because the keys share the object. They keep no object on the array. `LO` and `LOC` give a list of one key, and they print no freeze. Thus a module with no shared list has no freeze of a list.
 - **The cheap sort (COMPILE.MODULE.FUSE.SORT).** `SBI` and `SKI` use an insertion sort for a list of 64 items or fewer, and they call no comparator function. The test `>` moves an item only past a larger value, so equal values keep their order. A longer list uses the stable sort of the engine. `SKI` sorts an array of indices by the sort values, and then reads the items from a copy. The check of the kinds of the sort values comes before each of the two sorts. The limit counts the items at the sort, because a fresh list has no error items. Only the sort in place changes. `SB`, `SK`, `SBC` and `SKC` keep the sort of the engine.
 - **Values without keys (COMPILE.MODULE.FUSE.VALUES).** A list is an array of the values of its items when no code of the module reads a key. Else it is an array of pairs. The two forms come from one print, as the next part tells.
+- **The input without a copy (COMPILE.MODULE.FUSE.INPUT).** `LA` checks each item of a plain list. In a module with lists of values, it gives the array of the host itself. An op changes only an array that the module made, so it does not change the input. `VW` and `GT` keep a note on the array of a list, so a module with one of them makes a copy of each list. The checker of the lists marks no list of the input as fresh, so a result is a copy.
 - The fused code uses no new global, so the test of `MODULE_GLOBALS` (V-060) does not change. It makes no own property on an array.
 
 #### Values without keys
@@ -1927,11 +1928,21 @@ The pilot found these gaps:
 
 - LOOP.SIZE refuses a step that copies a list of the loop item by item. The merge gives at most 128 bands, but the check cannot read this limit. Thus the step copies the merged bands again in a loop with a literal limit. The op `extend` of a band with itself gives a band of fixed size.
 - A step of a fold has no name for all its names. Thus a value that two names need takes a second step.
-- `nth` and `count` skip the error items of a list, so an error item moves the items after it. Thus the depths and the moved bands are folds, which give the first error for the whole row.
+- `nth` and `count` skip the error items of a list, so an error item moves the items after it. Thus each map of the program is a strict `flat` of an `each` with `fill(1, x)`. It gives the first error for the whole row, and the compiler prints it as one loop with a push.
 - A list op cannot take `nth` of a list of lists in a module, as in the layers pilot.
 - The fields of the bands are arrays, and a list op on an array goes to tier 1 (V-064). Thus a run of tier 2 with a shape gives the value of tier 1.
 
-The source of the module has approximately 23 kB, with `lists: "plain"`. The module packs the row one time for all the children. ireko does not use the module yet. It needs a decision about its size budget and a speed check in CI.
+The source of the module has approximately 16 kB, with `lists: "plain"` and `input: "trust"`. The module packs the row one time for all the children. ireko does not use the module yet. It needs room in its size budget and a speed check in CI.
+
+Each step below made the module smaller on 2026-12-22. The strict maps let the two calls of `pack` share one print, because the two lists have the same facts.
+
+| The step | Bytes of the source |
+|---|---|
+| Before | 23168 |
+| Lists of values with no keys (COMPILE.MODULE.FUSE.VALUES) | 22630 |
+| Strict maps in the program | 18818 |
+| Columns at their one read (COMPILE.MODULE.SIZE.COLUMN), and lists of the input with no copy | 18050 |
+| No check of the input (COMPILE.MODULE.INPUT) | 15851 |
 
 #### The route pilot (the engine)
 
@@ -2075,6 +2086,16 @@ An op of a domain can declare the kind `list:<Kind>` (KIND.RETURNS.LIST), for ex
 - A list costs two passes before the fold in a module: the op makes the `vex.list`, and `LI` makes the pairs.
 - The scan `listy` runs before the print, so it does not know the kinds of a site. It reads the declaration of each domain with the op. An earlier domain with the same op name makes the place of a list give a reason.
 
+#### An input that the caller promises (COMPILE.MODULE.INPUT)
+
+A run of a module compares each record, each list and each variable with the schema. For a small input, this check is a large part of the run. A caller that makes its records in typed code knows that they keep the schema. With `input` at `trust`, the run has no such check.
+
+- The caller also promises that no list has an error item. Thus each list of the input is clean, and no op on it looks for an error.
+- With lists of values, each list is the array of the caller (COMPILE.MODULE.FUSE.INPUT). In each other module, only a list that the code reads has a conversion, and this conversion keeps its check.
+- The parents, the edges and the keys keep their checks. A wrong parent can give a loop with no end, and that is not a wrong value.
+- An input that breaks the promise gives a wrong value or an exception. It does not give a `VexContractError`.
+- With `dispatch` at `run`, the code reads the kinds of its input. Thus that option refuses `trust`.
+
 #### Plain lists (COMPILE.MODULE.LIST.PLAIN)
 
 The CPU profile of the module of `NODE_SHAPE` in ireko had 12 % in `LOC` and 6 % in `LI`. `LOC` makes the `vex.list` of each list of the result, and `LI` reads the `vex.list` of each list of the input. The wrapper of ireko also makes the envelopes of the input and reads the envelopes of the result. The code of ireko uses plain arrays.
@@ -2173,7 +2194,7 @@ The field `as` of `each` and `fold` names the value and the index of each item o
 
 #### The smaller form of a module (COMPILE.MODULE.SIZE)
 
-The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its largest modules. Seven rules make their code smaller. Two rules operate in the printer, and the file `module-tidy.ts` holds the others. This file is a last pass over the lines of the module. With `fuse: false`, no rule operates, so that text stays the same (COMPILE.MODULE.FUSE.OFF).
+The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its largest modules. Eight rules make their code smaller. Two rules operate in the printer, and the file `module-tidy.ts` holds the others. This file is a last pass over the lines of the module. With `fuse: false`, no rule operates, so that text stays the same (COMPILE.MODULE.FUSE.OFF).
 
 | Rule | The result | The limit of the rule |
 |---|---|---|
@@ -2181,6 +2202,7 @@ The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its l
 | COMPILE.MODULE.SIZE.KEY | A loop has no `const j = A[q][0];` that no code reads | The line is the first line of the loop, and the head of the loop reads the same array. |
 | COMPILE.MODULE.SIZE.ALIAS | `const a = b;` is not printed, and each read reads `b` | The form is `const`. No line of the block writes `b`, or binds a second `b`. A write outside the block stops the rule when a function of the block can run after it. |
 | COMPILE.MODULE.SIZE.ONCE | A lazy cell prints its value at its read | The cell has one `return` and one read `G(c())`. The read is not in a loop or in a function, other than a lazy cell. |
+| COMPILE.MODULE.SIZE.COLUMN | A column of the run prints its value at its read | The column has one read `G(col(j))`. The read is in the loop over the targets, in a block that runs once, or in another column of the same target. A column with statements goes before a statement that only keeps its value. |
 | COMPILE.MODULE.SIZE.INLINE | An op with one call prints its body at the call | Each argument is a name. The body is an expression that reads only its parameters and globals, and it has no assignment or function. |
 | COMPILE.MODULE.FAULT | With `faults` at `throw`, a fault of the printed code leaves the run | Each copy of a function of a domain has a wrapper that gives the error of Vex for each exception. Each other catch rethrows each value that is not the error of Vex. No op prints at its call. |
 | COMPILE.MODULE.BYTES | A committed module equals its print | The workflow `module-bytes.yml` prints each module from a pinned commit and compares the bytes. |
@@ -2195,6 +2217,7 @@ The reasons for the limits are these:
 - A `fill` with a value that fails is an error of the list, also with the count 0. So the rule for a value that can fail must read the result of tier 1. Tier 1 can read only a value with no input, so each other such value keeps `FI`.
 - A read of a key can throw when the array is not the array of the loop. So the rule reads the head of the loop.
 - A lazy cell that a key loop reads stays, because each key must read one shared object (COMPILE.MODULE.FUSE.OUT). `G` stays, because the value of the cell can be `E`.
+- A column that a loop over the keys reads stays, because each key can read the same target. Its array then saves work. The rule of the columns counts the loops around the read, not the work of the column.
 - A parameter can have two reads. A name as the argument has no effect and cannot fail, so the number of reads and their order stay the same.
 - The pass counts the words of a line with no parser. A word in a text counts too. This count is too large at most, so it can only stop a rule.
 - The check of the option `name` reads the code after the pass. So a name of a helper that the pass removed keeps the short form of the export.

@@ -25,7 +25,7 @@
  * - The op `fill` has at most 100000 items, and the fold has two steps for each child. Thus a row of more than 50000
  *   children gives an error. The code of ireko has no limit.
  */
-import { app, axes, call, each, fn, fold, let_, lit, rec, ref, space, v, type Expr, type ItemNames, type Space } from "@mark1russell7/vex";
+import { app, axes, call, each, fn, fold, let_, lit, rec, ref, space, v, type Axis, type Expr, type ItemNames, type Space } from "@mark1russell7/vex";
 import type { Schema } from "@mark1russell7/vex-compiler";
 import { BoolDomain, NumDomain, TextDomain } from "@mark1russell7/vex-domains";
 import { BandDomain, BandNumDomain } from "./ireko-band.ts";
@@ -89,13 +89,18 @@ const NO_NUMBERS = op("fill", lit(0), lit(0));
 const NO_BANDS = op("fill", lit(0), op("band", lit(0), lit(0), lit(0), lit(0)));
 const one = (x: Expr): Expr => op("fill", lit(1), x);
 const push = (list: Expr, x: Expr): Expr => op("append", list, one(x));
+/**
+ * A map over the targets of an axis that takes the first error, as the loops of ireko. A plain `each` keeps an error in
+ * one item, and each later op then tests each item. This list has no error items, so the module has no such test.
+ */
+const map = (axis: Axis, body: Expr, as?: ItemNames): Expr => op("flat", each(axis, one(body), undefined, as), lit({ strict: true }));
 /** A map over the items of a list. The names of `as` hold the item and its position. */
-const loop = (list: Expr, as: ItemNames, body: Expr): Expr => each(axes.list(list), body, undefined, as);
+const loop = (list: Expr, as: ItemNames, body: Expr): Expr => map(axes.list(list), body, as);
 /** A fold over the items of a list. The names of `as` hold the item and its position. */
 const over = (list: Expr, as: ItemNames, init: Readonly<Record<string, Expr>>, step: Readonly<Record<string, Expr>>, result: Expr): Expr =>
   fold(axes.list(list), init, step, result, undefined, as);
 /** A map over the items of a list, from the last item to the first. */
-const backward = (list: Expr, as: ItemNames, body: Expr): Expr => each(axes.reverse(axes.list(list)), body, undefined, as);
+const backward = (list: Expr, as: ItemNames, body: Expr): Expr => map(axes.reverse(axes.list(list)), body, as);
 
 /** The child at the position of the evaluation. */
 const ME = ref("i");
@@ -118,16 +123,8 @@ const after = (self: string, at: string): Expr => subtract(add(v(self), v("$dist
 /** The depth of a child on the side before the node. */
 const before = (box: string, at: string, size: string): Expr => subtract(negate(v("$distance")), op("max", ref(box), add(ref(at), ref(size))));
 
-/**
- * The depth of each child, as `depthOf` of ireko. A fold takes the first error, so a depth that is not finite gives an
- * error for all the row. An `each` keeps the error in one item, and `nth` and `count` skip such an item.
- */
-const DEPTHS = fold(
-  axes.all,
-  { out: NO_NUMBERS },
-  { out: push(v("out"), when(isSide("bottom"), after("$selfH", "ey"), when(isSide("top"), before("bh", "ey", "eh"), when(isSide("right"), after("$selfW", "ex"), before("bw", "ex", "ew"))))) },
-  v("out"),
-);
+/** The depth of each child, as `depthOf` of ireko. A depth that is not finite gives an error for all the row. */
+const DEPTHS = map(axes.all, when(isSide("bottom"), after("$selfH", "ey"), when(isSide("top"), before("bh", "ey", "eh"), when(isSide("right"), after("$selfW", "ex"), before("bw", "ex", "ew")))));
 
 /** The band of the extent of a child, for a child with no shape. The op `move` keeps an infinite end. */
 const extentBand = (along: string, across: string, at: string, crossAt: string): Expr => op("move", op("band", lit(0), ref(along), lit(0), ref(across)), ref(at), ref(crossAt));
@@ -139,16 +136,8 @@ const OWN_BANDS = when(
   one(when(v("$across"), extentBand("eh", "ew", "ey", "ex"), extentBand("ew", "eh", "ex", "ey"))),
 );
 
-/**
- * The bands of each child, moved to the depth of the child. A fold takes the first error, as `DEPTHS` does. Thus a
- * child with a band that is not valid gives an error for all the row.
- */
-const MOVED = fold(
-  axes.all,
-  { out: op("fill", lit(0), NO_BANDS) },
-  { out: op("append", v("out"), one(let_({ $depth: nth(v("$depths"), ME), $own: OWN_BANDS }, loop(v("$own"), ["b"], op("move", v("b"), v("$depth"), lit(0)))))) },
-  v("out"),
-);
+/** The bands of each child, moved to the depth of the child. A child with a band that is not valid gives an error for all the row. */
+const MOVED = map(axes.all, let_({ $depth: nth(v("$depths"), ME), $own: OWN_BANDS }, loop(v("$own"), ["b"], op("move", v("b"), v("$depth"), lit(0)))));
 
 /** The subtrees from the last child to the first, each one mirrored on the axis of the row, as `flip` of ireko. */
 const MIRRORED = backward(v("$bands"), ["$subtree"], loop(v("$subtree"), ["b"], op("flip", v("b"))));
@@ -215,7 +204,7 @@ const PACK = fn(
 
 /** The size of each child along the row. The move of a linked node also reads the place of the first child and of the last child. */
 const SIZE_NAMES = {
-  $sizes: each(axes.all, when(v("$across"), ref("bw"), ref("bh"))),
+  $sizes: map(axes.all, when(v("$across"), ref("bw"), ref("bh"))),
   $first: nth(v("$means"), lit(0)),
   $lastAt: subtract(op("count", v("$means")), lit(1)),
 };
