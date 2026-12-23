@@ -1,5 +1,11 @@
 # @mark1russell7/vex-domains
 
+## 0.22.4
+
+### Patch Changes
+
+- @mark1russell7/vex@0.22.4
+
 ## 0.22.3
 
 ### Patch Changes

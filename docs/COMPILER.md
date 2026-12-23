@@ -713,7 +713,7 @@ The variable `w` of a name of a loop holds the array of the last append (COMPILE
 - These lists are not fresh: a read of a name, a literal, a constant of the run and a node of the memo. A column, a cell, the value of a call and a list of the input are not fresh too. A list that can hold error items is not clean.
 - After the loop, an append of the result can push into `w`. The result is a read of the name, an `append` of such a form, an `if` of two such forms or a `let`.
 - No other part of the result reads the name. Thus no part reads the old list after the push.
-- A `let` of the result can bind such a form to a new name, as `out2` of the sweep of `NODE_SHAPE`. Then the body is a form of the new name, and no other binding reads the name of the loop.
+- A `let` of the result can bind such a form to a new name, as `out2` for the last list of a sweep. Then the body is a form of the new name, and no other binding reads the name of the loop.
 - An `ifError` of the result is not a form. Thus its fallback reads the list without the items of the failed append.
 - The check `l !== w` stays at run time. It covers a loop with no step and a first list that is not fresh.
 
@@ -729,7 +729,7 @@ Step 6 also removes the list of one item of an append into `w`. These rules appl
 - A list of more than one item, a literal, a constant of the run and a list that a binding holds keep `AOC`. A literal of one item is a constant of the run, so it keeps `AOC` too.
 - `FI` is in the module only when a part prints it. A direct push, `AIC` and `AI` do not use `FI`.
 
-In `NODE_SHAPE`, the names `out` of the sweep and `acc` of the pairs start with `fill(0, x)`, so they take their first lists. Their steps push in place, and so do the three appends of their results. Each of these five appends pushes its item directly, as the hand edit of ireko does. The name `open` also takes its first list (COMPILE.MODULE.APPEND.OTHER). Its list can be a filter, so its one append uses `AIC` with the check `l === w`. `fill` makes no list for it.
+In `NODE_SHAPE`, the names `out` of the sweep and `acc` of the pairs start with `fill(0, x)`, so they take their first lists. Their steps push in place, and so do the appends of their results. Each append pushes its item directly, as the hand edit of ireko does. The name `open` also takes its first list (COMPILE.MODULE.APPEND.OTHER). Its list can be a filter, so its append goes through `AWC` with the check `l === w`. `fill` makes no list for it.
 
 The chain of the cut points of the shapes module is an example. The program is `flat(each(list(p), if(sized(y), append(fill(1, y), fill(1, end(y))), empty)))`. Before the fusion, each band makes three arrays and three pairs, and `V` scans three lists:
 
@@ -1827,7 +1827,9 @@ A shape of ireko is two lists of bands. `BandDomain` of the pilots holds one ban
 - `join` gives the band that covers two bands, as `coarsen` and the sweep of `mergeBands` do.
 - `overlaps` is the test of `pack` of `tree`: two bands overlap when each one starts before the other one ends.
 - A field of a band can be `Infinity` or `-Infinity`, as on a band of ireko that overflows. The check `valid` refuses only `NaN`. An op that gives an infinite field as a number gives `#NUM!` (CALL.RESULT).
-- The ops `sized`, `end`, `side`, `aligned`, `outlasts`, `widen`, `cut`, `continues` and `extend` are the steps of the sweep of `mergeBands`. They compare the ends inside the op, so the merge keeps the infinite ends.
+- The ops `sized`, `end`, `side`, `place`, `aligned`, `outlasts`, `hull`, `cut`, `continues` and `extend` are the steps of the sweep of `mergeBands`. They compare the ends inside the op, so the merge keeps the infinite ends.
+- `hull` covers two bands across the axis, as `widen` does. It gives one of the two bands when that band covers the other. Thus a wide shape makes few new bands.
+- The op `nothing` of `BandNumDomain` gives a band with no size, and each other band replaces it in `hull`. A loop holds it before its first band, so the loop has no flag.
 - A list of bands is a value of a module, as the rows of a shape are. `nth` and `get` read a band of it, and `reduce` with `join` covers all of it.
 
 The domain is in the private pilots. Thus the API of `vex-domains` does not change, and a generated module of ireko holds the copies of the ops. A test compares the modules of programs over bands with the interpreter, also for errors.
@@ -2120,7 +2122,7 @@ The CPU profile of the module of `NODE_SHAPE` in ireko had 12 % in `LOC` and 6 %
 - The helper `LP` gives the result, and `LPC` is its clean form (COMPILE.MODULE.FUSE.CLEAN). The helper `LCP` gives a column of lists of a sheet.
 - The module prints no types. The host declares them: `T[]` for a list of `T`, and `T | typeof VEX_ERROR` for an item that can be an error.
 
-In the module of `NODE_SHAPE`, `LA` reads the two lists of the input in the place of `LI`. `LPC` gives the result in the place of the one envelope of the run (COMPILE.MODULE.FUSE.OUT). The value at each key is `[rows, columns]`, two arrays of bands. No code of the plain module reads a key, so its lists hold no keys (COMPILE.MODULE.FUSE.VALUES). The plain module has 11191 bytes. The golden file `module-plain.js` keeps its text.
+In the module of `NODE_SHAPE`, `LA` reads the two lists of the input in the place of `LI`. `LPC` gives the result in the place of the one envelope of the run (COMPILE.MODULE.FUSE.OUT). The value at each key is `[rows, columns]`, two arrays of bands. No code of the plain module reads a key, so its lists hold no keys (COMPILE.MODULE.FUSE.VALUES). The plain module has 8599 bytes. The golden file `module-plain.js` keeps its text.
 
 A test compares the plain module with the interpreter (P17), with `fuse` on and off. The test gives the plain input to the interpreter as `vex.list` values with the keys of the positions. Then it changes the result of the interpreter to the plain form. The programs have error items, empty lists, lists of lists and lists with keys of texts. A property of the pilots compares the plain module of `NODE_SHAPE` with the interpreter and with `joinShapes` of ireko.
 
@@ -2201,7 +2203,7 @@ The field `as` of `each` and `fold` names the value and the index of each item o
 
 #### The smaller form of a module (COMPILE.MODULE.SIZE)
 
-The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its largest modules. Thirteen rules make their code smaller. Three rules operate in the printer, and the file `module-tidy.ts` holds the others. This file is a last pass over the lines of the module. With `fuse: false`, no rule operates, so that text stays the same (COMPILE.MODULE.FUSE.OFF).
+The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its largest modules. Fourteen rules make their code smaller. Three rules operate in the printer, and the file `module-tidy.ts` holds the others. This file is a last pass over the lines of the module. With `fuse: false`, no rule operates, so that text stays the same (COMPILE.MODULE.FUSE.OFF).
 
 | Rule | The result | The limit of the rule |
 |---|---|---|
@@ -2214,6 +2216,7 @@ The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its l
 | COMPILE.MODULE.SIZE.LITERAL | `const t = 0;` is not printed, and each read is `0` | The value is `true`, `false` or a number with only digits. A second declaration of the name in the block stops the rule. |
 | COMPILE.MODULE.SIZE.STORE | A fresh name that carries a value to `x` is not printed, and the statement writes to `x` | The write is the last step of each way through the statement. No other code reads the fresh name. |
 | COMPILE.MODULE.SIZE.HELD | A value in a `try` prints at its read `G(b)` | The value has one read, in the next statement and not in a loop or a function. The value and the statement change no list. The module has no search for the cycles of a sheet. |
+| COMPILE.MODULE.SIZE.COPY | A loop pushes into the list of the loop around it, with no list between the two | The first list has only pushes and writes of its length. The code between does not read the second list, and it does not leave the loop. Each `try` between restores the length of the second list first. |
 | COMPILE.MODULE.SIZE.KEEP | A filter in place ends with `a.length = n;` | No declaration of the module keeps a note on an array. |
 | COMPILE.MODULE.SIZE.INLINE | An op with one call prints its body at the call | Each argument is a name. The body is an expression that reads only its parameters and globals, and it has no assignment or function. |
 | COMPILE.MODULE.FAULT | With `faults` at `throw`, a fault of the printed code leaves the run | Each copy of a function of a domain has a wrapper that gives the error of Vex for each exception. Each other catch rethrows each value that is not the error of Vex. No op prints at its call. |
@@ -2234,6 +2237,8 @@ The reasons for the limits are these:
 - A function above a declaration can read its name. Thus each rule counts a name in the whole block, not only after its declaration.
 - A held value with a push or a count can have half of its effect before it throws. Thus such a value stays in its `try`.
 - A read of a cell in a sheet with the search finds the cycles. So it must start also after another argument that fails, and a held value stays in such a module.
+- The printer pushes into the list around a loop itself where it can (COMPILE.MODULE.FUSE). A column that prints at its one read gives the other copies, and only the last pass can see them.
+- A loop can fail after some of its pushes. With two lists, those items do not reach the second list. Thus a `catch` must restore the length of the second list before each other statement.
 - A parameter can have two reads. A name as the argument has no effect and cannot fail, so the number of reads and their order stay the same.
 - The pass counts the words of a line with no parser. A word in a text counts too. This count is too large at most, so it can only stop a rule.
 - The check of the option `name` reads the code after the pass. So a name of a helper that the pass removed keeps the short form of the export.
@@ -2242,3 +2247,30 @@ The reasons for the limits are these:
 |---|---|---|
 | `NODE_SHAPE` | 2611 | 2336 |
 | `SHAPE_COLUMNS` | 3051 | 2841 |
+
+A smaller merge of the bands and the rule COMPILE.MODULE.SIZE.COPY came on 2026-12-23. These are the numbers with esbuild and gzip level 9:
+
+| Module | Before | After |
+|---|---|---|
+| `NODE_SHAPE` | 2256 | 2058 |
+| `SHAPE_COLUMNS` | 2769 | 2629 |
+| The build print of `NODE_SHAPE` | 1706 | 1533 |
+| The build print of the tree module | 2656 | 2489 |
+
+The merge has these changes:
+
+- The sweep holds the band `nothing` in the place of a flag and a band. The last segment closes at the event of that band, so the result does not join it again.
+- Two stable sorts by `place` and `side` give the order of the events. Before, three filters and two appends gave that order.
+- The step from one open band to the next uses `hull`. Before, each open band after the first one made a new band.
+- A cut at -0 gives a start of 0, as the `Set` of ireko does. Before, the program kept -0.
+
+The script `packages/pilots/bench/shape-speed.ts` gave these times on one runner of CI (AMD EPYC 9V74, Node 26, 12 rounds). A time is a ratio to the code of ireko, so lower tells faster. The A/A pair was between 1.003 and 1.006.
+
+| Children of the node | Before | After | After divided by before |
+|---|---|---|---|
+| 3 on one level | 0.973 | 1.057 | 1.09 |
+| 12 on one level | 1.107 | 1.064 | 0.96 |
+| 200 on one level | 1.325 | 1.211 | 0.91 |
+| 200 on different levels | 1.317 | 1.000 | 0.76 |
+
+Thus the new merge is faster for a wide node. A node with three children takes 9 % more time.

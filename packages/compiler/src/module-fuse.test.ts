@@ -83,9 +83,10 @@ describe("COMPILE.MODULE.FUSE.OFF: the option fuse", () => {
     expect(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: true }))).toBe(sourceOf(emitSheetModule(SHAPE_COLUMNS, shapes)));
     // The hashes of the shapes of ireko in version 0.10 of the compiler, before step 3 of COMPILE-FUSE, with the writes of
     // TREEALLOC to the array of a run. With fuse false, each key has its own list, so the list is not frozen
-    // (COMPILE.MODULE.LIST.RESULT). The op `side` of the bands has a shorter body since the module of the tree.
-    expect(hash(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })))).toBe("06a723c15798f040");
-    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })))).toBe("e4b74f2e13a0529b");
+    // (COMPILE.MODULE.LIST.RESULT). The two programs have the op `hull` since the smaller merge of the bands. The compiler
+    // before COMPILE.MODULE.SIZE.COPY gives the same two hashes for them.
+    expect(hash(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })))).toBe("04d8f0bae394979f");
+    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })))).toBe("d3c45f24496a1092");
     // The clean form changes the text of both modules.
     expect(sourceOf(emitModule(NODE_SHAPE, node))).not.toBe(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })));
     expect(sourceOf(emitSheetModule(SHAPE_COLUMNS, shapes))).not.toBe(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })));
@@ -580,12 +581,13 @@ describe("COMPILE.MODULE.FUSE: flat over an each is one loop", () => {
     const node = { domains: SHAPE_DOMAINS, schema: NODE_SCHEMA, name: "nodeShape", faults: "value" } as const;
     const source = sourceOf(emitModule(NODE_SHAPE, node));
     await expect(source).toMatchFileSnapshot("./__golden__/module-fuse.js");
-    // The fused chains: the two lists of the bands of the children, UNSORTED, the three sides and the bands that stay.
+    // The fused chains: the two lists of the bands of the children, UNSORTED and the bands that stay.
     expect(source.match(/ = o\d+;$|\(o\d+\)|concat\(o\d+\)|^\s+\w+ = o\d+\.concat/gm)?.length).toBeGreaterThanOrEqual(5);
     expect(source).not.toMatch(/\bFL\(/);
-    expect(source.match(/\.length = m\d+;/g)?.length).toBe(6);
+    // Each list of the children has a loop over the children and a loop over the bands of one child. UNSORTED has one loop.
+    expect(source.match(/\.length = m\d+;/g)?.length).toBe(5);
     // The filter of the open bands moves the kept bands down in the array of the loop (COMPILE.MODULE.APPEND.KEEP).
-    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?\1\.length = \4;[\s\S]*?\(\3 = AIC\(/);
+    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?\1\.length = \4;[\s\S]*? = AWC\(G\(b\d+\), \3\);/);
   });
 });
 
@@ -1025,13 +1027,15 @@ describe("COMPILE.MODULE.FUSE.ADOPT: an append takes a fresh first list as its o
     // step of open binds its list or a filter of it (COMPILE.MODULE.APPEND.OTHER).
     expect(on.match(/let w\d+ = l\d+;/g)?.length).toBe(3);
     expect(on).not.toMatch(/let w\d+ = null;/);
-    // Two steps and three appends of the results push in place. Each one pushes its one item, with no AOC and no FI.
-    // The append of open goes through AIC, because its list can be the filter. fill makes no list for it
+    // The steps of out and acc and the result of acc push in place. Each one pushes its one item, with no AOC and no FI
     // (COMPILE.MODULE.APPEND.PUSH).
-    expect(owned(on)).toBe(6);
-    expect(inPlace(on)).toBe(5);
-    expect(checked(on)).toBe(1);
-    expect(on.match(/\(w\d+ = AIC\(G\(b\d+\), \[0, /g)?.length).toBe(1);
+    expect(owned(on)).toBe(3);
+    expect(inPlace(on)).toBe(3);
+    expect(checked(on)).toBe(0);
+    // The append of open and the append of the result of out have a branch with no item, so each one is an `if`. The list
+    // of open goes through AWC, because it can be the filter.
+    expect(on.match(/const (o\d+) = AWC\(G\(b\d+\), w\d+\);\n +if \(.*\) \{\n +\1\.push\(\[0, y\d+\]\);/g)?.length).toBe(1);
+    expect(on.match(/\{\n +(l\d+)\.push\(\[0, l\d+\]\);\n +\}\n +b\d+ = \1;/g)?.length).toBe(1);
     expect(on).not.toContain("FI(");
     const off = sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false }));
     expect(off.match(/let w\d+ = null;/g)?.length).toBe(2);
