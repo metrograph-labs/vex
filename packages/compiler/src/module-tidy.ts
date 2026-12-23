@@ -39,9 +39,20 @@ const TEXT_TOKENS: ReadonlySet<unknown> = new Set([tokTypes.string, tokTypes.tem
 // Stryker disable next-line Regex: `rewritten` calls `codeOf` on a line with a match, so a form that finds other characters also finds that line.
 const TEXT_START = (): RegExp => /["'`/]/;
 
-/** This function gives a line of code with spaces at the place of each text. Each other character keeps its offset. A line with no text needs no tokens. */
-function codeOf(line: string): string {
+/** A line with one of these characters can hold another text than a plain `"…"`, or a comment. */
+const OTHER_TEXT = (): RegExp => /['`/\\]/;
+
+/** A text between two double quotes, in a line where `OTHER_TEXT` finds nothing. */
+const PLAIN_TEXT = (): RegExp => /"[^"]*"/g;
+
+/**
+ * This function gives a line of code with spaces at the place of each text. Each other character keeps its offset. A
+ * line with no text needs no tokens. A line with only plain texts needs none too, because each quote there starts or
+ * ends a text. The tokens of a long line are a large part of the cost of a print (COMPILE.MODULE.COST).
+ */
+export function codeOf(line: string): string {
   if (!TEXT_START().test(line)) return line;
+  if (!OTHER_TEXT().test(line)) return line.replace(PLAIN_TEXT(), (text) => " ".repeat(text.length));
   let out = "";
   let at = 0;
   for (const token of tokenizer(line, { ecmaVersion: "latest" })) {
@@ -111,13 +122,17 @@ function wordAt(text: string, name: string, from: number): number {
   return at;
 }
 
+/** This function gives the count of a word in a text. */
+function countIn(text: string, name: string): number {
+  let sum = 0;
+  for (let at = wordAt(text, name, 0); at >= 0; at = wordAt(text, name, at + name.length)) sum++;
+  return sum;
+}
+
 /** This function gives the count of a word in the lines from `from` to the line before `to`. */
 function countOf(lines: readonly string[], name: string, from = 0, to = lines.length): number {
   let sum = 0;
-  for (let k = from; k < to; k++) {
-    const x = lines[k] as string;
-    for (let at = wordAt(x, name, 0); at >= 0; at = wordAt(x, name, at + name.length)) sum++;
-  }
+  for (let k = from; k < to; k++) sum += countIn(lines[k] as string, name);
   return sum;
 }
 
@@ -370,17 +385,19 @@ const COLUMN_SITE = (): RegExp => /^(\s*(?:(?:const )?\w+ = |\w+\.push\())G\(col
  */
 export function onceColumns(lines: readonly string[]): readonly string[] {
   let out = lines;
+  // One text of all the lines, for the count of each name. A walk of each line for each name costs too much (COMPILE.MODULE.COST).
+  let text = out.join("\n");
   const first = COLUMN();
   for (let i = 0; i < out.length; i++) {
     const column = first.exec(out[i] as string);
     if (column === null) continue;
     const [, indent, name] = column as unknown as readonly [string, string, string];
-    if (countOf(out, name) !== 2) continue;
+    if (countIn(text, name) !== 2) continue;
     const from = (COLUMN_TARGET().exec(out[i] as string) as RegExpExecArray)[1] as string;
     const last = out.indexOf(`${indent}});`, i);
     const site = out.findIndex((x, k) => k !== i && x.includes(name));
     const line = out[site] as string;
-    const target = new RegExp(`(?<![\\w$.])G\\(${name}\\((\\w+)\\)\\)`).exec(codeOf(line))?.[1];
+    const target = new RegExp(`(?<![\\w$.])G\\(${name}\\((\\w+)\\)\\)`).exec(line)?.[1];
     if (target === undefined || !runsOnceAt(out, site, target)) continue;
     const body = out.slice(i + 1, last);
     const value = /^\s*return (.*);$/.exec(body.at(-1) as string)?.[1];
@@ -388,14 +405,19 @@ export function onceColumns(lines: readonly string[]): readonly string[] {
     if (value === undefined || body.slice(0, -1).some((x) => /\breturn\b/.test(x)) || body.some(binderOf(from)) || body.some(binderOf(target))) continue;
     const at = (x: string): string => (from === target ? x : renamed(x, from, target));
     let printed: readonly string[];
-    if (body.length === 1) printed = [rewritten(line, new RegExp(`(?<![\\w$.])G\\(${name}\\(\\w+\\)\\)`, "g"), () => `G(${at(value)})`)];
-    else {
+    if (body.length === 1) {
+      const inlined = withValue(line, `G(${name}(${target}))`, at(value));
+      // The read is in a text, so the column stays.
+      if (inlined === line) continue;
+      printed = [inlined];
+    } else {
       const keep = COLUMN_SITE().exec(line);
       if (keep === null) continue;
       const shift = " ".repeat(indentOf(line));
       printed = [...body.slice(0, -1).map((x) => shift + at(x).slice(indent.length + 2)), `${keep[1] as string}G(${at(value)})${keep[2] as string}`];
     }
     out = out.flatMap((x, k) => (k === site ? printed : k >= i && k <= last ? [] : [x]));
+    text = out.join("\n");
     i = -1;
   }
   return out;
@@ -560,19 +582,30 @@ const HELD = (): RegExp => /^ {2}let (c\d+);$/;
 /** The variable of the pack of a column at each depth, with its name. */
 const PACK = (): RegExp => /^ *let (PK\d+);$/;
 
-/** This function gives the name of the declaration at the line `at` and its last line, or `undefined` for another line. */
-function constantAt(lines: readonly string[], at: number): { readonly name: string; readonly last: number } | undefined {
-  const line = lines[at] as string;
-  const one = CONSTANT().exec(line)?.[1];
-  if (one !== undefined) return { name: one, last: at };
-  const lazy = CELL().exec(line)?.[1];
-  if (lazy !== undefined) return { name: lazy, last: lines.indexOf("  });", at) };
-  const column = COLUMN().exec(line);
-  if (column !== null) return { name: column[2] as string, last: lines.indexOf(`${column[1] as string}});`, at) };
-  const pack = PACK().exec(line)?.[1];
-  if (pack !== undefined) return { name: pack, last: at };
-  const held = HELD().exec(line)?.[1];
-  return held === undefined || lines[at + 1] !== "  try {" ? undefined : { name: held, last: lines.indexOf("  }", at) };
+/** A constant of the run or a column: its name and its last line. The last line is -1 for a block with no end. */
+interface Constant {
+  readonly name: string;
+  readonly last: number;
+}
+
+/** This function gives the reader of the constants: the constant that starts at a line, or `undefined` for another line. The patterns are made one time for all the lines. */
+function constantsOf(lines: readonly string[]): (at: number) => Constant | undefined {
+  const constant = CONSTANT();
+  const cell = CELL();
+  const first = COLUMN();
+  const variable = PACK();
+  const unset = HELD();
+  return (at) => {
+    const line = lines[at] as string;
+    const one = (constant.exec(line) ?? variable.exec(line))?.[1];
+    if (one !== undefined) return { name: one, last: at };
+    const lazy = cell.exec(line)?.[1];
+    if (lazy !== undefined) return { name: lazy, last: lines.indexOf("  });", at) };
+    const column = first.exec(line);
+    if (column !== null) return { name: column[2] as string, last: lines.indexOf(`${column[1] as string}});`, at) };
+    const held = unset.exec(line)?.[1];
+    return held === undefined || lines[at + 1] !== "  try {" ? undefined : { name: held, last: lines.indexOf("  }", at) };
+  };
 }
 
 /**
@@ -582,18 +615,36 @@ function constantAt(lines: readonly string[], at: number): { readonly name: stri
  * parameters of a function come from the code that it keeps, so such a column can read a name with no declaration.
  */
 export function deadConstants(lines: readonly string[]): readonly string[] {
-  let out = lines;
-  // The count of each constant that the walk met, in the lines that stay.
-  const counts = new Map<string, number>();
-  for (let i = 0; i < out.length; i++) {
-    const c = constantAt(out, i);
-    if (c === undefined) continue;
-    const count = counts.get(c.name) ?? countOf(out, c.name);
-    counts.set(c.name, count);
-    if (count !== countOf(out, c.name, i, c.last + 1)) continue;
-    for (const [name, all] of counts) counts.set(name, all - countOf(out, name, i, c.last + 1));
-    out = [...out.slice(0, i), ...out.slice(c.last + 1)];
-    i = -1;
+  const out = withoutDead(lines);
+  return out.length === lines.length ? lines : deadConstants(out);
+}
+
+/**
+ * This function removes each constant that no other line reads. One text of all the lines answers each question, so a
+ * removal starts no new walk (COMPILE.MODULE.COST). A constant that only such a constant reads goes in the next round.
+ */
+function withoutDead(lines: readonly string[]): readonly string[] {
+  const text = lines.join("\n");
+  const constantAt = constantsOf(lines);
+  const out: string[] = [];
+  // The place of the line `i` in the text.
+  let start = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const c = constantAt(i);
+    const end = start + (lines[i] as string).length + 1;
+    // A block with no end stays.
+    if (c !== undefined && c.last >= i) {
+      let after = end;
+      for (let k = i + 1; k <= c.last; k++) after += (lines[k] as string).length + 1;
+      // No line before the constant has its name, and no line after it.
+      if (wordAt(text, c.name, 0) === wordAt(text, c.name, start) && wordAt(text, c.name, after) < 0) {
+        i = c.last;
+        start = after;
+        continue;
+      }
+    }
+    out.push(lines[i] as string);
+    start = end;
   }
   return out;
 }

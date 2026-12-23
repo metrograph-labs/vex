@@ -6,11 +6,11 @@
 import { app, axes, call, defineDomain, each, evaluate, fn, fold, isVexList, let_, lit, rec, ref, space, v, vexList, type AnyDomain, type Axis, type Expr } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain, TextDomain } from "@mark1russell7/vex-domains";
 import * as fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { NODE_SCHEMA, NODE_SHAPE, SHAPE_DOMAINS } from "../../pilots/src/ireko-shapes.ts";
 import { propertyTimeout } from "../../testkit/src/fc-timeout.ts";
 import { emitModule, emitSheetModule, type Emitted, type ModuleOptions } from "./module.ts";
-import { aliases, deadConstants, deadKeys, heldOnce, inlineOps, keepsLength, literals, liveDecls, onceCells, onceColumns, stores, tidy, type Tidied } from "./module-tidy.ts";
+import { aliases, codeOf, deadConstants, deadKeys, heldOnce, inlineOps, keepsLength, literals, liveDecls, onceCells, onceColumns, stores, tidy, type Tidied } from "./module-tidy.ts";
 
 interface Span {
   readonly lo: number;
@@ -609,6 +609,85 @@ describe("COMPILE.MODULE.SIZE.DEAD: code that no code reads", () => {
     expect([...liveDecls(decls, "use(A)").keys()]).toStrictEqual(["A", "B"]);
     expect([...liveDecls(decls, "use(C)").keys()]).toStrictEqual(["C", "D"]);
     expect([...liveDecls(decls, "use()").keys()]).toStrictEqual([]);
+  });
+});
+
+/** This function gives the number of calls of a method of a text while `run` works. The number is the same on each machine. */
+function callsOf(method: "indexOf" | "charCodeAt", run: () => void): number {
+  const spy = vi.spyOn(String.prototype, method);
+  try {
+    run();
+    return spy.mock.calls.length;
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+const numbers = (count: number): readonly number[] => Array.from({ length: count }, (_, i) => i);
+/** Columns that no code reads, and lines that hold no name of them. */
+const unread = (count: number): readonly string[] => numbers(count).flatMap((i) => [...oneReturn(`col${String(i)}`, "f(j1)"), `  use(x${String(i)});`]);
+/** Columns with one read, each in its loop. */
+const readOnce = (count: number): readonly string[] => numbers(count).flatMap((i) => [...oneReturn(`col${String(i)}`, "f(j1)"), ...overTargets(`    use(G(col${String(i)}(j2)));`)]);
+/** The names of constants, with a comma between them. */
+const constants = (from: readonly number[]): string => from.map((k) => `c${String(k)}`).join(", ");
+
+describe("COMPILE.MODULE.COST: the work of the last pass", () => {
+  it("COMPILE.MODULE.COST: the searches of a removal grow with the count of the constants, and not with its square", () => {
+    const small = callsOf("indexOf", () => deadConstants(unread(20)));
+    const large = callsOf("indexOf", () => deadConstants(unread(80)));
+    expect(small).toBeGreaterThan(0);
+    expect(large).toBeLessThanOrEqual(small * 5);
+    expect(deadConstants(unread(80))).toStrictEqual(numbers(80).map((i) => `  use(x${String(i)});`));
+  });
+
+  it("COMPILE.MODULE.COST: the searches for the columns with one read grow with their count, and not with its square", () => {
+    const small = callsOf("indexOf", () => onceColumns(readOnce(20)));
+    const large = callsOf("indexOf", () => onceColumns(readOnce(80)));
+    expect(small).toBeGreaterThan(0);
+    expect(large).toBeLessThanOrEqual(small * 5);
+    expect(onceColumns(readOnce(80))).toStrictEqual(numbers(80).flatMap(() => overTargets("    use(G(f(j2)));")));
+  });
+
+  it("COMPILE.MODULE.COST: a line with only plain texts needs no tokens, and its code is the same", () => {
+    const plain = '  const x1 = f("a b", r["x"]) ?? "" + "it: {";';
+    expect(callsOf("charCodeAt", () => codeOf(plain))).toBe(0);
+    expect(callsOf("charCodeAt", () => codeOf(`${plain}''`))).toBeGreaterThan(0);
+    expect(codeOf(plain)).toBe("  const x1 = f(     , r[   ]) ??    +        ;");
+    expect(codeOf("const x1 = 'a' + `b` + /c/;")).toBe("const x1 =     + ` ` +    ;");
+    // An escaped quote does not end a text.
+    expect(codeOf(String.raw`f("a\"b", c)`)).toBe("f(      , c)");
+  });
+
+  const text = fc.constantFrom('"a"', '""', '"x: {"', '"f(c1)"', "c1", "G(c1)", " + ", "[", "]", "(", ")", " ", ";", "1");
+  it("COMPILE.MODULE.COST: the code of a line with plain texts is the code that the tokens give", () => {
+    // The text `''` at the end makes the function read the tokens of the same line.
+    fc.assert(fc.property(fc.array(text, { maxLength: 12 }).map((xs) => xs.join(" ")), (line) => {
+      expect(`${codeOf(line)}  `).toBe(codeOf(`${line}''`));
+    }));
+  });
+
+  it("COMPILE.MODULE.SIZE.DEAD: the pass keeps a constant with a read before it, a name with two declarations and a block with no end", () => {
+    const kept: readonly (readonly string[])[] = [
+      ["  use(c1);", "  const c1 = [];"],
+      ["  const f1 = () => {", "    let PK1;", "  };", "  const f2 = () => {", "    let PK1;", "  };"],
+      ["  const c1 = L(() => {", "    return 1;"],
+    ];
+    for (const lines of kept) expect(deadConstants(lines)).toStrictEqual(lines);
+  });
+
+  it("COMPILE.MODULE.SIZE.DEAD: the lines that stay are the lines that a use reads, for each graph of constants", () => {
+    const COUNT = 6;
+    // A constant can read each constant after it.
+    const reads = fc.array(fc.subarray([...numbers(COUNT)]), { minLength: COUNT, maxLength: COUNT });
+    fc.assert(fc.property(reads, fc.subarray([...numbers(COUNT)]), (graph, used) => {
+      const of = graph.map((to, i) => to.filter((k) => k > i));
+      const live = new Set(used);
+      for (const i of numbers(COUNT)) if (live.has(i)) for (const k of of[i] ?? []) live.add(k);
+      const lines = of.map((to, i) => `  const c${String(i)} = T(() => f(${constants(to)}));`);
+      const use = `  use(${constants(used)});`;
+      expect(deadConstants([...lines, use])).toStrictEqual([...lines.filter((_, i) => live.has(i)), use]);
+      expect(deadConstants([use, ...lines.toReversed()])).toStrictEqual([use, ...lines.filter((_, i) => live.has(i)).toReversed()]);
+    }));
   });
 });
 
