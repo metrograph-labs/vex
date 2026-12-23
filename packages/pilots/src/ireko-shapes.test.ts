@@ -4,7 +4,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { BandDomain, type Band } from "./ireko-band.ts";
 import { irekoRun, loadModule } from "./ireko-modules.ts";
-import { bandLimit, childRecord, NODE_FIXED_KIDS, NODE_INFINITE, plainRecord, shapeChild as child, shapeExtent as extent, shapeLeaf as leaf, SHAPES_INFINITE, shapeTree as tree, type ShapeChild as Child } from "./inputs.ts";
+import { bandLimit, childRecord, NODE_FIXED_KIDS, NODE_INFINITE, plainRecord, shapeChild as child, shapeExtent as extent, shapeLeaf as leaf, shapeRow, SHAPES_INFINITE, shapeTree as tree, type ShapeChild as Child } from "./inputs.ts";
 import { boxShape, joinShapes, MAX_BANDS, mergeBands, moveShape, NODE_SCHEMA, NODE_SHAPE, SHAPE_COLUMNS, SHAPE_DOMAINS, SHAPE_KINDS, SHAPE_SCHEMA, shapeSpace, shapesTree, type Shape, type ShapeRecord } from "./ireko-shapes.ts";
 
 type Columns = Readonly<Record<string, readonly unknown[]>>;
@@ -60,6 +60,9 @@ function sheetShapes(records: readonly ShapeRecord[], limit: number): (Shape | u
   );
   return shapesOf(columns, records.length);
 }
+
+/** This function gives a band from `from` to 9, with `min` 0. */
+const at = (from: number, max: number): Band => ({ from, to: 9, min: 0, max });
 
 describe("the ireko shapes pilot", () => {
   const shapes = moduleOf();
@@ -244,6 +247,51 @@ describe("the ireko shapes pilot for one node", () => {
     });
     expect(shapes[0]).toStrictEqual(empty);
     expect(shapes[2]).toStrictEqual({ rows: [{ from: 0, to: 8, min: 0, max: 10 }], columns: [{ from: 0, to: 10, min: 0, max: 8 }] });
+  });
+
+  it("gives a start of 0 for a cut at -0, as the `Set` of the cuts of ireko", () => {
+    // The events at -0 come before the event of the box at 0, and between two events at 0.
+    const nodes: readonly (readonly Child[])[] = [
+      [{ ox: 0, oy: -0, shape: { rows: [at(-0, 20)], columns: [at(-0, 20)] } }],
+      [{ ox: -0, oy: -0, shape: { rows: [at(-3, 5), { from: -3, to: -0, min: 0, max: 7 }], columns: [at(-0, 2), at(0, 30)] } }],
+    ];
+    for (const kids of nodes) {
+      const records = kids.map(childRecord);
+      for (const [w, h] of [[10, 4], [0, 0]] as const) {
+        const vars = { w, h, limit: MAX_BANDS };
+        const interpreted = evaluate(NODE_SHAPE, { space: space.array(records), origin: "0", vars, domains: SHAPE_DOMAINS });
+        if (!interpreted.ok) throw new Error(interpreted.error.message);
+        const shape = reference(kids, w, h, MAX_BANDS);
+        expect(nodeShape(run(records, vars)[0])).toStrictEqual(shape);
+        expect(nodeShape(interpreted.value)).toStrictEqual(shape);
+        for (const b of [...shape.rows, ...shape.columns]) expect([b.from, b.to].some((x) => Object.is(x, -0))).toBe(false);
+      }
+    }
+  });
+
+  it("makes few new bands for a wide node: most open bands do not change the interval of a segment", () => {
+    // The clock of a machine does not change these counts.
+    let calls = 0;
+    let made = 0;
+    const { hull } = BandDomain.ops;
+    const counted = { ...BandDomain, ops: { ...BandDomain.ops, hull: { ...hull, fn: (a: Band, b: Band): Band => {
+      const c = hull.fn(a, b);
+      calls++;
+      if (c !== a && c !== b) made++;
+      return c;
+    } } } };
+    const domains = SHAPE_DOMAINS.map((d) => (d.name === "Band" ? counted : d)) as unknown as typeof SHAPE_DOMAINS;
+    // The largest share of new bands: each open band after the first one made a new band before the op `hull`.
+    for (const [mixed, share] of [[false, 1 / 2], [true, 1 / 3]] as const) {
+      calls = 0;
+      made = 0;
+      const kids = shapeRow(40, mixed);
+      const r = evaluate(NODE_SHAPE, { space: space.array(kids.map(childRecord)), origin: "0", vars: { w: 100, h: 40, limit: MAX_BANDS }, domains });
+      if (!r.ok) throw new Error(r.error.message);
+      expect(nodeShape(r.value)).toStrictEqual(reference(kids, 100, 40, MAX_BANDS));
+      expect(calls).toBeGreaterThan(500);
+      expect(made / calls).toBeLessThan(share);
+    }
   });
 
   it("CALL.RESULT: the module of one node and the interpreter keep the bands with infinite ends, as ireko", () => {

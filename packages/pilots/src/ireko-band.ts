@@ -37,12 +37,15 @@ export type BandOps = {
   readonly sized: FnOp<Band, BandTest>;
   readonly end: FnOp<Band, (a: Band) => Band>;
   readonly side: FnOp<Band, BandNum>;
+  readonly place: FnOp<Band, BandNum>;
   readonly aligned: FnOp<Band, BandTest2>;
   readonly outlasts: FnOp<Band, BandTest2>;
   readonly widen: FnOp<Band, BandFn2>;
+  readonly hull: FnOp<Band, BandFn2>;
   readonly cut: FnOp<Band, (c: Band, a: Band, b: Band) => Band>;
   readonly continues: FnOp<Band, BandTest2>;
   readonly extend: FnOp<Band, BandFn2>;
+  readonly pair: FnOp<Band, BandFn2>;
   readonly same: FnOp<Band, (a: Band) => Band>;
 };
 
@@ -70,13 +73,19 @@ export type BandOps = {
  * - `sized(b)` tells if the band has a size on each axis: `to > from` and `max >= min`.
  * - `end(b)` gives the band from `to` to `to`, with `min` and `max` 0: the end event of the band.
  * - `side(b)` gives -1 for a `from` of `-Infinity`, 1 for a `from` of `Infinity` and 0 for a finite `from`.
+ * - `place(b)` gives a finite `from`, and 0 for an infinite `from`. A sort by `place` and then by `side` gives the
+ *   order of the positions.
  * - `aligned(a, b)` tells if the two bands start at the same position.
  * - `outlasts(a, b)` tells if the band `a` ends after the start of the band `b`.
  * - `widen(a, b)` gives `a` with the lower `min` and the higher `max` of the two bands. It keeps the field of `a` for two
  *   equal values, as the comparisons of ireko do.
- * - `cut(c, a, b)` gives the band from the start of `a` to the start of `b`, with `min` and `max` of `c`.
+ * - `hull(a, b)` gives a band with the `min` and `max` of `widen`. It gives `a` or `b` itself when that band has both
+ *   values, so it makes few objects. Its `from` and `to` have no meaning, and `cut` replaces them.
+ * - `cut(c, a, b)` gives the band from the start of `a` to the start of `b`, with `min` and `max` of `c`. A start of -0
+ *   gives 0, because the `Set` of the cuts of ireko has no -0.
  * - `continues(a, b)` tells if the band `b` starts at the end of `a` with the same `min` and `max`.
  * - `extend(a, b)` gives `a` with the end of `b`.
+ * - `pair(a, b)` gives the band from the start of `a` to the end of `b` that covers both, as `coarsen` of ireko does.
  * - `same(b)` gives the band. LOOP.SIZE knows the size of a value of an op, so a loop can hold a band of a merged list.
  *
  * Put `NumDomain` and `BoolDomain` before `BandDomain`. Then each site of an op of a number or a boolean is static in a
@@ -127,12 +136,15 @@ export const BandDomain: Domain<"Band", Band, BandOps> = defineDomain<"Band", Ba
     sized: { fn: (a: Band): boolean => a.to > a.from && a.max >= a.min, params: [], returns: "boolean" },
     end: { fn: (a: Band): Band => ({ from: a.to, to: a.to, min: 0, max: 0 }), params: [], returns: "domain" },
     side: { fn: (a: Band): number => (Number.isFinite(a.from) ? 0 : a.from < 0 ? -1 : 1), params: [], returns: "number" },
+    place: { fn: (a: Band): number => (Number.isFinite(a.from) ? a.from : 0), params: [], returns: "number" },
     aligned: { fn: (a: Band, b: Band): boolean => a.from === b.from, laws: ["commutative"], params: ["domain"], returns: "boolean" },
     outlasts: { fn: (a: Band, b: Band): boolean => a.to > b.from, params: ["domain"], returns: "boolean" },
     widen: { fn: (a: Band, b: Band): Band => ({ from: a.from, to: a.to, min: b.min < a.min ? b.min : a.min, max: b.max > a.max ? b.max : a.max }), params: ["domain"], returns: "domain" },
-    cut: { fn: (c: Band, a: Band, b: Band): Band => ({ from: a.from, to: b.from, min: c.min, max: c.max }), params: ["domain", "domain"], returns: "domain" },
+    hull: { fn: (a: Band, b: Band): Band => (b.min < a.min ? (b.max > a.max ? b : { from: a.from, to: a.to, min: b.min, max: a.max }) : b.max > a.max ? { from: a.from, to: a.to, min: a.min, max: b.max } : a), params: ["domain"], returns: "domain" },
+    cut: { fn: (c: Band, a: Band, b: Band): Band => ({ from: a.from + 0, to: b.from + 0, min: c.min, max: c.max }), params: ["domain", "domain"], returns: "domain" },
     continues: { fn: (a: Band, b: Band): boolean => a.to === b.from && a.min === b.min && a.max === b.max, params: ["domain"], returns: "boolean" },
     extend: { fn: (a: Band, b: Band): Band => ({ from: a.from, to: b.to, min: a.min, max: a.max }), params: ["domain"], returns: "domain" },
+    pair: { fn: (a: Band, b: Band): Band => ({ from: a.from, to: b.to, min: Math.min(a.min, b.min), max: Math.max(a.max, b.max) }), params: ["domain"], returns: "domain" },
     same: { fn: (a: Band): Band => ({ from: a.from, to: a.to, min: a.min, max: a.max }), params: [], returns: "domain" },
   },
 });
@@ -140,11 +152,15 @@ export const BandDomain: Domain<"Band", Band, BandOps> = defineDomain<"Band", Ba
 /** The ops of `BandNumDomain`. */
 export type BandNumOps = {
   readonly band: FnOp<number, (from: number, to: number, min: number, max: number) => Band>;
+  readonly nothing: FnOp<number, (zero: number) => Band>;
 };
 
 /**
- * The numbers of the band pilot. This domain has only the op `band(from, to, min, max)`, which gives a value of
- * `BandDomain`. Put it after `NumDomain`: the other ops of a number stay the ops of `NumDomain`.
+ * The numbers of the band pilot. This domain has two ops, and each one gives a value of `BandDomain`. The op
+ * `band(from, to, min, max)` makes a band. The op `nothing(0)` gives the band with no size that each other band
+ * replaces. Its `from` and `min` are `Infinity`, and its `to` and `max` are `-Infinity`.
+ *
+ * Put the domain after `NumDomain`. Then the other ops of a number stay the ops of `NumDomain`.
  */
 export const BandNumDomain: Domain<"BandNum", number, BandNumOps> = defineDomain<"BandNum", number, BandNumOps>({
   name: "BandNum",
@@ -152,6 +168,7 @@ export const BandNumDomain: Domain<"BandNum", number, BandNumOps> = defineDomain
   primitive: "number",
   ops: {
     band: { fn: (from: number, to: number, min: number, max: number): Band => ({ from, to, min, max }), params: ["number", "number", "number"], returns: "domain:Band" },
+    nothing: { fn: (_zero: number): Band => ({ from: Number.POSITIVE_INFINITY, to: Number.NEGATIVE_INFINITY, min: Number.POSITIVE_INFINITY, max: Number.NEGATIVE_INFINITY }), params: [], returns: "domain:Band" },
   },
 });
 
