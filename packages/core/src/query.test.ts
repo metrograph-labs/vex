@@ -492,12 +492,13 @@ describe("the limit of the work of a view", () => {
 
   // Six loops of 100,000 steps for each record: the two records together need more than the default.
   // Each count is a test of its own, because a run with coverage makes each loop some times slower.
-  it.each([
+  const counts: readonly { readonly count: number; readonly limit: string; readonly options: { readonly maxWork?: number }; readonly matches: readonly string[] }[] = [
     { count: 6, limit: "the default", options: {}, matches: ["a", "b"] },
     { count: 10, limit: "the default", options: {}, matches: ["a", "b"] },
     { count: 11, limit: "the default", options: {}, matches: [] },
     { count: 11, limit: "no limit", options: { maxWork: Number.POSITIVE_INFINITY }, matches: ["a", "b"] },
-  ])("QUERY.WORK: the default is 1,000,000 points for each record, and each record has its own count: $count loops with $limit [QUERY.WORK]", ({ count, options, matches }) => {
+  ];
+  it.each(counts)("QUERY.WORK: the default is 1,000,000 points for each record, and each record has its own count: $count loops with $limit [QUERY.WORK]", ({ count, options, matches }) => {
     const loop = iterate(100_000, { s: ref("score") }, { s: bound("s") }, bound("s"));
     const loops: Expr = app("and", ...Array.from({ length: count }, () => app("eq", loop, ref("score"))));
     expect(matchView({ formula: loops }, few, { domains: DOMAINS, ...options }).matches).toEqual(matches);
