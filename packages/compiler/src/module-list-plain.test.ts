@@ -110,7 +110,7 @@ describe("COMPILE.MODULE.LIST.PLAIN: the option lists", () => {
     expect(sourceOf(emitModule(NODE_SHAPE, { ...node, lists: "envelope" }))).toBe(sourceOf(emitModule(NODE_SHAPE, node)));
     expect(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, lists: "envelope" }))).toBe(sourceOf(emitSheetModule(SHAPE_COLUMNS, shapes)));
     // The hash of the module of the sheet of ireko with fuse false, as COMPILE.MODULE.FUSE.OFF pins it.
-    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false, lists: "envelope" })))).toBe("e4b74f2e13a0529b");
+    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false, lists: "envelope" })))).toBe("d3c45f24496a1092");
   });
 
   it("COMPILE.MODULE.LIST.PLAIN: a value of lists that is not envelope or plain gives a reason", () => {
@@ -151,9 +151,9 @@ describe("COMPILE.MODULE.LIST.PLAIN: the option lists", () => {
     // (COMPILE.MODULE.FUSE.VALUES). The envelope shows the keys of the result, so its lists keep them.
     expect(plain).not.toMatch(/\bL[IOS]C?\(|\.push\(\[|\[q\d+\]\[[01]\]/);
     expect(envelope).toContain("o.push([it.key, v]);");
-    expect(envelope).toContain("return LSC(G(c128()), 1);");
+    expect(envelope).toContain("return LSC(G(c98()), 1);");
     expect(plain).toContain('(LF3[i] = LA(r["rows"], is_3)) === undefined');
-    expect(plain).toContain("out[o] = LPC(G(c128()), 1);");
+    expect(plain).toContain("out[o] = LPC(G(c98()), 1);");
   });
 });
 

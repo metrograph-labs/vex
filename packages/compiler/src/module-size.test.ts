@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { NODE_SCHEMA, NODE_SHAPE, SHAPE_DOMAINS } from "../../pilots/src/ireko-shapes.ts";
 import { propertyTimeout } from "../../testkit/src/fc-timeout.ts";
 import { emitModule, emitSheetModule, type Emitted, type ModuleOptions } from "./module.ts";
-import { aliases, codeOf, deadConstants, deadKeys, heldOnce, inlineOps, keepsLength, literals, liveDecls, onceCells, onceColumns, stores, tidy, tidyLines, type Tidied } from "./module-tidy.ts";
+import { aliases, codeOf, copies, deadConstants, deadKeys, heldOnce, inlineOps, keepsLength, literals, liveDecls, onceCells, onceColumns, stores, tidy, tidyLines, type Tidied } from "./module-tidy.ts";
 
 interface Span {
   readonly lo: number;
@@ -524,6 +524,113 @@ describe("COMPILE.MODULE.SIZE.HELD: a held value with one read in the next state
   });
 });
 
+/** A loop that copies its output `o11` into the output `o0` of the loop around it. */
+const COPYING: readonly string[] = [
+  "  const o0 = [];",
+  "  for (let j1 = 0; j1 < n; j1++) {",
+  "    const m15 = o0.length;",
+  "    try {",
+  "      const o11 = [];",
+  "      for (const x of A1) {",
+  "        const m9 = o11.length;",
+  "        try {",
+  "          o11.push(f(x));",
+  "        } catch {",
+  "          o11.length = m9;",
+  "        }",
+  "      }",
+  "      const z14 = G(o11);",
+  "      for (let i = 0; i < z14.length; i++) o0.push(z14[i]);",
+  "    } catch {",
+  "      o0.length = m15;",
+  "    }",
+  "  }",
+  "  use(o0);",
+];
+/** This function gives `COPYING` with other lines in the place of the one line with the text `line`. */
+function copying(line: string, ...lines: readonly string[]): readonly string[] {
+  expect(COPYING.filter((x) => x.trimStart() === line)).toHaveLength(1);
+  return COPYING.flatMap((x) => (x.trimStart() === line ? lines.map((text) => `${" ".repeat(x.length - line.length)}${text}`) : [x]));
+}
+
+/** A list with one item for each quotient of an item and `n`, for all the records, after the item 7. */
+const quotients = (...rest: Expr[]): Expr => {
+  const child = let_({ part: ref("xs"), a: n }, op("flat", each(axes.list(v("part")), op("fill", lit(1), op("divide", y, v("a"))), undefined, ["y"]), ...rest));
+  return op("append", op("fill", lit(1), lit(7)), op("flat", each(axes.all, child)));
+};
+
+/** This function gives the two lines that copy the list `from` into the list `to`, with the name `z`. */
+const copy = (z: string, from: string, to: string): readonly string[] => [`  const ${z} = G(${from});`, `  for (let i = 0; i < ${z}.length; i++) ${to}.push(${z}[i]);`];
+
+describe("COMPILE.MODULE.SIZE.COPY: an output that a loop copies into the output around it", () => {
+  it("COMPILE.MODULE.SIZE.COPY P17: a flat in a flat pushes into one output, and an item with an error adds nothing", () => {
+    // With `strict`, an error item stops the list of its record after the first items, so these items go away.
+    for (const list of [quotients(), quotients(lit({ strict: true }))]) {
+      for (const e of [op("sum", list), let_({ k: list }, op("append", v("k"), v("k")))]) {
+        const text = runOf(expectSame(e));
+        expect(text).not.toMatch(/const z\d+/);
+        expect(text.match(/const o\d+ = \[\];/g)).toHaveLength(1);
+      }
+    }
+  });
+
+  it("COMPILE.MODULE.SIZE.COPY: the module of NODE_SHAPE makes one array for the bands of all the children", () => {
+    const text = sourceOf(emitModule(NODE_SHAPE, { domains: SHAPE_DOMAINS, schema: NODE_SCHEMA, name: "run", lists: "plain", input: "trust" }));
+    expect(text).not.toMatch(/const z\d+ = G\(o\d+\);/);
+  });
+
+  it("COMPILE.MODULE.SIZE.COPY: the pass pushes into the output of the loop around it", () => {
+    const small = [...COPYING.slice(0, 4), ...COPYING.slice(5, 13).map((x) => x.replace("o11", "o0")), ...COPYING.slice(15)];
+    expect(copies(COPYING)).toStrictEqual(small);
+    expect(copies(copying("const z14 = G(o11);", "const z14 = o11;"))).toStrictEqual(small);
+    // With no `try` between the two, a failure leaves the block of the output.
+    expect(copies(["  const o0 = [];", "  if (t) {", "    const o1 = [];", "    o1.push(1);", "    const z2 = G(o1);", "    for (let i = 0; i < z2.length; i++) o0.push(z2[i]);", "  }", "  use(o0);"])).toStrictEqual(["  const o0 = [];", "  if (t) {", "    o0.push(1);", "  }", "  use(o0);"]);
+  });
+
+  it("COMPILE.MODULE.SIZE.COPY: a copy of a copy pushes into the first output", () => {
+    expect(copies(["  const o0 = [];", "  const o1 = [];", "  const o2 = [];", "  o2.push(1);", ...copy("z3", "o2", "o1"), ...copy("z4", "o1", "o0"), "  use(o0);"])).toStrictEqual(["  const o0 = [];", "  o0.push(1);", "  use(o0);"]);
+  });
+
+  it("COMPILE.MODULE.SIZE.COPY: the copy stays when a code can see the first output, or when a failure can leave its items", () => {
+    const push = "o11.push(f(x));";
+    const last = "for (let i = 0; i < z14.length; i++) o0.push(z14[i]);";
+    const refused: readonly (readonly string[])[] = [
+      // Another read or write of the first output, before and after the copy.
+      copying(push, push, "use(o11);"),
+      copying(push, "o11.push(o11.length);"),
+      copying(push, push, "o11.length = 0;"),
+      copying(last, last, "use(o11);"),
+      // A code between the two reads the output of the loop around them.
+      copying(push, "o11.push(o0.length);"),
+      copying(push, push, "g(o0);"),
+      // A statement that can leave before the copy, and a function.
+      ...["continue;", "break;", "return 1;", "g(() => x);"].map((x) => copying(push, push, x)),
+      // The `try` around the copy does not keep the length of the output, or it does not restore it first.
+      copying("const m15 = o0.length;", "const m15 = o1.length;"),
+      copying("const m15 = o0.length;", "const m15 = o0.length;", "g();"),
+      copying("o0.length = m15;", "g();", "o0.length = m15;"),
+      copying("o0.length = m15;", "o0.length = m14;"),
+      copying("o0.length = m15;", "o1.length = m15;"),
+      // Another read of the name of the copy, and another form of the loop.
+      copying(last, last, "use(z14);"),
+      copying(last, "for (let i = 0; i < z14.length; i++) if (z14[i] !== E) o0.push(z14[i]);"),
+      copying(last, "for (let i = 0; i < z13.length; i++) o0.push(z14[i]);"),
+      copying(last, "for (let i = 0; i < z14.length; i++) o0.push(z13[i]);"),
+      copying(last, "g();", last),
+      // The first output has another first value, or it is in another block.
+      copying("const o11 = [];", "const o11 = [1];"),
+      ["  const o0 = [];", "  const o1 = [];", "  if (t) {", "    o1.push(1);", "    const z2 = G(o1);", "    for (let i = 0; i < z2.length; i++) o0.push(z2[i]);", "  }", "  use(o0);"],
+      ["  const o0 = [];", "  if (s) {", "    const o1 = [];", "  }", "  if (t) {", "    const z2 = G(o1);", "    for (let i = 0; i < z2.length; i++) o0.push(z2[i]);", "  }", "  use(o0);"],
+      // The output of the loop around it has no declaration here, or its declaration comes after the first output.
+      copying("const o0 = [];", "const o0 = f();"),
+      ["  const o1 = [];", "  const o0 = [];", "  const z2 = G(o1);", "  for (let i = 0; i < z2.length; i++) o0.push(z2[i]);", "  use(o0);"],
+      // The read is the last line.
+      ["  const o1 = [];", "  const z2 = G(o1);"],
+    ];
+    for (const lines of refused) expect(copies(lines)).toStrictEqual(lines);
+  });
+});
+
 describe("COMPILE.MODULE.SIZE.KEEP: the end of a filter in place", () => {
   const KS = "function KS(l, n) { l.length = n; if (l.ix !== undefined) l.ix = undefined; if (l.vl !== undefined) l.vl = undefined; }";
   const parts = (...more: (readonly [string, string])[]): Tidied => ({ decls: new Map([["KS", KS], ...more]), lines: ["  KS(o1, n2);", "  use(o1);"] });
@@ -667,7 +774,7 @@ const readOnce = (count: number): readonly string[] => numbers(count).flatMap((i
 const constants = (from: readonly number[]): string => from.map((k) => `c${String(k)}`).join(", ");
 
 /** This function gives the statements after each rule in its order, and it leaves no rule out. */
-const eachRule = (lines: readonly string[]): readonly string[] => [deadKeys, aliases, deadConstants, onceCells, onceColumns, literals, stores, heldOnce, deadConstants].reduce((out, rule) => rule(out), lines);
+const eachRule = (lines: readonly string[]): readonly string[] => [deadKeys, aliases, deadConstants, onceCells, onceColumns, literals, stores, heldOnce, copies, deadConstants].reduce((out, rule) => rule(out), lines);
 /** This function gives a block with a head, the lines of its body and an end. */
 const blockOf = (head: string, body: readonly string[], end = "}"): readonly string[] => [head, ...body.map((x) => `  ${x}`), end];
 
@@ -733,7 +840,7 @@ describe("COMPILE.MODULE.COST: the work of the last pass", () => {
     // The search for the declarations runs one time, because no rule removes one. The walk of the lines has one search for each `const`.
     expect(callsOf("indexOf", () => tidy(parts, "throw"))).toBe(callsOf("indexOf", () => liveDecls(parts.decls, [parts.kept, ...small].join("\n"))) + 3);
     // Each kind of statement starts its rule. The pattern of the rule then reads the lines.
-    for (const line of ["  const j1 = x1[q1];", "  const x1 = x2;", "  const c1 = [];", "  let c1;", "  let PK1;", "  const c1 = L(() => {", "    const col1 = Q((j1) => {", "  const x1 = 5;", "  l1 = t1;", "      b1 = f();"]) {
+    for (const line of ["  const z1 = G(o1);", "  const j1 = x1[q1];", "  const x1 = x2;", "  const c1 = [];", "  let c1;", "  let PK1;", "  const c1 = L(() => {", "    const col1 = Q((j1) => {", "  const x1 = 5;", "  l1 = t1;", "      b1 = f();"]) {
       expect([line, executionsOf(() => tidyLines([...small, line, "    } catch {"])).length > 0]).toStrictEqual([line, true]);
     }
   });
@@ -758,6 +865,7 @@ describe("COMPILE.MODULE.COST: the work of the last pass", () => {
         fc.tuple(fc.constantFrom("c1", "c2"), value).map(([x, code]) => blockOf(`const ${x} = L(() => {`, [`return ${code};`], "});")),
         fc.tuple(fc.constantFrom("j1", "o"), value).map(([x, code]) => blockOf(`const col1 = Q((${x}) => {`, [`return ${code};`], "});")),
         fc.tuple(value, value).map(([x, code]) => ["let b1;", "try {", `  b1 = ${x};`, "} catch {", "  b1 = E;", "}", `l1 = ${code};`]),
+        value.map((x) => ["const o1 = [];", "const o2 = [];", `o2.push(${x});`, "const z1 = G(o2);", "for (let i = 0; i < z1.length; i++) o1.push(z1[i]);", "use(o1);"]),
         fc.tuple(value, value).map(([x, code]) => ["let t1;", "if (x) {", `  t1 = ${x};`, "} else {", `  t1 = ${code};`, "}", "l1 = t1;"]),
       ),
       tie("blocks").map((xs) => blockOf("for (let q1 = 0; q1 < l1.length; q1++) {", ["const j1 = l1[q1][0];", ...xs])),

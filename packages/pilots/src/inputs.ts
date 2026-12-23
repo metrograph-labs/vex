@@ -301,16 +301,34 @@ export const childRecord = (c: ShapeChild): object => ({ ox: c.ox, oy: c.oy, row
 export const plainRecord = (c: ShapeChild): object => ({ ox: c.ox, oy: c.oy, rows: c.shape.rows, cols: c.shape.columns });
 
 /**
- * An end of a band. The `Set` of the cuts of ireko turns -0 into 0, and the program keeps -0. A shape of ireko has no
- * end -0: a box starts at 0, and a sum is -0 only for two terms -0. Thus an end here is not -0. An end is sometimes
- * infinite, as on a band that overflows.
+ * An end of a band. It is sometimes -0: the `Set` of the cuts of ireko turns -0 into 0, and the program does the same.
+ * An end is sometimes infinite, as on a band that overflows.
  */
-const bandEnd = fc.oneof({ arbitrary: shapeCoord.map((x) => (x === 0 ? 0 : x)), weight: 9 }, { arbitrary: infinite, weight: 1 });
+const bandEnd = fc.oneof({ arbitrary: shapeCoord, weight: 9 }, { arbitrary: infinite, weight: 1 });
 const bandAcross = fc.oneof({ arbitrary: shapeCoord, weight: 9 }, { arbitrary: infinite, weight: 1 });
 const band = fc.record({ from: bandEnd, to: bandEnd, min: bandAcross, max: bandAcross });
 
 /** A random child of a node, with up to 4 bands on each axis. */
 export const shapeChild: fc.Arbitrary<ShapeChild> = fc.record({ ox: shapeCoord, oy: shapeCoord, shape: fc.record({ rows: fc.array(band, { maxLength: 4 }), columns: fc.array(band, { maxLength: 4 }) }) });
+
+/**
+ * The children of a wide node, from left to right, each with six bands on each axis. With `mixed` true, the children have
+ * different levels, so most bands start and end at their own positions. With `mixed` false, they share one level.
+ */
+export const shapeRow = (count: number, mixed: boolean): readonly ShapeChild[] => {
+  const steps = [0, 1, 2, 3, 4, 5];
+  return Array.from({ length: count }, (_, i) => {
+    const [width, height] = [40 + ((i * 37) % 80), 20 + ((i * 17) % 40)];
+    return {
+      ox: i * 90,
+      oy: mixed ? 60 + ((i * 7919) % 1009) / 8 : 60,
+      shape: {
+        rows: steps.map((k) => ({ from: k * 30, to: k * 30 + 20, min: -k * 7 * ((i % 3) + 1), max: width + k * 9 * ((i % 4) + 1) })),
+        columns: steps.map((k) => ({ from: k * 20, to: k * 20 + 20, min: 0, max: height + k * 5 })),
+      },
+    };
+  });
+};
 
 /** The children of the fixed node, which the test gives to the interpreter with the variables `w: 100, h: 20, limit: 2`. */
 export const NODE_FIXED_KIDS: readonly ShapeChild[] = [
