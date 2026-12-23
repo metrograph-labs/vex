@@ -1,5 +1,15 @@
 # @mark1russell7/vex-mcp
 
+## 0.19.6
+
+### Patch Changes
+
+- d581263: The package comes from a build with newer versions of the build tools. Its API does not change.
+- Updated dependencies [d581263]
+  - @mark1russell7/vex-compiler@0.22.2
+  - @mark1russell7/vex@0.22.2
+  - @mark1russell7/vex-domains@0.22.2
+
 ## 0.19.5
 
 ### Patch Changes

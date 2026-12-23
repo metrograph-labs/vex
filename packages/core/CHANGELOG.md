@@ -1,5 +1,11 @@
 # @mark1russell7/vex
 
+## 0.22.2
+
+### Patch Changes
+
+- d581263: The package comes from a build with newer versions of the build tools. Its API does not change.
+
 ## 0.22.1
 
 ### Patch Changes
