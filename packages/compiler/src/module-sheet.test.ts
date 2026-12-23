@@ -380,6 +380,17 @@ describe("COMPILE.MODULE.SHEET P17: random sheets", { timeout: propertyTimeout(6
     expect(cyclic).toBeGreaterThan(40);
   });
 
+  it("COMPILE.MODULE.SIZE.HELD P17: an argument that reads a cell starts its search also after an argument that fails", () => {
+    // The read of B in C finds the cycle of A at 0, B at 2 and C at 1. The first argument of C fails before the add reads B.
+    const columns = new Map<string, Expr>([
+      ["A", ref("v")],
+      ["B", app("sum", each(axes.others, cell("A")))],
+      ["C", app("add", app("first", each(axes.window(0, 0), app("divide", lit(1), ref("v"))), lit({ strict: true })), cell("B", [offset(1)]))],
+    ]);
+    const cells: CellFormulas = new Map([["A", new Map([["0", app("first", each(axes.others, cell("C")), lit({ strict: true }))]])]]);
+    expect(checkSheet(columns, cells, [{ v: 0 }, { v: 0 }, { v: 0 }], undefined)).toBeGreaterThan(0);
+  });
+
   it("P17 COMPILE.MODULE.SHEET: a module of a random sheet over an array or a tree gives the results of SheetRun, with each budget of the stack", () => {
     fc.assert(fc.property(sheetOf(arrayFormula), rows, ({ columns, cells }, rs) => void checkSheet(columns, cells, rs, undefined)), { numRuns: 150 });
     fc.assert(fc.property(sheetOf(treeFormula), trees, ({ columns, cells }, [rs, parents]) => void checkSheet(columns, cells, rs, parents)), { numRuns: 150 });

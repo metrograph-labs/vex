@@ -172,13 +172,19 @@ export function check(input: { readonly program: unknown; readonly domains?: rea
   };
 }
 
-/** This function evaluates a program at each origin, or at each key of the space. */
+/** The most points of work at each key for `vex_evaluate` (WORK.LIMIT). The program comes from the caller of the tool, and the server is one process. */
+const EVALUATE_WORK = 1_000_000;
+
+/** The most points of work for `vex_explain`. It is smaller, because a trace keeps an event for each node of each step. */
+const EXPLAIN_WORK = 100_000;
+
+/** This function evaluates a program at each origin, or at each key of the space. A program above the limit gives `#WORK!` at that key. */
 export function evaluateAll(input: RunInput & { readonly origins?: readonly string[] | undefined }): unknown {
   const domains = domainsOf(input.domains);
   const e = programOf(input.program, domains, input.maxStep);
   const s = spaceOf(input.space, domains);
   const vars = input.vars === undefined ? {} : (dataOf(input.vars, domains) as Readonly<Record<string, unknown>>);
-  return (input.origins ?? s.keys).map((origin) => ({ key: origin, ...resultJson(evaluate(e, { space: s, origin, domains, vars }), domains) }));
+  return (input.origins ?? s.keys).map((origin) => ({ key: origin, ...resultJson(evaluate(e, { space: s, origin, domains, vars, maxWork: EVALUATE_WORK }), domains) }));
 }
 
 /**
@@ -191,7 +197,7 @@ export function explainAt(input: RunInput & { readonly origin: string }): string
   const s = spaceOf(input.space, domains);
   const vars = input.vars === undefined ? {} : (dataOf(input.vars, domains) as Readonly<Record<string, unknown>>);
   const step = programStep(e);
-  return `step ${step.step}: ${step.reason}\n${formatTrace(explain(e, { space: s, origin: input.origin, domains, vars }), domains)}`;
+  return `step ${step.step}: ${step.reason}\n${formatTrace(explain(e, { space: s, origin: input.origin, domains, vars, maxWork: EXPLAIN_WORK }), domains)}`;
 }
 
 /** This function gives the program of the slope of a program (SLOPE.RESULT), or the reason that it has none. */

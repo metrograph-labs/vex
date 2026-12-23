@@ -45,15 +45,13 @@ export function run(records, vars, edges) {
       const A3 = GO[o];
       for (let q4 = 0; q4 < A3.length; q4++) {
         const j1 = A3[q4];
-        const t5 = k_number((k_number((l0) * (10))) + (k_number((R[j1]["n"]) - (1))));
-        l0 = t5;
+        l0 = k_number((k_number((l0) * (10))) + (k_number((R[j1]["n"]) - (1))));
       }
       let l6 = 0;
       const A9 = GN[o];
       for (let q10 = 0; q10 < A9.length; q10++) {
         const j7 = A9[q10];
-        const t11 = k_number((k_number((l6) * (10))) + (k_number((R[j7]["n"]) - (1))));
-        l6 = t11;
+        l6 = k_number((k_number((l6) * (10))) + (k_number((R[j7]["n"]) - (1))));
       }
       const A14 = RB(GO, o, n);
       let a16 = 0;

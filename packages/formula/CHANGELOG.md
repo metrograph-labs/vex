@@ -1,5 +1,43 @@
 # @vex/formula
 
+## 0.2.37
+
+### Patch Changes
+
+- Updated dependencies [500c9c2]
+  - @mark1russell7/vex@0.22.5
+  - @mark1russell7/vex-domains@0.22.5
+
+## 0.2.36
+
+### Patch Changes
+
+- @mark1russell7/vex@0.22.4
+  - @mark1russell7/vex-domains@0.22.4
+
+## 0.2.35
+
+### Patch Changes
+
+- @mark1russell7/vex@0.22.3
+  - @mark1russell7/vex-domains@0.22.3
+
+## 0.2.34
+
+### Patch Changes
+
+- Updated dependencies [d581263]
+  - @mark1russell7/vex@0.22.2
+  - @mark1russell7/vex-domains@0.22.2
+
+## 0.2.33
+
+### Patch Changes
+
+- Updated dependencies
+  - @mark1russell7/vex@0.22.1
+  - @mark1russell7/vex-domains@0.22.1
+
 ## 0.2.32
 
 ### Patch Changes

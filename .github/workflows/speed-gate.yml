@@ -4,9 +4,13 @@
 name: Speed gate
 
 on:
-  # Each pull request starts this workflow, so its summary check is always there. The job changes skips the
-  # work when the pull request changes no file of the gate (CI.md of the template, "A gate with paths").
-  pull_request:
+  # gates.yml calls this workflow on a pull request that changes an input of its programs (scripts/gate-plan.ts).
+  workflow_call:
+    inputs:
+      catch:
+        description: With true, the job modules also shows that its gate can fail
+        type: boolean
+        default: false
   # Each week the job modules reads main once, with its catch. That read adds to the count of each model and to the
   # record of the version of Node.js on each read. The job gates does not start: the nightly reads the core and the
   # compiler gates of main each day. The summary reads the last result of the job gates on the commit.
@@ -42,81 +46,15 @@ on:
 
 permissions: {}
 
-# One run for each branch and settings. On a pull request, a newer run stops the older one. A run of main finishes, and a
-# newer run of main waits for it. Each job holds at most 3 runner slots.
-# The settings of a dispatch are in the group, so two dispatches with different settings run one after the other.
+# One run for each branch of a pull request, and a newer run stops the older one. Each other run finishes. Each job holds
+# at most 3 runner slots. The settings of a dispatch are in the group, so a dispatch with other settings has its own run.
 concurrency:
-  group: speed-gate-${{ github.ref }}-${{ inputs.case }}-${{ inputs.node_flags }}-${{ inputs.gc }}
+  group: speed-gate-${{ github.event_name == 'pull_request' && github.ref || github.sha }}-${{ inputs.case }}-${{ inputs.node_flags }}-${{ inputs.gc }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    # The gates start for a change of their code, or for a change of `pnpm-lock.yaml` that changes a package from
-    # npm that they import (`GATE_NPM_PACKAGES` in `packages/testkit/src/gate-inputs.ts`).
-    outputs:
-      match: ${{ steps.changes.outputs.match == 'true' || steps.inputs.outputs.same == 'false' }}
-      module_gate: ${{ steps.module_gate.outputs.match == 'true' || steps.inputs.outputs.same == 'false' }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          # The gates measure the source, never a test, so a pull request that changes only tests skips them. The
-          # bench uses `test-support.ts`, so it stays in. The nightly measures main each day.
-          paths: |
-            packages/core/src/**
-            packages/core/bench/**
-            packages/compiler/src/**
-            packages/compiler/bench/**
-            packages/compiler/test/growth.ts
-            packages/domains/src/**
-            packages/pilots/src/ireko-*.ts
-            packages/pilots/bench/module-cost*.ts
-            .github/workflows/speed-gate.yml
-            !packages/*/src/**/*.test.ts
-            !packages/*/src/__golden__/**
-      # The catch of the job modules reads on a pull request that changes the files of that gate, or a package of the gates
-      # from npm (`freshRun` of rigor-bench starts its processes).
-      - id: module_gate
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/core/bench/measure.ts
-            packages/pilots/bench/module-cost*.ts
-            .github/workflows/speed-gate.yml
-      - id: lock
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: pnpm-lock.yaml
-      # The lock file changed: the gates start when a package of the gates has a new version or integrity. The step runs
-      # also when the code changed, because the catch of the job modules needs it: its harness comes from rigor-bench.
-      # Each other event is a match of each step, so it needs no base.
-      - if: github.event_name == 'pull_request' && steps.lock.outputs.match == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - if: github.event_name == 'pull_request' && steps.lock.outputs.match == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-      - if: github.event_name == 'pull_request' && steps.lock.outputs.match == 'true'
-        run: node scripts/workflow-gate.ts
-      - id: inputs
-        if: github.event_name == 'pull_request' && steps.lock.outputs.match == 'true'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git show "$BASE:pnpm-lock.yaml" > "$RUNNER_TEMP/base-lock.yaml"
-          node scripts/gate-inputs.ts "$RUNNER_TEMP/base-lock.yaml" pnpm-lock.yaml >> "$GITHUB_OUTPUT"
-
   gates:
-    needs: changes
-    if: needs.changes.outputs.match == 'true' && github.event_name != 'schedule'
+    if: github.event_name != 'schedule'
     name: Speed gates ${{ matrix.rep }}
     runs-on: ubuntu-latest
     # Each limit comes from at least 5 runs: the worst value times 1.1.
@@ -136,13 +74,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main: it installs pnpm with no Node on the runner
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
       # A dispatch with the input case measures only these cases of the compiler gate, so the core gate does not run.
       - if: ${{ !inputs.case }}
         run: pnpm --filter @mark1russell7/vex run bench:gate | tee gates.txt
@@ -172,8 +110,7 @@ jobs:
   # The time of a print of each module of ireko against a fixed base (COMPILE.MODULE.COST). The base is the commit that
   # the limits were read against. A fixed base also finds a cost that grows over many pull requests.
   modules:
-    needs: changes
-    if: (needs.changes.outputs.match == 'true' || github.event_name == 'schedule') && !inputs.case
+    if: ${{ !inputs.case }}
     name: Module cost ${{ matrix.rep }}
     runs-on: ubuntu-latest
     strategy:
@@ -194,13 +131,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main: it installs pnpm with no Node on the runner
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
         with:
           args: --frozen-lockfile --filter @vex/pilots...
       - name: The base
@@ -217,14 +154,14 @@ jobs:
       # each pull request. A dispatch and the weekly run read it in each rep. At an added 15 %, 20 of 20 reads failed each
       # module, and the smallest margin at these limits is 0.015. This step adds 20 %: docs/COMPILER.md has that count.
       - name: The gate fails a known cost
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.module_gate == 'true') }}
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.catch) }}
         run: pnpm --filter @vex/pilots run module-cost "$(dirname "$PWD")/base" --catch --record "$PWD/module-cost.jsonl" | tee -a module-cost.txt
       # This step holds the second pair clause. The cost goes in 2 rounds of 7, so the median stays under its limit and the
       # clause must fail alone (rule 8i). The read of the gate above is the clean copy of this job. A module whose clean
       # rounds put the median over its limit, or whose rounds of the cost do not show the cost, is a no read with a warning
       # (ROUNDMARGIN, docs/COMPILER.md).
       - name: The gate fails a cost in 2 rounds
-        if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.changes.outputs.module_gate == 'true') }}
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.catch) }}
         run: pnpm --filter @vex/pilots run module-cost "$(dirname "$PWD")/base" --rounds --record "$PWD/module-cost.jsonl" | tee -a module-cost.txt
       - if: ${{ !cancelled() }}
         run: |
@@ -245,17 +182,18 @@ jobs:
             module-cost.jsonl
           retention-days: 90
 
+  # On a pull request, the job "Speed gate OK" of gates.yml gives the result.
   speed-gate-ok:
     name: Speed gate OK
-    if: ${{ !cancelled() }}
-    needs: [changes, gates, modules]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    needs: [gates, modules]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The read of the last result of a skipped job needs the check runs of the commit.
     permissions:
       checks: read
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@88d867839b2a903ee8c988bdb51044a843fb070b # main
         with:
           gate: speed
           needs: ${{ toJSON(needs) }}

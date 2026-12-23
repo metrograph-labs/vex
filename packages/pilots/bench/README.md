@@ -12,6 +12,22 @@ The job puts the numbers into the artifact `bench-report`, in `bench.txt`, `sche
 
 `search-speed.ts` compares two forms of a search in lists (LIST.SETNTH): `setNth` and an `each` that makes the list again. Both forms run in one process, with the order turned each round. An A/A copy gives the noise floor. A ratio is the time of `setNth` divided by the time of `each`, so lower tells faster. No workflow starts this script, and no gate reads it.
 
+## The search of the router `avoid`
+
+`avoid-speed.ts` compares the router `avoid` of ireko with three forms, over 4000 seeded edges with up to 34 obstacles:
+
+- `module` is the standalone module of the program of the router.
+- `star` makes the graph in plain TypeScript, then calls the kernel op `aStar`.
+- `search` is only the call of `aStar`, over graphs that are ready. It is the prediction of the best case for a program that uses the op.
+
+An A/A pair gives the noise floor. The script prints the prediction divided by the target 1.1, and the count of the routes that differ from ireko. The speed job of the nightly workflow starts it, and `avoid-speed.json` holds each round.
+
+## The shape of one node
+
+`shape-speed.ts` compares the build print of `NODE_SHAPE` with the code of ireko, `joinShapes`. The nodes have 3, 12 and 200 children on one level, and 200 children on different levels. A ratio is the time of the module divided by the time of ireko, so lower tells faster.
+
+Each arm runs each case in a fresh process, and an A/A pair gives the noise floor. The option `BASE=<file>` adds the print of another version as the arm `base`. The script fails only when a module does not give the shape of ireko. The speed job of the nightly workflow starts it, and `shape-speed.json` holds each round.
+
 ## How to read the numbers
 
 The runners of CI are not all of the same speed. The same code gave a warm median of 21.6 ms on one run and 29.7 ms on the next run. Thus obey these rules:

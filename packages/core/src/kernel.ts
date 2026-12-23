@@ -46,7 +46,7 @@ import { MAX_ITERATIONS, type Axis, type FixJoin, type FixedMove } from "./ir.ts
 import { isVexList, LIST_OPS, vexList, type ListItem } from "./list.ts";
 import { fail as vexFail, ok as vexOk, type Result } from "./result.ts";
 import { isVexError } from "./same.ts";
-import { spendKernel } from "./work.ts";
+import { madePoints, readPoints, spendKernel } from "./work.ts";
 import { applyMove, axisTargets, type Space } from "./space.ts";
 
 // ---------------------------------------------------------------- the contracts
@@ -811,7 +811,9 @@ function goodOf(items: readonly ListItem[], strict: boolean): readonly ListItem[
 /** This function gives the items of the list `other` of `append` and `without` (LIST.BUILD). Another value gives `#VALUE!`. */
 function otherOf(op: string, other: unknown, strict: boolean): readonly ListItem[] {
   const list = asList(other, missing);
-  return list !== undefined ? goodOf(list.items, strict) : stop("kind-mismatch", `"${op}" needs a list as its second argument, not a ${describe(other)}`);
+  if (list === undefined) return stop("kind-mismatch", `"${op}" needs a list as its second argument, not a ${describe(other)}`);
+  spend(readPoints(list.items.length));
+  return goodOf(list.items, strict);
 }
 
 /** This function joins the lists that are the values of the items, in order (LIST.FLAT). Each list follows LIST.BUILD. */
@@ -820,7 +822,10 @@ function flat(vs: readonly unknown[], strict: boolean): unknown {
   for (const v of vs) {
     const inner = asList(v, missing);
     if (inner === undefined) return stop("kind-mismatch", `"flat" needs a list as the value of each item, but an item is a ${describe(v)}`);
-    out.push(...goodOf(inner.items, strict));
+    spend(readPoints(inner.items.length));
+    const good = goodOf(inner.items, strict);
+    spend(good.length);
+    out.push(...good);
   }
   return vexList(out);
 }
@@ -833,6 +838,7 @@ function group(items: readonly ListItem[], keys: unknown, strict: boolean): unkn
   goodOf(items, strict);
   const list = asList(keys, missing);
   if (list === undefined) return stop("kind-mismatch", `"group" needs a list of keys, not a ${describe(keys)}`);
+  spend(readPoints(list.items.length));
   goodOf(list.items, strict);
   if (list.items.length !== items.length) return stop("kind-mismatch", '"group" needs one key for each item');
   const groups = new Map<string, ListItem[]>();
@@ -845,8 +851,16 @@ function group(items: readonly ListItem[], keys: unknown, strict: boolean): unkn
   return vexList([...groups].map(([key, g]): ListItem => ({ key, result: vexOk(vexList(g)) })));
 }
 
-/** This function applies a list op (LIST.*). The error items are skipped, except with `{ strict: true }`, and except `#DEPTH!`. */
+/** This function applies a list op, and it spends the points of the op (WORK.READ, WORK.LIST). */
 function listOp(op: string, items: readonly ListItem[], rest: readonly unknown[], domains: readonly AnyDomain[]): unknown {
+  spend(readPoints(items.length));
+  const value = applyListOp(op, items, rest, domains);
+  spend(madePoints(op, value));
+  return value;
+}
+
+/** This function gives the result of a list op (LIST.*). The error items are skipped, except with `{ strict: true }`, and except `#DEPTH!`. */
+function applyListOp(op: string, items: readonly ListItem[], rest: readonly unknown[], domains: readonly AnyDomain[]): unknown {
   const o = op === "setNth" ? rest[2] : WITH_ARGUMENT.has(op) ? rest[1] : rest[0];
   const strict = (o as { strict?: unknown } | null | undefined)?.strict === true;
   if (op === "group") return group(items, rest[0], strict);
@@ -891,8 +905,11 @@ function listOp(op: string, items: readonly ListItem[], rest: readonly unknown[]
       next[n] = { key: old.key, result: vexOk(rest[1]) };
       return vexList(next);
     }
-    case "append":
-      return vexList([...good, ...otherOf(op, rest[0], strict)]);
+    case "append": {
+      const more = otherOf(op, rest[0], strict);
+      spend(good.length + more.length);
+      return vexList([...good, ...more]);
+    }
     case "without": {
       const gone = new Set(otherOf(op, rest[0], strict).map((it) => it.key));
       return vexList(good.filter((it) => !gone.has(it.key)));

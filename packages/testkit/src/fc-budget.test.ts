@@ -1,3 +1,4 @@
+import { mulberry32 } from "@mark1russell7/rigor-generators";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { faultOf, needOf, parseRecords, rarestFault, recordOnlyOf, runsToCatch, runSummary, sharedKeys, verdict, type Needs, type RunRecord } from "./fc-budget.ts";
@@ -25,14 +26,8 @@ describe("the runs that catch a stated fault", () => {
     // The need of a miss of 0.05 is 149 draws. In 4000 sets of 149 draws, the expected count of sets with no fault is 197.
     const need = runsToCatch(50, 0.05);
     expect(need).toBe(149);
-    let state = 7;
-    // This generator is mulberry32 with a fixed seed, so the count is the same in each run.
-    const next = (): number => {
-      state = (state + 0x6d2b79f5) | 0;
-      let x = Math.imul(state ^ (state >>> 15), 1 | state);
-      x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
-      return ((x ^ (x >>> 14)) >>> 0) / 2 ** 32;
-    };
+    // The seed is fixed, so the count is the same in each run.
+    const next = mulberry32(7);
     const missed = Array.from({ length: 4000 }, () => Array.from({ length: need }, next).every((x) => x >= 1 / 50)).filter(Boolean).length;
     expect(missed).toBeGreaterThan(140);
     expect(missed).toBeLessThan(260);

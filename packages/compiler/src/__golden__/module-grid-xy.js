@@ -30,8 +30,7 @@ export function run(records, vars) {
   const c3 = L(() => {
     let l0 = k_domain_XY(op_0_0(0, 0));
     for (let j1 = 0; j1 < n; j1++) {
-      const t2 = k_domain_XY(op_1_1(l0, k_domain_XY(op_0_0(R[j1]["w"], R[j1]["h"]))));
-      l0 = t2;
+      l0 = k_domain_XY(op_1_1(l0, k_domain_XY(op_0_0(R[j1]["w"], R[j1]["h"]))));
     }
     return k_domain_XY(op_1_1(l0, k_domain_XY(op_0_0(1, 1))));
   });

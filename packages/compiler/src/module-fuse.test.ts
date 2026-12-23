@@ -83,9 +83,10 @@ describe("COMPILE.MODULE.FUSE.OFF: the option fuse", () => {
     expect(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: true }))).toBe(sourceOf(emitSheetModule(SHAPE_COLUMNS, shapes)));
     // The hashes of the shapes of ireko in version 0.10 of the compiler, before step 3 of COMPILE-FUSE, with the writes of
     // TREEALLOC to the array of a run. With fuse false, each key has its own list, so the list is not frozen
-    // (COMPILE.MODULE.LIST.RESULT).
-    expect(hash(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })))).toBe("9d0cc39eceb23721");
-    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })))).toBe("612da1766666530d");
+    // (COMPILE.MODULE.LIST.RESULT). The two programs have the op `hull` since the smaller merge of the bands. The compiler
+    // before COMPILE.MODULE.SIZE.COPY gives the same two hashes for them.
+    expect(hash(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })))).toBe("04d8f0bae394979f");
+    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })))).toBe("d3c45f24496a1092");
     // The clean form changes the text of both modules.
     expect(sourceOf(emitModule(NODE_SHAPE, node))).not.toBe(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })));
     expect(sourceOf(emitSheetModule(SHAPE_COLUMNS, shapes))).not.toBe(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })));
@@ -368,14 +369,19 @@ const two = op("fill", lit(2), n);
 /** A list of the input, which can hold error items, so it is not clean. */
 const xs = ref("xs");
 
+/** The test of an item of a loop: the item is a pair, or only its value (COMPILE.MODULE.FUSE.VALUES). */
+const ITEM_TEST = /\[q\d+\](?:\[1\])? === E\) F\(\);/;
+/** This function tells if a source has a text, or a match of a pattern. */
+const has = (source: string, part: string | RegExp): boolean => (typeof part === "string" ? source.includes(part) : part.test(source));
+
 /**
  * The ops with a clean form. `clean` is a part of the code of the clean form, and `plain` is a part of the code of the
  * plain form. A form without `clean` is the plain form without its test of the sentinel.
  */
-const FORMS: readonly { readonly name: string; readonly of: (l: Expr) => Expr; readonly clean?: string; readonly plain: string }[] = [
+const FORMS: readonly { readonly name: string; readonly of: (l: Expr) => Expr; readonly clean?: string; readonly plain: string | RegExp }[] = [
   // The array of fill is fresh, so sortBy sorts it in place (COMPILE.MODULE.FUSE).
   { name: "sortBy", of: (l) => op("sortBy", l), clean: "SBI(", plain: "SB(" },
-  { name: "sortBy by", of: (l) => op("sortBy", l, lit({ by: "negate" })), clean: "SKI(", plain: "SK(" },
+  { name: "sortBy by", of: (l) => op("sortBy", l, lit({ by: "negate" })), clean: "SKN(", plain: "SK(" },
   { name: "take", of: (l) => op("take", l, lit(1)), clean: "TKC(", plain: "TK(" },
   { name: "drop", of: (l) => op("drop", l, lit(1)), clean: "DRC(", plain: "DR(" },
   { name: "append", of: (l) => op("append", l, two), clean: ".concat(", plain: "AP(" },
@@ -386,8 +392,8 @@ const FORMS: readonly { readonly name: string; readonly of: (l: Expr) => Expr; r
   { name: "count", of: (l) => op("count", l), clean: ".length", plain: "CT(" },
   { name: "first", of: (l) => op("ifError", op("first", l), lit(-1)), clean: "FSC(", plain: "FS(" },
   { name: "sum", of: (l) => op("sum", l), plain: "=== E) continue;" },
-  { name: "each", of: (l) => each(axes.list(l), op("add", v("y"), lit(1)), undefined, ["y"]), plain: "[1] === E) F();" },
-  { name: "fold", of: (l) => fold(axes.list(l), { s: lit(0) }, { s: op("add", v("s"), v("y")) }, v("s"), undefined, ["y"]), plain: "[1] === E) F();" },
+  { name: "each", of: (l) => each(axes.list(l), op("add", v("y"), lit(1)), undefined, ["y"]), plain: ITEM_TEST },
+  { name: "fold", of: (l) => fold(axes.list(l), { s: lit(0) }, { s: op("add", v("s"), v("y")) }, v("s"), undefined, ["y"]), plain: ITEM_TEST },
   { name: "reverse", of: (l) => op("sum", each(axes.reverse(axes.list(l)), v("i"), undefined, ["y", "i"])), plain: "CT(" },
   { name: "result", of: (l) => l, clean: "LOC(", plain: "LO(" },
   { name: "record", of: (l) => rec({ l }), clean: "LVC(", plain: "LV(" },
@@ -400,9 +406,9 @@ describe("COMPILE.MODULE.FUSE.CLEAN: the clean form of the list ops", () => {
       const on = printed(of(two), true);
       const off = printed(of(two), false);
       const dirty = printed(of(xs), true);
-      expect({ name, plain: on.includes(plain), clean: clean === undefined || on.includes(clean) }).toStrictEqual({ name, plain: false, clean: true });
+      expect({ name, plain: has(on, plain), clean: clean === undefined || on.includes(clean) }).toStrictEqual({ name, plain: false, clean: true });
       // fuse false and a list that is not clean keep the plain form.
-      expect({ name, off: off.includes(plain), dirty: dirty.includes(plain) }).toStrictEqual({ name, off: true, dirty: true });
+      expect({ name, off: has(off, plain), dirty: has(dirty, plain) }).toStrictEqual({ name, off: true, dirty: true });
       // The texts of the helpers hold `.concat(` and `.length`, so only the names of the helpers are not in the plain form.
       const helper = clean?.startsWith(".") === false ? clean : "(none)";
       expect({ name, off: off.includes(helper), dirty: dirty.includes(helper) }).toStrictEqual({ name, off: false, dirty: false });
@@ -540,7 +546,7 @@ describe("COMPILE.MODULE.FUSE: flat over an each is one loop", () => {
     expect(printed(e, false)).toMatch(/\bFLC?\(/);
     // The filter form pushes the value of the target, and an empty list pushes nothing.
     const filter = op("count", flatOf(op("if", op("gt", n, lit(0)), op("fill", lit(1), n), NONE)));
-    expect(printed(filter, true)).toMatch(/o\d+\.push\(\[0, /);
+    expect(printed(filter, true)).toMatch(/o\d+\.push\(R\[j\d+\]\["n"\]\);/);
     expect(printed(filter, true).split("export function run")[1]).not.toContain("else");
     for (const x of [e, filter]) expectSame(x);
   });
@@ -575,12 +581,13 @@ describe("COMPILE.MODULE.FUSE: flat over an each is one loop", () => {
     const node = { domains: SHAPE_DOMAINS, schema: NODE_SCHEMA, name: "nodeShape", faults: "value" } as const;
     const source = sourceOf(emitModule(NODE_SHAPE, node));
     await expect(source).toMatchFileSnapshot("./__golden__/module-fuse.js");
-    // The fused chains: the two lists of the bands of the children, UNSORTED, the three sides and the bands that stay.
+    // The fused chains: the two lists of the bands of the children, UNSORTED and the bands that stay.
     expect(source.match(/ = o\d+;$|\(o\d+\)|concat\(o\d+\)|^\s+\w+ = o\d+\.concat/gm)?.length).toBeGreaterThanOrEqual(5);
     expect(source).not.toMatch(/\bFL\(/);
-    expect(source.match(/\.length = m\d+;/g)?.length).toBe(6);
+    // Each list of the children has a loop over the children and a loop over the bands of one child. UNSORTED has one loop.
+    expect(source.match(/\.length = m\d+;/g)?.length).toBe(5);
     // The filter of the open bands moves the kept bands down in the array of the loop (COMPILE.MODULE.APPEND.KEEP).
-    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?KS\(\1, \4\);[\s\S]*?\(\3 = AIC\(/);
+    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?\1\.length = \4;[\s\S]*? = AWC\(G\(b\d+\), \3\);/);
   });
 });
 
@@ -605,7 +612,10 @@ describe("COMPILE.MODULE.FUSE.ITEM: the error items of a fused flat", () => {
     const strict = op("ifError", flatOf(body, STRICT), NONE);
     // The lenient loop puts the length of the output back, and the strict loop raises the error.
     expect(printed(lenient, true)).toMatch(/\.length = m\d+;/);
-    expect(printed(strict, true)).toMatch(/catch \(\$f\) \{ FK\(\$f\);\n\s+F\(\);/);
+    // The error of an item with strict leaves the loop, so the loop has no catch of its own.
+    expect(printed(strict, true)).not.toMatch(/for \(let j\d+ [^\n]*\n\s*try \{/);
+    expect(printed(lenient, true)).toMatch(/for \(let j\d+ [^\n]*\n[^\n]*\n\s*try \{/);
+    expect(printed(strict, true)).not.toMatch(/\.length = m\d+;/);
     // The branches of a filter can throw too: the condition, and the value of the target.
     const filter = flatOf(op("if", op("gt", op("divide", lit(1), ref("w")), lit(0)), op("fill", lit(1), op("divide", n, ref("w"))), NONE));
     for (const x of [lenient, strict, filter, op("ifError", op("flat", each(axes.all, op("if", op("gt", op("divide", lit(1), ref("w")), lit(0)), op("fill", lit(1), n), NONE)), STRICT), NONE)]) expectSame(x);
@@ -687,14 +697,14 @@ describe("COMPILE.MODULE.FUSE: a chain of append is one output", () => {
   it("COMPILE.MODULE.FUSE LIST.SORT: sortBy sorts a fresh array in place, and it copies each other array", () => {
     const fresh = op("append", one, op("fill", lit(1), ref("w")));
     expect(printed(op("sortBy", fresh), true)).toContain("SBI(");
-    expect(printed(op("sortBy", fresh, lit({ by: "negate" })), true)).toContain("SKI(");
+    expect(printed(op("sortBy", fresh, lit({ by: "negate" })), true)).toContain("SKN(");
     // The value of AP and a name that is read two times are not fresh, so sortBy copies them.
     expect(printed(op("sortBy", op("append", xs, xs)), true)).toContain("SBC(");
     const shared = let_({ ys: fresh }, op("add", op("sum", op("sortBy", v("ys"))), op("count", v("ys"))));
     expect(printed(shared, true)).toContain("SBC(");
     expect(printed(shared, true)).not.toContain("SBI(");
     // With fuse false, the helpers of the sort in place are not in the module.
-    expect(printed(op("sortBy", fresh), false)).not.toMatch(/SBI\(|SKI\(/);
+    expect(printed(op("sortBy", fresh), false)).not.toMatch(/SBI\(|SKI\(|SKN\(/);
     for (const x of [op("sortBy", fresh), op("sortBy", fresh, lit({ by: "negate" })), shared, op("sortBy", op("append", xs, xs))]) expectSame(x);
   });
 
@@ -708,7 +718,7 @@ describe("COMPILE.MODULE.FUSE: a chain of append is one output", () => {
     const lists = [op("append", one, xs), op("append", op("append", xs, one), op("fill", lit(1), ref("w")))];
     for (const l of lists) {
       expect(printed(op("sortBy", l), true)).toContain("SBI(");
-      expect(printed(op("sortBy", l, lit({ by: "abs" })), true)).toContain("SKI(");
+      expect(printed(op("sortBy", l, lit({ by: "abs" })), true)).toContain("SKN(");
       for (const x of [op("sortBy", l), op("sortBy", l, lit({ by: "abs" })), op("sortBy", l, lit({ by: "negate" }))]) expectSame(x, records);
     }
   });
@@ -779,7 +789,7 @@ const adopts = (source: string): boolean => /let w\d+ = l\d+;/.test(source);
 /** This function tells if the variable of the appends of a name starts with null, so the first append copies the list. */
 const copies = (source: string): boolean => /let w\d+ = null;/.test(source);
 /** This function gives the count of the pushes of one item into the array of a name of a loop, with no check of the list. */
-const inPlace = (source: string): number => (source.match(/\.push\(\[0, .*?\]\), w\d+\)/g)?.length ?? 0) - (source.match(/\(w\d+\.push\(\[0, /g)?.length ?? 0);
+const inPlace = (source: string): number => (source.match(/\.push\(.*?\), w\d+\)/g)?.length ?? 0) - (source.match(/\(w\d+\.push\(/g)?.length ?? 0);
 /**
  * This function gives the count of the pushes of one item through `AI` or `AIC`. Each one pushes into `w`, or into one
  * copy of another list (COMPILE.MODULE.APPEND.PUSH).
@@ -1017,13 +1027,15 @@ describe("COMPILE.MODULE.FUSE.ADOPT: an append takes a fresh first list as its o
     // step of open binds its list or a filter of it (COMPILE.MODULE.APPEND.OTHER).
     expect(on.match(/let w\d+ = l\d+;/g)?.length).toBe(3);
     expect(on).not.toMatch(/let w\d+ = null;/);
-    // Two steps and three appends of the results push in place. Each one pushes its one item, with no AOC and no FI.
-    // The append of open goes through AIC, because its list can be the filter. fill makes no list for it
+    // The steps of out and acc and the result of acc push in place. Each one pushes its one item, with no AOC and no FI
     // (COMPILE.MODULE.APPEND.PUSH).
-    expect(owned(on)).toBe(6);
-    expect(inPlace(on)).toBe(5);
-    expect(checked(on)).toBe(1);
-    expect(on.match(/\(w\d+ = AIC\(G\(b\d+\), \[0, /g)?.length).toBe(1);
+    expect(owned(on)).toBe(3);
+    expect(inPlace(on)).toBe(3);
+    expect(checked(on)).toBe(0);
+    // The append of open and the append of the result of out have a branch with no item, so each one is an `if`. The list
+    // of open goes through AWC, because it can be the filter.
+    expect(on.match(/const (o\d+) = AWC\(G\(b\d+\), w\d+\);\n +if \(.*\) \{\n +\1\.push\(\[0, y\d+\]\);/g)?.length).toBe(1);
+    expect(on.match(/\{\n +(l\d+)\.push\(\[0, l\d+\]\);\n +\}\n +b\d+ = \1;/g)?.length).toBe(1);
     expect(on).not.toContain("FI(");
     const off = sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false }));
     expect(off.match(/let w\d+ = null;/g)?.length).toBe(2);
@@ -1057,11 +1069,11 @@ describe("COMPILE.MODULE.FUSE.ADOPT: an append takes a fresh first list as its o
       expect(off).toContain("FI(1, ");
       expectSame(e);
     }
-    // A node of fill can be the list of an append and also a list at another place. That place keeps FI.
+    // A node of fill can be the list of an append and also a list at another place. That place keeps its array.
     // The sum keeps the array, because a count of a fill makes no array (COMPILE.MODULE.FILL.RANGE).
     const shared = thrice(near, op("append", acc, atW), op("add", op("count", acc), op("sum", atW)));
     expect(inPlace(printed(shared, true))).toBe(1);
-    expect(printed(shared, true)).toContain("function FI(");
+    expect(printed(shared, true)).toMatch(/[ (]\[(?:R\[o\]\["w"\]|b\d+)\]/);
     expectSame(shared);
   });
 

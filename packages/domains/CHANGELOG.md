@@ -1,5 +1,38 @@
 # @mark1russell7/vex-domains
 
+## 0.22.5
+
+### Patch Changes
+
+- Updated dependencies [500c9c2]
+  - @mark1russell7/vex@0.22.5
+
+## 0.22.4
+
+### Patch Changes
+
+- @mark1russell7/vex@0.22.4
+
+## 0.22.3
+
+### Patch Changes
+
+- @mark1russell7/vex@0.22.3
+
+## 0.22.2
+
+### Patch Changes
+
+- Updated dependencies [d581263]
+  - @mark1russell7/vex@0.22.2
+
+## 0.22.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @mark1russell7/vex@0.22.1
+
 ## 0.22.0
 
 ### Minor Changes

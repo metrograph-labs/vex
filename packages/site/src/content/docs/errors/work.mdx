@@ -6,7 +6,9 @@ sidebar:
   order: 10
 ---
 
-`#WORK!` means that a run needed more work than the option `maxWork` permits. The host sets this option, and a run without it has no limit. Thus only a host that asks for a limit sees this code.
+`#WORK!` means that a run needed more work than the option `maxWork` permits. The host sets this option, and a run of `evaluate` without it has no limit.
+
+The formula of a view can come from a link. Thus `matchView`, `sortIds` and `groupValues` have a default limit of 1000000 points for each record. The option `maxWork` changes it.
 
 ## Why a limit helps
 
@@ -33,8 +35,10 @@ One point is one application of a body. The table gives each kind of application
 | `iterate` | 1 for each step |
 | `fix` | 1 for each row of each round, and 1 for each row of `init` |
 | `fill(n, value)` | `n` |
+| A list op that makes a list or an array, for example `append`, `flat`, `take`, `sortBy` or `values` | 1 for each item of the new list |
+| Each list op | 1 for each 100 items that it reads, rounded down |
 
-An op and a read cost nothing. A list op on a long list also costs nothing, so `maxWork` is a count of the program, not a time. The count does not change with the computer, the engine or the tier.
+An op and a read cost nothing. `maxWork` is a count of the program, not a time. The items of the new lists are in the count. Without them, a list that doubles at each `let` fills the memory with a few lines. The count does not change with the computer, the engine or the tier.
 
 ## Measure a program
 

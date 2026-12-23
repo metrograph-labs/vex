@@ -1086,10 +1086,10 @@ describe("COMPILE.MODULE: the text of a module", () => {
   it("V-054: the work of a call counts the body of its function, so a costly call is a column of the run", () => {
     const big = op("add", op("multiply", w, w), op("subtract", op("multiply", n, w), op("add", n, lit(1))));
     // The work of a call adds the work of the body. A body of nine nodes is not a column itself, but its call is, so the
-    // body evaluates once for each record.
-    const nine = let_({ f: fn([], op("add", op("multiply", w, w), op("subtract", op("multiply", n, w), lit(1)))) }, op("sum", each(axes.all, op("add", call("f"), n))));
+    // body evaluates once for each record. The window reads each record at more than one key, so the column stays.
+    const nine = let_({ f: fn([], op("add", op("multiply", w, w), op("subtract", op("multiply", n, w), lit(1)))) }, op("sum", each(axes.window(-1, 1), op("add", call("f"), n))));
     const nineSource = sourceOf(nine);
-    expect(nineSource).toMatch(/const col\d+ = Q\(\((\w+)\) => \{\n\s*return fn\d+\(\1\);/);
+    expect(nineSource).toMatch(/const col\d+ = Q\(\((\w+)\) => \{\n\s*return k_number\(\(G\(fn\d+\(\1\)\)\)/);
     expectSame(make(nineSource), nine);
     expectSame(make(nineSource), nine, MANY);
     // A body that is a column of the run is one read, so its call is not a second column of the same value.

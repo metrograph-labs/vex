@@ -4,42 +4,19 @@
 name: Places gate
 
 on:
-  # Each pull request starts this workflow. The job changes skips the work when no file of the compile changes.
-  pull_request:
+  # gates.yml calls this workflow on a pull request that changes an input of its programs (scripts/gate-plan.ts).
+  workflow_call:
   workflow_dispatch:
 
 permissions: {}
 
-# One run for each branch: a newer run stops the older one.
+# One run for each branch of a pull request, and a newer run stops the older one. Each other run finishes.
 concurrency:
-  group: places-gate-${{ github.ref }}
-  cancel-in-progress: true
+  group: places-gate-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/core/src/**
-            packages/compiler/src/**
-            packages/compiler/bench/places.ts
-            packages/compiler/test/places.ts
-            .github/workflows/places-gate.yml
-            !packages/*/src/**/*.test.ts
-            !packages/*/src/__golden__/**
-
   rows:
-    needs: changes
-    if: needs.changes.outputs.match == 'true' || github.event_name == 'workflow_dispatch'
     name: Rows of the limit
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -53,13 +30,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@07b6c23e2b9df1b144b41e230bf37f70a1f86c2c # main: it installs pnpm with no Node on the runner
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
       # The gate checks the rows against the limit, so it reads the limit before the next step removes it.
       - id: limit
         run: echo "places=$(node packages/compiler/bench/places.ts limit)" >> "$GITHUB_OUTPUT"

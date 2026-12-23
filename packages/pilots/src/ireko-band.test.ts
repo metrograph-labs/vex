@@ -67,12 +67,18 @@ const PROGRAMS: Readonly<Record<string, Expr>> = {
     sized: op("sized", op("move", b, d, lit(0))),
     end: op("end", op("move", b, d, lit(0))),
     side: op("side", op("move", b, d, lit(0))),
+    place: op("place", op("move", b, d, lit(0))),
     aligned: op("aligned", own, b),
     outlasts: op("outlasts", b, first),
     widen: op("widen", b, own),
+    hull: op("hull", b, own),
+    first: op("hull", op("nothing", lit(0)), b),
     cut: op("cut", b, first, own),
     continues: op("continues", first, b),
     extend: op("extend", first, b),
+    pair: op("pair", first, b),
+    nothing: op("sized", op("nothing", lit(0))),
+    same: op("same", b),
   }),
 };
 
@@ -105,7 +111,8 @@ function evaluated(e: Expr, rows: readonly Row[], vars: Readonly<Record<string, 
 }
 
 const num = fc.oneof(fc.integer({ min: -50, max: 50 }), fc.double({ min: -400, max: 400, noNaN: true, noDefaultInfinity: true }));
-const band: fc.Arbitrary<Band> = fc.record({ from: num, to: num, min: num, max: num });
+// fc.record can give an object without a prototype. The op hull can give a band of the input itself, so each band is plain.
+const band: fc.Arbitrary<Band> = fc.record({ from: num, to: num, min: num, max: num }).map((r) => ({ ...r }));
 const row: fc.Arbitrary<Row> = fc.record({ x: num, y: num, w: num, h: num, d: fc.oneof(num, fc.constant(0), fc.constant(Number.POSITIVE_INFINITY)), b: band });
 
 describe("the band domain of ireko", () => {
@@ -146,12 +153,18 @@ describe("the band domain of ireko", () => {
       sized: false,
       end: { from: inf, to: inf, min: 0, max: 0 },
       side: 1,
+      place: 0,
       aligned: true,
       outlasts: true,
       widen: { from: 100, to: 100, min: 3.5, max: 5.5 },
+      hull: { from: 100, to: 100, min: 3.5, max: 5.5 },
+      first: { from: 100, to: 100, min: 3.5, max: 5.5 },
       cut: { from: 0, to: 100, min: 3.5, max: 5.5 },
       continues: false,
       extend: { from: 0, to: 100, min: 0, max: 120 },
+      pair: { from: 0, to: 100, min: 0, max: 120 },
+      nothing: false,
+      same: { from: 100, to: 100, min: 3.5, max: 5.5 },
     });
   });
 
@@ -239,6 +252,46 @@ describe("the band domain of ireko", () => {
     expect(o.cut.fn(box, over, overEnd)).toStrictEqual({ from: 0, to: inf, min: -1, max: inf });
     expect([o.continues.fn(box, { from: 8, to: inf, min: -1, max: inf }), o.continues.fn(box, { ...box, from: 8, min: 0 })]).toStrictEqual([true, false]);
     expect(o.extend.fn(box, over)).toStrictEqual({ from: 3, to: inf, min: -1, max: inf });
+    expect(o.same.fn(box)).toStrictEqual(box);
+    expect(o.same.fn(box)).not.toBe(box);
+  });
+
+  it("covers two bands with the band that already covers both, and makes a new band only when neither does", () => {
+    const { hull, widen } = BandDomain.ops;
+    const wide: Band = { from: 0, to: 1, min: -5, max: 9 };
+    const slim: Band = { from: 2, to: 3, min: -1, max: 4 };
+    const high: Band = { from: 4, to: 5, min: 0, max: 20 };
+    const low: Band = { from: 6, to: 7, min: -30, max: 2 };
+    expect(hull.fn(wide, slim)).toBe(wide);
+    expect(hull.fn(slim, wide)).toBe(wide);
+    expect(hull.fn(wide, high)).toStrictEqual({ from: 0, to: 1, min: -5, max: 20 });
+    expect(hull.fn(wide, low)).toStrictEqual({ from: 0, to: 1, min: -30, max: 9 });
+    // The first of two equal values stays, so -0 stays before 0.
+    const zero: Band = { from: 0, to: 1, min: -0, max: -0 };
+    expect(hull.fn(zero, { ...zero, min: 0, max: 0 })).toBe(zero);
+    // Each band replaces the band with no size.
+    const nothing = BandNumDomain.ops.nothing.fn(0) as Band;
+    expect(nothing).toStrictEqual({ from: Infinity, to: -Infinity, min: Infinity, max: -Infinity });
+    expect(BandDomain.valid?.(nothing)).toBe(true);
+    expect(BandDomain.ops.sized.fn(nothing)).toBe(false);
+    expect(hull.fn(nothing, slim)).toBe(slim);
+    const end = fc.oneof(fc.integer({ min: -3, max: 3 }), fc.constantFrom(-0, Infinity, -Infinity));
+    const any = fc.record({ from: end, to: end, min: end, max: end });
+    fc.assert(fc.property(any, any, (p, q) => {
+      const { min, max } = widen.fn(p, q);
+      expect(hull.fn(p, q)).toMatchObject({ min, max });
+    }));
+  });
+
+  it("gives the start of a cut and the place of a sort with no -0 and no infinite value", () => {
+    const { cut, pair, place } = BandDomain.ops;
+    const box: Band = { from: -0, to: 8, min: -0, max: 3 };
+    // The `Set` of the cuts of ireko changes -0 to 0. The interval keeps its -0.
+    expect(cut.fn(box, box, { ...box, from: -0 })).toStrictEqual({ from: 0, to: 0, min: -0, max: 3 });
+    expect([-0.5, 7, Infinity, -Infinity].map((from) => place.fn({ ...box, from }))).toStrictEqual([-0.5, 7, 0, 0]);
+    // coarsen of ireko joins two bands with Math.min and Math.max.
+    expect(pair.fn({ from: 0, to: 2, min: 0, max: -0 }, { from: 1, to: 9, min: -0, max: 0 })).toStrictEqual({ from: 0, to: 9, min: -0, max: 0 });
+    expect(pair.fn({ from: 0, to: 2, min: -4, max: 1 }, { from: 3, to: 9, min: 2, max: 6 })).toStrictEqual({ from: 0, to: 9, min: -4, max: 6 });
   });
 
   it("accepts only plain bands, refuses NaN fields, accepts infinite fields and keeps its laws", () => {

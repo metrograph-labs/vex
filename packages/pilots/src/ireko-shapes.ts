@@ -160,7 +160,7 @@ const PARENT = { t: "parent" } as const;
 const EMPTY = lit(vexList([]));
 /** True at the root: it has no parent. */
 const ROOT = op("lt", ref("p"), lit(0));
-/** A band with each field 0: the first value of a name of a loop that holds a band. */
+/** A band with each field 0. It gives the kind of the items of an empty list. */
 const ZERO = op("band", lit(0), lit(0), lit(0), lit(0));
 
 /**
@@ -176,6 +176,11 @@ const single = (x: Expr): Expr => op("fill", lit(1), x);
  */
 const none = (x: Expr): Expr => op("fill", lit(0), x);
 const NO_BANDS = none(ZERO);
+/**
+ * The band with no size: the value of a name of a loop that holds no band. The op `sized` tells it from each band of a
+ * shape, so a name needs no flag. The name `nil` of `MERGE` holds the band, so a module makes one object for each run.
+ */
+const NOTHING = v("nil");
 
 /**
  * A map over the items of the list `list`, in order. The names of `as` hold the item and its position
@@ -196,8 +201,11 @@ const over = (list: Expr, as: ItemNames, init: Readonly<Record<string, Expr>>, s
 /** The test of `mergeBands` of ireko: a band with a size on each axis. The op `sized` compares the ends inside the band. */
 const valid = (b: Expr): Expr => op("sized", b);
 
-/** The list `list` with each band moved: `along` on the axis of the list, and `across` on the other axis. */
-const moved = (list: string, along: Expr, across: Expr): Expr => loop(v(list), ["b"], op("move", v("b"), along, across));
+/**
+ * The list `list` with each band moved: `along` on the axis of the list, and `across` on the other axis. The form of a
+ * filter lets a module push the bands of all the children into one array (COMPILE.MODULE.SIZE.COPY).
+ */
+const moved = (list: string, along: Expr, across: Expr): Expr => keep(v(list), ["b"], single(op("move", v("b"), along, across)));
 
 /**
  * The events of the sweep over the bands in the name `bands`, before the sort. Each valid band gives two events. Its
@@ -206,104 +214,92 @@ const moved = (list: string, along: Expr, across: Expr): Expr => loop(v(list), [
  */
 const UNSORTED = keep(v("bands"), ["b"], op("if", valid(v("b")), op("append", single(v("b")), single(op("end", v("b")))), NO_BANDS));
 
-/** The events in the name `raw` on one side: -1 at `-Infinity`, 0 at a finite position and 1 at `Infinity`. */
-const onSide = (side: number): Expr => keep(v("raw"), ["e"], op("if", op("eq", op("side", v("e")), lit(side)), single(v("e")), NO_BANDS));
+/**
+ * The events of the sweep over the bands in the name `bands`, in the order of their positions. Each sort keeps the order
+ * of equal positions. Thus the start events keep the order of the bands of ireko.
+ *
+ * A band that overflows has an infinite end. An infinite key of `sortBy` gives `#NUM!` (CALL.RESULT). Thus the op
+ * `place` gives 0 for an infinite position. The second sort puts the events at `-Infinity` first and the events at
+ * `Infinity` last.
+ *
+ * The band `NOTHING` is an event at `Infinity` too, before the other events there. It comes after each event at a finite
+ * position. Thus the step of this event joins the last segment, and the result has no join of its own.
+ */
+const events = op("sortBy", op("sortBy", op("append", single(NOTHING), UNSORTED), lit({ by: "place" })), lit({ by: "side" }));
 
 /**
- * The events of the sweep over the bands in the name `bands`, in the order of their positions.
+ * The band from the start of the event in the name `x` to the start of the event `to`, across the open bands. With no
+ * open band, it has no size. The name `c` holds the lowest `min` and the highest `max` of the open bands.
  *
- * The events go into the list in the order of the cuts of ireko, and each step keeps the order of equal positions.
- * Thus the first event at a position has the cut value of ireko, and the start events keep the order of the bands of
- * ireko.
- *
- * A band that overflows has an infinite end. An infinite key of `sortBy` gives `#NUM!` (CALL.RESULT), so only the
- * events at a finite position go through `sortBy`. The events at `-Infinity` come before them, and the events at
- * `Infinity` come after them.
+ * The op `hull` makes a new band only when neither band covers the other. Most open bands change nothing, so the fold
+ * makes few objects. The op keeps the first of two equal values, as the comparisons of ireko do. Thus -0 and 0 keep the
+ * order of the open bands. The ends stay inside the bands, so the program gets no infinite end as a number.
  */
-const events = let_(
-  { raw: UNSORTED },
-  op("append", op("append", onSide(-1), op("sortBy", onSide(0), lit({ by: "from" }))), onSide(1)),
-);
+const span = (to: Expr): Expr => over(v("open"), ["b"], { c: NOTHING }, { c: op("hull", v("c"), v("b")) }, op("cut", v("c"), v("x"), to));
 
-/**
- * The band from the start of the event in the name `x` to the start of the event `to`, across the open bands. The name
- * `c` holds the lowest `min` and the highest `max` of the open bands. The op `widen` keeps the first of two equal
- * values, as the comparisons of ireko do. Thus -0 and 0 keep the order of the open bands. The ends stay inside the
- * bands, so the program gets no infinite end as a number.
- */
-const span = (to: Expr): Expr =>
-  over(v("open"), ["b"], { any: lit(false), c: ZERO }, { any: lit(true), c: op("if", v("any"), op("widen", v("c"), v("b")), v("b")) }, op("cut", v("c"), v("x"), to));
-
-/** The names of the join of a segment: the flag of the last band, the last band and the list of the bands before it. */
+/** The names of the join of a segment: the last band and the list of the bands before it. */
 interface Joined {
-  readonly held: Expr;
   readonly pend: Expr;
   readonly out: Expr;
 }
 
 /**
- * The join of the segment in the name `seg` into the bands of the sweep, when the name `emit` is true. The name `pend`
- * holds the last band, and the name `held` tells if it exists. A segment that continues the last band with the same
- * interval extends it, as the sweep of ireko does. Another segment moves the last band to the list `out` and becomes
- * the last band. The step of `out` appends to its own list, so a module appends in O(1) (COMPILE.MODULE.APPEND.OWN).
- * The ops `continues` and `extend` compare and copy the ends inside the bands.
+ * The join of the segment in the name `seg` into the bands of the sweep. A segment with no size changes nothing. The
+ * name `pend` holds the last band, or `NOTHING` before the first band. A segment that continues the last band with the
+ * same interval extends it, as the sweep of ireko does. Another segment moves the last band to the list `out` and
+ * becomes the last band. The step of `out` appends to its own list, so a module appends in O(1)
+ * (COMPILE.MODULE.APPEND.OWN). The ops `continues` and `extend` compare and copy the ends inside the bands.
  */
 const absorb = (): Joined => {
   const seg = v("seg");
   const pend = v("pend");
-  const same = op("and", v("held"), op("continues", pend, seg));
+  const same = op("continues", pend, seg);
   return {
-    held: op("or", v("held"), v("emit")),
-    pend: op("if", v("emit"), op("if", same, op("extend", pend, seg), seg), pend),
-    out: op("if", op("and", v("emit"), op("and", v("held"), op("not", same))), op("append", v("out"), single(pend)), v("out")),
+    pend: op("if", op("sized", seg), op("if", same, op("extend", pend, seg), seg), pend),
+    out: op("if", op("and", op("sized", seg), op("and", op("sized", pend), op("not", same))), op("append", v("out"), single(pend)), v("out")),
   };
 };
 
 /**
  * The merged bands of the name `bands`, before the limit: one fold over the sorted events, as the sweep of ireko.
  *
- * - The name `x` holds the first event at the current cut, and the name `open` holds the open bands in the order of
+ * - The name `x` holds the event before the current event, and the name `open` holds the open bands in the order of
  *   ireko. The ops `aligned` and `outlasts` compare the positions inside the bands, so the program gets no infinite
  *   end as a number.
- * - An event at a new position closes the segment from `x` to its position. If a band is open, the name `seg` gets the
- *   band of the segment, and the name `emit` is true. Then the bands that end at the new position close.
+ * - An event at a new position closes the segment from `x` to its position. The name `seg` gets the band of the
+ *   segment, which has no size when no band is open. Then the bands that end at the new position close.
  * - A start event opens its band.
  * - The next step joins `seg` into the bands (`absorb`), so one fold over the open bands gives each segment. The result
- *   joins the last segment and then adds the last band.
+ *   adds the last band.
  *
- * Thus the fold has one step for each event. The last cut starts no segment.
+ * Thus the fold has one step for each event. The event `NOTHING` starts no segment with a size.
  */
 const sweep = over(
   v("events"),
   ["e"],
-  { has: lit(false), x: ZERO, open: NO_BANDS, emit: lit(false), seg: ZERO, held: lit(false), pend: ZERO, out: NO_BANDS },
+  { x: NOTHING, open: NO_BANDS, seg: NOTHING, pend: NOTHING, out: NO_BANDS },
   (() => {
     const e = v("e");
-    const moves = op("and", v("has"), op("not", op("aligned", e, v("x"))));
+    const moves = op("not", op("aligned", e, v("x")));
     const still = keep(v("open"), ["b"], op("if", op("outlasts", v("b"), e), single(v("b")), NO_BANDS));
     return {
-      has: lit(true),
-      x: op("if", op("and", v("has"), op("not", moves)), v("x"), e),
+      x: e,
       // A start event is a valid band, so it has a size. An end event has no size.
-      open: let_({ base: op("if", moves, still, v("open")) }, op("if", valid(e), op("append", v("base"), single(e)), v("base"))),
-      emit: op("and", moves, op("gt", op("count", v("open")), lit(0))),
-      seg: op("if", op("and", moves, op("gt", op("count", v("open")), lit(0))), span(e), ZERO),
+      open: let_({ base: op("if", moves, still, v("open")) }, op("append", v("base"), op("if", valid(e), single(e), NO_BANDS))),
+      seg: op("if", moves, span(e), NOTHING),
       ...absorb(),
     };
   })(),
-  (() => {
-    const last = absorb();
-    return let_({ held2: last.held, pend2: last.pend, out2: last.out }, op("if", v("held2"), op("append", v("out2"), single(v("pend2"))), v("out2")));
-  })(),
+  op("append", v("out"), op("if", op("sized", v("pend")), single(v("pend")), NO_BANDS)),
 );
 
-/** One step of `coarsen` of ireko: each pair of neighbor bands becomes one band that covers both. The name `a` holds the first band of a pair. */
+/** One step of `coarsen` of ireko: each pair of neighbor bands becomes one band that covers both. The name `a` holds the first band of a pair, or `NOTHING`. */
 const pairs = over(
   v("out"),
   ["b"],
-  { odd: lit(false), a: ZERO, acc: NO_BANDS },
-  { odd: op("not", v("odd")), a: v("b"), acc: op("if", v("odd"), op("append", v("acc"), single(op("join", v("a"), v("b")))), v("acc")) },
-  op("if", v("odd"), op("append", v("acc"), single(v("a"))), v("acc")),
+  { a: NOTHING, acc: NO_BANDS },
+  { a: op("if", op("sized", v("a")), NOTHING, v("b")), acc: op("if", op("sized", v("a")), op("append", v("acc"), single(op("pair", v("a"), v("b")))), v("acc")) },
+  op("if", op("sized", v("a")), op("append", v("acc"), single(v("a"))), v("acc")),
 );
 
 /**
@@ -313,11 +309,14 @@ const pairs = over(
 export const MERGE: Expr = fn(
   ["bands"],
   let_(
-    { events },
+    { nil: op("nothing", lit(0)) },
     let_(
-      { out: sweep },
-      // Each step halves the number of bands, so 64 steps cover each list of the sheet.
-      iterate(64, { out: v("out") }, { out: pairs }, v("out"), op("lte", op("count", v("out")), v("limit"))),
+      { events },
+      let_(
+        { out: sweep },
+        // Each step halves the number of bands, so 64 steps cover each list of the sheet.
+        iterate(64, { out: v("out") }, { out: pairs }, v("out"), op("lte", op("count", v("out")), v("limit"))),
+      ),
     ),
   ),
 );

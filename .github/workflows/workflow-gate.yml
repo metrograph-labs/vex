@@ -1,10 +1,8 @@
 # The gate that a workflow does not hide a failed test: `|| true`, a pipe with no pipefail, or continue-on-error.
-# A branch with no pull request starts it by workflow_dispatch.
+# On each pull request, the job site of ci.yml starts it. A branch with no pull request starts it here.
 name: Workflow gate
 
 on:
-  # Each pull request starts this workflow. The job changes skips the work when no workflow changes.
-  pull_request:
   workflow_dispatch:
 
 permissions: {}
@@ -15,26 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            .github/workflows/**
-            scripts/workflow-gate.ts
-            packages/testkit/src/workflow-faults.ts
-
   workflows:
-    needs: changes
-    if: needs.changes.outputs.match == 'true' || github.event_name == 'workflow_dispatch'
     name: No hidden failure
     runs-on: ubuntu-latest
     timeout-minutes: 10

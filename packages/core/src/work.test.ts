@@ -9,7 +9,8 @@ import { compile, evaluate, explain, type EvalOptions } from "./evaluate.ts";
 import { app, axes, call, each, ext, fix, fn, fold, iterate, key, last, let_, lit, ref, v, type Expr } from "./ir.ts";
 import { toVexResult } from "./kernel.ts";
 import { kernelPlan } from "./plan.ts";
-import type { Result } from "./result.ts";
+import { vexList } from "./list.ts";
+import { ok, type Result } from "./result.ts";
 import { space } from "./space.ts";
 import { error, value } from "./test-support.ts";
 
@@ -48,6 +49,16 @@ function workOf(e: Expr, opts: Partial<EvalOptions> = {}): number | undefined {
 /** The program of the gap: each loop is in its own limit, and the two together make 10 ** 10 steps. */
 const nested = each(list(100_000), iterate(100_000, { s: lit(0) }, { s: inc }, v("s")));
 
+/** An array of zeros, as a value of the program. */
+const zeros = (count: number): Expr => lit(Array.from({ length: count }, () => 0));
+
+/** A small program whose list doubles at each level: `levels` levels give 2 ** levels items. */
+const doubled = (levels: number): Expr => {
+  let e: Expr = app("count", v(`x${String(levels)}`));
+  for (let i = levels; i > 0; i--) e = let_({ [`x${String(i)}`]: app("append", v(`x${String(i - 1)}`), v(`x${String(i - 1)}`)) }, e);
+  return let_({ x0: items(1) }, e);
+};
+
 describe("the limit of the work", () => {
   it("WORK.UNIT: a call, a body, a test, a step, a row of a round and an item of fill are one point each [WORK.UNIT]", () => {
     const g = fn(["a"], app("add", v("a"), lit(1)));
@@ -77,6 +88,64 @@ describe("the limit of the work", () => {
     // An error of the test of a target is an item, and the body does not run there.
     expect(workOf(each(axes.where(axes.all, lit(1)), items(9)))).toBe(3);
     expect(workOf(fold(axes.where(axes.all, lit(1)), { s: lit(0) }, { s: inc }, v("s")))).toBe(3);
+  });
+
+  it("WORK.LIST: an item of a list that a list op makes is one point [WORK.LIST]", () => {
+    const xs = v("xs");
+    const three = lit(vexList([0, 1, 2].map((i) => ({ key: String(i), result: ok(i) }))));
+    const made = (op: string, ...rest: readonly Expr[]): number | undefined => workOf(let_({ xs: three }, app(op, xs, ...rest)));
+    expect(made("append", lit([7, 8]))).toBe(5);
+    expect(made("append", xs)).toBe(6);
+    expect(made("take", lit(2))).toBe(2);
+    expect(made("drop", lit(2))).toBe(1);
+    expect(made("without", app("take", xs, lit(1)))).toBe(1 + 2);
+    expect(made("setNth", lit(0), lit(9))).toBe(3);
+    for (const op of ["sortBy", "distinct", "values", "keys"]) expect([op, made(op)]).toEqual([op, 3]);
+    // Two groups, and the three items in them.
+    expect(made("group", lit(["a", "b", "a"]))).toBe(2 + 3);
+    // The one list of `fill`, and the two lists of three items that `flat` joins.
+    expect(workOf(let_({ xs: three }, app("flat", app("fill", lit(2), xs))))).toBe(2 + 6);
+    // The errors of a list are items too.
+    expect(workOf(app("errors", each(axes.all, ref("missing"))))).toBe(3 + 3);
+    // An array of the host is a list with its positions as keys.
+    expect(workOf(app("take", v("array"), lit(2)), { vars: { array: [1, 2, 3] } })).toBe(2);
+  });
+
+  it("WORK.LIST: a list op that makes no list, and a call with an error, cost nothing on a short list [WORK.LIST]", () => {
+    const three = lit([1, 2, 3]);
+    for (const op of ["count", "sum", "min", "max", "mean", "first"]) expect([op, workOf(app(op, three))]).toEqual([op, 0]);
+    // The value of `nth`, `first` and `get` is a list that is there already.
+    expect(workOf(app("nth", app("fill", lit(1), three), lit(0)))).toBe(1);
+    expect(workOf(app("append", three, lit(1)))).toBe(0);
+    expect(workOf(app("take", three, lit(-1)))).toBe(0);
+    // The first list of `flat` is good, and the second value is not a list.
+    expect(workOf(app("flat", lit([[1, 2], 3])))).toBe(2);
+  });
+
+  it("WORK.READ: a list op costs one point for each 100 items that it reads [WORK.READ]", () => {
+    expect(workOf(app("count", zeros(99)))).toBe(0);
+    expect(workOf(app("count", zeros(100)))).toBe(1);
+    expect(workOf(app("sum", zeros(299)))).toBe(2);
+    expect(workOf(app("get", app("fill", lit(200), lit(0)), lit("7")))).toBe(200 + 2);
+    // The second list of `without` and of `group` counts too.
+    expect(workOf(app("without", lit([1]), zeros(300)))).toBe(3);
+    expect(workOf(app("group", lit([1]), zeros(300)))).toBe(3);
+    expect(workOf(app("append", lit([1]), zeros(300)))).toBe(3 + 301);
+  });
+
+  it("WORK.LIST: a list that doubles at each `let` stops at the limit [WORK.LIST] [WORK.LIMIT]", () => {
+    for (const r of tiers(doubled(22), { ...at, maxWork: 1000 })) expect([error(r).code, r.work]).toEqual(["#WORK!", 1000]);
+    // One `flat` of a `fill` of a list can also make more items than a computer can hold.
+    const wide = let_({ xs: items(2000) }, app("count", app("flat", app("fill", lit(2000), v("xs")))));
+    for (const r of tiers(wide, { ...at, maxWork: 10_000 })) expect([error(r).code, r.work]).toEqual(["#WORK!", 10_000]);
+    // The copies of one list, one at each target of an axis.
+    const copies = let_({ xs: items(2000) }, app("count", each(list(2000), app("sortBy", v("xs")))));
+    for (const r of tiers(copies, { ...at, maxWork: 10_000 })) expect([error(r).code, r.work]).toEqual(["#WORK!", 10_000]);
+  });
+
+  it("WORK.READ: a loop that reads a long list at each step stops at the limit [WORK.READ] [WORK.LIMIT]", () => {
+    const slow = let_({ xs: items(5000) }, iterate(5000, { s: lit(0) }, { s: app("add", v("s"), app("count", v("xs"))) }, v("s")));
+    for (const r of tiers(slow, { ...at, maxWork: 12_000 })) expect([error(r).code, r.work]).toEqual(["#WORK!", 12_000]);
   });
 
   it("WORK.LIMIT: a run gives #WORK! exactly when its limit is below its work [WORK.LIMIT]", () => {

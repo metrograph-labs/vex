@@ -91,8 +91,8 @@ const atOrigin = (field: string): Expr => ref(field, [{ t: "origin" }]);
 
 /** The source checks a range with FN or TN. A literal count needs no check. */
 const ranged = (source: string): boolean => /\b(?:FN|TN)\(/.test(source);
-/** The source makes an array of fill when it has FI. */
-const filled = (source: string): boolean => source.includes("function FI(");
+/** The source makes an array of fill when it has FI, or the literal of the one item of fill (COMPILE.MODULE.SIZE.FILL.ONE). */
+const filled = (source: string): boolean => /function FI\(| \[R\[o\]\["n"\]\]/.test(source);
 /** The fallback of a program: -7 for a value, and the empty list for a list. */
 const guard = (e: Expr, list = false): Expr => op("ifError", e, list ? lit(vexList([])) : lit(-7));
 

@@ -95,8 +95,7 @@ export function run(records, vars) {
     let l59 = L57;
     for (let k61 = 0; ; k61++) {
       if (k61 === 1) break;
-      const t60 = DRC(l59, 1);
-      l59 = t60;
+      l59 = DRC(l59, 1);
     }
     return l59;
   });
@@ -141,8 +140,7 @@ export function run(records, vars) {
       for (let j32 = Math.max(0, j31 + Math.max(0, -n)); j32 < h34; j32++) {
         L35.push([j32, R[j32]["n"]]);
       }
-      const t37 = L35.concat(DRC(l30, (R[j31]["b"] ? 0 : 1)));
-      l30 = t37;
+      l30 = L35.concat(DRC(l30, (R[j31]["b"] ? 0 : 1)));
     }
     let a38 = 0;
     for (const [, x40] of l30) {
@@ -154,8 +152,7 @@ export function run(records, vars) {
     let l41 = [];
     let w44 = null;
     for (let j42 = 0; j42 < n; j42++) {
-      const t45 = (w44 = AOC(l41, c43, w44));
-      l41 = t45;
+      l41 = (w44 = AOC(l41, c43, w44));
     }
     return l41.length;
   });
@@ -170,9 +167,8 @@ export function run(records, vars) {
       if (((l49.length) < (2))) break;
       if (k53 === 10) F();
       const t51 = DRC(l49, 1);
-      const t52 = k_number((l50) + (1));
+      l50 = k_number((l50) + (1));
       l49 = t51;
-      l50 = t52;
     }
     return l50;
   });
@@ -181,8 +177,7 @@ export function run(records, vars) {
     const A63 = G(c62());
     for (let q64 = 0; q64 < A63.length; q64++) {
       const j55 = A63[q64][0];
-      const t65 = k_number((l54) + (R[j55]["w"]));
-      l54 = t65;
+      l54 = k_number((l54) + (R[j55]["w"]));
     }
     return l54;
   });
@@ -199,8 +194,7 @@ export function run(records, vars) {
     let l91 = L89;
     for (let k93 = 0; ; k93++) {
       if (k93 === 2) break;
-      const t92 = DRC(l91, 1);
-      l91 = t92;
+      l91 = DRC(l91, 1);
     }
     return FL(l91, false).length;
   });
@@ -260,8 +254,7 @@ export function run(records, vars) {
         for (let j72 = Math.max(0, o + Math.max(0, -n)); j72 < h74; j72++) {
           L75.push([j72, R[j72]["w"]]);
         }
-        const t78 = (w77 = AOC(l71, L75, w77));
-        l71 = t78;
+        l71 = (w77 = AOC(l71, L75, w77));
       }
       let a79 = 0;
       for (const [, x81] of l71) {

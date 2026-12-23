@@ -4,7 +4,7 @@
  * its position, and the result has no keys. The value `VEX_ERROR` of the module is an error item in both directions.
  */
 import { createHash } from "node:crypto";
-import { app, axes, cell, defineDomain, each, evaluate, isVexList, let_, lit, rec, ref, SheetRun, space, v, vexList, type Expr, type ListItem, type VexError } from "@mark1russell7/vex";
+import { app, axes, cell, defineDomain, each, evaluate, fold, isVexList, let_, lit, rec, ref, SheetRun, space, v, vexList, type Expr, type ListItem, type VexError } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain, TextDomain, XYDomain } from "@mark1russell7/vex-domains";
 import { beforeEach, describe, expect, it } from "vitest";
 import { NODE_SCHEMA, NODE_SHAPE, SHAPE_COLUMNS, SHAPE_DOMAINS, SHAPE_KINDS, SHAPE_SCHEMA } from "../../pilots/src/ireko-shapes.ts";
@@ -47,9 +47,6 @@ const hash = (source: string): string => createHash("sha256").update(source).dig
 
 /** The error of an error item of the input of the interpreter. */
 const error: VexError = { code: "#N/A", kind: "missing-field", message: "no value", path: [] };
-
-/** This function gives the text of the helper `name` of a module. */
-const helper = (s: string, name: string): string => (new RegExp(`^function ${name}\\(.*?^}$|^function ${name}\\(.*$`, "ms").exec(s) as RegExpExecArray)[0];
 
 /** This function gives forty records in the plain form, with the error item `X`. */
 const many = (X: unknown): readonly Record<string, unknown>[] =>
@@ -113,7 +110,7 @@ describe("COMPILE.MODULE.LIST.PLAIN: the option lists", () => {
     expect(sourceOf(emitModule(NODE_SHAPE, { ...node, lists: "envelope" }))).toBe(sourceOf(emitModule(NODE_SHAPE, node)));
     expect(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, lists: "envelope" }))).toBe(sourceOf(emitSheetModule(SHAPE_COLUMNS, shapes)));
     // The hash of the module of the sheet of ireko with fuse false, as COMPILE.MODULE.FUSE.OFF pins it.
-    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false, lists: "envelope" })))).toBe("612da1766666530d");
+    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false, lists: "envelope" })))).toBe("d3c45f24496a1092");
   });
 
   it("COMPILE.MODULE.LIST.PLAIN: a value of lists that is not envelope or plain gives a reason", () => {
@@ -129,7 +126,7 @@ describe("COMPILE.MODULE.LIST.PLAIN: the option lists", () => {
     expect(plain).toContain('LA(r["xs"], 0, is_number)');
     expect(plain).toContain('LA(r["nest"], 1, is_number) === undefined');
     expect(plain).toContain("out[o] = LP(");
-    expect(plain).toContain("function LP(l, h) { return l.map((x) => (x[1] === E ? VEX_ERROR : h > 0 ? LP(x[1], h - 1) : x[1])); }");
+    expect(plain).toContain("function LP(l, h) { return l.map((x) => (x === E ? VEX_ERROR : h > 0 ? LP(x, h - 1) : x)); }");
     expect(plain).not.toContain("vex.list");
     expect(plain).not.toMatch(/\bL[IO]C?\(/);
     expect(envelope).toContain('LI(r["xs"], 0, is_number)');
@@ -139,7 +136,7 @@ describe("COMPILE.MODULE.LIST.PLAIN: the option lists", () => {
     const clean = sourceOf(emitModule(each(axes.all, each(axes.window(0, 1), n)), PLAIN));
     expect(clean).toContain("out[o] = LPC(");
     expect(clean).toContain(", 1);");
-    expect(clean).toContain("function LPC(l, h) { return l.map(h > 0 ? (x) => LPC(x[1], h - 1) : (x) => x[1]); }");
+    expect(clean).toContain("function LPC(l, h) { return l.map(h > 0 ? (x) => LPC(x, h - 1) : (x) => x); }");
     expect(clean).not.toContain("function LP(");
     // With fuse false, no list is clean.
     expect(sourceOf(emitModule(each(axes.all, n), { ...PLAIN, fuse: false }))).toContain("out[o] = LP(");
@@ -150,13 +147,13 @@ describe("COMPILE.MODULE.LIST.PLAIN: the option lists", () => {
     const plain = sourceOf(emitModule(NODE_SHAPE, { ...node, lists: "plain" }));
     const envelope = sourceOf(emitModule(NODE_SHAPE, node));
     await expect(plain).toMatchFileSnapshot("./__golden__/module-plain.js");
-    // Only the helpers of the lists change: LA reads the input, and LPC gives the result.
-    // The envelope is one object for each run (COMPILE.MODULE.FUSE.OUT), and a plain array is one array for each key.
-    const once = "  const c129 = L(() => {\n    return LSC(G(c128()), 1);\n  });\n";
-    const swapped = envelope.replace(helper(envelope, "LI"), helper(plain, "LA")).replace(helper(envelope, "LSC"), helper(plain, "LPC")).replaceAll("LI(r[", "LA(r[").replace(once, "").replace("out[o] = G(c129());", "out[o] = LPC(G(c128()), 1);");
-    expect(swapped).toBe(plain);
+    // LA reads the input, and LPC gives the result. No part of the plain module reads a key, so its lists have no keys
+    // (COMPILE.MODULE.FUSE.VALUES). The envelope shows the keys of the result, so its lists keep them.
+    expect(plain).not.toMatch(/\bL[IOS]C?\(|\.push\(\[|\[q\d+\]\[[01]\]/);
+    expect(envelope).toContain("o.push([it.key, v]);");
+    expect(envelope).toContain("return LSC(G(c98()), 1);");
     expect(plain).toContain('(LF3[i] = LA(r["rows"], is_3)) === undefined');
-    expect(plain).toContain("out[o] = LPC(G(c128()), 1);");
+    expect(plain).toContain("out[o] = LPC(G(c98()), 1);");
   });
 });
 
@@ -221,6 +218,88 @@ describe("COMPILE.MODULE.LIST.PLAIN: the values of the interpreter in the plain 
     expectSame(rec({ sum: op("sum", xs), all: op("count", op("flat", each(axes.all, xs))) }), many);
     expectSame(op("flat", each(axes.window(-1, 1), xs)), many);
     expectSame(op("sortBy", op("flat", nest)), many);
+  });
+});
+
+/** This function tells if a source has a pair of a key and a value, or a read of a part of a pair. The pairs of `SK` are not such pairs: they hold an item and its sort value. */
+const hasPairs = (source: string): boolean => /\.push\(\[|\[q\d+\]\[[01]\]|\[1\] [!=]== E|f\(x\[1\]\)|o\[i\] = \[|const \[, \w+\d\]/.test(source);
+
+describe("COMPILE.MODULE.FUSE.VALUES: the lists of a module that reads no key have no keys", () => {
+  const add = op("add", v("y"), lit(1));
+  const acc = v("acc");
+
+  /** Programs that read no key: the ops of a list, the loops over a list, and lists of lists. */
+  const values: Readonly<Record<string, Expr>> = {
+    input: xs,
+    nested: nest,
+    ops: op("append", op("take", op("sortBy", xs), lit(2)), op("drop", xs, lit(1))),
+    by: op("sortBy", xs, lit({ by: "negate" })),
+    freshBy: op("sortBy", op("flat", nest), lit({ by: "negate" })),
+    fill: op("append", op("fill", lit(2), n), op("fill", lit(1), n)),
+    setNth: op("ifError", op("setNth", xs, lit(0), n), lit(vexList([]))),
+    reads: op("ifError", op("add", op("add", op("nth", xs, lit(1)), op("first", xs)), op("add", op("indexOf", xs, lit(5)), op("count", xs))), lit(-1)),
+    each: each(axes.list(xs), add, undefined, ["y"]),
+    errors: each(axes.list(xs), op("divide", lit(1), v("y")), undefined, ["y"]),
+    fold: fold(axes.list(op("take", xs, lit(9))), { acc: lit(vexList([])) }, { acc: op("append", acc, op("fill", lit(1), add)) }, acc, undefined, ["y"]),
+    literal: KEYED,
+    flat: op("flat", each(axes.window(-1, 1), op("if", op("gt", n, lit(0)), op("append", xs, op("fill", lit(1), n)), lit(vexList([]))))),
+  };
+
+  it("COMPILE.MODULE.FUSE.VALUES: a plain module that reads no key has no pair, and it gives the values of the interpreter (P17)", () => {
+    for (const [name, e] of Object.entries(values)) {
+      expect({ name, pairs: hasPairs(sourceOf(emitModule(e, PLAIN))) }).toStrictEqual({ name, pairs: false });
+      expectSame(e);
+      expectSame(e, many);
+    }
+    // A list that is only inside the program has no keys with the envelopes too. fuse false keeps the pairs.
+    const inside = op("sum", op("sortBy", op("flat", each(axes.window(-1, 1), xs))));
+    expect(hasPairs(sourceOf(emitModule(inside, OPTIONS)))).toBe(false);
+    expect(hasPairs(sourceOf(emitModule(inside, { ...PLAIN, fuse: false })))).toBe(true);
+  });
+
+  it("COMPILE.MODULE.FUSE.VALUES: a module that reads or shows a key keeps the pairs of its lists", () => {
+    const keyed: Readonly<Record<string, Expr>> = {
+      get: op("ifError", op("get", xs, lit("1")), lit(-1)),
+      getKeyed: op("ifError", op("get", op("append", KEYED, xs), lit("c")), lit(-1)),
+      without: op("count", op("without", xs, op("take", xs, lit(1)))),
+      record: rec({ l: op("take", xs, lit(1)) }),
+      // The list of the axis gives the records of its keys, so the loop reads the record at each key.
+      axis: each(axes.list(op("take", each(axes.all, n), lit(2))), op("multiply", n, lit(10))),
+    };
+    for (const [name, e] of Object.entries(keyed)) {
+      expect({ name, pairs: hasPairs(sourceOf(emitModule(e, PLAIN))) }).toStrictEqual({ name, pairs: true });
+      expectSame(e);
+    }
+    // A result in envelopes shows its keys.
+    expect(hasPairs(sourceOf(emitModule(op("take", xs, lit(1)), OPTIONS)))).toBe(true);
+  });
+
+  it("COMPILE.MODULE.FUSE.VALUES: a new clean list is the array of the result with no copy, and each key has its own array", () => {
+    const e = op("append", op("fill", lit(1), n), op("fill", lit(1), lit(4)));
+    const source = sourceOf(emitModule(e, PLAIN));
+    expect(source).not.toContain("LPC(");
+    const m = make(source);
+    const rows = recordsOf(m.VEX_ERROR);
+    const out = m.run(rows, { a: 2 }) as unknown[][];
+    expect(out).toStrictEqual(rows.map((r) => [r["n"], 4]));
+    out[0]?.push(9);
+    expect(out[1]).toStrictEqual([2, 4]);
+    // A list that other keys read, and a list of the input, keep the copy.
+    for (const shared of [each(axes.all, op("abs", n)), op("take", op("fill", lit(2), lit(1)), lit(1)), xs]) {
+      const x = make(sourceOf(emitModule(shared, PLAIN)));
+      const input = recordsOf(x.VEX_ERROR);
+      const lists = x.run(input, { a: 2 }) as unknown[][];
+      expect(new Set(lists).size).toBe(lists.length);
+      for (const [i, l] of lists.entries()) expect(l).not.toBe(input[i]?.["xs"]);
+    }
+  });
+
+  it("COMPILE.MODULE.FUSE.VALUES: a text of the program with the marks of the printer stays that text", () => {
+    const marks = "\u0001a\u0002b\u0003\u0004\u0005c\u0006\u0007[NO_KEY]";
+    for (const lists of ["plain", "envelope"] as const) {
+      const m = make(sourceOf(emitModule(op("append", op("fill", lit(1), lit(marks)), op("fill", lit(1), lit("z"))), { ...OPTIONS, lists })));
+      expect(JSON.stringify(m.run([{ n: 0, xs: [], ps: [], nest: [] }].map((r) => (lists === "plain" ? r : (envelopesOf([r], m.VEX_ERROR)[0]))), { a: 2 }))).toContain(JSON.stringify(marks));
+    }
   });
 });
 
@@ -305,5 +384,164 @@ describe("COMPILE.MODULE.LIST.PLAIN: plain lists in a module of a sheet", () => 
     const search = expectSameSheet({ ...tree, cells: new Map([["head", new Map([["1", op("drop", xs, lit(1))]])]]) });
     expect(search).toContain('"head": LCP(SS.o(1), 0)');
     expect(sourceOf(emitSheetModule(columns, { ...tree, lists: "envelope" }))).toContain('"head": LC(DO(D[1]), 0)');
+  });
+});
+
+/** Records of the plain form with no error item. */
+const goodRecords = (): readonly Record<string, unknown>[] => [
+  { n: 1, xs: [3, 1, 2], ps: [{ x: 1, y: 2 }, { x: -1, y: 0.5 }], nest: [[1, 2], []] },
+  { n: 2, xs: [5, -1], ps: [], nest: [[4]] },
+  { n: 0, xs: [], ps: [], nest: [] },
+];
+
+/** Programs over the lists of the input: a loop, an op that changes a new list, a list of lists and the list itself. */
+const INPUT_PROGRAMS: readonly Expr[] = [
+  op("sum", xs),
+  op("append", xs, op("fill", lit(1), n)),
+  op("sortBy", op("take", xs, lit(2))),
+  op("flat", nest),
+  op("count", op("nth", nest, lit(0))),
+  fold(axes.list(xs), { out: xs }, { out: op("append", v("out"), op("fill", lit(1), v("y"))) }, v("out"), undefined, ["y"]),
+  xs,
+  nest,
+  op("sum", v("vs")),
+  op("append", v("vs"), xs),
+];
+const WITH_LIST_VAR = { fields: SCHEMA.fields, vars: { a: "number", vs: { list: "number" } } } as const;
+
+/** This function freezes an array and each array in it. */
+function frozen<T>(x: T): T {
+  if (Array.isArray(x)) for (const y of x) frozen(y);
+  return Array.isArray(x) ? Object.freeze(x) : x;
+}
+
+/** The check of a list of the input in a module, with the two values of an error item. */
+interface InputCheck {
+  readonly LA: (x: unknown, ...rest: readonly unknown[]) => unknown;
+  readonly E: unknown;
+  readonly VEX_ERROR: unknown;
+}
+
+/** This function gives the check of a list of the input from the source of a module. */
+function checkOf(source: string): InputCheck {
+  // oxlint-disable-next-line typescript/no-implied-eval -- the source comes from emitModule, as in a build.
+  return new Function(`${source.replaceAll(/^export /gm, "")}\nreturn { LA, E, VEX_ERROR };`)() as InputCheck;
+}
+
+/** The test of a number, as a module has it. */
+const isNumber = (y: unknown): boolean => typeof y === "number";
+
+/** This function compares the values of a module with the interpreter over frozen lists of the host (P17). */
+function expectOverFrozen(e: Expr, options: ModuleOptions, records: (X: unknown) => readonly Record<string, unknown>[]): void {
+  const m = make(sourceOf(emitModule(e, options)));
+  const plain = records(m.VEX_ERROR).map((r) => Object.fromEntries(Object.entries(r).map(([k, x]) => [k, frozen(x)])));
+  const s = space.array(envelopesOf(plain, m.VEX_ERROR));
+  const expected = s.keys.map((origin) => {
+    const r = evaluate(e, { space: s, origin, vars: { a: 2, vs: envelopeOf([4, 2], 0, m.VEX_ERROR) }, domains: options.domains ?? [] });
+    return r.ok ? plainOf(r.value, m.VEX_ERROR) : m.VEX_ERROR;
+  });
+  const vs = frozen([4, 2]);
+  const got = m.run(plain, { a: 2, vs }) as readonly unknown[];
+  expect(got).toStrictEqual(expected);
+  // The result holds no array of the host, so a write to it does not change the input.
+  const host = new Set<unknown>([vs, ...plain.flatMap((r) => [r["xs"], r["nest"], ...(r["nest"] as readonly unknown[])])]);
+  expect(got.flatMap((x) => (Array.isArray(x) ? [x, ...(x as readonly unknown[])] : [])).filter((x) => Array.isArray(x) && host.has(x))).toStrictEqual([]);
+}
+
+describe("COMPILE.MODULE.FUSE.INPUT: a list of values of the input is the array of the host", () => {
+  const options: ModuleOptions = { ...PLAIN, schema: WITH_LIST_VAR };
+
+  it("COMPILE.MODULE.FUSE.INPUT: the check of a plain list makes no copy, and it copies only a list with an error item", () => {
+    const text = sourceOf(emitModule(op("sum", xs), { ...PLAIN, schema: { fields: { xs: { list: "number" } } } }));
+    const check = checkOf(text);
+    const good = frozen([1, 2, 3]);
+    expect(check.LA(good, isNumber)).toBe(good);
+    const bad = frozen([1, check.VEX_ERROR, 3, check.VEX_ERROR]);
+    expect(check.LA(bad, isNumber)).toStrictEqual([1, check.E, 3, check.E]);
+    for (const x of [[1, "2"], [1, undefined], "12", undefined]) expect(check.LA(x, isNumber)).toBeUndefined();
+  });
+
+  it("COMPILE.MODULE.FUSE.INPUT: a list of lists is a copy only when one of its lists is a copy", () => {
+    const text = sourceOf(emitModule(op("sum", op("flat", nest)), { ...PLAIN, schema: { fields: { nest: { list: { list: "number" } } } } }));
+    const check = checkOf(text);
+    const good = frozen([[1, 2], []]);
+    expect(check.LA(good, 1, isNumber)).toBe(good);
+    const bad = frozen([[1, 2], [check.VEX_ERROR]]);
+    const copy = check.LA(bad, 1, isNumber) as readonly unknown[];
+    expect(copy).toStrictEqual([[1, 2], [check.E]]);
+    expect(copy[0]).toBe(bad[0]);
+  });
+
+  it("COMPILE.MODULE.FUSE.INPUT P17: no module writes to a list of the host, and no result holds one", () => {
+    expect(INPUT_PROGRAMS).toHaveLength(10);
+    for (const e of INPUT_PROGRAMS) expectOverFrozen(e, options, recordsOf);
+  });
+
+  it("COMPILE.MODULE.FUSE.INPUT: a module with a helper that keeps a note on a list makes its own copy of each list", () => {
+    // `nth` keeps the items with values on a list that can have an error item, so the array of the host cannot be the list.
+    const reads = let_({ l: xs }, op("sum", each(axes.list(v("l")), op("nth", v("l"), op("mod", v("y"), lit(2))), undefined, ["y"])));
+    const noted = sourceOf(emitModule(reads, options));
+    expect(noted).toContain("l.vw = o;");
+    expect(noted).not.toContain("let o = x;");
+    expectOverFrozen(reads, options, recordsOf);
+  });
+});
+
+describe("COMPILE.MODULE.INPUT: the option input", () => {
+  const programs = [...INPUT_PROGRAMS, n, op("add", n, v("a")), rec({ n, k: op("count", nest) }), op("sum", each(axes.all, n))];
+
+  it("COMPILE.MODULE.INPUT: the default is check, and check prints the same module", () => {
+    for (const e of programs) {
+      const options = { ...PLAIN, schema: WITH_LIST_VAR };
+      expect(sourceOf(emitModule(e, { ...options, input: "check" }))).toBe(sourceOf(emitModule(e, options)));
+    }
+  });
+
+  it("COMPILE.MODULE.INPUT P17: with trust, the values stay the values of the interpreter, in each form of the lists", () => {
+    for (const e of programs) for (const fuse of [true, false]) expectOverFrozen(e, { ...PLAIN, schema: WITH_LIST_VAR, input: "trust", fuse }, goodRecords);
+    for (const e of [op("sum", xs), op("append", xs, op("fill", lit(1), n)), op("add", n, v("a"))]) {
+      const m = make(sourceOf(emitModule(e, { ...OPTIONS, input: "trust" })));
+      const records = envelopesOf(goodRecords(), m.VEX_ERROR);
+      const checked = make(sourceOf(emitModule(e, OPTIONS)));
+      expect(m.run(records, { a: 2 })).toStrictEqual(checked.run(records, { a: 2 }));
+    }
+  });
+
+  it("COMPILE.MODULE.INPUT: a module with trust has no check of the schema, and a module with check keeps it", () => {
+    for (const e of [op("sum", xs), op("add", n, v("a")), op("sum", v("vs"))]) {
+      const options = { ...PLAIN, schema: WITH_LIST_VAR };
+      expect(sourceOf(emitModule(e, options))).toContain("the record ${i} does not keep the schema");
+      const text = sourceOf(emitModule(e, { ...options, input: "trust" }));
+      expect(text).not.toContain("do not keep the schema");
+      expect(text).not.toContain("the record ${i}");
+      expect(text).not.toContain("the records are not an array");
+    }
+  });
+
+  it("COMPILE.MODULE.INPUT COMPILE.MODULE.FUSE.OUT: with trust, the keys share the plain list of a value that reads no key", () => {
+    const whole = op("append", op("fill", lit(1), v("a")), op("fill", lit(2), v("a")));
+    const lists = (options: object): readonly unknown[] => make(sourceOf(emitModule(whole, { ...PLAIN, ...options }))).run(goodRecords(), { a: 4, vs: [] }) as readonly unknown[];
+    const [first, ...others] = lists({ input: "trust" });
+    expect(first).toStrictEqual([4, 4, 4]);
+    for (const x of others) expect(x).toBe(first);
+    // With check, a host can change the array of one key, so each key has an array of its own.
+    expect(others.length).toBeGreaterThan(0);
+    expect(new Set(lists({})).size).toBe(others.length + 1);
+    expect(new Set(lists({ input: "trust", fuse: false })).size).toBe(others.length + 1);
+    // A list that reads the record is not the same at each key.
+    expect(make(sourceOf(emitModule(op("fill", lit(1), n), { ...PLAIN, input: "trust" }))).run([{ n: 1 }, { n: 2 }], { a: 4 })).toStrictEqual([[1], [2]]);
+  });
+
+  it("COMPILE.MODULE.INPUT: the checks of the parents, the edges and the keys stay with trust", () => {
+    const parents = make(sourceOf(emitModule(op("sum", each(axes.children, n)), { ...PLAIN, space: "tree", input: "trust" })));
+    expect(() => parents.run([{ n: 1 }, { n: 2 }], { a: 1 }, [1, 0])).toThrow(/parent/);
+    expect(parents.run([{ n: 1 }, { n: 2 }], { a: 1 }, [-1, 0])).toStrictEqual([2, 0]);
+  });
+
+  it("COMPILE.MODULE.INPUT: a value that is not check or trust gives a reason, and trust needs the domains in the print", () => {
+    for (const bad of ["yes", true, 0, null]) expect(emitModule(n, { ...PLAIN, input: bad as never })).toStrictEqual(bad === null ? emitModule(n, PLAIN) : { ok: false, reason: `the option "input" is ${String(bad)}, not "check" or "trust"` });
+    expect(emitModule(n, { ...PLAIN, dispatch: "run", input: "trust" } as never)).toStrictEqual({ ok: false, reason: 'the option "input" at "trust" needs the option "dispatch" at "print"' });
+    const sheet: SheetModuleOptions = { ...PLAIN, kinds: { t: "number" } } as never;
+    expect(emitSheetModule(new Map([["t", n]]), { ...sheet, input: "all" as never })).toStrictEqual({ ok: false, reason: 'the option "input" is all, not "check" or "trust"' });
   });
 });

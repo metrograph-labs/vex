@@ -35,7 +35,7 @@ import { addrExprs, type AnyDomain, app, type Axis, axisExprs, CELL_KIND, type C
 import { factsOf, kindOfDomain, primitiveOf, type Facts, type Kind, type ListKind, type Schema } from "./facts.ts";
 import { functionText } from "./fn-text.ts";
 import { memoNodes } from "./memo.ts";
-import { deadConstants, keepFaults, namesOfCode, tidy, type Tidied, wordsOf } from "./module-tidy.ts";
+import { deadConstants, deadKeys, hasWord, keepFaults, liveDecls, namesOfCode, NO_KEY, tidy, type Tidied } from "./module-tidy.ts";
 import { canonical, type KeyScope, KeyTable, keyText, NotStandalone } from "./scope-key.ts";
 import { keyOrderOf, readsFinished } from "./sheet-order.ts";
 import { LOWERING_STACK } from "./stack.ts";
@@ -97,6 +97,14 @@ export interface ModuleOptions {
    * of the printed code does not become a value. An exception of a function of a domain stays an error of Vex.
    */
   readonly faults?: "value" | "throw";
+  /**
+   * Who checks the records and the variables against the schema (COMPILE.MODULE.INPUT). The default `check` checks them
+   * at the start of each run, and an input against the schema throws a `VexContractError`. With `trust`, the caller
+   * promises that they keep the schema and that no list of them has an error item. The run then has no such check, and an
+   * input that breaks the promise gives a wrong value or an exception. The checks of the parents, the edges and the keys
+   * stay.
+   */
+  readonly input?: "check" | "trust";
 }
 
 /**
@@ -518,7 +526,7 @@ interface Spec {
 }
 
 /** The name of a helper of the generated code. */
-type Helper = "F" | "C" | "T" | "L" | "Q" | "G" | "B" | "U" | "X" | "I" | "K" | "M" | "M1" | "S" | "V" | "SB" | "SK" | "TK" | "VW" | "NT" | "CT" | "FS" | "FI" | "FN" | "TN" | "LI" | "LA" | "LP" | "LS" | "KC" | "KP" | BuildHelper | TreeHelper | GraphHelper | SheetHelper | CleanHelper | "SBI" | "SKI" | "PF" | "QA" | "AI" | "AW" | "KS";
+type Helper = "F" | "C" | "T" | "L" | "Q" | "G" | "B" | "U" | "X" | "I" | "K" | "M" | "M1" | "S" | "V" | "SB" | "SK" | "TK" | "VW" | "NT" | "CT" | "FS" | "FI" | "FN" | "TN" | "LI" | "LA" | "LP" | "LS" | "KC" | "KP" | BuildHelper | TreeHelper | GraphHelper | SheetHelper | CleanHelper | "SBI" | "SKI" | "SKN" | "PF" | "QA" | "AI" | "AW" | "KS";
 
 /**
  * The helpers of the clean form (COMPILE.MODULE.FUSE.CLEAN). Each one is the helper without the last letter `C`, for
@@ -537,6 +545,49 @@ type GraphHelper = "GR" | "GI" | "RB";
 
 /** The helpers of a sheet (COMPILE.MODULE.SHEET): the state of a run of a sheet, and the order of the keys of a tree. */
 type SheetHelper = "SH" | "KO" | "DO" | "LO" | "LC" | "LV" | "LCP";
+
+/** The marks of a pair of the code: its start, the end of its key and its end. `itemsAs` writes the text of each mark. */
+const PAIR_START = "\u0001";
+const PAIR_VALUE = "\u0002";
+const PAIR_END = "\u0003";
+/** The mark of the read of the value of an item. It comes after the code of the item. */
+const AT = "\u0004";
+/** The marks of code that only the pairs need: its start and its end. */
+const PAIRS_START = "\u0005";
+const PAIRS_END = "\u0006";
+/** The mark of the read of the key of an item. */
+const KEY_AT = "\u0007";
+// oxlint-disable-next-line eslint/no-control-regex -- the marks are control characters, because the text of a program has none in the code
+const MARK = /[\u0001-\u0007]/;
+// oxlint-disable-next-line eslint/no-control-regex -- see the comment above
+const KEY_PARTS = /\u0001[^\u0002]*\u0002|\u0005[^\u0006]*\u0006|[\u0003\u0004]/g;
+
+/** This function gives the code of an item of a list: a pair of its key and its value, or only its value (`itemsAs`). */
+const itemPair = (key: string, value: string): string => `${PAIR_START}${key}${PAIR_VALUE}${value}${PAIR_END}`;
+
+/** This function tells if a part of the code reads a key of a list that has no keys. */
+const readsKey = (code: Iterable<string>): boolean => [...code].some((x) => x.includes(NO_KEY));
+
+/** This function tells if lines read no key of a list, or read one only in constants that no code reads. */
+const keylessAfter = (lines: readonly string[]): boolean => !readsKey(lines) || !readsKey(deadConstants(lines));
+
+/** This function gives code that is in a module only when its lists are arrays of pairs (`itemsAs`). */
+const onlyPairs = (code: string): string => `${PAIRS_START}${code}${PAIRS_END}`;
+
+/**
+ * This function gives a text of the printer with its lists in one form (COMPILE.MODULE.FUSE.VALUES). With `values`, a
+ * list is an array of the values of its items. Else it is an array of pairs of a key and a value. The printer decides
+ * at its end, when it knows if a part of the code reads a key. The marks are control characters. A text of a program
+ * has no such character in the code, because `JSON.stringify` escapes it.
+ */
+function itemsAs(text: string, values: boolean): string {
+  // Stryker disable next-line ConditionalExpression: a text without a mark stays the same, so this test only saves time
+  if (!MARK.test(text)) return text;
+  const chosen = values
+    ? text.replaceAll(KEY_PARTS, "")
+    : text.replaceAll(PAIR_START, "[").replaceAll(PAIR_VALUE, ", ").replaceAll(PAIR_END, "]").replaceAll(AT, "[1]").replaceAll(PAIRS_START, "").replaceAll(PAIRS_END, "");
+  return chosen.replaceAll(KEY_AT, values ? NO_KEY : "[0]");
+}
 
 /**
  * The texts of a part of the helpers. The object `HELPERS` joins the parts, and its type asks for each helper. Each part is
@@ -609,19 +660,19 @@ function helperTexts1() {
     // error item is the error of the op. A sort is stable, and the values are numbers without NaN or texts of one kind.
     // V gives a list without error items itself, so it is not copied (COMPILE.MODULE.LIST.SHARE). No op changes it. V does
     // not keep the cache of VW: a property on each new list made the list ops slower (ireko, vex-compiler 0.17.1).
-    V: () => "function V(l, s) { if (!l.some((x) => x[1] === E)) return l; if (s) F(); return l.filter((x) => x[1] !== E); }",
+    V: () => `function V(l, s) { if (!l.some((x) => x${AT} === E)) return l; if (s) F(); return l.filter((x) => x${AT} !== E); }`,
     SB: () => [
       "function SB(l, s) {",
       "  const o = V(l, s);",
-      "  const t = o.length > 0 ? typeof o[0][1] : \"number\";",
-      "  for (const [, v] of o) if (typeof v !== t || (t !== \"number\" && t !== \"string\") || v !== v) F();",
-      "  return o.slice().sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));",
+      `  const t = o.length > 0 ? typeof o[0]${AT} : "number";`,
+      `  for (const ${itemPair("", "v")} of o) if (typeof v !== t || (t !== "number" && t !== "string") || v !== v) F();`,
+      `  return o.slice().sort((a, b) => (a${AT} < b${AT} ? -1 : a${AT} > b${AT} ? 1 : 0));`,
       "}",
     ].join("\n"),
     // The option by of sortBy (LIST.SORT.BY): the function f gives the sort value of each item with a value, in order.
     SK: () => [
       "function SK(l, s, f) {",
-      "  const o = V(l, s).map((x) => [x, f(x[1])]);",
+      `  const o = V(l, s).map((x) => [x, f(x${AT})]);`,
       "  const t = o.length > 0 ? typeof o[0][1] : \"number\";",
       "  for (const [, v] of o) if (typeof v !== t || (t !== \"number\" && t !== \"string\") || v !== v) F();",
       "  return o.sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0)).map((x) => x[0]);",
@@ -635,7 +686,7 @@ function helperTexts1() {
       "function VW(l) {",
       "  let o = l.vw;",
       "  if (o === undefined) {",
-      "    o = l.some((x) => x[1] === E) ? l.filter((x) => x[1] !== E) : l;",
+      `    o = l.some((x) => x${AT} === E) ? l.filter((x) => x${AT} !== E) : l;`,
       "    l.vw = o;",
       "  }",
       "  return o;",
@@ -645,12 +696,12 @@ function helperTexts1() {
       "function NT(l, i, s) {",
       "  const o = VW(l);",
       "  if (s && o.length < l.length) F();",
-      "  return Number.isSafeInteger(i) && i >= 0 && i < o.length ? o[i][1] : F();",
+      `  return Number.isSafeInteger(i) && i >= 0 && i < o.length ? o[i]${AT} : F();`,
       "}",
     ].join("\n"),
     // count and first of a list that is not an each. With strict, an error item is the error of the op.
     CT: () => "function CT(l, s) { const o = VW(l); return s && o.length < l.length ? F() : o.length; }",
-    FS: () => "function FS(l, s) { const o = VW(l); return (s && o.length < l.length) || o.length === 0 ? F() : o[0][1]; }",
+    FS: () => `function FS(l, s) { const o = VW(l); return (s && o.length < l.length) || o.length === 0 ? F() : o[0]${AT}; }`,
     // fill (LIST.FILL, COMPILE.MODULE.FILL): n items with the value v, and the keys 0 to n - 1. A count that is not a whole
     // number from 0 to 100000, or a missing value, is the error of the interpreter. Each item can share the array of a list.
     // setNth (LIST.SETNTH, COMPILE.MODULE.SETNTH): a new array with a new pair at the position i. The item keeps its key.
@@ -660,7 +711,7 @@ function helperTexts1() {
       "  const x = V(l, s);",
       "  if (!(Number.isSafeInteger(i) && i >= 0 && i < x.length && v !== undefined)) F();",
       "  const o = x.slice();",
-      "  o[i] = [x[i][0], v];",
+      `  o[i] = ${itemPair("x[i][0]", "v")};`,
       "  return o;",
       "}",
     ].join("\n"),
@@ -668,7 +719,7 @@ function helperTexts1() {
       "function FI(n, v) {",
       "  if (!(Number.isSafeInteger(n) && n >= 0 && n <= 100000 && v !== undefined)) F();",
       "  const o = [];",
-      "  for (let i = 0; i < n; i++) o.push([i, v]);",
+      `  for (let i = 0; i < n; i++) o.push(${itemPair("i", "v")});`,
       "  return o;",
       "}",
     ].join("\n"),
@@ -696,11 +747,11 @@ function helperTexts2() {
       "    if (r.ok === true) {",
       "      const v = h > 0 ? LI(r.value, h - 1, t) : r.value !== undefined && t(r.value) ? r.value : undefined;",
       "      if (v === undefined) return undefined;",
-      "      o.push([it.key, v]);",
+      `      o.push(${itemPair("it.key", "v")});`,
       "    } else {",
       "      const e = r.error;",
       "      if (r.ok !== false || typeof e !== \"object\" || e === null || typeof e.code !== \"string\" || typeof e.kind !== \"string\" || typeof e.message !== \"string\" || !Array.isArray(e.path) || e.kind === \"depth\") return undefined;",
-      "      o.push([it.key, E]);",
+      `      o.push(${itemPair("it.key", "E")});`,
       "    }",
       "  }",
       "  return o;",
@@ -716,12 +767,12 @@ function helperTexts2() {
       "  for (let i = 0; i < x.length; i++) {",
       "    const y = x[i];",
       "    if (y === VEX_ERROR) {",
-      "      o.push([i, E]);",
+      `      o.push(${itemPair("i", "E")});`,
       "      continue;",
       "    }",
       "    const v = h > 0 ? LA(y, h - 1, t) : y !== undefined && t(y) ? y : undefined;",
       "    if (v === undefined) return undefined;",
-      "    o.push([i, v]);",
+      `    o.push(${itemPair("i", "v")});`,
       "  }",
       "  return o;",
       "}",
@@ -753,7 +804,7 @@ function helperTexts2() {
     FL: () => [
       "function FL(l, s) {",
       "  const o = [];",
-      "  for (const [, v] of V(l, s)) for (const x of V(v, s)) o.push(x);",
+      `  for (const ${itemPair("", "v")} of V(l, s)) for (const x of V(v, s)) o.push(x);`,
       "  return o;",
       "}",
     ].join("\n"),
@@ -785,7 +836,7 @@ function helperTexts2() {
       "function IX(l, x, s) {",
       "  const o = V(l, s);",
       '  if (typeof x !== "number" && typeof x !== "string" && typeof x !== "boolean") F();',
-      "  for (let i = 0; i < o.length; i++) if (o[i][1] === x) return i;",
+      `  for (let i = 0; i < o.length; i++) if (o[i]${AT} === x) return i;`,
       "  return F();",
       "}",
     ].join("\n"),
@@ -930,7 +981,7 @@ function helperTexts3() {
     LS: () => 'function LS(l, h) { return Object.freeze({ kind: "vex.list", items: Object.freeze(l.map(([k, v]) => ({ key: `${k}`, result: v === E ? { ok: false, error: VEX_ERROR } : { ok: true, value: h > 0 ? LS(v, h - 1) : v } }))) }); }',
     // A plain list of a result (COMPILE.MODULE.LIST.PLAIN): an array of the values of the items, with no keys. An error
     // item is VEX_ERROR. The depth `h` is the number of the levels of lists in the items.
-    LP: () => "function LP(l, h) { return l.map((x) => (x[1] === E ? VEX_ERROR : h > 0 ? LP(x[1], h - 1) : x[1])); }",
+    LP: () => `function LP(l, h) { return l.map((x) => (x${AT} === E ? VEX_ERROR : h > 0 ? LP(x${AT}, h - 1) : x${AT})); }`,
     // A list in an argument of an op or in a field of a record (COMPILE.MODULE.LIST.ARG, COMPILE.MODULE.LIST.FIELD): a frozen
     // `vex.list`, as the interpreter gives. The array keeps it, so each later read of the list gives the same object.
     // The array of a loop gets a push after a read (COMPILE.MODULE.APPEND.LET). A push only adds items, so an object with
@@ -950,12 +1001,38 @@ function helperTexts3() {
     // with no scan, no test of the sentinel and no option strict. The other checks stay, so each error stays an error.
     SBC: () => [
       "function SBC(l) {",
-      "  const t = l.length > 0 ? typeof l[0][1] : \"number\";",
-      "  for (const [, v] of l) if (typeof v !== t || (t !== \"number\" && t !== \"string\") || v !== v) F();",
-      "  return l.slice().sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));",
+      `  const t = l.length > 0 ? typeof l[0]${AT} : "number";`,
+      `  for (const ${itemPair("", "v")} of l) if (typeof v !== t || (t !== "number" && t !== "string") || v !== v) F();`,
+      `  return l.slice().sort((a, b) => (a${AT} < b${AT} ? -1 : a${AT} > b${AT} ? 1 : 0));`,
       "}",
     ].join("\n"),
   } satisfies HelperTexts;
+}
+
+/** This function gives the text of the helper `name`, a sort in place by a key. The lines `check` test the sort values. */
+function keySort(name: string, check: readonly string[]): string {
+  return [
+    `function ${name}(l, f) {`,
+    "  const n = l.length;",
+    "  let k = new Array(n), b = new Array(n), h = new Array(n);",
+    `  for (let i = 0; i < n; i++) k[i] = f(l[i]${AT});`,
+    ...check,
+    "  for (let c = 2; c > 1; [l, b, k, h] = [b, l, h, k]) {",
+    "    c = 0;",
+    "    for (let i = 0; i < n; c++) {",
+    "      let m = i + 1;",
+    "      while (m < n && k[m - 1] <= k[m]) m++;",
+    "      let p = i, q = m, e = m + 1;",
+    "      while (e < n && k[e - 1] <= k[e]) e++;",
+    "      for (e = Math.min(e, n); i < e; i++) {",
+    "        const s = p < m && (q >= e || k[p] <= k[q]) ? p++ : q++;",
+    "        h[i] = k[s]; b[i] = l[s];",
+    "      }",
+    "    }",
+    "  }",
+    "  return l;",
+    "}",
+  ].join("\n");
 }
 
 /** This function gives a part of the texts of the helpers, in the order of `HELPERS`. */
@@ -963,7 +1040,7 @@ function helperTexts4() {
   return {
     SKC: () => [
       "function SKC(l, f) {",
-      "  const o = l.map((x) => [x, f(x[1])]);",
+      `  const o = l.map((x) => [x, f(x${AT})]);`,
       "  const t = o.length > 0 ? typeof o[0][1] : \"number\";",
       "  for (const [, v] of o) if (typeof v !== t || (t !== \"number\" && t !== \"string\") || v !== v) F();",
       "  return o.sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0)).map((x) => x[0]);",
@@ -976,41 +1053,26 @@ function helperTexts4() {
     // stable sort of the engine. The kinds of the sort values go through the same check before each of the two sorts.
     SBI: () => [
       "function SBI(l) {",
-      "  const n = l.length, t = n > 0 ? typeof l[0][1] : \"number\";",
-      "  for (let i = 0; i < n; i++) { const v = l[i][1]; if (typeof v !== t || (t !== \"number\" && t !== \"string\") || v !== v) F(); }",
-      "  if (n > 64) l.sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));",
+      `  const n = l.length, t = n > 0 ? typeof l[0]${AT} : "number";`,
+      `  for (let i = 0; i < n; i++) { const v = l[i]${AT}; if (typeof v !== t || (t !== "number" && t !== "string") || v !== v) F(); }`,
+      `  if (n > 64) l.sort((a, b) => (a${AT} < b${AT} ? -1 : a${AT} > b${AT} ? 1 : 0));`,
       "  else for (let i = 1; i < n; i++) {",
-      "    const x = l[i], v = x[1];",
+      `    const x = l[i], v = x${AT};`,
       "    let j = i - 1;",
-      "    for (; j >= 0 && l[j][1] > v; j--) l[j + 1] = l[j];",
+      `    for (; j >= 0 && l[j]${AT} > v; j--) l[j + 1] = l[j];`,
       "    l[j + 1] = x;",
       "  }",
       "  return l;",
       "}",
     ].join("\n"),
     // The option by: the array k holds the sort value of each item, so the sort makes no pair for an item. f runs once
-    // for each item, in order, and the array l does not change before the check of the sort values. A long list sorts an
-    // array of indices by k, and then reads the items from a copy of l.
-    SKI: () => [
-      "function SKI(l, f) {",
-      "  const n = l.length, k = new Array(n);",
-      "  for (let i = 0; i < n; i++) k[i] = f(l[i][1]);",
-      "  const t = n > 0 ? typeof k[0] : \"number\";",
-      "  for (const v of k) if (typeof v !== t || (t !== \"number\" && t !== \"string\") || v !== v) F();",
-      "  if (n > 64) {",
-      "    const o = new Array(n), c = l.slice();",
-      "    for (let i = 0; i < n; i++) o[i] = i;",
-      "    o.sort((a, b) => (k[a] < k[b] ? -1 : k[a] > k[b] ? 1 : 0));",
-      "    for (let i = 0; i < n; i++) l[i] = c[o[i]];",
-      "  } else for (let i = 1; i < n; i++) {",
-      "    const v = k[i], x = l[i];",
-      "    let j = i - 1;",
-      "    for (; j >= 0 && k[j] > v; j--) { k[j + 1] = k[j]; l[j + 1] = l[j]; }",
-      "    k[j + 1] = v; l[j + 1] = x;",
-      "  }",
-      "  return l;",
-      "}",
-    ].join("\n"),
+    // for each item, in order, and the array l does not change before the check of the sort values. The sort is a merge of
+    // sorted runs, with no call of a comparator. Each pass reads two runs from i: they end before m and before e. It puts
+    // their merge into b, and it puts the sort values into h. Of two equal values, the item of the first run comes first.
+    // The passes end when a pass finds two runs or fewer. A sorted list needs one pass.
+    SKI: () => keySort("SKI", ['  const t = n > 0 ? typeof k[0] : "number";', '  for (const v of k) if (typeof v !== t || (t !== "number" && t !== "string") || v !== v) F();']),
+    // Each sort value has the kind "number", and the check of that kind refuses each value that is not finite.
+    SKN: () => keySort("SKN", []),
     TKC: () => "function TKC(l, n) { return Number.isSafeInteger(n) && n >= 0 ? l.slice(0, n) : F(); }",
     DRC: () => "function DRC(l, n) { return Number.isSafeInteger(n) && n >= 0 ? l.slice(n) : F(); }",
     // The loop reads n items, so it ends also if o is l.
@@ -1027,27 +1089,27 @@ function helperTexts4() {
       "  return l.filter((x) => !g.has(`${x[0]}`));",
       "}",
     ].join("\n"),
-    FLC: () => "function FLC(l) { const o = []; for (const [, v] of l) for (const x of v) o.push(x); return o; }",
+    FLC: () => `function FLC(l) { const o = []; for (const ${itemPair("", "v")} of l) for (const x of v) o.push(x); return o; }`,
     IXC: () => [
       "function IXC(l, x) {",
       '  if (typeof x !== "number" && typeof x !== "string" && typeof x !== "boolean") F();',
-      "  for (let i = 0; i < l.length; i++) if (l[i][1] === x) return i;",
+      `  for (let i = 0; i < l.length; i++) if (l[i]${AT} === x) return i;`,
       "  return F();",
       "}",
     ].join("\n"),
-    NTC: () => "function NTC(l, i) { return Number.isSafeInteger(i) && i >= 0 && i < l.length ? l[i][1] : F(); }",
+    NTC: () => `function NTC(l, i) { return Number.isSafeInteger(i) && i >= 0 && i < l.length ? l[i]${AT} : F(); }`,
     SNC: () => [
       "function SNC(l, i, v) {",
       "  if (!(Number.isSafeInteger(i) && i >= 0 && i < l.length && v !== undefined)) F();",
       "  const o = l.slice();",
-      "  o[i] = [l[i][0], v];",
+      `  o[i] = ${itemPair("l[i][0]", "v")};`,
       "  return o;",
       "}",
     ].join("\n"),
-    FSC: () => "function FSC(l) { return l.length === 0 ? F() : l[0][1]; }",
+    FSC: () => `function FSC(l) { return l.length === 0 ? F() : l[0]${AT}; }`,
     LOC: () => 'function LOC(l, h) { return { kind: "vex.list", items: l.map(([k, v]) => ({ key: `${k}`, result: { ok: true, value: h > 0 ? LOC(v, h - 1) : v } })) }; }',
     LSC: () => 'function LSC(l, h) { return Object.freeze({ kind: "vex.list", items: Object.freeze(l.map(([k, v]) => ({ key: `${k}`, result: { ok: true, value: h > 0 ? LSC(v, h - 1) : v } }))) }); }',
-    LPC: () => "function LPC(l, h) { return l.map(h > 0 ? (x) => LPC(x[1], h - 1) : (x) => x[1]); }",
+    LPC: () => `function LPC(l, h) { return l.map(h > 0 ? (x) => LPC(x${AT}, h - 1) : (x) => x${AT}); }`,
     // LV and LVC keep one object on the array. A clean list gives the same object from both.
     LVC: () => [
       "function LVC(l, h) {",
@@ -1369,7 +1431,7 @@ const NEEDS: Readonly<Record<Helper, readonly Helper[]>> = {
   GI: [], RB: [],
   KC: ["C"], KP: ["F"], SH: [], KO: [], DO: [], LO: [], LS: [], LC: ["LO"], LV: [], LCP: ["LP"],
   SBC: ["F"], SKC: ["F"], TKC: ["F"], DRC: ["F"], AOC: [], WOC: [], FLC: [], IXC: ["F"], NTC: ["F"], SNC: ["F"], FSC: ["F"], LOC: [], LSC: [], LVC: [], LPC: [],
-  SBI: ["F"], SKI: ["F"], QA: [], AW: ["V"], AI: ["AW"], AWC: [], AIC: [], KS: [],
+  SBI: ["F"], SKI: ["F"], SKN: [], QA: [], AW: ["V"], AI: ["AW"], AWC: [], AIC: [], KS: [],
 };
 
 /**
@@ -1378,8 +1440,35 @@ const NEEDS: Readonly<Record<Helper, readonly Helper[]>> = {
  */
 const FLAT_LIST_HELPERS: Readonly<Record<"LI" | "LA", () => string>> = {
   LI: () => HELPERS.LI().replace("LI(x, h, t)", "LI(x, t)").replace("h > 0 ? LI(r.value, h - 1, t) : ", ""),
-  LA: () => HELPERS.LA().replace("LA(x, h, t)", "LA(x, t)").replace("h > 0 ? LA(y, h - 1, t) : ", ""),
+  LA: () => flatInput(HELPERS.LA()),
 };
+
+/** This function gives a text of `LA` with no argument for the depth (COMPILE.MODULE.SIZE.FLAT). */
+const flatInput = (text: string): string => text.replace("LA(x, h, t)", "LA(x, t)").replace("h > 0 ? LA(y, h - 1, t) : ", "");
+
+/**
+ * The form of `LA` that gives the array of the input itself (COMPILE.MODULE.FUSE.INPUT). It makes a copy only for a list
+ * with an error item. A list of lists is a copy only when one of its lists is a copy.
+ */
+const SHARED_INPUT = [
+  "function LA(x, h, t) {",
+  "  if (!Array.isArray(x)) return undefined;",
+  "  let o = x;",
+  "  for (let i = 0; i < x.length; i++) {",
+  "    const y = x[i];",
+  "    const v = y === VEX_ERROR ? E : h > 0 ? LA(y, h - 1, t) : y !== undefined && t(y) ? y : undefined;",
+  "    if (v === undefined) return undefined;",
+  "    if (v !== y) {",
+  "      if (o === x) o = x.slice();",
+  "      o[i] = v;",
+  "    }",
+  "  }",
+  "  return o;",
+  "}",
+].join("\n");
+
+/** A write to a field of the array of a list. A helper keeps a scan, an index or an object of a list there. */
+const LIST_NOTE = (): RegExp => /\bl\.(?:vw|vl|ix) = o|\bl\.ix = x/;
 
 /** The clean form of each helper that gives a list of the code to the outside (COMPILE.MODULE.FUSE.CLEAN). */
 const CLEAN_FORMS = { LO: "LOC", LS: "LSC", LV: "LVC", LP: "LPC" } as const;
@@ -2232,10 +2321,14 @@ class Printer {
   readonly treeParts = new Set<TreePart>();
   /** True for a graph space, and true when the program reads the predecessors of a graph (COMPILE.MODULE.GRAPH). */
   readonly #graph: boolean;
+  /** True when the caller promises the input (COMPILE.MODULE.INPUT). */
+  readonly #trust: boolean;
   readonly #keys: KeyPrint;
   into = false;
   /** True when the code reads the keys of the run (COMPILE.MODULE.KEYS). */
   runKeys = false;
+  /** True when a helper of the code shows the key of an item, so each list keeps its pairs (COMPILE.MODULE.FUSE.VALUES). */
+  readsPairs = false;
   /** The columns of a sheet, for a module of a sheet (COMPILE.MODULE.SHEET). */
   readonly #sheet: SheetInfo | undefined;
   readonly #starts: EmptyStarts;
@@ -2336,10 +2429,18 @@ class Printer {
     this.#memo = memoOf(expr);
     this.#tree = options.space === "tree";
     this.#graph = options.space === "graph";
+    this.#trust = options.input === "trust";
     this.#sheet = sheet;
     this.#noting = recorder !== undefined;
     this.#reads = this.#noting ? readCounts(expr) : new Map();
     recorder?.push(this);
+  }
+
+  /** This method gives the facts of a list of the input. A list that the caller promises has no error item (COMPILE.MODULE.INPUT). */
+  #inputList(kind: ListKind): ListInfo {
+    const cleaned = (l: ListInfo): ListInfo => ({ ...l, clean: true, ...(l.inner === undefined ? {} : { inner: cleaned(l.inner) }) });
+    const info = listOfKind(kind, true);
+    return this.#trust ? cleaned(info) : info;
   }
 
   /** This method gives the facts of fusion of each list node that the printer printed (COMPILE.MODULE.FUSE.FACTS). */
@@ -2370,7 +2471,10 @@ class Printer {
   }
 
   use(name: Helper): string {
-    if (KEY_READS.has(name)) this.#keys.read = true;
+    if (KEY_READS.has(name)) {
+      this.#keys.read = true;
+      this.readsPairs = true;
+    }
     this.helpers.add(name);
     return name;
   }
@@ -2399,10 +2503,13 @@ class Printer {
    * This method gives the code of a list that is the value of the run at a key. With `fuse`, a `vex.list` that reads no
    * key evaluates once, on its first read, so each key gets one object (COMPILE.MODULE.FUSE.OUT). The keys share that
    * object, so only that object is frozen. A plain array stays one array for each key, because a host can change an array.
+   * With `input` at `trust`, the keys share a plain array too, because that caller keeps the promises of the run.
    */
   runList(v: Value, plain: boolean): string {
-    if (plain || !this.#fuse || v.deps.size > 0) return this.envelope(v, plain ? "LP" : "LO");
-    return this.#hoist(bare({ ...v, code: this.envelope(v, "LS"), plain: false }), true).v.code;
+    // A list with no keys that no other part holds is the plain array itself (COMPILE.MODULE.FUSE.VALUES). A pair needs LPC.
+    if (plain && v.deps.size > 0 && v.list?.fresh === true && v.list.inner === undefined && this.#clean(v.list)) return `${onlyPairs(`${this.use("LPC")}(`)}${v.code}${onlyPairs(", 0)")}`;
+    if ((plain && !this.#trust) || !this.#fuse || v.deps.size > 0) return this.envelope(v, plain ? "LP" : "LO");
+    return this.#hoist(bare({ ...v, code: this.envelope(v, plain ? "LP" : "LS"), plain: false }), true).v.code;
   }
 
   /** This method gives the name of a part of the tree, for example `H` for the children, and marks the part as read. */
@@ -2694,7 +2801,7 @@ class Printer {
   #listLiteral(l: VexList): Code {
     const values = l.items.map((it) => (it.result.ok ? this.#literal(it.result.value) : undefined));
     const kinds = values.flatMap((x) => (x === undefined ? [] : [x.kind]));
-    const code = `[${l.items.map((it, i) => `[${JSON.stringify(it.key)}, ${values[i]?.code ?? "E"}]`).join(", ")}]`;
+    const code = `[${l.items.map((it, i) => itemPair(JSON.stringify(it.key), values[i]?.code ?? "E")).join(", ")}]`;
     const has = l.items.length > 0;
     // An error item of the literal holds the sentinel, so only a literal without error items is clean.
     const clean = values.every((x) => x !== undefined);
@@ -3064,7 +3171,7 @@ class Printer {
     // The interpreter evaluates the expressions of the address before its moves, and the first error stops them.
     const parts = this.#addressParts(at, values, deps);
     const address = this.#address(at, ctx, parts);
-    if (typeof kind === "object") return { s: stmtsOf(...parts), v: { code: `${input as string}[${address}]`, kind: undefined, safe, deps, list: listOfKind(kind, true) } };
+    if (typeof kind === "object") return { s: stmtsOf(...parts), v: { code: `${input as string}[${address}]`, kind: undefined, safe, deps, list: this.#inputList(kind) } };
     return { s: stmtsOf(...parts), v: { code: `R[${address}][${JSON.stringify(field)}]`, kind, safe, deps } };
   }
 
@@ -3117,7 +3224,7 @@ class Printer {
       this.vars.set(name, code);
     }
     // The check of the run keeps the array of a list of the variables (COMPILE.MODULE.LIST.VAR).
-    return typeof kind === "object" ? { ...plainValue(code, undefined), list: listOfKind(kind, true) } : plainValue(code, kind);
+    return typeof kind === "object" ? { ...plainValue(code, undefined), list: this.#inputList(kind) } : plainValue(code, kind);
   }
 
   /**
@@ -3383,8 +3490,12 @@ class Printer {
     // The one item of an append of an owner has the key 0, as FI gives it (COMPILE.MODULE.FUSE.ADOPT). The append uses FI
     // only when it does not push the item.
     const one = this.#ones.has(e) && values.length === 2 && isOne(e.args[0]);
-    const v: Value = { code: `${one ? "FI" : this.use("FI")}(${values.map((x) => x.v.code).join(", ")})`, kind: undefined, safe: false, deps, list };
-    if (one) this.#ones.set(e, { v, item: `[0, ${(value as Value).code}]` });
+    // A value of a known kind is not undefined, so FI has nothing to check for one item (COMPILE.MODULE.SIZE.FILL.ONE).
+    const direct = this.#fuse && values.length === 2 && isOne(e.args[0]) && value?.kind !== undefined;
+    const helper = one ? "FI" : this.use("FI");
+    const code = direct ? `[${itemPair("0", value.code)}]` : `${helper}(${values.map((x) => x.v.code).join(", ")})`;
+    const v: Value = { code, kind: undefined, safe: false, deps, list };
+    if (one) this.#ones.set(e, { v, item: itemPair("0", (value as Value).code) });
     return { s: stmtsOf(...values), v };
   }
 
@@ -3719,15 +3830,15 @@ class Printer {
       const parts = forParts(q, "0", `${a}.length`, reverse);
       const head = forHead(q, parts);
       // The pair of a keyed print holds the key of its record, and the loop reads the position of that record.
-      const read = `${a}[${q}][0]`;
+      const read = `${a}[${q}]${KEY_AT}`;
       const key = [`const ${j} = ${this.#pairKey(j, texts) === j ? read : `KM.get(${read})`};`];
       // The loop over a clean list has no test of the sentinel (COMPILE.MODULE.FUSE.CLEAN).
       const clean = this.#clean(list.v.list);
-      const check = clean ? [] : [`if (${a}[${q}][1] === E) ${this.use("F")}();`];
+      const check = clean ? [] : [`if (${a}[${q}]${AT} === E) ${this.use("F")}();`];
       const s = [...list.s, `const ${a} = ${list.v.code};`];
       // The count of a clean list is its length (COMPILE.MODULE.FUSE.CLEAN).
       const count = (): string => (clean ? `${a}.length` : `${this.use("CT")}(${a}, false)`);
-      const named = as === undefined ? undefined : this.#itemNames(as, list.v.list as ListInfo, `${a}[${q}][1]`, count, reverse);
+      const named = as === undefined ? undefined : this.#itemNames(as, list.v.list as ListInfo, `${a}[${q}]${AT}`, count, reverse);
       if (named !== undefined) {
         s.push(...named.s);
         check.push(...named.check);
@@ -4114,7 +4225,7 @@ class Printer {
     const loop = [
       ...key,
       ...(skip === undefined ? [] : [`if (${j} === ${skip}) continue;`]),
-      ...(safeItem ? [...item, `${list}.push([${pair}, ${body.v.code}]);`] : [`let ${v};`, "try {", ...ind(item), `  ${v} = ${body.v.code};`, "} catch {", `  ${v} = E;`, "}", `${list}.push([${pair}, ${v}]);`]),
+      ...(safeItem ? [...item, `${list}.push(${itemPair(pair, body.v.code)});`] : [`let ${v};`, "try {", ...ind(item), `  ${v} = ${body.v.code};`, "} catch {", `  ${v} = E;`, "}", `${list}.push(${itemPair(pair, v)});`]),
     ];
     // Only the catch of an item puts the sentinel into the list, so a safe item gives a clean list.
     const facts: ListInfo = { item: body.v.kind, inner: heldList(body.v.list), texts, clean: safeItem };
@@ -4200,11 +4311,12 @@ class Printer {
     const lead = [...([...skips, ...item].some((x) => at.test(x)) ? key : []), ...skips];
     const flag = strict && !safeItem && parts.some((d) => d.has(CELLS)) ? this.fresh("f") : undefined;
     let loop: string[];
-    if (safeItem) loop = [...lead, ...check, ...item];
+    // With `strict`, the error of an item is the error of the chain, and the code around the loop catches it.
+    if (safeItem || (strict && flag === undefined)) loop = [...lead, ...check, ...item];
     else {
       // An item of a filter in place puts at most one item, at its end. Thus an item that fails puts no item.
       const m = strict || place !== undefined ? undefined : this.fresh("m");
-      const caught = flag !== undefined ? [`${flag} = true;`] : strict ? [`${this.use("F")}();`] : m === undefined ? [] : [`${o}.length = ${m};`];
+      const caught = flag !== undefined ? [`${flag} = true;`] : m === undefined ? [] : [`${o}.length = ${m};`];
       // A check that cannot throw comes before the try.
       const [before, inside] = checkSafe ? [check, item] : [[], [...check, ...item]];
       loop = [...lead, ...before, ...(m === undefined ? [] : [`const ${m} = ${o}.length;`]), "try {", ...ind(inside), "} catch {", ...ind(caught), "}"];
@@ -4251,7 +4363,10 @@ class Printer {
 
   /** This method gives the node `e` when a fused loop can print it as a stage, and undefined when the loop reads its array. */
   #stageOf(e: Expr, ctx: Ctx): ExprOf<"app"> | undefined {
-    return e.tag === "app" && !this.#memo.has(e) && !ctx.keys.has(e) && !this.#constant.has(originalOf(e)) && (this.#work(e, ctx.fns) < COLUMN_WORK || !readsFocus(e)) ? e : undefined;
+    if (e.tag !== "app" || this.#memo.has(e) || ctx.keys.has(e) || this.#constant.has(originalOf(e))) return undefined;
+    // A value of `fill(1, x)` can still be a column of the run. Its list of one item is no value to keep.
+    const single = e.op === "fill" && e.args.length === 2 && isOne(e.args[0]);
+    return single || this.#work(e, ctx.fns) < COLUMN_WORK || !readsFocus(e) ? e : undefined;
   }
 
   /**
@@ -4366,7 +4481,7 @@ class Printer {
       const list: ListInfo = { item: raw.v.kind, inner: heldList(raw.v.list), texts: true };
       const s = (settle: boolean): readonly string[] => {
         const value = settle ? this.#hoist(raw, hasLoop(x)) : raw;
-        return [...value.s, this.#put(o, `[0, ${value.v.code}]`, value.v)];
+        return [...value.s, this.#put(o, itemPair("0", value.v.code), value.v)];
       };
       return { s, deps: raw.v.deps, safe: raw.v.safe, list };
     }
@@ -4389,7 +4504,7 @@ class Printer {
       if (at !== undefined && !this.#sinks.has(o)) return c.s.map((x, i) => (i === at ? `const ${c.v.code} = ${o};` : x));
       const z = this.fresh("z");
       const put = this.#put(o, `${z}[i]`);
-      const each = clean ? put : strict ? `{ if (${z}[i][1] === E) ${this.use("F")}(); ${put} }` : `if (${z}[i][1] !== E) ${put}`;
+      const each = clean ? put : strict ? `{ if (${z}[i]${AT} === E) ${this.use("F")}(); ${put} }` : `if (${z}[i]${AT} !== E) ${put}`;
       return [...c.s, `const ${z} = ${c.v.code};`, `for (let i = 0; i < ${z}.length; i++) ${each}`];
     };
     return { s, deps: raw.v.deps, safe: raw.v.safe && (clean || !strict), list: raw.v.list };
@@ -4403,7 +4518,7 @@ class Printer {
   #put(o: string, pair: string, value?: { readonly code: string; readonly safe: boolean }): string {
     const sink = this.#sinks.get(o);
     if (sink === undefined) return `${o}.push(${pair});`;
-    if (value !== undefined && value.code === sink.item) return `${o}[${sink.n}++] = ${sink.pair}[0] === 0 ? ${sink.pair} : ${pair};`;
+    if (value !== undefined && value.code === sink.item) return `${o}[${sink.n}++] = ${onlyPairs(`${sink.pair}[0] === 0 ? ${sink.pair} : `)}${pair};`;
     // JavaScript increments n before it gets the value of the pair. Thus a value that can fail increments n after the put.
     return value === undefined || value.safe ? `${o}[${sink.n}++] = ${pair};` : `${o}[${sink.n}] = ${pair}; ${sink.n}++;`;
   }
@@ -4427,10 +4542,10 @@ class Printer {
     const clean = this.#clean(list.v.list);
     // sortBy is the sink of a chain: a clean list that is fresh is its own sort buffer (COMPILE.MODULE.FUSE).
     const inPlace = op === "sortBy" && clean && list.v.list?.fresh === true;
-    const helper = inPlace ? (by === undefined ? "SBI" : "SKI") : clean ? (`${plain}C` as const) : plain;
-    const args = [...parts.map((x) => x.v.code), ...(clean ? [] : [String(strict)]), ...(by === undefined ? [] : [by])];
-    // The new list has some items of the list, so it keeps the facts of the list. V removes each error item. A sort in
-    // place gives the array of its list, which no other part holds.
+    const helper = inPlace ? (by === undefined ? "SBI" : by.number ? "SKN" : "SKI") : clean ? (`${plain}C` as const) : plain;
+    const args = [...parts.map((x) => x.v.code), ...(clean ? [] : [String(strict)]), ...(by === undefined ? [] : [by.code])];
+    // The new list has some items of the list, so it keeps the facts of the list. V removes each error item. The array
+    // of a sort in place is new, or no other part holds it.
     const facts: ListInfo = { ...(list.v.list as ListInfo), clean: true, fresh: inPlace };
     return { s: stmtsOf(...parts), v: { code: `${this.use(helper)}(${args.join(", ")})`, kind: undefined, safe: false, deps, list: facts } };
   }
@@ -4462,7 +4577,7 @@ class Printer {
    * This method gives the function of the option `by` of `sortBy` (COMPILE.MODULE.SORT.BY), or undefined without the
    * option. The function applies the op of the static site of the kind of the items. An empty list applies no op.
    */
-  #sortValue(options: readonly Expr[], info: ListInfo): string | undefined {
+  #sortValue(options: readonly Expr[], info: ListInfo): { readonly code: string; readonly number: boolean } | undefined {
     const by = (options[0] as { readonly value?: { readonly by?: unknown } } | undefined)?.value?.by;
     if (by === undefined) return undefined;
     if (typeof by !== "string") throw new NotStandalone('the option "by" of "sortBy" is not a literal text');
@@ -4470,7 +4585,7 @@ class Printer {
     if (info.item === undefined) throw new NotStandalone(`the kinds of the items of "sortBy" do not decide the op "${by}" of the option by`);
     const x = this.fresh("x");
     const value = this.#opCall(by, [bare({ code: x, kind: info.item, safe: true, deps: NO_DEPS, plain: true })], NO_DEPS);
-    return `((${x}) => ${value.v.code})`;
+    return { code: `((${x}) => ${value.v.code})`, number: value.v.kind === "number" };
   }
 
   /**
@@ -4597,7 +4712,7 @@ class Printer {
     const r = this.#reduction(op, item, step);
     const { v } = r;
     const test = clean ? [] : [`  if (${v} === E) ${strict ? `${this.use("F")}();` : "continue;"}`];
-    const s = [...l.s, r.init, `for (const [, ${v}] of ${l.v.code}) {`, ...test, `  ${r.step}`, "}"];
+    const s = [...l.s, r.init, `for (const ${itemPair("", v)} of ${l.v.code}) {`, ...test, `  ${r.step}`, "}"];
     return { s, v: { code: r.result, kind: r.kind, safe: false, deps, list: op === "first" ? inner : undefined } };
   }
 
@@ -5207,8 +5322,12 @@ function runOf(options: ModuleOptions | DispatchModuleOptions): Run | { readonly
   if (lists !== "envelope" && lists !== "plain") return { reason: `the option "lists" is ${String(lists)}, not "envelope" or "plain"` };
   const keys: unknown = options.keys ?? false;
   if (typeof keys !== "boolean") return { reason: `the option "keys" is ${String(keys)}, not true or false` };
+  const input: unknown = options.input ?? "check";
+  if (input !== "check" && input !== "trust") return { reason: `the option "input" is ${String(input)}, not "check" or "trust"` };
   const dispatch: unknown = options.dispatch ?? "print";
   if (dispatch !== "print" && dispatch !== "run") return { reason: `the option "dispatch" is ${String(dispatch)}, not "print" or "run"` };
+  // A module that finds each domain in the run reads the kinds of its input, so it cannot trust them.
+  if (dispatch === "run" && input === "trust") return { reason: 'the option "input" at "trust" needs the option "dispatch" at "print"' };
   const open = Object.entries({ ...options.schema.fields, ...options.schema.vars }).find(([, k]) => k === "any");
   if (dispatch === "print" && open !== undefined) return { reason: `the schema gives "${open[0]}" the kind any, which needs the option "dispatch" at "run"` };
   return { name, tree: space === "tree", graph: space === "graph", plain: lists === "plain" };
@@ -5278,11 +5397,13 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   const vars = Object.entries(schema.vars ?? {});
   // With no other depth, the list helpers have no argument for the depth (COMPILE.MODULE.SIZE.FLAT).
   const flat = options.fuse !== false && !p.opList && [...fields, ...vars].every(([, k]) => typeof k !== "object" || depthOf(listOfKind(k)) === 0);
-  let fieldChecks: string;
-  let varChecks: string;
+  // With `trust`, only a list that the code reads has a conversion, and the conversion keeps its check (COMPILE.MODULE.INPUT).
+  const trust = options.input === "trust";
+  let fieldChecks: readonly string[];
+  let varChecks: readonly string[];
   try {
-    fieldChecks = fields.map(([f, k]) => ` || ${fieldCheck(p, f, k, run.plain, flat)}`).join("");
-    varChecks = vars.map(([v, k]) => ` || ${varCheck(p, v, k, run.plain, flat)}`).join("");
+    fieldChecks = fields.filter(([f]) => !trust || p.inputs.has(f)).map(([f, k]) => fieldCheck(p, f, k, run.plain, flat));
+    varChecks = vars.filter(([v, k]) => !trust || (typeof k === "object" && p.vars.has(v))).map(([v, k]) => varCheck(p, v, k, run.plain, flat));
   } catch (thrown) {
     return reasonOf(thrown);
   }
@@ -5301,27 +5422,62 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   [...p.helpers].toSorted().forEach(add);
   const bad = nameReason(name);
   if (bad !== undefined) return { ok: false, reason: bad };
-  const textOf = (h: Helper): string => (h === "S" ? helperS(p.features) : flat && (h === "LI" || h === "LA") ? FLAT_LIST_HELPERS[h]() : HELPERS[h]());
+  const helperText = (h: Helper): string => (h === "S" ? helperS(p.features) : flat && (h === "LI" || h === "LA") ? FLAT_LIST_HELPERS[h]() : HELPERS[h]());
   const params = `(records, vars${tree ? ", parents" : graph ? ", edges" : ""}${p.runKeys ? ", keys" : ""}) {`;
-  const start = [
-    '  if (!Array.isArray(records)) C("the records are not an array");',
+  const objects = trust ? [] : ['typeof r !== "object"', "r === null"];
+  const holds = trust ? [] : ['typeof vars !== "object"', "vars === null"];
+  /** The statements before the body. With `direct`, a list of a trusted input is the array of the caller. */
+  const startOf = (direct: boolean): readonly string[] => [
+    ...(trust ? [] : ['  if (!Array.isArray(records)) C("the records are not an array");']),
     "  const R = records;",
     "  const n = R.length;",
-    ...[...p.inputs.values()].map((x) => `  const ${x} = [];`),
-    "  for (let i = 0; i < n; i++) {",
-    "    const r = R[i];",
-    `    if (typeof r !== "object" || r === null${fieldChecks}) C(\`the record \${i} does not keep the schema\`);`,
-    "  }",
-    ...[...p.vars].filter(([v]) => isListVar(v)).map(([, code]) => `  let ${code};`),
-    `  if (typeof vars !== "object" || vars === null${varChecks}) C("the variables do not keep the schema");`,
+    ...[...p.inputs].map(([f, x]) => (direct ? `  const ${x} = R.map((r) => r[${JSON.stringify(f)}]);` : `  const ${x} = [];`)),
+    ...(direct || objects.length + fieldChecks.length === 0 ? [] : [
+      "  for (let i = 0; i < n; i++) {",
+      "    const r = R[i];",
+      `    if (${[...objects, ...fieldChecks].join(" || ")}) C(\`the record \${i} does not keep the schema\`);`,
+      "  }",
+    ]),
+    ...[...p.vars].filter(([v]) => isListVar(v)).map(([v, code]) => (direct ? `  const ${code} = vars[${JSON.stringify(v)}];` : `  let ${code};`)),
+    ...(direct || holds.length + varChecks.length === 0 ? [] : [`  if (${[...holds, ...varChecks].join(" || ")}) C("the variables do not keep the schema");`]),
     ...(tree ? ["  const P = PT(parents, n);", ...parts.map((x) => `  ${TREE_PARTS[x][1]}`)] : []),
     ...(graph ? ["  const GO = GR(edges, n);", ...(p.into ? ["  const GN = GI(GO, n);"] : [])] : []),
     ...(p.runKeys ? ["  const KM = KC(keys, n);"] : []),
     ...[...p.vars].filter(([v]) => !isListVar(v)).map(([v, code]) => `  const ${code} = vars[${JSON.stringify(v)}];`),
   ];
-  const all: Tidied = { decls: new Map<string, string>([...[...helpers].map((h) => [h as string, textOf(h)] as const), ...p.top]), lines: [...ind(p.run), ...ind(body)] };
-  // The text with fuse false stays the form of the version before this pass (COMPILE.MODULE.FUSE.OFF). A dropped print still goes, because it can read a name with no declaration (V-086).
-  const small = options.fuse === false ? { ...all, lines: deadConstants(all.lines) } : tidy({ ...all, kept: start.join("\n"), globals: MODULE_GLOBALS }, options.faults);
+  // The copy of a function of a domain has no mark of the printer, and it keeps each character.
+  const texts = [...[...helpers].map((h) => [h as string, helperText(h)] as const), ...p.top];
+  // One text of all the statements, so the marks of a module need one walk.
+  const runText = [...ind(p.run), ...ind(body)].join("\n");
+  const formOfLists = (values: boolean): Tidied => ({ decls: new Map<string, string>(texts.map(([x, text]) => [x, p.copies.has(x) ? text : itemsAs(text, values)])), lines: itemsAs(runText, values).split("\n") });
+  let start = startOf(false);
+  const tidied = (form: Tidied): Tidied => tidy({ ...form, kept: start.join("\n"), globals: MODULE_GLOBALS }, options.faults);
+  let small: Tidied;
+  if (options.fuse === false) {
+    // The text with fuse false stays the form of the version before this pass (COMPILE.MODULE.FUSE.OFF). A dropped print still goes, because it can read a name with no declaration (V-086).
+    const all = formOfLists(false);
+    small = { ...all, lines: deadConstants(all.lines) };
+  } else {
+    // A list has no keys when no part of the code reads one (COMPILE.MODULE.FUSE.VALUES). The pass removes each read of
+    // a key that no code uses, so a mark that stays is a read of a key. A mark in the statements that stay without the
+    // dead constants shows this before the pass, so most modules need the pass one time. The two rules only remove lines,
+    // so lines with no mark need neither of them.
+    const form = formOfLists(!p.readsPairs);
+    const values = !p.readsPairs && (!readsKey(form.lines) || keylessAfter(deadKeys(form.lines)));
+    small = tidied(values || p.readsPairs ? form : formOfLists(false));
+    const keyless = values && !readsKey(small.decls.values()) && !readsKey(small.lines);
+    if (values && !keyless) small = tidied(formOfLists(false));
+    // The code changes only an array that it made, so a list of values of the input needs no copy. But a helper that
+    // keeps a note on the array of a list must not write to the array of a host (COMPILE.MODULE.FUSE.INPUT).
+    const shares = keyless && small.decls.has("LA") && ![...small.decls.values()].some((x) => LIST_NOTE().test(x));
+    if (shares && trust) {
+      // Only the text that the pass keeps is new, so the statements stay and only the dead helpers go.
+      start = startOf(true);
+      small = { ...small, decls: liveDecls(small.decls, [...start, ...small.lines].join("\n")) };
+    } else if (shares) {
+      small = { ...small, decls: new Map([...small.decls].map(([x, text]) => [x, x === "LA" ? (flat ? flatInput(SHARED_INPUT) : SHARED_INPUT) : text])) };
+    }
+  }
   const { decls, lines: statements } = options.faults === "throw" ? keepFaults(small, p.copies) : small;
   const textWith = (head: string, tail: readonly string[]): string => [
     "// Generated by @mark1russell7/vex-compiler from a Vex program. Do not edit.",
@@ -5344,7 +5500,7 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   // The check reads each line of the module, with the copies of the ops. The function of the run has no name in that text.
   const code = textWith("function", []);
   // The parse of the names takes time, so it starts only for a name that is a word of the code. The fixed note holds the word `run`.
-  const inner = wordsOf(code.replace(ERROR_NOTE, "")).includes(name) ? innerName(name, namesOfCode(code)) : name;
+  const inner = hasWord(code.replace(ERROR_NOTE, ""), name) ? innerName(name, namesOfCode(code)) : name;
   return { ok: true, source: inner === name ? textWith(`export function ${name}`, []) : textWith(`function ${inner}`, [`export { ${inner} as ${name} };`]) };
 }
 

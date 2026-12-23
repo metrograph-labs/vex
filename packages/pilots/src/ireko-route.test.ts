@@ -32,6 +32,7 @@ import {
   type RouteRect,
   type RouterEdge,
 } from "./ireko-route.ts";
+import { starArcs, starCost, starRoute, starSearch } from "./ireko-star.ts";
 
 /** The copies of the constants of ireko. */
 const MAX_OBSTACLES = 32;
@@ -309,8 +310,8 @@ class Heap {
   }
 }
 
-/** The copy of `search` of ireko. */
-function search({ source, target, direction }: RouterEdge, boxes: readonly RouteRect[]): RoutePoint[] | undefined {
+/** The copy of `search` of ireko. It gives the cost of the route also, for the test of the search with the kernel op. */
+function search({ source, target, direction }: RouterEdge, boxes: readonly RouteRect[]): { readonly points: RoutePoint[]; readonly cost: number } | undefined {
   const toward = { x: centerOf(target).x - centerOf(source).x, y: centerOf(target).y - centerOf(source).y };
   const starts = (direction === undefined ? SIDES : [FROM[direction]]).map((side) => ({ side, stub: stubOf(source, side) }));
   const ends = (direction === undefined ? SIDES : [INTO[direction]]).map((side) => ({ side, stub: stubOf(target, side) }));
@@ -421,14 +422,17 @@ function search({ source, target, direction }: RouterEdge, boxes: readonly Route
   const start = starts.find((e) => Math.abs(e.stub.x - begin.x) <= EPSILON && Math.abs(e.stub.y - begin.y) <= EPSILON);
   const end = goals.get(best >> 1);
   if (start === undefined || end === undefined) return undefined;
-  return simplify([portOf(source, start.side), ...path, portOf(target, end.side)]);
+  return { points: simplify([portOf(source, start.side), ...path, portOf(target, end.side)]), cost: bestCost };
 }
+
+/** The boxes of the search of an edge, as in ireko. */
+const searchBoxes = ({ source, target, obstacles = [] }: RouterEdge): RouteRect[] => [...obstacles, source, target].map((b) => grow(b));
 
 /** The copy of the router `avoid` of ireko. */
 function avoid(edge: RouterEdge): RoutePoint[] {
   const { source, target } = edge;
   if (nestedPair(source, target)) return [centerOf(source), centerOf(target)];
-  return search(edge, [...(edge.obstacles ?? []), source, target].map((b) => grow(b))) ?? orthogonal(edge);
+  return search(edge, searchBoxes(edge))?.points ?? orthogonal(edge);
 }
 
 /** A function of a standalone module. */
@@ -722,6 +726,35 @@ describe("the ireko route pilot", () => {
       }),
       { numRuns: 400 },
     );
+  });
+
+  it.each([
+    ["any boxes", routerEdge(10)],
+    ["boxes on a lattice", routerEdge(10, routeLattice)],
+  ])("DIGRAPH.ASTAR: the kernel op finds a route with the cost of the route of ireko for %s", (_, edges) => {
+    fc.assert(
+      fc.property(edges, (edge) => {
+        const star = starSearch(edge);
+        const arcs = star === undefined ? undefined : starArcs(star);
+        const route = nestedPair(edge.source, edge.target) ? undefined : search(edge, searchBoxes(edge));
+        expect(arcs === undefined).toBe(route === undefined);
+        if (star === undefined || arcs === undefined || route === undefined) return;
+        expect(starCost(star, arcs)).toBeCloseTo(route.cost, 6);
+        // Each segment of the route is on one axis.
+        const points = starRoute(edge) ?? [];
+        for (const [i, p] of points.entries()) expect(i === 0 || near(p.x, at(points, i - 1).x) || near(p.y, at(points, i - 1).y)).toBe(true);
+      }),
+      { numRuns: 400 },
+    );
+  });
+
+  it("DIGRAPH.ASTAR.TIES: the kernel op gives another route of equal cost where the order of the heap of ireko decides", () => {
+    const edges = fc.sample(routerEdge(10, routeLattice), { numRuns: 300, seed: 7 });
+    const other = edges.filter((edge) => {
+      const route = starRoute(edge);
+      return route !== undefined && JSON.stringify(route) !== JSON.stringify(avoid(edge));
+    });
+    expect(other.length).toBeGreaterThan(0);
   });
 
   it("COMPILE.MODULE: the module of avoid gives one route at each box", () => {

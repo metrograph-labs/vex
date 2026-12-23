@@ -51,13 +51,13 @@ functionText: build/module-entry.d.ts#functionText
 ## Declarations
 
 ### build/facts.chunk.d.ts#ListKind
-interface ListKind {
+export interface ListKind {
   readonly list: Kind | ListKind;
   readonly texts?: boolean;
 }
 
 ### build/facts.chunk.d.ts#Schema
-interface Schema {
+export interface Schema {
   readonly fields?: Readonly<Record<string, Kind | ListKind>>;
   readonly vars?: Readonly<Record<string, Kind | ListKind>>;
 }
@@ -411,6 +411,7 @@ interface ModuleOptions {
   readonly lists?: "envelope" | "plain";
   readonly keys?: boolean;
   readonly faults?: "value" | "throw";
+  readonly input?: "check" | "trust";
 }
 
 ### build/module-entry.d.ts#ModuleSchema

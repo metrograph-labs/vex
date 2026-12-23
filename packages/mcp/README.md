@@ -60,6 +60,16 @@ await host.start();
 await host.closed;
 ```
 
+## The telemetry
+
+Each call of a tool is a span of the kind `SERVER`, in the trace of the caller. The span has the name of the tool, and it does not have the program or the records.
+
+The command `vex-mcp` sends its telemetry only when you give it an address:
+
+- Set `OTEL_EXPORTER_OTLP_ENDPOINT` to the address of a receiver of OTLP over HTTP, for example `http://127.0.0.1:4318`.
+- Without the variable, no telemetry leaves the process.
+- The message of an error is in the status of its span. That message can name a part of the program.
+
 ## The module entry
 
 The entry `@mark1russell7/vex-mcp/module` gives the six tools to a procedures server that loads modules. Then the tools of Vex need no second MCP server. The dev-tools server of [`@procedures/mcp-dev-tools`](https://www.npmjs.com/package/@procedures/mcp-dev-tools) loads the entry when `MCP_BUNDLES` names it:

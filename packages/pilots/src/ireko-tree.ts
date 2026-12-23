@@ -5,8 +5,9 @@
  * the first child to the last, and again from the last child to the first. The mean of the two packings gives the place
  * of each child. ireko has the MIT license and the same author.
  *
- * `TREE_PROGRAM` is one Vex program that evaluates at each child. Its value is the offset of the child, with the
- * direction of the edges. `treeOutput` makes the record of ireko from these values.
+ * `TREE_PROGRAM` is one Vex program that evaluates at each child. Its value is the offset of the child. `treeOutput`
+ * makes the list of offsets of ireko from these values. The program does not give the direction of the
+ * edges. ireko reads it from its own table of the sides.
  *
  * The program differs from the code of ireko in two ways. Each one keeps the result of ireko:
  *
@@ -25,7 +26,7 @@
  * - The op `fill` has at most 100000 items, and the fold has two steps for each child. Thus a row of more than 50000
  *   children gives an error. The code of ireko has no limit.
  */
-import { app, axes, call, each, fn, fold, let_, lit, rec, ref, space, v, type Expr, type ItemNames, type Space } from "@mark1russell7/vex";
+import { app, axes, call, each, fn, fold, let_, lit, rec, ref, space, v, type Axis, type Expr, type ItemNames, type Space } from "@mark1russell7/vex";
 import type { Schema } from "@mark1russell7/vex-compiler";
 import { BoolDomain, NumDomain, TextDomain } from "@mark1russell7/vex-domains";
 import { BandDomain, BandNumDomain } from "./ireko-band.ts";
@@ -56,17 +57,15 @@ export interface TreeInput {
   readonly options: TreeOptions;
 }
 
-/** The offset of each child. A linked node also has the direction of its edges. */
-export interface TreeOutput {
-  readonly offsets: readonly { readonly x: number; readonly y: number }[];
-  readonly direction?: string;
-}
-
-/** The value of the program at one child: its offset, and the direction, which is empty in the nested mode. */
+/** The value of the program at one child: its offset. */
 export interface TreeValue {
   readonly x: number;
   readonly y: number;
-  readonly direction: string;
+}
+
+/** The offset of each child. */
+export interface TreeOutput {
+  readonly offsets: readonly TreeValue[];
 }
 
 /** A row merges its packed bands when it has more bands than this number, as the function `pack` of ireko. */
@@ -89,13 +88,18 @@ const NO_NUMBERS = op("fill", lit(0), lit(0));
 const NO_BANDS = op("fill", lit(0), op("band", lit(0), lit(0), lit(0), lit(0)));
 const one = (x: Expr): Expr => op("fill", lit(1), x);
 const push = (list: Expr, x: Expr): Expr => op("append", list, one(x));
+/**
+ * A map over the targets of an axis that takes the first error, as the loops of ireko. A plain `each` keeps an error in
+ * one item, and each later op then tests each item. This list has no error items, so the module has no such test.
+ */
+const map = (axis: Axis, body: Expr, as?: ItemNames): Expr => op("flat", each(axis, one(body), undefined, as), lit({ strict: true }));
 /** A map over the items of a list. The names of `as` hold the item and its position. */
-const loop = (list: Expr, as: ItemNames, body: Expr): Expr => each(axes.list(list), body, undefined, as);
+const loop = (list: Expr, as: ItemNames, body: Expr): Expr => map(axes.list(list), body, as);
 /** A fold over the items of a list. The names of `as` hold the item and its position. */
 const over = (list: Expr, as: ItemNames, init: Readonly<Record<string, Expr>>, step: Readonly<Record<string, Expr>>, result: Expr): Expr =>
   fold(axes.list(list), init, step, result, undefined, as);
 /** A map over the items of a list, from the last item to the first. */
-const backward = (list: Expr, as: ItemNames, body: Expr): Expr => each(axes.reverse(axes.list(list)), body, undefined, as);
+const backward = (list: Expr, as: ItemNames, body: Expr): Expr => map(axes.reverse(axes.list(list)), body, as);
 
 /** The child at the position of the evaluation. */
 const ME = ref("i");
@@ -118,16 +122,8 @@ const after = (self: string, at: string): Expr => subtract(add(v(self), v("$dist
 /** The depth of a child on the side before the node. */
 const before = (box: string, at: string, size: string): Expr => subtract(negate(v("$distance")), op("max", ref(box), add(ref(at), ref(size))));
 
-/**
- * The depth of each child, as `depthOf` of ireko. A fold takes the first error, so a depth that is not finite gives an
- * error for all the row. An `each` keeps the error in one item, and `nth` and `count` skip such an item.
- */
-const DEPTHS = fold(
-  axes.all,
-  { out: NO_NUMBERS },
-  { out: push(v("out"), when(isSide("bottom"), after("$selfH", "ey"), when(isSide("top"), before("bh", "ey", "eh"), when(isSide("right"), after("$selfW", "ex"), before("bw", "ex", "ew"))))) },
-  v("out"),
-);
+/** The depth of each child, as `depthOf` of ireko. A depth that is not finite gives an error for all the row. */
+const DEPTHS = map(axes.all, when(isSide("bottom"), after("$selfH", "ey"), when(isSide("top"), before("bh", "ey", "eh"), when(isSide("right"), after("$selfW", "ex"), before("bw", "ex", "ew")))));
 
 /** The band of the extent of a child, for a child with no shape. The op `move` keeps an infinite end. */
 const extentBand = (along: string, across: string, at: string, crossAt: string): Expr => op("move", op("band", lit(0), ref(along), lit(0), ref(across)), ref(at), ref(crossAt));
@@ -139,16 +135,8 @@ const OWN_BANDS = when(
   one(when(v("$across"), extentBand("eh", "ew", "ey", "ex"), extentBand("ew", "eh", "ex", "ey"))),
 );
 
-/**
- * The bands of each child, moved to the depth of the child. A fold takes the first error, as `DEPTHS` does. Thus a
- * child with a band that is not valid gives an error for all the row.
- */
-const MOVED = fold(
-  axes.all,
-  { out: op("fill", lit(0), NO_BANDS) },
-  { out: op("append", v("out"), one(let_({ $depth: nth(v("$depths"), ME), $own: OWN_BANDS }, loop(v("$own"), ["b"], op("move", v("b"), v("$depth"), lit(0)))))) },
-  v("out"),
-);
+/** The bands of each child, moved to the depth of the child. A child with a band that is not valid gives an error for all the row. */
+const MOVED = map(axes.all, let_({ $depth: nth(v("$depths"), ME), $own: OWN_BANDS }, loop(v("$own"), ["b"], op("move", v("b"), v("$depth"), lit(0)))));
 
 /** The subtrees from the last child to the first, each one mirrored on the axis of the row, as `flip` of ireko. */
 const MIRRORED = backward(v("$bands"), ["$subtree"], loop(v("$subtree"), ["b"], op("flip", v("b"))));
@@ -179,12 +167,12 @@ const CLEAR = over(
 
 /**
  * The bands of the name `all` after a merge. The merge gives at most `PACK_MERGED` bands, but LOOP.SIZE does not read
- * this limit. It refuses a list from a fold over a list of the loop. Thus this loop has a literal limit. The op `extend`
- * of a band with itself gives the same band with a fixed size.
+ * this limit. It refuses a list from a fold over a list of the loop. Thus this loop has a literal limit. The op `same`
+ * gives a band of the list with a fixed size.
  */
 const MERGED = let_(
   { merged: call("merge", v("all")) },
-  loop(op("take", op("fill", lit(PACK_MERGED), lit(0)), op("count", v("merged"))), ["$unused", "j"], let_({ kept: nth(v("merged"), v("j")) }, op("extend", v("kept"), v("kept")))),
+  loop(op("take", op("fill", lit(PACK_MERGED), lit(0)), op("count", v("merged"))), ["$unused", "j"], op("same", nth(v("merged"), v("j")))),
 );
 
 /** The name `packed` with the bands of the name `own` at the name `place`. A long row merges its bands, as `pack` of ireko. */
@@ -215,7 +203,7 @@ const PACK = fn(
 
 /** The size of each child along the row. The move of a linked node also reads the place of the first child and of the last child. */
 const SIZE_NAMES = {
-  $sizes: each(axes.all, when(v("$across"), ref("bw"), ref("bh"))),
+  $sizes: map(axes.all, when(v("$across"), ref("bw"), ref("bh"))),
   $first: nth(v("$means"), lit(0)),
   $lastAt: subtract(op("count", v("$means")), lit(1)),
 };
@@ -241,12 +229,9 @@ const MOVE = {
   ),
 };
 
-/** The direction of the edges of a linked node, as `DIRECTION` of ireko. The nested mode has none. */
-const DIRECTION = when(v("$nested"), lit(""), when(isSide("bottom"), lit("down"), when(isSide("top"), lit("up"), v("side"))));
-
 /**
- * The program of the strategy `tree`. It evaluates at each child, and it gives the offset of the child and the direction
- * of the edges. The variables are the options, `mode`, `gap`, `selfW` and `selfH`.
+ * The program of the strategy `tree`. It evaluates at each child, and it gives the offset of the child. The
+ * variables are the options, `mode`, `gap`, `selfW` and `selfH`.
  */
 export const TREE_PROGRAM: Expr = bindAll(
   [
@@ -269,7 +254,6 @@ export const TREE_PROGRAM: Expr = bindAll(
   rec({
     x: when(v("$across"), v("$place"), v("$depth")),
     y: when(v("$across"), v("$depth"), v("$place")),
-    direction: DIRECTION,
   }),
 );
 
@@ -301,7 +285,5 @@ export function treeRun(input: TreeInput): { readonly space: Space; readonly var
 
 /** This function gives the record of ireko from the values of the program at the children. */
 export function treeOutput(values: readonly TreeValue[]): TreeOutput {
-  const offsets = values.map((o) => ({ x: o.x, y: o.y }));
-  const direction = values[0]?.direction ?? "";
-  return direction === "" ? { offsets } : { offsets, direction };
+  return { offsets: values.map((o) => ({ x: o.x, y: o.y })) };
 }
