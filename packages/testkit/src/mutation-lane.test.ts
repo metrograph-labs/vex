@@ -432,7 +432,8 @@ describe("the parts of the mutation lane", () => {
     const action = readFileSync(join(repoRoot(), ".github", "actions", "mutation-part", "action.yml"), "utf8");
     const config = readFileSync(join(repoRoot(), "tools", "mutation", "stryker.config.mjs"), "utf8");
     expect(workflow).toContain("plan.ts --full");
-    expect(workflow).toContain("tools/mutation/**");
+    // gates.yml calls the workflow, and scripts/gate-plan.ts has the files of the lane (gate-plan.test.ts).
+    expect(workflow).toMatch(/^ {2}workflow_call:/mu);
     expect(workflow).toContain("max-parallel: 3");
     expect(workflow).toContain('dry-run: "1"');
     expect(action).toContain("VEX_DRY_RUN: ${{ inputs.dry-run }}");

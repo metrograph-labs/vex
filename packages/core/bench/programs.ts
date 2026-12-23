@@ -51,14 +51,18 @@ export const LIFE = {
   vex: (): void => {
     liveNeighbors.all();
   },
-  hand: (): void => {
+  // The function returns the sum of the counts, so the engine cannot remove the loop as dead code.
+  hand: (): number => {
+    let live = 0;
     for (let i = 0; i < SIZE; i++) {
       for (let j = 0; j < SIZE; j++) {
         let n = 0;
         for (let di = -1; di <= 1; di++) {
           for (let dj = -1; dj <= 1; dj++) if ((di !== 0 || dj !== 0) && (cells[i + di]?.[j + dj]?.alive ?? false)) n++;
         }
+        live += n;
       }
     }
+    return live;
   },
 } as const;
