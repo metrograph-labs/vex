@@ -4,6 +4,7 @@
  * Refer to `spec/formula.md`. Each node of the tree has the span of its text, for error messages.
  */
 import { parseSpans, type Json, type SyntaxFixity, type SyntaxOperator, type SyntaxProfile, type SyntaxSpan } from "@mark1russell7/coeval";
+import { isRecord } from "@mark1russell7/optional/read";
 import { MAX_NESTING, type FixJoin } from "@mark1russell7/vex";
 
 /** A part of the source text, from `start` to `end` (not included). */
@@ -186,7 +187,7 @@ const fail = (message: string, span: Span): never => {
   throw new FormulaSyntaxError(message, span);
 };
 const spanOf = (at: SyntaxSpan): Span => ({ start: at.offset, end: at.offset + at.length });
-const nodeOf = (doc: Json): Node | undefined => (typeof doc === "object" && doc !== null && !Array.isArray(doc) ? (doc as unknown as Node) : undefined);
+const nodeOf = (doc: Json): Node | undefined => (isRecord(doc) ? (doc as unknown as Node) : undefined);
 
 /** This function gives the item `i` of the value of a document, with its place. */
 const item = (p: Part, i: number): Part => ({ doc: ((nodeOf(p.doc) as Node).value as readonly Json[])[i] as Json, at: p.at.parts?.[i] ?? p.at });
