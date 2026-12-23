@@ -208,6 +208,9 @@ export function isActive(view: RecordView): boolean {
   return searchWords(view.text ?? "").length > 0 || view.formula !== undefined || whereEntries(view).length > 0;
 }
 
+/** The points of one program of a view at one record, when the caller gives no `maxWork` (QUERY.WORK). */
+const VIEW_WORK = 1_000_000;
+
 /** The options of the matches and of the sort. */
 export interface MatchOptions extends CompileOptions {
   /** The domains of the evaluation. Each program evaluates at each record with them. */
@@ -216,6 +219,12 @@ export interface MatchOptions extends CompileOptions {
   readonly catalog?: readonly FieldInfo[];
   /** The fields that get counts. The default is each facet of the catalog, in its order. */
   readonly facets?: readonly string[];
+  /**
+   * The most points of work of each program at each record (QUERY.WORK, WORK.LIMIT). The default is 1000000, because a
+   * formula can come from the link of another person. A program above the limit gives an error at that record. The value
+   * `Infinity` removes the limit.
+   */
+  readonly maxWork?: number;
 }
 
 /** The matches of a view. */
@@ -228,12 +237,16 @@ export interface MatchResult {
   readonly counts: ReadonlyMap<string, ReadonlyMap<string, number>>;
 }
 
+/** This function gives the limit of the work of each program at each record (QUERY.WORK). */
+const workOf = (options: Pick<MatchOptions, "maxWork">): number => options.maxWork ?? VIEW_WORK;
+
 /** This function gives a space of the records, with the id of each record as its key. */
 const recordSpace = (records: readonly QueryRecord[]): Space => space.record(Object.fromEntries(records.map((record) => [record.id, record])));
 
 /**
  * This function gives the matches of a view and the counts of its facets (QUERY.MATCH, QUERY.MATCH.COUNTS).
- * A record matches when each program gives `true` there. An error or another value does not match.
+ * A record matches when each program gives `true` there. An error or another value does not match. A program above the
+ * limit `maxWork` gives an error (QUERY.WORK).
  *
  * - One program holds the search words and the formula, and one program holds each field with values. Thus the matches are the matches of `compileView`.
  * - The count of a value of a facet comes from the records that agree with each other program. A chosen value does not hide the other values of its facet.
@@ -254,7 +267,7 @@ export function matchView(view: RecordView, records: readonly QueryRecord[], opt
   const keyed = recordSpace(records);
   const pass = (program: Expr | null, id: string): boolean => {
     if (program === null) return true;
-    const result = evaluate(program, { space: keyed, origin: id, domains: options.domains });
+    const result = evaluate(program, { space: keyed, origin: id, domains: options.domains, maxWork: workOf(options) });
     return result.ok && result.value === true;
   };
   const counts = new Map(facets.map((name) => [name, new Map<string, number>()]));
@@ -300,7 +313,7 @@ export function sortIds(ids: readonly string[], records: readonly QueryRecord[],
   const keyed = recordSpace(records);
   const sign = sort.dir === "desc" ? -1 : 1;
   const rows = ids.map((id, at) => {
-    const result = evaluate(key, { space: keyed, origin: id, domains: options.domains });
+    const result = evaluate(key, { space: keyed, origin: id, domains: options.domains, maxWork: workOf(options) });
     return { id, at, key: result.ok && isValue(result.value) ? result.value : undefined };
   });
   return rows
@@ -323,16 +336,16 @@ export function groupKey(view: RecordView): Expr | null {
 /**
  * This function gives the group of each record, by the id of the record (QUERY.GROUP). The value keeps its type.
  * A record whose key is an error, or is not a text, a number or a boolean, is not in the map.
- * Thus a page can show these records as one group of no value.
+ * Thus a page can show these records as one group of no value. A program above the limit `maxWork` gives an error (QUERY.WORK).
  * A view with no group gives an empty map.
  */
-export function groupValues(view: RecordView, records: readonly QueryRecord[], options: Pick<MatchOptions, "domains">): Map<string, FieldValue> {
+export function groupValues(view: RecordView, records: readonly QueryRecord[], options: Pick<MatchOptions, "domains" | "maxWork">): Map<string, FieldValue> {
   const values = new Map<string, FieldValue>();
   const key = groupKey(view);
   if (key === null) return values;
   const keyed = recordSpace(records);
   for (const { id } of records) {
-    const result = evaluate(key, { space: keyed, origin: id, domains: options.domains });
+    const result = evaluate(key, { space: keyed, origin: id, domains: options.domains, maxWork: workOf(options) });
     if (result.ok && isValue(result.value)) values.set(id, result.value);
   }
   return values;
