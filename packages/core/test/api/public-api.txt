@@ -306,13 +306,13 @@ viewToQuery: build/query.d.ts#viewToQuery
 ## Declarations
 
 ### build/domain.chunk.d.ts#Addr
-type Addr = readonly Move[];
+export type Addr = readonly Move[];
 
 ### build/domain.chunk.d.ts#AnyDomain
-type AnyDomain = Domain<string, any, Readonly<Record<string, OpSpec<any>>>>;
+export type AnyDomain = Domain<string, any, Readonly<Record<string, OpSpec<any>>>>;
 
 ### build/domain.chunk.d.ts#Axis
-type Axis = {
+export type Axis = {
   readonly t: "all";
 } | {
   readonly t: "others";
@@ -355,17 +355,17 @@ type Axis = {
 };
 
 ### build/domain.chunk.d.ts#DataLimit
-interface DataLimit {
+export interface DataLimit {
   readonly axis: Axis;
 }
 
 ### build/domain.chunk.d.ts#Domain
-interface Domain<Name extends string = string, D = unknown, Ops extends Readonly<Record<string, OpSpec<D>>> = Readonly<Record<string, OpSpec<D>>>> extends DomainSpec<Name, D, Ops> {
+export interface Domain<Name extends string = string, D = unknown, Ops extends Readonly<Record<string, OpSpec<D>>> = Readonly<Record<string, OpSpec<D>>>> extends DomainSpec<Name, D, Ops> {
   readonly kind: "vex.domain";
 }
 
 ### build/domain.chunk.d.ts#DomainSpec
-interface DomainSpec<Name extends string, D, Ops extends Readonly<Record<string, OpSpec<D>>>> {
+export interface DomainSpec<Name extends string, D, Ops extends Readonly<Record<string, OpSpec<D>>>> {
   readonly name: Name;
   readonly is: (u: unknown) => u is D;
   readonly primitive?: PrimitiveKind;
@@ -383,7 +383,7 @@ interface DomainSpec<Name extends string, D, Ops extends Readonly<Record<string,
 }
 
 ### build/domain.chunk.d.ts#Expr
-type Expr = {
+export type Expr = {
   readonly tag: "lit";
   readonly value: unknown;
 } | {
@@ -449,18 +449,18 @@ type Expr = {
 };
 
 ### build/domain.chunk.d.ts#ExprOf
-type ExprOf<T extends ExprTag> = Extract<Expr, {
+export type ExprOf<T extends ExprTag> = Extract<Expr, {
   readonly tag: T;
 }>;
 
 ### build/domain.chunk.d.ts#ExprTag
-type ExprTag = Expr["tag"];
+export type ExprTag = Expr["tag"];
 
 ### build/domain.chunk.d.ts#FixJoin
-type FixJoin = "or" | "and" | "max" | "min";
+export type FixJoin = "or" | "and" | "max" | "min";
 
 ### build/domain.chunk.d.ts#FixedMove
-type FixedMove = Exclude<Move, {
+export type FixedMove = Exclude<Move, {
   readonly t: "key" | "index";
 }> | {
   readonly t: "key";
@@ -471,26 +471,26 @@ type FixedMove = Exclude<Move, {
 };
 
 ### build/domain.chunk.d.ts#FnOp
-type FnOp<D, F extends (self: D, ...args: never[]) => unknown> = OpSpec<D> & {
+export type FnOp<D, F extends (self: D, ...args: never[]) => unknown> = OpSpec<D> & {
   readonly fn: F;
 };
 
 ### build/domain.chunk.d.ts#ItemNames
-type ItemNames = readonly [item: string] | readonly [item: string, index: string];
+export type ItemNames = readonly [item: string] | readonly [item: string, index: string];
 
 ### build/domain.chunk.d.ts#Law
-type Law = "commutative" | "associative" | "idempotent";
+export type Law = "commutative" | "associative" | "idempotent";
 
 ### build/domain.chunk.d.ts#LiftedOp
-type LiftedOp<D> = OpSpec<D> & {
+export type LiftedOp<D> = OpSpec<D> & {
   readonly liftScalar: true;
 };
 
 ### build/domain.chunk.d.ts#MAX_ITERATIONS
-declare const MAX_ITERATIONS = 1e5;
+export declare const MAX_ITERATIONS = 1e5;
 
 ### build/domain.chunk.d.ts#ModuleForm
-interface ModuleForm {
+export interface ModuleForm {
   readonly is?: (u: unknown) => boolean;
   readonly fromScalar?: (n: number) => unknown;
   readonly samples?: () => readonly unknown[];
@@ -503,10 +503,10 @@ interface ModuleForm {
 }
 
 ### build/domain.chunk.d.ts#Monotone
-type Monotone = "up" | "down";
+export type Monotone = "up" | "down";
 
 ### build/domain.chunk.d.ts#Move
-type Move = {
+export type Move = {
   readonly t: "key";
   readonly key: string | Expr;
 } | {
@@ -524,10 +524,10 @@ type Move = {
 };
 
 ### build/domain.chunk.d.ts#Names
-type Names = Readonly<Record<string, Expr>>;
+export type Names = Readonly<Record<string, Expr>>;
 
 ### build/domain.chunk.d.ts#OpSpec
-interface OpSpec<D = never> {
+export interface OpSpec<D = never> {
   readonly fn?: (self: D, ...args: never[]) => unknown;
   readonly laws?: readonly Law[];
   readonly identity?: () => D;
@@ -540,38 +540,38 @@ interface OpSpec<D = never> {
 }
 
 ### build/domain.chunk.d.ts#OpTable
-type OpTable<D, Names extends string, Lifted extends string = never> = { readonly [N in Names]: N extends Lifted ? LiftedOp<D> : OpSpec<D>; };
+export type OpTable<D, Names extends string, Lifted extends string = never> = { readonly [N in Names]: N extends Lifted ? LiftedOp<D> : OpSpec<D>; };
 
 ### build/domain.chunk.d.ts#ParamKind
-type ParamKind = "domain" | "number" | "boolean" | "string" | "any";
+export type ParamKind = "domain" | "number" | "boolean" | "string" | "any";
 
 ### build/domain.chunk.d.ts#PartialSlope
-type PartialSlope = (...args: readonly Expr[]) => Expr;
+export type PartialSlope = (...args: readonly Expr[]) => Expr;
 
 ### build/domain.chunk.d.ts#PrimitiveKind
-type PrimitiveKind = "number" | "string" | "boolean";
+export type PrimitiveKind = "number" | "string" | "boolean";
 
 ### build/domain.chunk.d.ts#ResolvedOp
-interface ResolvedOp {
+export interface ResolvedOp {
   readonly domain: AnyDomain;
   readonly spec: OpSpec<unknown>;
   readonly call: (args: readonly unknown[]) => unknown;
 }
 
 ### build/domain.chunk.d.ts#ReturnKind
-type ReturnKind = ParamKind | `domain:${string}` | `list:${PrimitiveKind}`;
+export type ReturnKind = ParamKind | `domain:${string}` | `list:${PrimitiveKind}`;
 
 ### build/domain.chunk.d.ts#SizeMeasure
-type SizeMeasure = "size" | "count" | "inner" | "item" | "part";
+export type SizeMeasure = "size" | "count" | "inner" | "item" | "part";
 
 ### build/domain.chunk.d.ts#SizeRule
-type SizeRule = "scalar" | "fixed" | "reduce" | SizeTerms;
+export type SizeRule = "scalar" | "fixed" | "reduce" | SizeTerms;
 
 ### build/domain.chunk.d.ts#SizeTerm
-type SizeTerm = SizeUse | readonly [use: SizeUse, of: SizeMeasure];
+export type SizeTerm = SizeUse | readonly [use: SizeUse, of: SizeMeasure];
 
 ### build/domain.chunk.d.ts#SizeTerms
-interface SizeTerms {
+export interface SizeTerms {
   readonly size: readonly SizeTerm[];
   readonly count?: readonly SizeTerm[];
   readonly inner?: readonly SizeTerm[];
@@ -586,16 +586,16 @@ interface SizeTerms {
 }
 
 ### build/domain.chunk.d.ts#SizeUse
-type SizeUse = 0 | 1 | "scaled" | "many" | "unbounded" | "text" | "copies" | "each" | "number" | "limit";
+export type SizeUse = 0 | 1 | "scaled" | "many" | "unbounded" | "text" | "copies" | "each" | "number" | "limit";
 
 ### build/domain.chunk.d.ts#addrExprs
-declare const addrExprs: (at: Addr | undefined) => readonly Expr[];
+export declare const addrExprs: (at: Addr | undefined) => readonly Expr[];
 
 ### build/domain.chunk.d.ts#app
-declare const app: (op: string, ...args: readonly Expr[]) => ExprOf<"app">;
+export declare const app: (op: string, ...args: readonly Expr[]) => ExprOf<"app">;
 
 ### build/domain.chunk.d.ts#axes
-declare const axes: {
+export declare const axes: {
   readonly all: Axis;
   readonly others: Axis;
   readonly other: Axis;
@@ -615,123 +615,123 @@ declare const axes: {
 };
 
 ### build/domain.chunk.d.ts#axisExprs
-declare function axisExprs(a: Axis): readonly Expr[];
+export declare function axisExprs(a: Axis): readonly Expr[];
 
 ### build/domain.chunk.d.ts#call
-declare const call: (name: string, ...args: Expr[]) => ExprOf<"call">;
+export declare const call: (name: string, ...args: Expr[]) => ExprOf<"call">;
 
 ### build/domain.chunk.d.ts#children
-declare function children(e: Expr): readonly Expr[];
+export declare function children(e: Expr): readonly Expr[];
 
 ### build/domain.chunk.d.ts#dataLimit
-declare const dataLimit: (axis: Axis) => DataLimit;
+export declare const dataLimit: (axis: Axis) => DataLimit;
 
 ### build/domain.chunk.d.ts#defineDomain
-declare function defineDomain<const Name extends string, D, const Ops extends Readonly<Record<string, OpSpec<D>>>>(spec: DomainSpec<Name, D, Ops>): Domain<Name, D, Ops>;
+export declare function defineDomain<const Name extends string, D, const Ops extends Readonly<Record<string, OpSpec<D>>>>(spec: DomainSpec<Name, D, Ops>): Domain<Name, D, Ops>;
 
 ### build/domain.chunk.d.ts#domainOf
-declare function domainOf(domains: readonly AnyDomain[], value: unknown): AnyDomain | undefined;
+export declare function domainOf(domains: readonly AnyDomain[], value: unknown): AnyDomain | undefined;
 
 ### build/domain.chunk.d.ts#each
-declare function each(axis: Axis, body: Expr, at?: Addr, as?: ItemNames): ExprOf<"each">;
+export declare function each(axis: Axis, body: Expr, at?: Addr, as?: ItemNames): ExprOf<"each">;
 
 ### build/domain.chunk.d.ts#ext
-declare const ext: (kind: string, data: unknown) => ExprOf<"ext">;
+export declare const ext: (kind: string, data: unknown) => ExprOf<"ext">;
 
 ### build/domain.chunk.d.ts#findMethod
-declare function findMethod(self: unknown, name: string): ((...args: unknown[]) => unknown) | undefined;
+export declare function findMethod(self: unknown, name: string): ((...args: unknown[]) => unknown) | undefined;
 
 ### build/domain.chunk.d.ts#fix
-declare function fix(name: string, join: FixJoin, init: Expr, step: Expr): ExprOf<"fix">;
+export declare function fix(name: string, join: FixJoin, init: Expr, step: Expr): ExprOf<"fix">;
 
 ### build/domain.chunk.d.ts#fn
-declare const fn: (params: readonly string[], body: Expr) => ExprOf<"fn">;
+export declare const fn: (params: readonly string[], body: Expr) => ExprOf<"fn">;
 
 ### build/domain.chunk.d.ts#fold
-declare function fold(axis: Axis, init: Names, step: Names, result: Expr, at?: Addr, as?: ItemNames): ExprOf<"fold">;
+export declare function fold(axis: Axis, init: Names, step: Names, result: Expr, at?: Addr, as?: ItemNames): ExprOf<"fold">;
 
 ### build/domain.chunk.d.ts#index
-declare function index(i: number): FixedMove;
-declare function index(i: number | Expr): Move;
+export declare function index(i: number): FixedMove;
+export declare function index(i: number | Expr): Move;
 
 ### build/domain.chunk.d.ts#isAxis
-declare function isAxis(u: unknown): u is Axis;
+export declare function isAxis(u: unknown): u is Axis;
 
 ### build/domain.chunk.d.ts#isExpr
-declare function isExpr(u: unknown): u is Expr;
+export declare function isExpr(u: unknown): u is Expr;
 
 ### build/domain.chunk.d.ts#isFixedAddr
-declare const isFixedAddr: (at: Addr | undefined) => at is readonly FixedMove[];
+export declare const isFixedAddr: (at: Addr | undefined) => at is readonly FixedMove[];
 
 ### build/domain.chunk.d.ts#isMove
-declare function isMove(u: unknown): u is Move;
+export declare function isMove(u: unknown): u is Move;
 
 ### build/domain.chunk.d.ts#isOpName
-declare const isOpName: (name: string) => boolean;
+export declare const isOpName: (name: string) => boolean;
 
 ### build/domain.chunk.d.ts#iterate
-declare function iterate(limit: number | DataLimit, init: Names, step: Names, result: Expr, until?: Expr): ExprOf<"iterate">;
+export declare function iterate(limit: number | DataLimit, init: Names, step: Names, result: Expr, until?: Expr): ExprOf<"iterate">;
 
 ### build/domain.chunk.d.ts#key
-declare function key(k: string): FixedMove;
-declare function key(k: string | Expr): Move;
+export declare function key(k: string): FixedMove;
+export declare function key(k: string | Expr): Move;
 
 ### build/domain.chunk.d.ts#last
-declare function last(name: string): ExprOf<"last">;
+export declare function last(name: string): ExprOf<"last">;
 
 ### build/domain.chunk.d.ts#let_
-declare const let_: (bind: Readonly<Record<string, Expr>>, body: Expr) => ExprOf<"let">;
+export declare const let_: (bind: Readonly<Record<string, Expr>>, body: Expr) => ExprOf<"let">;
 
 ### build/domain.chunk.d.ts#liftsAt
-declare const liftsAt: (lift: OpSpec<unknown>["liftScalar"], index: number) => boolean;
+export declare const liftsAt: (lift: OpSpec<unknown>["liftScalar"], index: number) => boolean;
 
 ### build/domain.chunk.d.ts#limitAxis
-declare const limitAxis: (e: ExprOf<"iterate">) => Axis | undefined;
+export declare const limitAxis: (e: ExprOf<"iterate">) => Axis | undefined;
 
 ### build/domain.chunk.d.ts#listItemKind
-declare const listItemKind: (r: ReturnKind | undefined) => PrimitiveKind | undefined;
+export declare const listItemKind: (r: ReturnKind | undefined) => PrimitiveKind | undefined;
 
 ### build/domain.chunk.d.ts#listOf
-declare function listOf(a: Axis): Expr | undefined;
+export declare function listOf(a: Axis): Expr | undefined;
 
 ### build/domain.chunk.d.ts#lit
-declare const lit: (value: unknown) => ExprOf<"lit">;
+export declare const lit: (value: unknown) => ExprOf<"lit">;
 
 ### build/domain.chunk.d.ts#moveExpr
-declare function moveExpr(m: Move): Expr | undefined;
+export declare function moveExpr(m: Move): Expr | undefined;
 
 ### build/domain.chunk.d.ts#offset
-declare const offset: (...d: readonly number[]) => FixedMove;
+export declare const offset: (...d: readonly number[]) => FixedMove;
 
 ### build/domain.chunk.d.ts#origin
-declare const origin: FixedMove;
+export declare const origin: FixedMove;
 
 ### build/domain.chunk.d.ts#other
-declare const other: FixedMove;
+export declare const other: FixedMove;
 
 ### build/domain.chunk.d.ts#parent
-declare const parent: FixedMove;
+export declare const parent: FixedMove;
 
 ### build/domain.chunk.d.ts#rec
-declare const rec: (fields: Readonly<Record<string, Expr>>) => ExprOf<"rec">;
+export declare const rec: (fields: Readonly<Record<string, Expr>>) => ExprOf<"rec">;
 
 ### build/domain.chunk.d.ts#ref
-declare function ref(path: string | readonly string[], at?: Addr): ExprOf<"ref">;
+export declare function ref(path: string | readonly string[], at?: Addr): ExprOf<"ref">;
 
 ### build/domain.chunk.d.ts#resolveOp
-declare function resolveOp(domain: AnyDomain, self: unknown, name: string): ResolvedOp | undefined;
+export declare function resolveOp(domain: AnyDomain, self: unknown, name: string): ResolvedOp | undefined;
 
 ### build/domain.chunk.d.ts#shapeError
-declare function shapeError(u: unknown): string | undefined;
+export declare function shapeError(u: unknown): string | undefined;
 
 ### build/domain.chunk.d.ts#splitLimit
-declare function splitLimit(e: ExprOf<"iterate">): readonly [ExprOf<"each">, ExprOf<"iterate">] | undefined;
+export declare function splitLimit(e: ExprOf<"iterate">): readonly [ExprOf<"each">, ExprOf<"iterate">] | undefined;
 
 ### build/domain.chunk.d.ts#toPath
-declare const toPath: (path: string | readonly string[]) => readonly string[];
+export declare const toPath: (path: string | readonly string[]) => readonly string[];
 
 ### build/domain.chunk.d.ts#v
-declare const v: (name: string) => ExprOf<"var">;
+export declare const v: (name: string) => ExprOf<"var">;
 
 ### build/index.d.ts#AllowsOther
 export type AllowsOther<K extends string> = string extends K ? true : `${number}` extends K ? true : [Exclude<K, LastOf<K>>] extends [never] ? false : [Exclude<Exclude<K, LastOf<K>>, LastOf<Exclude<K, LastOf<K>>>>] extends [never] ? true : false;
