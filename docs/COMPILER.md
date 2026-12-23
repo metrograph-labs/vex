@@ -2264,4 +2264,13 @@ The merge has these changes:
 - The step from one open band to the next uses `hull`. Before, each open band after the first one made a new band.
 - A cut at -0 gives a start of 0, as the `Set` of ireko does. Before, the program kept -0.
 
-The gain of this merge is its size, not its time. On one shared computer, in fresh processes, the new print took 6 % to 22 % more time for a node with 3 children. For 200 children on different levels, it took 2 % to 54 % less time. The code of ireko and the new print take approximately the same time for a small node. The script `packages/pilots/bench/shape-speed.ts` measures these cases.
+The script `packages/pilots/bench/shape-speed.ts` gave these times on one runner of CI (AMD EPYC 9V74, Node 26, 12 rounds). A time is a ratio to the code of ireko, so lower tells faster. The A/A pair was between 1.003 and 1.006.
+
+| Children of the node | Before | After | After divided by before |
+|---|---|---|---|
+| 3 on one level | 0.973 | 1.057 | 1.09 |
+| 12 on one level | 1.107 | 1.064 | 0.96 |
+| 200 on one level | 1.325 | 1.211 | 0.91 |
+| 200 on different levels | 1.317 | 1.000 | 0.76 |
+
+Thus the new merge is faster for a wide node. A node with three children takes 9 % more time.
