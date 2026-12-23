@@ -5422,7 +5422,7 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   [...p.helpers].toSorted().forEach(add);
   const bad = nameReason(name);
   if (bad !== undefined) return { ok: false, reason: bad };
-  const textOf = (h: Helper): string => (h === "S" ? helperS(p.features) : flat && (h === "LI" || h === "LA") ? FLAT_LIST_HELPERS[h]() : HELPERS[h]());
+  const helperText = (h: Helper): string => (h === "S" ? helperS(p.features) : flat && (h === "LI" || h === "LA") ? FLAT_LIST_HELPERS[h]() : HELPERS[h]());
   const params = `(records, vars${tree ? ", parents" : graph ? ", edges" : ""}${p.runKeys ? ", keys" : ""}) {`;
   const objects = trust ? [] : ['typeof r !== "object"', "r === null"];
   const holds = trust ? [] : ['typeof vars !== "object"', "vars === null"];
@@ -5446,7 +5446,7 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
     ...[...p.vars].filter(([v]) => !isListVar(v)).map(([v, code]) => `  const ${code} = vars[${JSON.stringify(v)}];`),
   ];
   // The copy of a function of a domain has no mark of the printer, and it keeps each character.
-  const texts = [...[...helpers].map((h) => [h as string, textOf(h)] as const), ...p.top];
+  const texts = [...[...helpers].map((h) => [h as string, helperText(h)] as const), ...p.top];
   // One text of all the statements, so the marks of a module need one walk.
   const runText = [...ind(p.run), ...ind(body)].join("\n");
   const formOfLists = (values: boolean): Tidied => ({ decls: new Map<string, string>(texts.map(([x, text]) => [x, p.copies.has(x) ? text : itemsAs(text, values)])), lines: itemsAs(runText, values).split("\n") });
