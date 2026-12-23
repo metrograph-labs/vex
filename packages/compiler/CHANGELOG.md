@@ -1,5 +1,33 @@
 # @mark1russell7/vex-compiler
 
+## 0.22.3
+
+### Patch Changes
+
+- 5a2b53a: A module sorts a fresh list by a key with a merge of its sorted runs (COMPILE.MODULE.FUSE.SORT). The sort calls no comparator at each size. A sort value of the kind `number` has no second check of its kind.
+  
+  With `input` at `trust` and `lists` at `plain`, a list that reads no key is one array for all the keys of a run (COMPILE.MODULE.INPUT).
+- 5a2b53a: A standalone module with `fuse` has less code. Its values, errors and refusals stay the same.
+  
+  - A constant with a short literal prints the literal at each read (COMPILE.MODULE.SIZE.LITERAL).
+  - A fresh name that only carries a value to another name is not printed (COMPILE.MODULE.SIZE.STORE).
+  - A value that a `try` holds prints at its one read (COMPILE.MODULE.SIZE.HELD).
+  - A filter in place ends with a write of the length (COMPILE.MODULE.SIZE.KEEP).
+  - `fill(1, x)` prints `[x]` for a value of a known kind (COMPILE.MODULE.SIZE.FILL.ONE).
+  
+  The last pass makes fewer objects and patterns, so a print takes less memory. A rule of the pass starts only when the module has a statement for it.
+  
+  PATCH: the version is below 1.0.0, and the public API does not change.
+- 5a2b53a: The new option `input` of `emitModule` and `emitSheetModule` selects who checks the input (COMPILE.MODULE.INPUT). With `trust`, the run does not compare the records and the variables with the schema. The default `check` keeps the check.
+  
+  A module has less code and less work at each run. A column with one read for each target prints its value at that read (COMPILE.MODULE.SIZE.COLUMN). A plain list of the input is the array of the host with no copy (COMPILE.MODULE.FUSE.INPUT). A strict loop has no `try` block of its own, and `fill(1, x)` pushes a costly `x` directly.
+  
+  PATCH: the version is below 1.0.0, the option is new with a default, and each module gives the same values and errors.
+- 5a2b53a: The lists of a standalone module hold only values when no code of the module reads a key (COMPILE.MODULE.FUSE.VALUES). Before, each item was a pair of a key and a value. With `lists: "plain"`, a new list with no error items is the array of the result itself, with no copy. The option `fuse: false` keeps the text of the version before.
+  
+  PATCH: the version is below 1.0.0, no export changes, and each module gives the same values and errors.
+- @mark1russell7/vex@0.22.3
+
 ## 0.22.2
 
 ### Patch Changes
