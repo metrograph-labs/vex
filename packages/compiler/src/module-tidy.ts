@@ -622,6 +622,67 @@ export function heldOnce(lines: readonly string[]): readonly string[] {
   return out;
 }
 
+/** The first line of a copy of an output: a name for the output of a loop. */
+const COPIED = (): RegExp => /^( *)const (z\d+) = (?:G\((o\d+)\)|(o\d+));$/;
+
+/** The second line of a copy of an output: a push of each item into the output of the loop around it. */
+const COPY = (): RegExp => /^ *for \(let i = 0; i < (z\d+)\.length; i\+\+\) (o\d+)\.push\((z\d+)\[i\]\);$/;
+
+/** The statements that keep or restore the length of an output. */
+const LENGTH = (): RegExp => /^ *(?:const m\d+ = (o\d+)\.length|(o\d+)\.length = m\d+);$/;
+
+/** The words that stop a part of the code before its end, and the start of a function. */
+const STOPS = (): RegExp => /\b(?:return|break|continue)\b|=>/;
+
+/**
+ * This function tells if a failure at the line `at` leaves no new item in the output `to` with the declaration at the
+ * line `home`. Each `try` between the two must keep the length of the output before it and restore it in its `catch`.
+ * With no `try` there, a failure leaves the block of the output, so no code reads the output.
+ */
+function undone(lines: readonly string[], at: number, home: number, to: string): boolean {
+  for (let k = openerOf(lines, at); k > home; k = openerOf(lines, k)) {
+    if ((lines[k] as string).trimStart() !== "try {") continue;
+    const start = " ".repeat(indentOf(lines[k] as string));
+    const kept = (lines[k - 1] as string).slice(`${start}const `.length, -` = ${to}.length;`.length);
+    return lines[k - 1] === `${start}const ${kept} = ${to}.length;` && lines.indexOf(`${start}  ${to}.length = ${kept};`, at) === lines.indexOf(`${start}} catch {`, at) + 1;
+  }
+  return true;
+}
+
+/**
+ * This function pushes the items of a loop into the output of the loop around it, with no output between the two
+ * (COMPILE.MODULE.SIZE.COPY). The code of the first output only pushes, keeps its length and restores its length. It
+ * does not read the second output, so the items get the same places. The printer pushes into the output itself where it
+ * can (COMPILE.MODULE.FUSE). A column that prints at its one read gives the other copies.
+ */
+export function copies(lines: readonly string[]): readonly string[] {
+  const out = [...lines];
+  const copied = COPIED();
+  const copy = COPY();
+  const length = LENGTH();
+  const stops = STOPS();
+  for (let i = 1; i < out.length; i++) {
+    const line = out[i] as string;
+    const m = line.includes("const z") ? copied.exec(line) : null;
+    const next = m === null ? null : copy.exec(out[i + 1] ?? "");
+    if (m === null || next === null) continue;
+    const [, indent, items, read, plain] = m as unknown as readonly [string, string, string, string | undefined, string | undefined];
+    const from = (read ?? plain) as string;
+    const [, first, to, second] = next as unknown as readonly [string, string, string, string];
+    const start = out.lastIndexOf(`${indent}const ${from} = [];`, i);
+    const home = out.findLastIndex((x, k) => k < i && x.trimStart() === `const ${to} = [];`);
+    if (first !== items || second !== items || countInBlock(out, i, items) !== 3 || home < 0 || start < home || openerOf(out, start) !== openerOf(out, i)) continue;
+    const body = out.slice(start + 1, i);
+    const uses = body.filter((x) => hasWord(x, from));
+    const only = uses.every((x) => (countIn(x, from) === 1 && (x.trimStart().startsWith(`${from}.push(`) || length.test(x))));
+    if (!only || countInBlock(out, start, from) !== uses.length + 2 || body.some((x) => hasWord(x, to) || stops.test(x)) || !undone(out, i, home, to)) continue;
+    out.splice(start, i + 2 - start, ...body.map((x) => (hasWord(x, from) ? renamed(x, from, to) : x)));
+    // The loop around the two can now be such a loop too.
+    i = home;
+  }
+  return out;
+}
+
 /** A constant of the run or a column: its name and its last line. The last line is -1 for a block with no end. */
 interface Constant {
   readonly name: string;
@@ -849,8 +910,8 @@ function wrapFaults(name: string, text: string): string {
  * of a fault tells the two cases. A copy of a function of a domain gives the error of Vex for each exception, as in the
  * interpreter. Another exception comes from the printed code, and it leaves the run.
  */
-export function keepFaults(parts: Tidied, copies: ReadonlySet<string>): Tidied {
-  const decls = new Map([...parts.decls].map(([name, text]) => [name, copies.has(name) ? wrapFaults(name, text) : narrowCatches(text)]));
+export function keepFaults(parts: Tidied, copied: ReadonlySet<string>): Tidied {
+  const decls = new Map([...parts.decls].map(([name, text]) => [name, copied.has(name) ? wrapFaults(name, text) : narrowCatches(text)]));
   decls.set("FK", FAULT_KEEP);
   decls.set("FW", FAULT_WRAP);
   return { decls, lines: parts.lines.map(narrowCatches) };
@@ -872,7 +933,7 @@ export function keepsLength(parts: Tidied, kept: string): Tidied {
 }
 
 /** The kinds of statement where a rule of the pass can start. */
-type Kind = "key" | "alias" | "constant" | "cell" | "column" | "literal" | "store" | "held";
+type Kind = "key" | "alias" | "constant" | "cell" | "column" | "literal" | "store" | "held" | "copy";
 
 /**
  * This function gives the kinds of statement that the lines can have. It reads each line one time for all the rules, and
@@ -886,6 +947,7 @@ function kindsIn(lines: readonly string[]): ReadonlySet<Kind> {
     if (line.startsWith("const ", at)) {
       const name = at + "const ".length;
       if (line.startsWith("j", name)) kinds.add("key");
+      if (line.startsWith("z", name)) kinds.add("copy");
       if (line.startsWith("c", name)) kinds.add("constant").add(line.startsWith("col", name) ? "column" : "cell");
       // The value of an alias and of a short literal is one word, so it has no space and no bracket.
       const value = line.indexOf(" = ", name) + " = ".length;
@@ -915,6 +977,7 @@ export function tidyLines(lines: readonly string[]): readonly string[] {
     ["literal", literals],
     ["store", stores],
     ["held", heldOnce],
+    ["copy", copies],
     ["constant", deadConstants],
   ];
   let out = lines;
