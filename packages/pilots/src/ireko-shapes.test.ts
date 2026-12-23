@@ -3,8 +3,8 @@ import { emitModule, emitSheetModule } from "@mark1russell7/vex-compiler/module"
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { BandDomain, type Band } from "./ireko-band.ts";
-import { irekoRun } from "./ireko-modules.ts";
-import { bandLimit, childRecord, NODE_FIXED_KIDS, NODE_INFINITE, shapeChild as child, shapeExtent as extent, shapeLeaf as leaf, SHAPES_INFINITE, shapeTree as tree, type ShapeChild as Child } from "./inputs.ts";
+import { irekoRun, loadModule } from "./ireko-modules.ts";
+import { bandLimit, childRecord, NODE_FIXED_KIDS, NODE_INFINITE, plainRecord, shapeChild as child, shapeExtent as extent, shapeLeaf as leaf, SHAPES_INFINITE, shapeTree as tree, type ShapeChild as Child } from "./inputs.ts";
 import { boxShape, joinShapes, MAX_BANDS, mergeBands, moveShape, NODE_SCHEMA, NODE_SHAPE, SHAPE_COLUMNS, SHAPE_DOMAINS, SHAPE_KINDS, SHAPE_SCHEMA, shapeSpace, shapesTree, type Shape, type ShapeRecord } from "./ireko-shapes.ts";
 
 type Columns = Readonly<Record<string, readonly unknown[]>>;
@@ -197,7 +197,10 @@ const nodeShape = (value: unknown): Shape => {
 };
 
 describe("the ireko shapes pilot for one node", () => {
-  const run = irekoRun("shape") as (records: unknown, vars: unknown) => readonly unknown[];
+  // The module of a build reads plain lists. This print reads the envelopes of the interpreter, with the check of its input.
+  const m = emitModule(NODE_SHAPE, { domains: SHAPE_DOMAINS, schema: NODE_SCHEMA, name: "nodeShape", faults: "throw" });
+  if (!m.ok) throw new Error(m.reason);
+  const run = loadModule(m.source, "nodeShape") as (records: unknown, vars: unknown) => readonly unknown[];
 
   it("COMPILE.MODULE.LIST.INPUT: the module of one node reads the shapes of the children as input, and gives the join of ireko with the same bits", () => {
     fc.assert(
@@ -275,9 +278,6 @@ describe("the ireko shapes pilot for one node", () => {
   });
 });
 
-/** This function gives the record of a child with plain lists: the arrays of the bands of its shape. */
-const plainRecord = (c: Child): object => ({ ox: c.ox, oy: c.oy, rows: c.shape.rows, cols: c.shape.columns });
-
 describe("the ireko shapes pilot for one node with plain lists", () => {
   const m = emitModule(NODE_SHAPE, { domains: SHAPE_DOMAINS, schema: NODE_SCHEMA, name: "nodeShape", lists: "plain" });
   if (!m.ok) throw new Error(m.reason);
@@ -301,6 +301,19 @@ return { nodeShape, VEX_ERROR };`)() as { readonly nodeShape: (records: unknown,
       }),
       { numRuns: 30 },
     );
+  });
+
+  it("COMPILE.MODULE.INPUT: the module of a build trusts its input, and gives the two arrays of ireko with the same bits", () => {
+    const committed = irekoRun("shape") as (records: unknown, vars: unknown) => readonly unknown[];
+    const gives = (kids: readonly Child[], w: number, h: number, limit: number): void => {
+      const { rows, columns } = reference(kids, w, h, limit);
+      const before = structuredClone(kids);
+      expect(committed(kids.map(plainRecord), { w, h, limit })).toStrictEqual(kids.map(() => [rows, columns]));
+      // The module must not write to the arrays of its caller.
+      expect(structuredClone(kids)).toStrictEqual(before);
+    };
+    for (const [kids, w, h] of NODE_INFINITE) gives(kids, w, h, MAX_BANDS);
+    fc.assert(fc.property(fc.array(child, { minLength: 1, maxLength: 6 }), extent, extent, bandLimit(4), gives), { numRuns: 60 });
   });
 
   it("COMPILE.MODULE.LIST.PLAIN: an error item of a child is skipped as in the interpreter, and a list of the wrong shape is against the schema", () => {

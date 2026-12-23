@@ -12,6 +12,16 @@ The job puts the numbers into the artifact `bench-report`, in `bench.txt`, `sche
 
 `search-speed.ts` compares two forms of a search in lists (LIST.SETNTH): `setNth` and an `each` that makes the list again. Both forms run in one process, with the order turned each round. An A/A copy gives the noise floor. A ratio is the time of `setNth` divided by the time of `each`, so lower tells faster. No workflow starts this script, and no gate reads it.
 
+## The search of the router `avoid`
+
+`avoid-speed.ts` compares the router `avoid` of ireko with three forms, over 4000 seeded edges with up to 34 obstacles:
+
+- `module` is the standalone module of the program of the router.
+- `star` makes the graph in plain TypeScript, then calls the kernel op `aStar`.
+- `search` is only the call of `aStar`, over graphs that are ready. It is the prediction of the best case for a program that uses the op.
+
+An A/A pair gives the noise floor. The script prints the prediction divided by the target 1.1, and the count of the routes that differ from ireko. The speed job of the nightly workflow starts it, and `avoid-speed.json` holds each round.
+
 ## How to read the numbers
 
 The runners of CI are not all of the same speed. The same code gave a warm median of 21.6 ms on one run and 29.7 ms on the next run. Thus obey these rules:

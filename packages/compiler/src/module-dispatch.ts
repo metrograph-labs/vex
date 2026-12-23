@@ -20,7 +20,7 @@ import { type AnyDomain, type Axis, children, type Expr, type ExprOf, isFieldNam
 import { kindOfDomain, primitiveOf, type Kind, type ListKind } from "./facts.ts";
 import { memoNodes } from "./memo.ts";
 import { copied, ERROR_NOTE, formOf, innerName, nameReason, SAMPLES } from "./module-copy.ts";
-import { liveDecls, namesOfCode, wordsOf } from "./module-tidy.ts";
+import { hasWord, liveDecls, namesOfCode } from "./module-tidy.ts";
 import type { DispatchModuleOptions } from "./module.ts";
 import { NotStandalone } from "./scope-key.ts";
 import { originalOf } from "./unshared.ts";
@@ -995,6 +995,6 @@ export function printDispatched(expr: Expr, options: DispatchModuleOptions, name
       "",
     ].join("\n");
   const code = textWith("function", []);
-  const inner = wordsOf(code.replace(ERROR_NOTE, "")).includes(name) ? innerName(name, namesOfCode(code)) : name;
+  const inner = hasWord(code.replace(ERROR_NOTE, ""), name) ? innerName(name, namesOfCode(code)) : name;
   return inner === name ? textWith(`export function ${name}`, []) : textWith(`function ${inner}`, [`export { ${inner} as ${name} };`]);
 }

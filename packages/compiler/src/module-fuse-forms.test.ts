@@ -100,16 +100,18 @@ const heavy = (x: Expr): Expr => {
 };
 
 describe("COMPILE.MODULE.FUSE: the parts of a chain of append", () => {
-  it("COMPILE.MODULE.FUSE: fill(1, x) with a costly value that reads the focus keeps its own array", () => {
-    // The value can be a column of the run, so the loop reads its array.
+  it("COMPILE.MODULE.FUSE: fill(1, x) with a costly value that reads the focus pushes its value", () => {
+    // The value can be a column of the run, but a list of one item is no value to keep.
     for (const value of [heavy(n), op("add", call("f"), lit(1))]) {
       const e = let_({ f: fn([], heavy(n)) }, op("append", one(value), two()));
-      expect(outputs(expectSame(e))).toBe(0);
+      expect(outputs(expectSame(e))).toBe(1);
     }
+    // A longer list with a costly value keeps its own array, because it can be a column.
+    expect(outputs(expectSame(op("append", two(heavy(n)), two())))).toBe(0);
     // A loop over a window reads the focus with no field.
     const count = op("count", each(axes.window(-1, 1), lit(1)));
     const steps = fold(axes.window(-1, 1), { s: lit(0) }, { s: op("add", v("s"), lit(1)) }, v("s"));
-    for (const x of [count, steps]) expect(outputs(expectSame(op("append", one(op("add", x, heavy(lit(1)))), two())))).toBe(0);
+    for (const x of [count, steps]) expect(outputs(expectSame(op("append", one(op("add", x, heavy(lit(1)))), two())))).toBe(1);
     // A value with less work pushes its item.
     expect(outputs(expectSame(op("append", one(op("add", n, lit(1))), two())))).toBe(1);
   });

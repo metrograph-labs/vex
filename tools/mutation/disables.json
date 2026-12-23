@@ -33,23 +33,23 @@
   },
   {
     "file": "packages/compiler/src/module-tidy.ts",
-    "comment": "// Stryker disable next-line Regex: `rewritten` calls `codeOf` on a line with a match, so a form that finds other characters also finds that line."
-  },
-  {
-    "file": "packages/compiler/src/module-tidy.ts",
-    "comment": "// Stryker disable next-line ConditionalExpression: a line without the text has no such word, so this test only saves the walk."
-  },
-  {
-    "file": "packages/compiler/src/module-tidy.ts",
-    "comment": "// Stryker disable next-line ConditionalExpression: a line without the name has no declaration of it, so this test only saves the pattern."
+    "comment": "// Stryker disable next-line ConditionalExpression: a line without the name, or with reads only, has no declaration of it, so this test only saves the pattern."
   },
   {
     "file": "packages/compiler/src/module-tidy.ts",
     "comment": "// Stryker disable next-line ConditionalExpression: a line without the alias stays as it is, so this test only saves the pattern."
   },
   {
+    "file": "packages/compiler/src/module-tidy.ts",
+    "comment": "// Stryker disable next-line ConditionalExpression: a line without the name stays as it is, so this test only saves the pattern."
+  },
+  {
     "file": "packages/compiler/src/module.ts",
     "comment": "// Stryker disable next-line OptionalChaining: each caller gives an argument."
+  },
+  {
+    "file": "packages/compiler/src/module.ts",
+    "comment": "// Stryker disable next-line ConditionalExpression: a text without a mark stays the same, so this test only saves time"
   },
   {
     "file": "packages/compiler/src/module.ts",

@@ -215,8 +215,7 @@ export function run(records, vars, parents) {
         const h15 = Math.min(A13.length, SI[o] + -1 + 1);
         for (let q16 = h14; q16 < h15; q16++) {
           const j11 = A13[q16];
-          const t17 = k_number((l10) + (G(RC(0, j11))));
-          l10 = t17;
+          l10 = k_number((l10) + (G(RC(0, j11))));
         }
         t19 = k_number((G(b18)) + (l10));
       } catch {

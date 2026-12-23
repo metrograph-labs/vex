@@ -22,8 +22,7 @@ export function run(records, vars) {
   const c31 = L(() => {
     let l0 = 0;
     for (let j1 = 0; j1 < n; j1++) {
-      const t2 = k_number((k_number((l0) * (10))) + (R[j1]["n"]));
-      l0 = t2;
+      l0 = k_number((k_number((l0) * (10))) + (R[j1]["n"]));
     }
     return l0;
   });
@@ -33,9 +32,8 @@ export function run(records, vars) {
     for (let k18 = 0; ; k18++) {
       if (k18 === 30) break;
       const t16 = (((2) > (k_number((k_number((k_number((l14) + (l15))) / (2))) * (k_number((k_number((l14) + (l15))) / (2)))))) ? k_number((k_number((l14) + (l15))) / (2)) : l14);
-      const t17 = (((2) > (k_number((k_number((k_number((l14) + (l15))) / (2))) * (k_number((k_number((l14) + (l15))) / (2)))))) ? l15 : k_number((k_number((l14) + (l15))) / (2)));
+      l15 = (((2) > (k_number((k_number((k_number((l14) + (l15))) / (2))) * (k_number((k_number((l14) + (l15))) / (2)))))) ? l15 : k_number((k_number((l14) + (l15))) / (2)));
       l14 = t16;
-      l15 = t17;
     }
     return l15;
   });
@@ -46,8 +44,7 @@ export function run(records, vars) {
       for (let k29 = 0; ; k29++) {
         if (((l27) > (5))) break;
         if (k29 === 2) F();
-        const t28 = l27;
-        l27 = t28;
+        l27 = l27;
       }
       t30 = l27;
     } catch {
@@ -64,8 +61,7 @@ export function run(records, vars) {
         const f5 = X(o + 1, n);
         const h6 = Math.min(n, f5 + Math.min(1, n) + 1);
         for (let j4 = Math.max(0, f5 + Math.max(0, -n)); j4 < h6; j4++) {
-          const t7 = k_number((l3) + (R[j4]["w"]));
-          l3 = t7;
+          l3 = k_number((l3) + (R[j4]["w"]));
         }
         t8 = l3;
       } catch {
@@ -76,24 +72,21 @@ export function run(records, vars) {
       for (let j11 = 0; j11 < n; j11++) {
         if (j11 === o) continue;
         if (!R[j11]["b"]) continue;
-        const t13 = k_number((l9) + (k_number((R[j11]["n"]) * (l10))));
-        l9 = t13;
+        l9 = k_number((l9) + (k_number((R[j11]["n"]) * (l10))));
       }
       let l19 = R[o]["w"];
       let l20 = R[o]["n"];
       for (let k23 = 0; ; k23++) {
         if (k23 === 3) break;
         const t21 = l20;
-        const t22 = l19;
+        l20 = l19;
         l19 = t21;
-        l20 = t22;
       }
       let l24 = 1;
       for (let k26 = 0; ; k26++) {
         if (((l24) > (R[o]["n"]))) break;
         if (k26 === 10) F();
-        const t25 = k_number((l24) * (2));
-        l24 = t25;
+        l24 = k_number((l24) * (2));
       }
       out[o] = ({ "digits": G(c31()), "window": t8, "tested": k_number((l9) + (R[o]["n"])), "root": G(c32()), "swap": k_number((l19) - (l20)), "until": l24, "never": G(c33()) });
     } catch {
