@@ -707,6 +707,18 @@ describe("COMPILE.MODULE.COST: the work of the last pass", () => {
     expect(more(40) - more(10)).toBe(30);
   });
 
+  it("COMPILE.MODULE.COST: a print at a read starts no new walk from the first line", () => {
+    const cells = (count: number): readonly string[] => numbers(count).flatMap((i) => [...cell(`c${String(i)}`, "f(x)"), `  use(G(c${String(i)}()));`]);
+    for (const [pass, lines] of [[onceColumns, readOnce], [onceCells, cells]] as const) {
+      const small = executionsOf(() => pass(lines(20))).length;
+      expect(small).toBeGreaterThan(0);
+      expect(executionsOf(() => pass(lines(80))).length).toBeLessThanOrEqual(small * 5);
+    }
+    expect(onceCells(cells(80))).toStrictEqual(numbers(80).map(() => "  use(G(f(x)));"));
+    // A column that stays at first goes after a later change, because its read gets a place.
+    expect(onceColumns([...oneReturn("col1", "f(j1)"), ...oneReturn("col2", "G(col1(j1))"), "  for (const o of K) {", "    use(G(col2(j1)));", "  }", ...oneReturn("col3", "g(j1)"), ...overTargets("    use(G(col3(j2)));")])).toStrictEqual([...oneReturn("col2", "G(f(j1))"), "  for (const o of K) {", "    use(G(col2(j1)));", "  }", ...overTargets("    use(G(g(j2)));")]);
+  });
+
   it("COMPILE.MODULE.COST: a line with only plain texts needs no tokens, and its code is the same", () => {
     const plain = '  const x1 = f("a b", r["x"]) ?? "" + "it: {";';
     expect(callsOf("charCodeAt", () => codeOf(plain))).toBe(0);

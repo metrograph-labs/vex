@@ -386,17 +386,22 @@ function moved(lines: readonly string[], first: number, last: number, site: numb
 export function onceCells(lines: readonly string[]): readonly string[] {
   let out = lines;
   const declared = declaredOf();
+  // The first cell with one read since the last change.
+  let again = Infinity;
   for (let i = 0; i + 2 < out.length; i++) {
     const first = declared(out[i] as string);
     if (first?.kind !== "cell") continue;
     const { name } = first;
     const value = returned(out[i + 1] as string);
     if (value === undefined || out[i + 2] !== "  });" || countOf(out, name) !== 2) continue;
+    again = Math.min(again, i);
     const inlined = (x: string): string => withValue(x, `G(${name}())`, value);
     const site = out.findIndex((x) => inlined(x) !== x);
     if (site < 0 || !runsOnce(out, site)) continue;
     out = moved(out, i, i + 2, site, [inlined(out[site] as string)]);
-    i = -1;
+    // A removal does not change the count of another name, so only a cell with one read can now have another answer.
+    i = Math.min(again, site) - 1;
+    again = Infinity;
   }
   return out;
 }
@@ -436,9 +441,12 @@ export function onceColumns(lines: readonly string[]): readonly string[] {
   // One text of all the lines, for the count of each name. A walk of each line for each name costs too much (COMPILE.MODULE.COST).
   let text = out.join("\n");
   const declared = declaredOf();
+  // The first column with one read since the last change.
+  let again = Infinity;
   for (let i = 0; i < out.length; i++) {
     const column = declared(out[i] as string);
     if (column?.kind !== "column" || countIn(text, column.name) !== 2) continue;
+    again = Math.min(again, i);
     const { indent, name, target: from } = column;
     const last = out.indexOf(`${indent}});`, i);
     const site = otherLine(out, name, i);
@@ -467,7 +475,9 @@ export function onceColumns(lines: readonly string[]): readonly string[] {
     }
     out = moved(out, i, last, site, printed);
     text = out.join("\n");
-    i = -1;
+    // As in `onceCells`, only a column with one read can now have another answer.
+    i = Math.min(again, site) - 1;
+    again = Infinity;
   }
   return out;
 }
