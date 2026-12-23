@@ -4,8 +4,8 @@
 name: Name run
 
 on:
-  # Each pull request starts this workflow. The job changes skips the work when no file of the printer changes.
-  pull_request:
+  # gates.yml calls this workflow on a pull request that changes an input of its programs (scripts/gate-plan.ts).
+  workflow_call:
   schedule:
     - cron: "34 4 * * *"
   workflow_dispatch:
@@ -17,37 +17,13 @@ on:
 
 permissions: {}
 
-# One run for each branch. On a pull request, a newer run stops the older one. A run of main finishes, and a newer
-# run of main waits for it.
+# One run for each branch of a pull request, and a newer run stops the older one. Each other run finishes.
 concurrency:
-  group: name-run-${{ github.ref }}
+  group: name-run-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/compiler/src/**
-            packages/compiler/test/**
-            packages/testkit/src/arbitraries.ts
-            .github/workflows/name-run.yml
-            scripts/name-run.ts
-            !packages/*/src/__golden__/**
-
   seeds:
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.outputs.match == 'true' || github.event_name != 'pull_request') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}

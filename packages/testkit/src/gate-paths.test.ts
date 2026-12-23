@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { GATE_NPM_PACKAGES, lockInputs, sameInputs } from "./gate-inputs.ts";
 import { repoRoot } from "./repo-root.ts";
@@ -9,38 +10,20 @@ const root = repoRoot();
 /** The entries of the two speed gates: the files that `bench:gate` starts. */
 const ENTRIES = ["packages/core/bench/gate.ts", "packages/compiler/bench/gate.ts", "packages/compiler/bench/gate-processes.ts"];
 
-/** This function gives the indent of a line of YAML, as a number of spaces. */
-function indent(line: string): number {
-  return line.length - line.trimStart().length;
+/** The parts of `scripts/gate-walk.ts` and `scripts/gate-plan.ts` that this file reads. */
+interface Walk {
+  inputsOf(root: string, gate: unknown, table: unknown): { readonly files: readonly string[]; readonly npm: ReadonlyMap<string, readonly string[]> };
+}
+interface Plan {
+  readonly TABLE: { readonly gates: readonly { readonly id: string }[] };
 }
 
-/** This function gives the patterns of `paths` of the `changes` step of `speed-gate.yml`, in their order. */
-function gatePaths(): readonly string[] {
-  const lines = readFileSync(join(root, ".github/workflows/speed-gate.yml"), "utf8").split("\n");
-  const start = lines.findIndex((l) => /^\s+paths: \|\s*$/u.test(l));
-  const own = indent(lines[start] ?? "");
-  const out: string[] = [];
-  for (const l of lines.slice(start + 1)) {
-    if (l.trim() === "" || indent(l) <= own) break;
-    out.push(l.trim());
-  }
-  return out;
-}
-
-/** This function gives a regular expression for a pattern of `on.pull_request.paths`. */
-function globOf(pattern: string): RegExp {
-  const body = pattern.replace(/[.+^${}()|[\]\\]/gu, "\\$&").replace(/\*\*\/|\*\*|\*/gu, (m) => (m === "**/" ? "(?:.*/)?" : m === "**" ? ".*" : "[^/]*"));
-  return new RegExp(`^${body}$`, "u");
-}
-
-/** This function tells if a change of the file starts the gates. The last pattern that matches the file decides. */
-function inGate(patterns: readonly string[], file: string): boolean {
-  let match = false;
-  for (const p of patterns) {
-    const negated = p.startsWith("!");
-    if (globOf(negated ? p.slice(1) : p).test(file)) match = !negated;
-  }
-  return match;
+/** This function gives the inputs of the speed gates from the plan. `gates.yml` starts the gates for a change of one of them. */
+async function planned(): Promise<ReturnType<Walk["inputsOf"]>> {
+  const load = async (file: string): Promise<unknown> => import(pathToFileURL(join(root, "scripts", file)).href);
+  const walk = (await load("gate-walk.ts")) as Walk;
+  const { TABLE } = (await load("gate-plan.ts")) as Plan;
+  return walk.inputsOf(root, TABLE.gates.find(({ id }) => id === "speed"), TABLE);
 }
 
 /** The file of each workspace package and each of its exports, by the name of the import. */
@@ -89,26 +72,27 @@ function reached(entries: readonly string[]): { readonly files: readonly string[
   return { files: [...seen].map((f) => relative(root, f).replaceAll("\\", "/")).toSorted((x, y) => x.localeCompare(y)), external: [...external].toSorted((x, y) => x.localeCompare(y)) };
 }
 
-describe("the paths of the speed gates", () => {
-  it("match like on.pull_request.paths: the last pattern that matches decides", () => {
-    const patterns = ["packages/*/src/**", "!packages/*/src/**/*.test.ts", "packages/core/src/keep.test.ts"];
-    expect(inGate(patterns, "packages/core/src/evaluate.ts")).toBe(true);
-    expect(inGate(patterns, "packages/core/src/deep/a.test.ts")).toBe(false);
-    expect(inGate(patterns, "packages/core/src/keep.test.ts")).toBe(true);
-    expect(inGate(patterns, "packages/core/bench/gate.ts")).toBe(false);
-  });
-
-  // The gates skip a pull request that changes only tests. That is safe only while each file that the gates run is
-  // in the paths, so a new import of the bench that is outside them fails here.
-  it("contain each file of the repository that the gates run", () => {
-    const patterns = gatePaths();
+describe("the inputs of the speed gates", () => {
+  // The gates skip a pull request that changes none of their inputs. That is safe only while the plan has each file that the
+  // gates run. This test has its own walk, so a fault of the walk of the plan fails here.
+  it("contain each file of the repository that the gates run", async () => {
+    const inputs = new Set((await planned()).files);
     const { files } = reached(ENTRIES);
     expect(files).toEqual(expect.arrayContaining([...ENTRIES, "packages/core/src/evaluate.ts", "packages/core/src/test-support.ts"]));
-    expect(files.filter((f) => !inGate(patterns, f))).toEqual([]);
+    expect(files.filter((f) => !inputs.has(f))).toEqual([]);
   });
 
-  // A package from npm changes only with `pnpm-lock.yaml`. The gates start for a change of the lock file only when
-  // it changes a package of GATE_NPM_PACKAGES, so the list must hold each package that the gates import.
+  it("contain each package from npm that the gates import", async () => {
+    const names = [...(await planned()).npm.values()].flat();
+    expect(reached(ENTRIES).external.filter((name) => !names.includes(name))).toEqual([]);
+  });
+
+  it("leave out the tests", async () => {
+    const { files } = await planned();
+    expect(files.filter((f) => f.endsWith(".test.ts") || f.includes("__golden__"))).toEqual([]);
+  });
+
+  // GATE_NPM_PACKAGES is the list of `gate-inputs.ts`. It must hold each package that the gates import.
   it("reach only the packages from npm of GATE_NPM_PACKAGES", () => {
     expect(reached(ENTRIES).external).toEqual(GATE_NPM_PACKAGES);
   });
@@ -152,10 +136,5 @@ describe("the packages from npm of the speed gates in the lock file", () => {
     expect(sameInputs(base, lock("0.17.1", "sha512-a", "1.0.0"))).toBe(false);
     expect(sameInputs(base, lock("0.17.0", "sha512-b", "1.0.0"))).toBe(false);
     expect(sameInputs(base, `${base}\n  '@mark1russell7/optional@1.0.0':\n    resolution: {integrity: sha512-o}\n`)).toBe(false);
-  });
-
-  it("leave out the tests", () => {
-    expect(inGate(gatePaths(), "packages/compiler/src/module-sheet.test.ts")).toBe(false);
-    expect(inGate(gatePaths(), "packages/core/src/__golden__/life.json")).toBe(false);
   });
 });

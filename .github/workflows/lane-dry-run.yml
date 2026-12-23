@@ -3,40 +3,20 @@ name: Mutation dry run
 # The first test run of Stryker on each part of the lane (LANE.DRYRUN, tools/mutation/README.md). A part that fails this run
 # gives no report, and on Saturday the gate reads that as no read. So a change of the lane shows this fault before the merge.
 on:
-  # Each pull request starts this workflow. The job changes skips the work when no file of the lane changes.
-  pull_request:
+  # gates.yml calls this workflow on a pull request that changes an input of its programs (scripts/gate-plan.ts).
+  workflow_call:
   workflow_dispatch:
 
 permissions: {}
 
-# One run for each branch: a newer run stops the older one.
+# One run for each branch of a pull request, and a newer run stops the older one. Each other run finishes.
 concurrency:
-  group: lane-dry-run-${{ github.ref }}
-  cancel-in-progress: true
+  group: lane-dry-run-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      match: ${{ steps.changes.outputs.match }}
-    steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            tools/mutation/**
-            packages/compiler/test/*.setup.ts
-            .github/actions/mutation-part/**
-            .github/workflows/lane-dry-run.yml
-
   lane-plan:
     name: mutation plan
-    needs: changes
-    if: needs.changes.outputs.match == 'true' || github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
