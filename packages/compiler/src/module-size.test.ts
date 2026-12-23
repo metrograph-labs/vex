@@ -282,6 +282,8 @@ describe("COMPILE.MODULE.SIZE.ONCE: a lazy cell with one read", () => {
     expect(onceCells(otherBranches("try {"))[2]).toBe("      use(G(f(x)));");
     // A read at the top of the run runs once.
     expect(onceCells([...cell("c1", "f(x)"), "  try {", "    use(G(c1()));", "  } catch {", "  }"])).toStrictEqual(["  try {", "    use(G(f(x)));", "  } catch {", "  }"]);
+    // The read can be in a cell before the cell, and the lines between the two stay.
+    expect(onceCells(["  const c2 = L(() => {", "    use(1);", "    use(G(c1()));", "  });", "  use(2);", ...cell("c1", "f(x)"), "  use(3);"])).toStrictEqual(["  const c2 = L(() => {", "    use(1);", "    use(G(f(x)));", "  });", "  use(2);", "  use(3);"]);
     // A cell that reads a cell: the rule starts again after each change. A value with the text of a pattern stays.
     expect(onceCells([...cell("c1", "f('$&')"), ...cell("c2", "G(c1()) + 1"), "  use(G(c2()));"])).toStrictEqual(["  use(G(G(f('$&')) + 1));"]);
   });
@@ -301,6 +303,8 @@ describe("COMPILE.MODULE.SIZE.ONCE: a lazy cell with one read", () => {
       [...cell("c1", "f(x)"), "  while (G(c1())) use(1);"],
       [...cell("c1", "f(x)"), "  do use(G(c1())); while (t);"],
       [...cell("c1", "f(x)"), "  keep(() => G(c1()));"],
+      // A read in a block that is not a way of an `if` or a `try`, and not the block of a cell.
+      ...["switch (t) {", "retry: if (t) {", "if (t) again: {", "} else again: {", "} finally {", "c2 = L(() => {", "const c2 = L((x) => {"].map((open) => [...cell("c1", "f(x)"), `  ${open}`, "    use(G(c1()));", "  }"]),
       // A read in a word that holds the name of G, and a read after a property.
       [...cell("c1", "f(x)"), "  use(BG(c1()));"],
       [...cell("c1", "f(x)"), "  use(a.G(c1()));"],
@@ -379,6 +383,11 @@ describe("COMPILE.MODULE.SIZE.COLUMN: a column with one read for each target", (
       [...read, "  const f3 = (j2) => {", "    use(G(col1(j2)));", "  };"],
       [...read, "  const f3 = () => {", ...overTargets("    use(G(col1(j2)));").map((x) => `  ${x}`), "  };"],
       [...read, ...overTargets("    use(() => G(col1(j2)));")],
+      // A loop that has not the form of a loop over the target.
+      ...["for (let j2 = 0; j2 < n; j2 += 2) {", "for (let k2 = 0; k2 < n; j2++) {", "for (let k2 = n; k2 >= 0; j2--) {", "for (let j2 = 0; j2 < n; k2++) {", "for (let j2 of K) {"].map((head) => [...read, `  ${head}`, "    use(G(col1(j2)));", "  }"]),
+      // A read whose target is not a name, and a read after a property.
+      [...read, ...overTargets("    use(G(col1(j2 + 1)));")],
+      [...read, ...overTargets("    use(a.G(col1(j2)));")],
       // Another target than the target of the loop or of the column, and a read at the top of the run.
       [...read, ...overTargets("    use(G(col1(k2)));")],
       [...read, ...oneReturn("col2", "G(col1(k2))"), "  use(col2, col2);"],
@@ -600,6 +609,18 @@ describe("COMPILE.MODULE.SIZE.DEAD: code that no code reads", () => {
       ["  const c1 = f();"],
       ["  let c1;", "  use(2);"],
       ["  let c;", "  try {", "  } catch {", "  }"],
+      // A declaration with another value.
+      ["  const c1 = T(() => f()) + 1;"],
+      ["  const c1 = K(() => f());"],
+      ["  const c1 = [1];"],
+      ["  const c1 = M(() => {", "    return 1;", "  });"],
+      ["  let c1 = f();", "  try {", "    c1 = 1;", "  } catch {", "    c1 = E;", "  }"],
+      ["    let c1;", "  try {", "    c1 = 1;", "  } catch {", "    c1 = E;", "  }"],
+      ["  let PK1 = f();"],
+      ["  const PK1 = [];"],
+      ["  const col1 = [];"],
+      ["  const col1 = P((j) => {", "    return j;", "  });"],
+      ["  const col1 = Q((j) => [", "    j,", "  ]);", "  });"],
     ];
     for (const lines of kept) expect(deadConstants(lines)).toStrictEqual(lines);
   });
@@ -618,6 +639,17 @@ function callsOf(method: "indexOf" | "charCodeAt", run: () => void): number {
   try {
     run();
     return spy.mock.calls.length;
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+/** This function gives the count of the different patterns that `run` executes. V8 compiles each of them. */
+function patternsOf(run: () => void): number {
+  const spy = vi.spyOn(RegExp.prototype, "exec");
+  try {
+    run();
+    return new Set(spy.mock.contexts.map(String)).size;
   } finally {
     spy.mockRestore();
   }
@@ -646,6 +678,17 @@ describe("COMPILE.MODULE.COST: the work of the last pass", () => {
     expect(small).toBeGreaterThan(0);
     expect(large).toBeLessThanOrEqual(small * 5);
     expect(onceColumns(readOnce(80))).toStrictEqual(numbers(80).flatMap(() => overTargets("    use(G(f(j2)));")));
+  });
+
+  it("COMPILE.MODULE.COST: the pass executes few different patterns, and their count does not grow with the count of the columns", () => {
+    // The pattern of the declarations and the pattern of `binderOf` for the one name of the targets of the columns.
+    expect(patternsOf(() => onceColumns(readOnce(2)))).toBeLessThanOrEqual(2);
+    expect(patternsOf(() => onceColumns(readOnce(40)))).toBe(patternsOf(() => onceColumns(readOnce(2))));
+    // One pattern finds each kind of constant.
+    expect(patternsOf(() => deadConstants([...unread(4), ...cell("c1", "1"), "  let PK1;", "  const c2 = [];"]))).toBe(1);
+    expect(patternsOf(() => onceCells([...cell("c1", "f(x)"), "  if (t) {", "    use(G(c1()));", "  }"]))).toBe(1);
+    // The pattern of a store and the pattern of a move.
+    expect(patternsOf(() => stores([...choice("t1", "  let t1;"), "  l2 = t1;"]))).toBeLessThanOrEqual(2);
   });
 
   it("COMPILE.MODULE.COST: a line with only plain texts needs no tokens, and its code is the same", () => {

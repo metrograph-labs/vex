@@ -35,24 +35,15 @@ const TEXT_TOKENS: ReadonlySet<unknown> = new Set([tokTypes.string, tokTypes.tem
 // Each pattern of this file is a function that gives a new regular expression. Thus a mutant of a pattern starts only the
 // tests that use the pattern, not each test of the mutation lane (LANE.STATIC).
 
-/** A text of the code starts with one of these characters. A comment starts with the slash too. */
-// Stryker disable next-line Regex: `rewritten` calls `codeOf` on a line with a match, so a form that finds other characters also finds that line.
-const TEXT_START = (): RegExp => /["'`/]/;
-
-/** A line with one of these characters can hold another text than a plain `"…"`, or a comment. */
-const OTHER_TEXT = (): RegExp => /['`/\\]/;
-
-/** A text between two double quotes, in a line where `OTHER_TEXT` finds nothing. */
-const PLAIN_TEXT = (): RegExp => /"[^"]*"/g;
-
 /**
  * This function gives a line of code with spaces at the place of each text. Each other character keeps its offset. A
- * line with no text needs no tokens. A line with only plain texts needs none too, because each quote there starts or
- * ends a text. The tokens of a long line are a large part of the cost of a print (COMPILE.MODULE.COST).
+ * line with only plain texts needs no tokens, because each quote there starts or ends a text. The tokens of a long line
+ * are a large part of the cost of a print (COMPILE.MODULE.COST).
  */
 export function codeOf(line: string): string {
-  if (!TEXT_START().test(line)) return line;
-  if (!OTHER_TEXT().test(line)) return line.replace(PLAIN_TEXT(), (text) => " ".repeat(text.length));
+  // A line with one of these characters can hold another text than a plain `"…"`, or a comment.
+  const other = ["'", "`", "/", "\\"].some((x) => line.includes(x));
+  if (!other) return line.split('"').map((x, i) => (i % 2 === 1 ? " ".repeat(x.length + 2) : x)).join("");
   let out = "";
   let at = 0;
   for (const token of tokenizer(line, { ecmaVersion: "latest" })) {
@@ -155,6 +146,72 @@ function openerOf(lines: readonly string[], at: number): number {
   return k;
 }
 
+// The next functions read the first and the last characters of a statement, with no pattern. V8 compiles each new pattern
+// at its first run and again at its second run, and a print is most often the first run (COMPILE.MODULE.COST).
+
+/** This function tells if a statement is the head of an `if`. */
+const isIf = (x: string): boolean => x.startsWith("if (") && x.endsWith(") {");
+
+/** This function tells if a statement starts the last block of a statement with two ways. */
+const isLastWay = (x: string): boolean => x === "} else {" || x === "} catch {";
+
+/** This function tells if a statement starts a block after the first block of a statement with two ways. */
+const isNextWay = (x: string): boolean => isLastWay(x) || (x.startsWith("} else ") && isIf(x.slice("} else ".length)));
+
+/** This function tells if a statement starts the first block of a statement with two ways. */
+const isFirstWay = (x: string): boolean => x === "try {" || isIf(x);
+
+/** This function tells if a statement can run a part of its line more than once. */
+const canLoop = (x: string): boolean => x.includes("=>") || ["for ", "while ", "do "].some((head) => x.startsWith(head));
+
+/** This function tells if a statement is the head of a loop that takes each value of `target` one time. */
+const loopsOver = (x: string, target: string): boolean => x.startsWith(`for (let ${target} = `) && (x.endsWith(`; ${target}++) {`) || x.endsWith(`; ${target}--) {`));
+
+/** This function gives the value of a `return`, or `undefined` for another line. */
+function returned(line: string): string | undefined {
+  const x = line.trimStart();
+  return x.startsWith("return ") ? x.slice("return ".length, -1) : undefined;
+}
+
+/** A line that can start a constant of the run, a column or a pack. The groups are its indent, its form, its digits and the text after them. */
+const DECLARED = (): RegExp => /^( *)(const c(?:ol)?|let (?:c|PK))(\d+)(.*)$/;
+
+/** The forms of `DECLARED` at a line. */
+interface Declared {
+  /** The kind of the declaration. A `constant` is on one line, and a `held` value has a `try` after it. */
+  readonly kind: "constant" | "held" | "pack" | "cell" | "column";
+  readonly name: string;
+  readonly indent: string;
+  /** The name of the target of a column. */
+  readonly target: string;
+}
+
+/** The start and the end of the first line of a column, around the name of its target. */
+const COLUMN_START = " = Q((";
+const COLUMN_END = ") => {";
+
+/** This function gives the kind of a declaration, or `undefined` for another declaration. A constant of the run has two spaces, and a column can be at each depth. */
+function kindOf(indent: string, form: string, rest: string): Declared["kind"] | undefined {
+  if (form === "const col") return rest.startsWith(COLUMN_START) && rest.endsWith(COLUMN_END) ? "column" : undefined;
+  if (form === "let PK") return rest === ";" ? "pack" : undefined;
+  if (indent !== "  ") return undefined;
+  if (form === "let c") return rest === ";" ? "held" : undefined;
+  if (rest === " = L(() => {") return "cell";
+  return rest === " = [];" || (rest.startsWith(" = T(() => ") && rest.endsWith(");")) ? "constant" : undefined;
+}
+
+/** This function gives the reader of the declarations. The pattern is made one time for all the lines. */
+function declaredOf(): (line: string) => Declared | undefined {
+  const declared = DECLARED();
+  return (line) => {
+    const m = declared.exec(line);
+    if (m === null) return undefined;
+    const [, indent, form, digits, rest] = m as unknown as readonly [string, string, string, string, string];
+    const kind = kindOf(indent, form, rest);
+    return kind === undefined ? undefined : { kind, indent, name: form.slice(form.indexOf(" ") + 1) + digits, target: rest.slice(COLUMN_START.length, -COLUMN_END.length) };
+  };
+}
+
 /** The line of a function that a block opens. */
 const FUNCTION_HEAD = (): RegExp => /=> \{$|\bfunction\b.*\{$/;
 
@@ -172,6 +229,12 @@ export const NO_KEY = "[NO_KEY]";
 /** The key of an item of a list in a loop. The head of the loop must come just before it (`deadKeys`). */
 const KEY_READ = (): RegExp => /^\s*const (j\d+) = ([A-Za-z]+\d*)\[(q\d+)\](\[0\]|\[NO_KEY\])?;$/;
 
+/** This function tells if a line reads the length of an array. */
+function readsLength(line: string, array: string): boolean {
+  const at = wordAt(line, `${array}.length`, 0);
+  return at >= 0 && line[at - 1] !== ".";
+}
+
 /**
  * This function removes each read of a key that no code reads (COMPILE.MODULE.SIZE.KEY). The read must be the first line
  * of the loop of its position. A read of a pair must also have a loop over the length of its array. An item of a list
@@ -184,7 +247,7 @@ export function deadKeys(lines: readonly string[]): readonly string[] {
     if (m === null) return true;
     const [, key, array, position, pair] = m as unknown as readonly [string, string, string, string, string | undefined];
     const head = lines[i - 1] ?? "";
-    const loop = head.trimStart().startsWith(`for (let ${position} = `) && (pair === undefined || new RegExp(`(?<![\\w$.])${array}\\.length`).test(head));
+    const loop = head.trimStart().startsWith(`for (let ${position} = `) && (pair === undefined || readsLength(head, array));
     return !loop || countOf(lines, key, i + 1, blockEnd(lines, i)) > 0;
   });
 }
@@ -305,29 +368,25 @@ export function aliases(lines: readonly string[]): readonly string[] {
   return out.filter((_, i) => !gone.has(i));
 }
 
-/** The first line of a lazy cell of the run. */
-const CELL = (): RegExp => /^ {2}const (c\d+) = L\(\(\) => \{$/;
-
-/** The first line of a lazy cell at each place. */
-const ANY_CELL = (): RegExp => /^\s*const \w+ = L\(\(\) => \{$/;
-
-/** The blocks that run each statement at most once, for one run of the block around them. */
-const ONCE_BLOCK = (): RegExp => /^\s*(?:try \{|\} catch \{|\} else \{|(?:\} else )?if \(.*\) \{)$/;
-
-/** The statements that can run a part of their line more than once. */
-const LOOP_LINE = (): RegExp => /^\s*(?:for|while|do)\b|=>/;
-
 /** This function tells if the statement at the line `at` runs at most once in a run. With `head`, the line is the head of a loop, and the loop starts at most once. */
 function runsOnce(lines: readonly string[], at: number, head = false): boolean {
-  if (!head && LOOP_LINE().test(lines[at] as string)) return false;
-  const cell = ANY_CELL();
-  const once = ONCE_BLOCK();
+  if (!head && canLoop((lines[at] as string).trimStart())) return false;
   for (let k = openerOf(lines, at); k >= 0; k = openerOf(lines, k)) {
-    const line = lines[k] as string;
-    if (cell.test(line)) return true;
-    if (!once.test(line)) return false;
+    const line = (lines[k] as string).trimStart();
+    // The first line of a lazy cell.
+    if (line.startsWith("const ") && line.endsWith(" = L(() => {")) return true;
+    if (!isFirstWay(line) && !isNextWay(line)) return false;
   }
   return true;
+}
+
+/** This function gives the lines without the lines from `first` to `last`, and with the lines `printed` in the place of the line `site`. The line `site` is not one of the lines that go. */
+function moved(lines: readonly string[], first: number, last: number, site: number, printed: readonly string[]): readonly string[] {
+  const before = lines.slice(0, first);
+  const after = lines.slice(last + 1);
+  if (site < first) before.splice(site, 1, ...printed);
+  else after.splice(site - last - 1, 1, ...printed);
+  return before.concat(after);
 }
 
 /**
@@ -337,41 +396,34 @@ function runsOnce(lines: readonly string[], at: number, head = false): boolean {
  */
 export function onceCells(lines: readonly string[]): readonly string[] {
   let out = lines;
-  const cell = CELL();
+  const declared = declaredOf();
   for (let i = 0; i + 2 < out.length; i++) {
-    const name = cell.exec(out[i] as string)?.[1];
-    const value = /^ {4}return (.*);$/.exec(out[i + 1] as string)?.[1];
-    if (name === undefined || value === undefined || out[i + 2] !== "  });" || countOf(out, name) !== 2) continue;
+    const first = declared(out[i] as string);
+    if (first?.kind !== "cell") continue;
+    const { name } = first;
+    const value = returned(out[i + 1] as string);
+    if (value === undefined || out[i + 2] !== "  });" || countOf(out, name) !== 2) continue;
     const inlined = (x: string): string => withValue(x, `G(${name}())`, value);
     const site = out.findIndex((x) => inlined(x) !== x);
     if (site < 0 || !runsOnce(out, site)) continue;
-    out = out.flatMap((x, k) => (k === site ? [inlined(x)] : k >= i && k <= i + 2 ? [] : [x]));
+    out = moved(out, i, i + 2, site, [inlined(out[site] as string)]);
     i = -1;
   }
   return out;
 }
 
-/** The first line of a column at each depth, with its indent and its name. A column does not run until a read calls it. */
-const COLUMN = (): RegExp => /^( *)const (col\d+) = Q\(\(\w+\) => \{$/;
-
-/** The head of a loop that takes each target one time, with the name of its target. */
-const TARGET_LOOP = (): RegExp => /^\s*for \(let (\w+) = .*; \1(?:\+\+|--)\) \{$/;
-
-/** The first line of a column, with the name of its target. */
-const COLUMN_TARGET = (): RegExp => /^\s*const col\d+ = Q\(\((\w+)\) => \{$/;
-
 /**
  * This function tells if the statement at the line `at` runs at most once for each value of the target `target` in a
  * run. The blocks around it are the loop over that target or a column at that target, and blocks that run once.
  */
-function runsOnceAt(lines: readonly string[], at: number, target: string): boolean {
-  if (LOOP_LINE().test(lines[at] as string)) return false;
-  const once = ONCE_BLOCK();
+function runsOnceAt(lines: readonly string[], at: number, target: string, declared: (line: string) => Declared | undefined): boolean {
+  if (canLoop((lines[at] as string).trimStart())) return false;
+  const headAt = (k: number): string => (lines[k] ?? "").trimStart();
   let k = openerOf(lines, at);
-  while (k >= 0 && once.test(lines[k] as string)) k = openerOf(lines, k);
-  const head = lines[k] ?? "";
-  if (COLUMN_TARGET().exec(head)?.[1] === target) return true;
-  return TARGET_LOOP().exec(head)?.[1] === target && runsOnce(lines, k, true);
+  while (isFirstWay(headAt(k)) || isNextWay(headAt(k))) k = openerOf(lines, k);
+  const column = declared(lines[k] ?? "");
+  if (column?.kind === "column") return column.target === target;
+  return loopsOver(headAt(k), target) && runsOnce(lines, k, true);
 }
 
 /** A statement that only stores or pushes the value of a read of a column: the text before the read, and the text after it. */
@@ -387,22 +439,23 @@ export function onceColumns(lines: readonly string[]): readonly string[] {
   let out = lines;
   // One text of all the lines, for the count of each name. A walk of each line for each name costs too much (COMPILE.MODULE.COST).
   let text = out.join("\n");
-  const first = COLUMN();
+  const declared = declaredOf();
   for (let i = 0; i < out.length; i++) {
-    const column = first.exec(out[i] as string);
-    if (column === null) continue;
-    const [, indent, name] = column as unknown as readonly [string, string, string];
-    if (countIn(text, name) !== 2) continue;
-    const from = (COLUMN_TARGET().exec(out[i] as string) as RegExpExecArray)[1] as string;
+    const column = declared(out[i] as string);
+    if (column?.kind !== "column" || countIn(text, column.name) !== 2) continue;
+    const { indent, name, target: from } = column;
     const last = out.indexOf(`${indent}});`, i);
     const site = out.findIndex((x, k) => k !== i && x.includes(name));
     const line = out[site] as string;
-    const target = new RegExp(`(?<![\\w$.])G\\(${name}\\((\\w+)\\)\\)`).exec(line)?.[1];
-    if (target === undefined || !runsOnceAt(out, site, target)) continue;
+    // The text after the open bracket of the read. A target that is not a name is not the target of a block.
+    const open = `G(${name}(`;
+    const read = line.slice(line.indexOf(open) + open.length);
+    const target = read.slice(0, read.indexOf("))"));
+    if (!runsOnceAt(out, site, target, declared)) continue;
     const body = out.slice(i + 1, last);
-    const value = /^\s*return (.*);$/.exec(body.at(-1) as string)?.[1];
+    const value = returned(body.at(-1) as string);
     // A second `return` has no place at the read. No line of the body can give one of the two names another meaning.
-    if (value === undefined || body.slice(0, -1).some((x) => /\breturn\b/.test(x)) || body.some(binderOf(from)) || body.some(binderOf(target))) continue;
+    if (value === undefined || body.slice(0, -1).some((x) => wordAt(x, "return", 0) >= 0) || body.some(binderOf(from)) || body.some(binderOf(target))) continue;
     const at = (x: string): string => (from === target ? x : renamed(x, from, target));
     let printed: readonly string[];
     if (body.length === 1) {
@@ -416,7 +469,7 @@ export function onceColumns(lines: readonly string[]): readonly string[] {
       const shift = " ".repeat(indentOf(line));
       printed = [...body.slice(0, -1).map((x) => shift + at(x).slice(indent.length + 2)), `${keep[1] as string}G(${at(value)})${keep[2] as string}`];
     }
-    out = out.flatMap((x, k) => (k === site ? printed : k >= i && k <= last ? [] : [x]));
+    out = moved(out, i, last, site, printed);
     text = out.join("\n");
     i = -1;
   }
@@ -450,19 +503,11 @@ export function literals(lines: readonly string[]): readonly string[] {
   return out.filter((_, i) => !gone.has(i));
 }
 
-/** A name with no value, which the next statement sets. */
-const UNSET = (): RegExp => /^(\s*)let (t\d+);$/;
-
 /** A statement that gives the value of a fresh name to another name. */
 const STORE = (): RegExp => /^(\s*)(\w+) = (t\d+);$/;
 
 /** A statement that gives the value of a name or a literal to a name. It cannot throw. */
 const MOVE = (): RegExp => /^\s*\w+ = \w+;$/;
-
-/** The first line of the first block of a statement with two ways, and the line before its last block. */
-const FIRST_WAY = (): RegExp => /^\s*(?:if \(.*\)|try) \{$/;
-const NEXT_WAY = (): RegExp => /^\s*\} (?:else if \(.*\)|else|catch) \{$/;
-const LAST_WAY = (): RegExp => /^\s*\} (?:else|catch) \{$/;
 
 /**
  * This function gives the lines of the last writes to `name` in the statement from `from` to the line before `to`. Each
@@ -477,8 +522,8 @@ function lastWrites(lines: readonly string[], from: number, to: number, name: st
   if (line.trimStart() !== "}") return undefined;
   const heads: number[] = [];
   let k = last - 1;
-  for (; k >= from && !(indentOf(lines[k] as string) === indent && !NEXT_WAY().test(lines[k] as string)); k--) if (indentOf(lines[k] as string) === indent) heads.unshift(k);
-  if (k < from || !FIRST_WAY().test(lines[k] as string) || heads.length === 0 || !LAST_WAY().test(lines[heads.at(-1) as number] as string)) return undefined;
+  for (; k >= from && !(indentOf(lines[k] as string) === indent && !isNextWay((lines[k] as string).trimStart())); k--) if (indentOf(lines[k] as string) === indent) heads.unshift(k);
+  if (k < from || !isFirstWay((lines[k] as string).trimStart()) || heads.length === 0 || !isLastWay((lines[heads.at(-1) as number] as string).trimStart())) return undefined;
   const starts = [k, ...heads];
   const ways = starts.map((start, i) => lastWrites(lines, start + 1, starts[i + 1] ?? last, name));
   return ways.every((x) => x !== undefined) ? ways.flat() : undefined;
@@ -494,7 +539,6 @@ export function stores(lines: readonly string[]): readonly string[] {
   const out = [...lines];
   const store = STORE();
   const move = MOVE();
-  const unset = UNSET();
   for (let i = 1; i < out.length; i++) {
     const line = out[i] as string;
     const m = line.includes(" = t") ? store.exec(line) : null;
@@ -513,10 +557,10 @@ export function stores(lines: readonly string[]): readonly string[] {
       continue;
     }
     let at = set - 1;
-    while (at >= 0 && unset.exec(out[at] as string)?.[2] !== name) at--;
+    while (at >= 0 && (out[at] as string).trimStart() !== `let ${name};`) at--;
     const writes = at < 0 || indentOf(out[at] as string) !== indent.length ? undefined : lastWrites(out, at + 1, set, name);
     // The statement must start just after the declaration, so each line of the declaration is a part of it.
-    if (writes === undefined || !FIRST_WAY().test(out[at + 1] as string) || out.slice(at + 2, set - 1).some((x) => indentOf(x) === indent.length && !NEXT_WAY().test(x))) continue;
+    if (writes === undefined || !isFirstWay((out[at + 1] as string).trimStart()) || out.slice(at + 2, set - 1).some((x) => indentOf(x) === indent.length && !isNextWay(x.trimStart()))) continue;
     if (countInBlock(out, at, name) !== writes.length + 2) continue;
     for (const k of writes) out[k] = (out[k] as string).replace(`${name} = `, () => `${to} = `);
     out.splice(i, 1);
@@ -564,7 +608,7 @@ export function heldOnce(lines: readonly string[]): readonly string[] {
     let at = i + 4;
     while (move.test(out[at] ?? "")) at++;
     const line = out[at] ?? "";
-    if (LOOP_LINE().test(line) || effect.test(line) || countInBlock(out, i - 2, name) !== 4) continue;
+    if (canLoop(line.trimStart()) || effect.test(line) || countInBlock(out, i - 2, name) !== 4) continue;
     const read = withValue(line, `G(${name})`, value);
     if (read === line) continue;
     out[at] = read;
@@ -573,38 +617,24 @@ export function heldOnce(lines: readonly string[]): readonly string[] {
   return out;
 }
 
-/** A constant of the run on one line, with its name. */
-const CONSTANT = (): RegExp => /^ {2}const (c\d+) = (?:T\(\(\) => .*\)|\[\]);$/;
-
-/** The first line of a constant of the run with a `try`, with its name. */
-const HELD = (): RegExp => /^ {2}let (c\d+);$/;
-
-/** The variable of the pack of a column at each depth, with its name. */
-const PACK = (): RegExp => /^ *let (PK\d+);$/;
-
 /** A constant of the run or a column: its name and its last line. The last line is -1 for a block with no end. */
 interface Constant {
   readonly name: string;
   readonly last: number;
 }
 
-/** This function gives the reader of the constants: the constant that starts at a line, or `undefined` for another line. The patterns are made one time for all the lines. */
+/** This function gives the reader of the constants: the constant that starts at a line, or `undefined` for another line. */
 function constantsOf(lines: readonly string[]): (at: number) => Constant | undefined {
-  const constant = CONSTANT();
-  const cell = CELL();
-  const first = COLUMN();
-  const variable = PACK();
-  const unset = HELD();
+  const declared = declaredOf();
+  /** The last line of each kind of constant. */
+  const lastOf = ({ kind, indent }: Declared, at: number): number => {
+    if (kind === "constant" || kind === "pack") return at;
+    if (kind === "held") return lines[at + 1] === "  try {" ? lines.indexOf("  }", at) : -1;
+    return lines.indexOf(`${indent}});`, at);
+  };
   return (at) => {
-    const line = lines[at] as string;
-    const one = (constant.exec(line) ?? variable.exec(line))?.[1];
-    if (one !== undefined) return { name: one, last: at };
-    const lazy = cell.exec(line)?.[1];
-    if (lazy !== undefined) return { name: lazy, last: lines.indexOf("  });", at) };
-    const column = first.exec(line);
-    if (column !== null) return { name: column[2] as string, last: lines.indexOf(`${column[1] as string}});`, at) };
-    const held = unset.exec(line)?.[1];
-    return held === undefined || lines[at + 1] !== "  try {" ? undefined : { name: held, last: lines.indexOf("  }", at) };
+    const c = declared(lines[at] as string);
+    return c === undefined ? undefined : { name: c.name, last: lastOf(c, at) };
   };
 }
 
