@@ -212,19 +212,32 @@ export function compile(source: Expr | Envelope, opts: CompileOptions = {}): Pro
 
 /** This function compiles an expression or a document into tier 1: a tree of functions, with no generated code. */
 export function compileTier1(source: Expr | Envelope, opts: CompileOptions = {}): Program {
+  if (!isDocument(source)) return compileExpr(source, opts);
   // DOC.ENTRY: a document gives its expression first. A document that is not valid gives the error of fromDocument.
-  const read = isDocument(source) ? fromDocument(source, opts.domains) : ok(source);
-  const expr = read.ok ? read.value : (source as unknown as Expr);
+  const read = fromDocument(source, opts.domains);
+  return read.ok ? compileExpr(read.value, opts) : programOf(source as unknown as Expr, refused(read.error.kind, read.error.message));
+}
+
+/**
+ * This function compiles an expression into tier 1, as `compileTier1` does. It reads no document (DOC.EXPR). Thus a
+ * bundle that has only expressions does not hold the reader of documents and the check of the kernel.
+ */
+export function compileExpr(expr: Expr, opts: CompileOptions = {}): Program {
   // EVAL.SHAPE: an expression that is not valid, for example from a newer version of Vex, gives an error before a walk.
   // EVAL.NESTING: a program nested too deep gives an error before the compiler walks it with recursion.
-  const shape = read.ok ? shapeError(expr) : read.error.message;
-  const deep = shape ?? nestingError(expr);
+  const deep = shapeError(expr) ?? nestingError(expr);
   // LOOP.SIZE: a step of a loop that can double the size of a list at each step gives an error before a run.
   // STEP.MAX: a program above the highest step of the host gives an error before a run.
   // FIX.MONOTONE: a step of a fixed point without a proof that it moves one way gives an error before a run.
   const bad = deep ?? sizeError(expr, opts) ?? stepError(expr, opts) ?? monotoneError(expr, opts);
-  const kind = read.ok ? "bad-expression" : read.error.kind;
-  const root: Node = bad === undefined ? new Compiler(opts).node(expr, []) : (f) => fail(vexError(kind, bad, { path: [], origin: f.pos.origin, focus: f.pos.focus }));
+  return programOf(expr, bad === undefined ? new Compiler(opts).node(expr, []) : refused("bad-expression", bad));
+}
+
+/** This function gives the node of a program that the compiler refuses. Each run gives the error, at its position. */
+const refused = (kind: ErrorKind, reason: string): Node => (f) => fail(vexError(kind, reason, { path: [], origin: f.pos.origin, focus: f.pos.focus }));
+
+/** This function gives the program of an expression from its compiled root. */
+function programOf(expr: Expr, root: Node): Program {
   const runWith = (r: RunOptions, meter: Meter | undefined): Result<unknown> => {
     const { space, origin } = r;
     if (!space.has(origin)) return fail(noKeyError(origin));
@@ -260,16 +273,17 @@ export function compileTier1(source: Expr | Envelope, opts: CompileOptions = {})
 // The cache of compiled programs: one entry for each expression object or document, for the last compiler and options.
 const CACHE = new WeakMap<Expr | Envelope, { readonly compiler: unknown; readonly domains: unknown; readonly fns: unknown; readonly extensions: unknown; readonly maxStep: unknown; readonly program: Program }>();
 
-function compiled(expr: Expr | Envelope, opts: CompileOptions): Program {
+/** This function gives the program of `expr` from the cache or from the default compiler. `tier1` is the compiler with no default one. */
+function compiled<E extends Expr | Envelope>(expr: E, opts: CompileOptions, tier1: (source: E, opts: CompileOptions) => Program): Program {
+  const compiler = defaultCompiler() ?? tier1;
   // V-056: a program that is not an object cannot be a key of the cache. Its compilation gives #VALUE! (EVAL.SHAPE).
-  if (typeof expr !== "object" || expr === null) return compile(expr, opts);
-  const compiler = defaultCompiler();
+  if (typeof expr !== "object" || expr === null) return compiler(expr, opts);
   const hit = CACHE.get(expr);
   // Without the cache, each evaluation compiles again: the result is the same, so a mutant that removes a hit is
   // equivalent. A false hit changes results, and the tests find it.
   // Stryker disable next-line ConditionalExpression: a missed hit only compiles again
   if (hit !== undefined && hit.compiler === compiler && hit.domains === opts.domains && hit.fns === opts.fns && hit.extensions === opts.extensions && hit.maxStep === opts.maxStep) return hit.program;
-  const program = compile(expr, opts);
+  const program = compiler(expr, opts);
   CACHE.set(expr, { compiler, domains: opts.domains, fns: opts.fns, extensions: opts.extensions, maxStep: opts.maxStep, program });
   return program;
 }
@@ -279,12 +293,22 @@ function compiled(expr: Expr | Envelope, opts: CompileOptions): Program {
  * program for the object `expr`, so a host does not change `expr` after the call (EVAL.FIXED).
  */
 export function evaluate(expr: Expr | Envelope, opts: EvalOptions): Result<unknown> {
-  return compiled(expr, opts).run(opts);
+  return isDocument(expr) ? compiled(expr, opts, compileTier1).run(opts) : evaluateExpr(expr, opts);
 }
 
 /** This function evaluates an expression or a document and records a trace of each node. */
 export function explain(expr: Expr | Envelope, opts: Omit<EvalOptions, "trace">): Trace {
-  return compiled(expr, opts).explain(opts);
+  return isDocument(expr) ? compiled(expr, opts, compileTier1).explain(opts) : explainExpr(expr, opts);
+}
+
+/** This function evaluates an expression, as `evaluate` does. It reads no document (DOC.EXPR). */
+export function evaluateExpr(expr: Expr, opts: EvalOptions): Result<unknown> {
+  return compiled(expr, opts, compileExpr).run(opts);
+}
+
+/** This function evaluates an expression and records a trace of each node, as `explain` does. It reads no document (DOC.EXPR). */
+export function explainExpr(expr: Expr, opts: Omit<EvalOptions, "trace">): Trace {
+  return compiled(expr, opts, compileExpr).explain(opts);
 }
 
 /** The state of one run that the nodes read: the space, the trace sink and the other spaces. */

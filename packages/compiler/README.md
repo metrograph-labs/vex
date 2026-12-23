@@ -80,6 +80,7 @@ The source has no name and no literal of the program. It reads each one from a l
 | Function | What it does |
 |---|---|
 | `tiered(expr, options)` | A program of tier 2 if it can, and else of tier 1 |
+| `tieredExpr(expr, options)` | `tiered` without the reader of documents, for a small bundle (DOC.EXPR) |
 | `installTier2(options)` | Tier 2 for each program of the core. It gives a function that puts the earlier compiler back. |
 | `generate(expr, options)` | The loop IR and the source of a program for the options, or the reason that it has none |
 | `load(generated)` | The function of tier 2. It gives the value, or `FALLBACK`. |

@@ -4,7 +4,7 @@
  * a signpost with the error code. An error moves up the tree, so later stations stay on the bottom track until
  * a node catches the error.
  */
-import { explain, type TraceEvent } from "@mark1russell7/vex";
+import { explainExpr, type TraceEvent } from "@mark1russell7/vex";
 import { useMemo, useState, type ReactElement } from "react";
 import { errorHref, show } from "../lib/format.ts";
 import { ERROR_PROGRAMS, PROGRAMS, programById } from "../lib/programs.ts";
@@ -27,7 +27,7 @@ export default function Rail(props: { readonly program?: string; readonly origin
 
   const events = useMemo(() => {
     if (program === undefined) return [];
-    const t = explain(program.build(rootOf(boxes)), { space: spaceOf(boxes), origin, domains: DOMAINS, ...(program.fns === undefined ? {} : { fns: program.fns }) });
+    const t = explainExpr(program.build(rootOf(boxes)), { space: spaceOf(boxes), origin, domains: DOMAINS, ...(program.fns === undefined ? {} : { fns: program.fns }) });
     return t.events;
   }, [program, boxes, origin]);
 

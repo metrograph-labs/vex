@@ -3,7 +3,7 @@
  * one formula, evaluated at each row. Select a computed cell to see its precedents. The fields that the
  * evaluation read are blue, and a failed read is red. This is the "Trace Precedents" idea of a spreadsheet.
  */
-import { evaluate, explain, type Read } from "@mark1russell7/vex";
+import { evaluateExpr, explainExpr, type Read } from "@mark1russell7/vex";
 import { useMemo, useState, type ReactElement } from "react";
 import { errorHref, show, showResult } from "../lib/format.ts";
 import { PROGRAMS, programById } from "../lib/programs.ts";
@@ -31,7 +31,7 @@ export default function Sheet(props: SheetProps): ReactElement {
       columns.map((id) => {
         const p = programById(id);
         const expr = p?.build(root);
-        return [id, Object.fromEntries(KEYS.map((k) => [k, expr === undefined ? undefined : evaluate(expr, { space: s, origin: k, domains: DOMAINS })]))];
+        return [id, Object.fromEntries(KEYS.map((k) => [k, expr === undefined ? undefined : evaluateExpr(expr, { space: s, origin: k, domains: DOMAINS })]))];
       }),
     );
   }, [boxes, columns]);
@@ -40,7 +40,7 @@ export default function Sheet(props: SheetProps): ReactElement {
     if (selected === undefined) return [];
     const p = programById(selected.program);
     if (p === undefined) return [];
-    const t = explain(p.build(rootOf(boxes)), { space: spaceOf(boxes), origin: selected.key, domains: DOMAINS });
+    const t = explainExpr(p.build(rootOf(boxes)), { space: spaceOf(boxes), origin: selected.key, domains: DOMAINS });
     return t.events.flatMap((e) => e.reads ?? []);
   }, [selected, boxes]);
 

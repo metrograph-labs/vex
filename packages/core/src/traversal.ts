@@ -1,6 +1,6 @@
 import type { AnyDomain } from "./domain.ts";
 import { vexError, type VexError } from "./errors.ts";
-import { evaluate, type FreeFn } from "./evaluate.ts";
+import { evaluateExpr, type FreeFn } from "./evaluate.ts";
 import { app, lit, v } from "./ir.ts";
 import { vexList, type ListItem } from "./list.ts";
 import { fail, none, ok, toOptional, type Optional, type Result } from "./result.ts";
@@ -92,7 +92,7 @@ export function traversal<K extends string, T>(items: readonly TraversalItem<K, 
   const reduce = (op: string, reduceOp?: string): Result<unknown> => {
     const list = vexList(items as readonly ListItem[]);
     const args = [v("$list"), ...(reduceOp === undefined ? [] : [lit(reduceOp)]), ...(isStrict ? [lit({ strict: true })] : [])];
-    return evaluate(app(op, ...args), {
+    return evaluateExpr(app(op, ...args), {
       space: EMPTY_SPACE,
       origin: "$",
       domains: env.domains,

@@ -7,7 +7,7 @@
  * When the reader points at a box, the hero shows the list of the first program at that box. Each item of the list is
  * a dashed line with a distance. With "reduce motion", the boxes do not move until the reader selects "Play".
  */
-import { compile, isVexList, space, vex, type Program, type Space } from "@mark1russell7/vex";
+import { compileExpr, isVexList, space, vex, type Program, type Space } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain, Vec2, Vec2Domain } from "@mark1russell7/vex-domains";
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactElement } from "react";
 import { Code } from "./Code.tsx";
@@ -76,7 +76,7 @@ function programs(): { readonly distances: Program; readonly overlaps: Program }
         ),
     })
     .count();
-  return { distances: compile(distances.program, { domains: DOMAINS }), overlaps: compile(overlaps.program, { domains: DOMAINS }) };
+  return { distances: compileExpr(distances.program, { domains: DOMAINS }), overlaps: compileExpr(overlaps.program, { domains: DOMAINS }) };
 }
 
 /** The code of the program in the caption. */

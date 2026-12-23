@@ -7,7 +7,7 @@
  * The editor is a text area over a highlighted copy of the code. The text of the text area is transparent, so the
  * reader sees the colours of the copy and the caret of the text area. A wavy line marks the position of an error.
  */
-import { domainOf, evaluate, explain, isVexList, serialize, type Expr, type Result } from "@mark1russell7/vex";
+import { domainOf, evaluateExpr, explainExpr, isVexList, serialize, type Expr, type Result } from "@mark1russell7/vex";
 import { followHash } from "@mark1russell7/site-pages/chrome";
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { ChainError, parseChain, programOf, runChain } from "../lib/chain-parser.ts";
@@ -88,10 +88,10 @@ export default function Lab(): ReactElement {
   const results = useMemo(() => {
     const m = new Map<string, Result<unknown>>();
     if (program === undefined) return m;
-    for (const k of keys) m.set(k, evaluate(program, { space: sp, origin: k, domains: def.domains }));
+    for (const k of keys) m.set(k, evaluateExpr(program, { space: sp, origin: k, domains: def.domains }));
     return m;
   }, [program, sp, keys, def]);
-  const trace = useMemo(() => (program === undefined ? undefined : explain(program, { space: sp, origin: at, domains: def.domains })), [program, sp, at, def]);
+  const trace = useMemo(() => (program === undefined ? undefined : explainExpr(program, { space: sp, origin: at, domains: def.domains })), [program, sp, at, def]);
   const current = results.get(at);
   const value = current?.ok === true ? current.value : undefined;
   const domain = value === undefined ? undefined : domainOf(def.domains, value);

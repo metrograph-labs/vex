@@ -13,7 +13,7 @@ import { nodeLayers, type GraphEdge } from "@mark1russell7/coeval";
 import { CELL_KIND, isCellRef, type CellRef } from "./cell-ref.ts";
 import { defaultCompiler } from "./default-compiler.ts";
 import { vexError } from "./errors.ts";
-import { evaluate, explain, nestingOf, type CompileOptions, type EvalOptions, type ExtHandler, type Program } from "./evaluate.ts";
+import { evaluateExpr, explainExpr, nestingOf, type CompileOptions, type EvalOptions, type ExtHandler, type Program } from "./evaluate.ts";
 import { addrExprs, app, axes, children, each, ext, isFixedAddr, listOf, lit, shapeError, splitLimit, type Addr, type Axis, type Expr, type FixedMove, type Move } from "./ir.ts";
 import { fail, type Result } from "./result.ts";
 import { reachedCells, sameShape } from "./sheet-change.ts";
@@ -423,7 +423,7 @@ export class SheetRun {
   #run(t: Table, column: string, key: string, program: Expr): Result<unknown> {
     const options = { ...this.#opts, space: t.space, origin: key };
     const compiled = this.#compiled(t, column, program);
-    if (compiled === undefined) return evaluate(program, options);
+    if (compiled === undefined) return evaluateExpr(program, options);
     const active = SheetRun.#active;
     SheetRun.#active = this;
     const result = compiled.run(options);
@@ -537,7 +537,7 @@ export class SheetRun {
     const t = this.#named(table, key);
     const program = "space" in t ? this.#programOf(t, column, key) : undefined;
     if (program === undefined || !("space" in t)) return { events: [], result };
-    return { events: explain(program, { ...this.#opts, space: t.space, origin: key }).events, result };
+    return { events: explainExpr(program, { ...this.#opts, space: t.space, origin: key }).events, result };
   }
 
   /**

@@ -32,6 +32,7 @@ generate: build/index.d.ts#generate
 installTier2: build/index.d.ts#installTier2
 load: build/index.d.ts#load
 tiered: build/index.d.ts#tiered
+tieredExpr: build/index.d.ts#tieredExpr
 
 ## ./default (build/default-entry.d.ts): names
 
@@ -383,6 +384,9 @@ export declare function load(generated: Extract<Generated, {
 
 ### build/index.d.ts#tiered
 export declare function tiered(source: Expr | Envelope, options?: TieredOptions): TieredProgram;
+
+### build/index.d.ts#tieredExpr
+export declare function tieredExpr(expr: Expr, options?: TieredOptions): TieredProgram;
 
 ### build/module-entry.d.ts#DispatchModuleOptions
 interface DispatchModuleOptions extends Omit<ModuleOptions, "dispatch" | "schema"> {

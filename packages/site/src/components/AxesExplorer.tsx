@@ -3,7 +3,7 @@
  * each origin. The boxes show the arrows from the origin to its targets, with the value of the body at each
  * target: the distance to the origin. A reduction turns the list into one value.
  */
-import { app, axisTargets, each, evaluate, isVexList, let_, lit, ref, v, type Axis, type Expr } from "@mark1russell7/vex";
+import { app, axisTargets, each, evaluateExpr, isVexList, let_, lit, ref, v, type Axis, type Expr } from "@mark1russell7/vex";
 import { Vec2 } from "@mark1russell7/vex-domains";
 import { useMemo, useState, type ReactElement } from "react";
 import { show, showResult } from "../lib/format.ts";
@@ -48,11 +48,11 @@ export default function AxesExplorer(): ReactElement {
   const { items, reduced, relation } = useMemo(() => {
     const listExpr = let_({ $base: ref("position") }, each(axis, distanceBody));
     const opts = { space: s, origin, domains: DOMAINS };
-    const list = evaluate(listExpr, opts);
-    const reducedR = evaluate(app(red, listExpr), opts);
+    const list = evaluateExpr(listExpr, opts);
+    const reducedR = evaluateExpr(app(red, listExpr), opts);
     const rel = KEYS.map((o) => {
       if (axis.t === "where") {
-        const r = evaluate(app("keys", let_({ $base: ref("position") }, each(axis, lit(true)))), { ...opts, origin: o });
+        const r = evaluateExpr(app("keys", let_({ $base: ref("position") }, each(axis, lit(true)))), { ...opts, origin: o });
         return { origin: o, targets: r.ok && Array.isArray(r.value) ? (r.value as readonly string[]) : [], error: r.ok ? undefined : r.error.code };
       }
       const t = axisTargets(s, { origin: o, focus: o }, axis);
