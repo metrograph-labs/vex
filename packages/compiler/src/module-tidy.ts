@@ -94,12 +94,6 @@ export function namesOfCode(code: string): ReadonlySet<string> {
   return names;
 }
 
-/** The words of a text. */
-const WORD = (): RegExp => /[A-Za-z_$][\w$]*/g;
-
-/** This function gives the words of a text. */
-export const wordsOf = (text: string): readonly string[] => text.match(WORD()) ?? [];
-
 /** This function tells if the character at a place of a text is a part of a word. A place outside the text has no character. */
 function inWord(text: string, at: number): boolean {
   const c = text.charCodeAt(at);
@@ -112,6 +106,9 @@ function wordAt(text: string, name: string, from: number): number {
   while (at >= 0 && (inWord(text, at - 1) || inWord(text, at + name.length))) at = text.indexOf(name, at + 1);
   return at;
 }
+
+/** This function tells if a text has a word. */
+export const hasWord = (text: string, name: string): boolean => wordAt(text, name, 0) >= 0;
 
 /** This function gives the count of a word in a text. */
 function countIn(text: string, name: string): number {
@@ -279,17 +276,10 @@ const countInBlock = (lines: readonly string[], at: number, name: string): numbe
 /** The writes to a name. The first group holds the name after `++` or `--`, and the second group the name before an operator. */
 const WRITE = (): RegExp => /(?:\+\+|--)\s*([A-Za-z_$][\w$]*)|(?<![\w$.])(?<!\b(?:const|let) )([A-Za-z_$][\w$]*)\s*(?:\+\+|--|(?:[-+*/%&|^]|<<|>>>?|\*\*|&&|\|\||\?\?)?=(?![=>]))/g;
 
-/** This function gives the lines that write to each name, without the line that declares the name. */
-function writesOf(lines: readonly string[]): ReadonlyMap<string, readonly number[]> {
-  const writes = new Map<string, number[]>();
+/** This function gives the lines that write to a name, without the line that declares the name. Only a line with the name needs the pattern. */
+function writesOf(lines: readonly string[], name: string): readonly number[] {
   const write = WRITE();
-  for (const [i, line] of lines.entries()) {
-    for (const m of line.matchAll(write)) {
-      const name = (m[1] ?? m[2]) as string;
-      writes.set(name, [...(writes.get(name) ?? []), i]);
-    }
-  }
-  return writes;
+  return lines.flatMap((line, i) => (hasWord(line, name) && [...line.matchAll(write)].some((m) => (m[1] ?? m[2]) === name) ? [i] : []));
 }
 
 /**
@@ -347,7 +337,6 @@ function keeps(lines: readonly string[], writes: readonly number[], name: string
  */
 export function aliases(lines: readonly string[]): readonly string[] {
   const out = [...lines];
-  const writes = writesOf(lines);
   const gone = new Set<number>();
   const statement = ALIAS();
   for (let i = 0; i < out.length; i++) {
@@ -357,7 +346,7 @@ export function aliases(lines: readonly string[]): readonly string[] {
     const end = blockEnd(out, i);
     // Each read of the alias must be in its block, and no line of that block can give either name another meaning. The
     // printer prints the steps of a stopped walk two times, so a nested block can declare the alias again (V-073).
-    if (countOf(out, alias) !== 1 + countOf(out, alias, i + 1, end) || binds(out, name, i + 1, end) || binds(out, alias, i + 1, end) || !keeps(out, writes.get(name) ?? [], name, i, end)) continue;
+    if (countOf(out, alias) !== 1 + countOf(out, alias, i + 1, end) || binds(out, name, i + 1, end) || binds(out, alias, i + 1, end) || !keeps(out, writesOf(out, name), name, i, end)) continue;
     for (let k = i + 1; k < end; k++) {
       const x = out[k] as string;
       // Stryker disable next-line ConditionalExpression: a line without the alias stays as it is, so this test only saves the pattern.
@@ -426,6 +415,13 @@ function runsOnceAt(lines: readonly string[], at: number, target: string, declar
   return loopsOver(headAt(k), target) && runsOnce(lines, k, true);
 }
 
+/** This function gives the first line with the text `name` that is not the line `skip`. The caller knows that there is one. It is a loop, because a print starts it for each column. */
+function otherLine(lines: readonly string[], name: string, skip: number): number {
+  let k = 0;
+  while (k === skip || !(lines[k] as string).includes(name)) k++;
+  return k;
+}
+
 /** A statement that only stores or pushes the value of a read of a column: the text before the read, and the text after it. */
 const COLUMN_SITE = (): RegExp => /^(\s*(?:(?:const )?\w+ = |\w+\.push\())G\(col\d+\(\w+\)\)(\)?;)$/;
 
@@ -445,7 +441,7 @@ export function onceColumns(lines: readonly string[]): readonly string[] {
     if (column?.kind !== "column" || countIn(text, column.name) !== 2) continue;
     const { indent, name, target: from } = column;
     const last = out.indexOf(`${indent}});`, i);
-    const site = out.findIndex((x, k) => k !== i && x.includes(name));
+    const site = otherLine(out, name, i);
     const line = out[site] as string;
     // The text after the open bracket of the read. A target that is not a name is not the target of a block.
     const open = `G(${name}(`;
@@ -682,12 +678,14 @@ function withoutDead(lines: readonly string[]): readonly string[] {
 /** This function gives the declarations that the text `roots` reads, also through other declarations. */
 export function liveDecls(decls: ReadonlyMap<string, string>, roots: string): ReadonlyMap<string, string> {
   const live = new Set<string>();
-  const stack = [...wordsOf(roots)];
-  for (let w = stack.pop(); w !== undefined; w = stack.pop()) {
-    const text = decls.get(w);
-    if (text === undefined || live.has(w)) continue;
-    live.add(w);
-    stack.push(...wordsOf(text));
+  // The walk also reads each text that it adds.
+  const texts = [roots];
+  for (const text of texts) {
+    for (const [name, decl] of decls) {
+      if (live.has(name) || !hasWord(text, name)) continue;
+      live.add(name);
+      texts.push(decl);
+    }
   }
   return new Map([...decls].filter(([name]) => live.has(name)));
 }
@@ -801,10 +799,9 @@ export function inlineOps(parts: TidyParts): Tidied {
   const { kept, globals } = parts;
   const decls = new Map(parts.decls);
   const lines = [...parts.lines];
-  const counts = new Map<string, number>();
-  for (const w of wordsOf([kept, ...decls.values(), ...lines].join("\n"))) counts.set(w, (counts.get(w) ?? 0) + 1);
+  const all = [kept, ...decls.values(), ...lines].join("\n");
   for (const [name, text] of parts.decls) {
-    const f = counts.get(name) === 2 ? opForm(text, globals) : undefined;
+    const f = countIn(all, name) === 2 ? opForm(text, globals) : undefined;
     if (f === undefined) continue;
     const at = lines.findIndex((x) => withSite(x, f) !== undefined);
     if (at >= 0) {

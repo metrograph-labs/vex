@@ -35,7 +35,7 @@ import { addrExprs, type AnyDomain, app, type Axis, axisExprs, CELL_KIND, type C
 import { factsOf, kindOfDomain, primitiveOf, type Facts, type Kind, type ListKind, type Schema } from "./facts.ts";
 import { functionText } from "./fn-text.ts";
 import { memoNodes } from "./memo.ts";
-import { deadConstants, deadKeys, keepFaults, liveDecls, namesOfCode, NO_KEY, tidy, type Tidied, wordsOf } from "./module-tidy.ts";
+import { deadConstants, deadKeys, hasWord, keepFaults, liveDecls, namesOfCode, NO_KEY, tidy, type Tidied } from "./module-tidy.ts";
 import { canonical, type KeyScope, KeyTable, keyText, NotStandalone } from "./scope-key.ts";
 import { keyOrderOf, readsFinished } from "./sheet-order.ts";
 import { LOWERING_STACK } from "./stack.ts";
@@ -5444,7 +5444,9 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   ];
   // The copy of a function of a domain has no mark of the printer, and it keeps each character.
   const texts = [...[...helpers].map((h) => [h as string, textOf(h)] as const), ...p.top];
-  const formOfLists = (values: boolean): Tidied => ({ decls: new Map<string, string>(texts.map(([x, text]) => [x, p.copies.has(x) ? text : itemsAs(text, values)])), lines: [...ind(p.run), ...ind(body)].map((x) => itemsAs(x, values)) });
+  // One text of all the statements, so the marks of a module need one walk.
+  const runText = [...ind(p.run), ...ind(body)].join("\n");
+  const formOfLists = (values: boolean): Tidied => ({ decls: new Map<string, string>(texts.map(([x, text]) => [x, p.copies.has(x) ? text : itemsAs(text, values)])), lines: itemsAs(runText, values).split("\n") });
   let start = startOf(false);
   const tidied = (form: Tidied): Tidied => tidy({ ...form, kept: start.join("\n"), globals: MODULE_GLOBALS }, options.faults);
   let small: Tidied;
@@ -5495,7 +5497,7 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   // The check reads each line of the module, with the copies of the ops. The function of the run has no name in that text.
   const code = textWith("function", []);
   // The parse of the names takes time, so it starts only for a name that is a word of the code. The fixed note holds the word `run`.
-  const inner = wordsOf(code.replace(ERROR_NOTE, "")).includes(name) ? innerName(name, namesOfCode(code)) : name;
+  const inner = hasWord(code.replace(ERROR_NOTE, ""), name) ? innerName(name, namesOfCode(code)) : name;
   return { ok: true, source: inner === name ? textWith(`export function ${name}`, []) : textWith(`function ${inner}`, [`export { ${inner} as ${name} };`]) };
 }
 

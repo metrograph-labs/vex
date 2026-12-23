@@ -644,16 +644,19 @@ function callsOf(method: "indexOf" | "charCodeAt", run: () => void): number {
   }
 }
 
-/** This function gives the count of the different patterns that `run` executes. V8 compiles each of them. */
-function patternsOf(run: () => void): number {
+/** This function gives the patterns that `run` executes, one for each execution. */
+function executionsOf(run: () => void): readonly string[] {
   const spy = vi.spyOn(RegExp.prototype, "exec");
   try {
     run();
-    return new Set(spy.mock.contexts.map(String)).size;
+    return spy.mock.contexts.map(String);
   } finally {
     spy.mockRestore();
   }
 }
+
+/** This function gives the count of the different patterns that `run` executes. V8 compiles each of them. */
+const patternsOf = (run: () => void): number => new Set(executionsOf(run)).size;
 
 const numbers = (count: number): readonly number[] => Array.from({ length: count }, (_, i) => i);
 /** Columns that no code reads, and lines that hold no name of them. */
@@ -689,6 +692,19 @@ describe("COMPILE.MODULE.COST: the work of the last pass", () => {
     expect(patternsOf(() => onceCells([...cell("c1", "f(x)"), "  if (t) {", "    use(G(c1()));", "  }"]))).toBe(1);
     // The pattern of a store and the pattern of a move.
     expect(patternsOf(() => stores([...choice("t1", "  let t1;"), "  l2 = t1;"]))).toBeLessThanOrEqual(2);
+  });
+
+  it("COMPILE.MODULE.COST: the pass finds a name by a search of the text, and not by a list of all its words", () => {
+    const decls = new Map([["A", "const A = B;"], ["B", "const B = 1;"], ["AB", "const AB = 1;"]]);
+    const text = numbers(200).map((i) => `  use(x${String(i)}, BA, xA, A$, _A);`).join("\n");
+    expect(executionsOf(() => liveDecls(decls, text))).toStrictEqual([]);
+    expect([...liveDecls(decls, text).keys()]).toStrictEqual([]);
+    expect([...liveDecls(decls, `${text}\nA`).keys()]).toStrictEqual(["A", "B"]);
+    // The writes to the name of an alias: only a line with that name needs the pattern.
+    const lines = (count: number): readonly string[] => ["  let a1 = f();", ...numbers(count).map((i) => `  use(x${String(i)}++);`), "  const b1 = a1;", "  use(b1);"];
+    const more = (count: number): number => executionsOf(() => aliases(lines(count))).length;
+    // The pattern of an alias reads each line one time.
+    expect(more(40) - more(10)).toBe(30);
   });
 
   it("COMPILE.MODULE.COST: a line with only plain texts needs no tokens, and its code is the same", () => {
