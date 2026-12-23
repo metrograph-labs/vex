@@ -3,8 +3,8 @@
  * function, or the body or the test of an axis at one target. One step of a loop, one row of a round of `fix` and one
  * item of `fill` are one point too. An item of a list that a list op makes is one point (WORK.LIST), and a list op
  * spends one point for each 100 items that it reads (WORK.READ). The count is a count of the language, so the closure
- * compiler and the kernel give the same count. The code `#WORK!` and the name `maxWork` come from the kernel of coeval, which has the same limit for
- * its own documents.
+ * compiler and the kernel give the same count. The code `#WORK!` and the name `maxWork` come from the kernel of
+ * coeval. That kernel has the same limit for its own documents.
  */
 import { vexError, type VexError } from "./errors.ts";
 import { isVexList, type VexList } from "./list.ts";
