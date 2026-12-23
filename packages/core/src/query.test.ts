@@ -490,14 +490,17 @@ describe("the limit of the work of a view", () => {
     expect(matchView(view, few, { domains: DOMAINS, maxWork: -1 }).matches).toEqual([]);
   });
 
-  it("QUERY.WORK: the default is 1,000,000 points for each record, and each record has its own count [QUERY.WORK]", () => {
-    // Six loops of 100,000 steps for each record: the two records together need more than the default.
+  // Six loops of 100,000 steps for each record: the two records together need more than the default.
+  // Each count is a test of its own, because a run with coverage makes each loop some times slower.
+  it.each([
+    { count: 6, limit: "the default", options: {}, matches: ["a", "b"] },
+    { count: 10, limit: "the default", options: {}, matches: ["a", "b"] },
+    { count: 11, limit: "the default", options: {}, matches: [] },
+    { count: 11, limit: "no limit", options: { maxWork: Number.POSITIVE_INFINITY }, matches: ["a", "b"] },
+  ])("QUERY.WORK: the default is 1,000,000 points for each record, and each record has its own count: $count loops with $limit [QUERY.WORK]", ({ count, options, matches }) => {
     const loop = iterate(100_000, { s: ref("score") }, { s: bound("s") }, bound("s"));
-    const loops = (count: number): Expr => app("and", ...Array.from({ length: count }, () => app("eq", loop, ref("score"))));
-    expect(matchView({ formula: loops(6) }, few, { domains: DOMAINS }).matches).toEqual(["a", "b"]);
-    expect(matchView({ formula: loops(10) }, few, { domains: DOMAINS }).matches).toEqual(["a", "b"]);
-    expect(matchView({ formula: loops(11) }, few, { domains: DOMAINS }).matches).toEqual([]);
-    expect(matchView({ formula: loops(11) }, few, { domains: DOMAINS, maxWork: Number.POSITIVE_INFINITY }).matches).toEqual(["a", "b"]);
+    const loops: Expr = app("and", ...Array.from({ length: count }, () => app("eq", loop, ref("score"))));
+    expect(matchView({ formula: loops }, few, { domains: DOMAINS, ...options }).matches).toEqual(matches);
   });
 
   it("QUERY.WORK: the sort has the same option, and its own key stays in each limit [QUERY.WORK]", () => {
