@@ -190,6 +190,10 @@ jobs:
       # fails only when the module does not give the route of ireko. The time does not make it fail.
       - if: ${{ !cancelled() }}
         run: BENCH_OUT=reports/avoid-speed.json node packages/pilots/bench/avoid-speed.ts | tee -a reports/bench.txt
+      # The shape of one node of ireko against its module. The step fails only when the module does not give the shape of
+      # ireko. The time does not make it fail.
+      - if: ${{ !cancelled() }}
+        run: BENCH_OUT=reports/shape-speed.json node packages/pilots/bench/shape-speed.ts | tee -a reports/bench.txt
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -200,6 +204,7 @@ jobs:
             reports/schema-speed.json
             reports/schema-cold.json
             reports/avoid-speed.json
+            reports/shape-speed.json
 
   typescript-next:
     name: typescript@next
