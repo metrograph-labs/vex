@@ -568,6 +568,9 @@ const itemPair = (key: string, value: string): string => `${PAIR_START}${key}${P
 /** This function tells if a part of the code reads a key of a list that has no keys. */
 const readsKey = (code: Iterable<string>): boolean => [...code].some((x) => x.includes(NO_KEY));
 
+/** This function tells if lines read no key of a list, or read one only in constants that no code reads. */
+const keylessAfter = (lines: readonly string[]): boolean => !readsKey(lines) || !readsKey(deadConstants(lines));
+
 /** This function gives code that is in a module only when its lists are arrays of pairs (`itemsAs`). */
 const onlyPairs = (code: string): string => `${PAIRS_START}${code}${PAIRS_END}`;
 
@@ -5457,10 +5460,10 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   } else {
     // A list has no keys when no part of the code reads one (COMPILE.MODULE.FUSE.VALUES). The pass removes each read of
     // a key that no code uses, so a mark that stays is a read of a key. A mark in the statements that stay without the
-    // dead constants shows this before the pass, so most modules need the pass one time.
+    // dead constants shows this before the pass, so most modules need the pass one time. The two rules only remove lines,
+    // so lines with no mark need neither of them.
     const form = formOfLists(!p.readsPairs);
-    const lines = p.readsPairs ? [] : deadKeys(form.lines);
-    const values = !p.readsPairs && (!readsKey(lines) || !readsKey(deadConstants(lines)));
+    const values = !p.readsPairs && (!readsKey(form.lines) || keylessAfter(deadKeys(form.lines)));
     small = tidied(values || p.readsPairs ? form : formOfLists(false));
     const keyless = values && !readsKey(small.decls.values()) && !readsKey(small.lines);
     if (values && !keyless) small = tidied(formOfLists(false));

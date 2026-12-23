@@ -10,6 +10,6 @@ A standalone module with `fuse` has less code. Its values, errors and refusals s
 - A filter in place ends with a write of the length (COMPILE.MODULE.SIZE.KEEP).
 - `fill(1, x)` prints `[x]` for a value of a known kind (COMPILE.MODULE.SIZE.FILL.ONE).
 
-The last pass makes fewer objects and patterns, so a print takes less memory.
+The last pass makes fewer objects and patterns, so a print takes less memory. A rule of the pass starts only when the module has a statement for it.
 
 PATCH: the version is below 1.0.0, and the public API does not change.

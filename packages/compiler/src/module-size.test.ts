@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { NODE_SCHEMA, NODE_SHAPE, SHAPE_DOMAINS } from "../../pilots/src/ireko-shapes.ts";
 import { propertyTimeout } from "../../testkit/src/fc-timeout.ts";
 import { emitModule, emitSheetModule, type Emitted, type ModuleOptions } from "./module.ts";
-import { aliases, codeOf, deadConstants, deadKeys, heldOnce, inlineOps, keepsLength, literals, liveDecls, onceCells, onceColumns, stores, tidy, type Tidied } from "./module-tidy.ts";
+import { aliases, codeOf, deadConstants, deadKeys, heldOnce, inlineOps, keepsLength, literals, liveDecls, onceCells, onceColumns, stores, tidy, tidyLines, type Tidied } from "./module-tidy.ts";
 
 interface Span {
   readonly lo: number;
@@ -666,6 +666,11 @@ const readOnce = (count: number): readonly string[] => numbers(count).flatMap((i
 /** The names of constants, with a comma between them. */
 const constants = (from: readonly number[]): string => from.map((k) => `c${String(k)}`).join(", ");
 
+/** This function gives the statements after each rule in its order, and it leaves no rule out. */
+const eachRule = (lines: readonly string[]): readonly string[] => [deadKeys, aliases, deadConstants, onceCells, onceColumns, literals, stores, heldOnce, deadConstants].reduce((out, rule) => rule(out), lines);
+/** This function gives a block with a head, the lines of its body and an end. */
+const blockOf = (head: string, body: readonly string[], end = "}"): readonly string[] => [head, ...body.map((x) => `  ${x}`), end];
+
 describe("COMPILE.MODULE.COST: the work of the last pass", () => {
   it("COMPILE.MODULE.COST: the searches of a removal grow with the count of the constants, and not with its square", () => {
     const small = callsOf("indexOf", () => deadConstants(unread(20)));
@@ -717,6 +722,60 @@ describe("COMPILE.MODULE.COST: the work of the last pass", () => {
     expect(onceCells(cells(80))).toStrictEqual(numbers(80).map(() => "  use(G(f(x)));"));
     // A column that stays at first goes after a later change, because its read gets a place.
     expect(onceColumns([...oneReturn("col1", "f(j1)"), ...oneReturn("col2", "G(col1(j1))"), "  for (const o of K) {", "    use(G(col2(j1)));", "  }", ...oneReturn("col3", "g(j1)"), ...overTargets("    use(G(col3(j2)));")])).toStrictEqual([...oneReturn("col2", "G(f(j1))"), "  for (const o of K) {", "    use(G(col2(j1)));", "  }", ...overTargets("    use(G(g(j2)));")]);
+  });
+
+  it("COMPILE.MODULE.COST: a run with no statement of a rule starts no rule", () => {
+    // The statements of a small sheet: a loop with a value for each key, and a `catch` for each value.
+    const small = ["  const H = CH(P);", "  const D = a + b;", "  const K0 = KO(H, RT, false, false);", "  for (const o of K0) {", "    try {", '      D[2][o] = k_number(R[o]["ps"] * v0);', "    } catch {", "      D[2][o] = E;", "    }", "  }", "  return DO(D[2]);"];
+    const parts = { decls: new Map([["E", "const E = {};"]]), lines: small, kept: "", globals: new Set<string>() };
+    expect(executionsOf(() => tidy(parts))).toStrictEqual([]);
+    expect(tidy(parts).lines).toBe(small);
+    // The search for the declarations runs one time, because no rule removes one. The walk of the lines has one search for each `const`.
+    expect(callsOf("indexOf", () => tidy(parts, "throw"))).toBe(callsOf("indexOf", () => liveDecls(parts.decls, [parts.kept, ...small].join("\n"))) + 3);
+    // Each kind of statement starts its rule. The pattern of the rule then reads the lines.
+    for (const line of ["  const j1 = x1[q1];", "  const x1 = x2;", "  const c1 = [];", "  let c1;", "  let PK1;", "  const c1 = L(() => {", "    const col1 = Q((j1) => {", "  const x1 = 5;", "  l1 = t1;", "      b1 = f();"]) {
+      expect([line, executionsOf(() => tidyLines([...small, line, "    } catch {"])).length > 0]).toStrictEqual([line, true]);
+    }
+  });
+
+  it("COMPILE.MODULE.COST: a rule also reads the statements that a rule before it makes", () => {
+    // These lines have no store at first. The rule of the aliases makes one.
+    expect(tidyLines(["  const t1 = f();", "  const x1 = t1;", "  l2 = x1;"])).toStrictEqual(["  l2 = f();"]);
+  });
+
+  const name = fc.constantFrom("a1", "b1", "b2", "c1", "c2", "t1", "t2", "j1", "j2", "l1", "o");
+  const value = fc.oneof(name, fc.constantFrom("true", "7", "[]"), name.map((x) => `f(${x})`), name.map((x) => `G(${x})`), name.map((x) => `G(${x}())`), name.map((x) => `G(col1(${x}))`));
+  const { block } = fc.letrec<{ readonly block: readonly string[]; readonly blocks: readonly string[] }>((tie) => ({
+    blocks: fc.array(tie("block"), { maxLength: 4 }).map((xs) => xs.flat()),
+    block: fc.oneof(
+      { depthSize: "small", withCrossShrink: true },
+      fc.oneof(
+        fc.tuple(name, value).map(([x, code]) => [`const ${x} = ${code};`]),
+        fc.tuple(name, value).map(([x, code]) => [`${x} = ${code};`]),
+        fc.constantFrom("let c1;", "let PK1;", "let t1;", "let b1;").map((x) => [x]),
+        value.map((x) => [`use(${x});`]),
+        value.map((x) => [`const c1 = T(() => ${x});`]),
+        fc.tuple(fc.constantFrom("c1", "c2"), value).map(([x, code]) => blockOf(`const ${x} = L(() => {`, [`return ${code};`], "});")),
+        fc.tuple(fc.constantFrom("j1", "o"), value).map(([x, code]) => blockOf(`const col1 = Q((${x}) => {`, [`return ${code};`], "});")),
+        fc.tuple(value, value).map(([x, code]) => ["let b1;", "try {", `  b1 = ${x};`, "} catch {", "  b1 = E;", "}", `l1 = ${code};`]),
+        fc.tuple(value, value).map(([x, code]) => ["let t1;", "if (x) {", `  t1 = ${x};`, "} else {", `  t1 = ${code};`, "}", "l1 = t1;"]),
+      ),
+      tie("blocks").map((xs) => blockOf("for (let q1 = 0; q1 < l1.length; q1++) {", ["const j1 = l1[q1][0];", ...xs])),
+      fc.tuple(name, tie("blocks")).map(([x, xs]) => blockOf(`for (let ${x} = 0; ${x} < n; ${x}++) {`, xs)),
+      fc.tuple(tie("blocks"), tie("blocks")).map(([xs, ys]) => [...blockOf("if (x) {", xs).slice(0, -1), ...blockOf("} else {", ys)]),
+    ),
+  }));
+  const run = fc.array(block, { maxLength: 8 }).map((xs) => xs.flat().map((x) => `  ${x}`));
+
+  it("COMPILE.MODULE.COST: a rule that the pass leaves out changes no line", () => {
+    let changed = 0;
+    fc.assert(fc.property(run, (lines) => {
+      const out = tidyLines(lines);
+      expect(out).toStrictEqual(eachRule(lines));
+      if (out.length < lines.length) changed++;
+    }), { numRuns: 1000 });
+    // Most of the runs have a statement that a rule changes.
+    expect(changed).toBeGreaterThan(300);
   });
 
   it("COMPILE.MODULE.COST: a line with only plain texts needs no tokens, and its code is the same", () => {

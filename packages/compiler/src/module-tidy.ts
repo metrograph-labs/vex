@@ -10,7 +10,6 @@
  */
 import { type Token, tokenizer, tokTypes } from "acorn";
 
-
 /** The parts of a module for the pass. */
 export interface TidyParts {
   /** The helpers and the declarations at the top of the module, by name, in their order. */
@@ -811,7 +810,8 @@ export function inlineOps(parts: TidyParts): Tidied {
   const lines = [...parts.lines];
   const all = [kept, ...decls.values(), ...lines].join("\n");
   for (const [name, text] of parts.decls) {
-    const f = countIn(all, name) === 2 ? opForm(text, globals) : undefined;
+    // Only an op and a check of a domain have an inline form (`OP_DECL`), so the pass reads the text of no other declaration.
+    const f = (name.startsWith("op_") || name.startsWith("v_")) && countIn(all, name) === 2 ? opForm(text, globals) : undefined;
     if (f === undefined) continue;
     const at = lines.findIndex((x) => withSite(x, f) !== undefined);
     if (at >= 0) {
@@ -871,13 +871,75 @@ export function keepsLength(parts: Tidied, kept: string): Tidied {
   return { decls: new Map([...parts.decls].filter(([name]) => name !== "KS")), lines: parts.lines.map((x) => x.replace(KEEP_FIRST(), "$1$2.length = $3;")) };
 }
 
+/** The kinds of statement where a rule of the pass can start. */
+type Kind = "key" | "alias" | "constant" | "cell" | "column" | "literal" | "store" | "held";
+
+/**
+ * This function gives the kinds of statement that the lines can have. It reads each line one time for all the rules, and
+ * it makes no pattern. A kind too many only starts a rule that changes nothing. A kind too few loses a change, so each
+ * test here is wider than the pattern of its rule.
+ */
+function kindsIn(lines: readonly string[]): ReadonlySet<Kind> {
+  const kinds = new Set<Kind>();
+  for (const line of lines) {
+    const at = indentOf(line);
+    if (line.startsWith("const ", at)) {
+      const name = at + "const ".length;
+      if (line.startsWith("j", name)) kinds.add("key");
+      if (line.startsWith("c", name)) kinds.add("constant").add(line.startsWith("col", name) ? "column" : "cell");
+      // The value of an alias and of a short literal is one word, so it has no space and no bracket.
+      const value = line.indexOf(" = ", name) + " = ".length;
+      if (!line.includes(" ", value) && !line.includes("(", value)) kinds.add("alias").add("literal");
+    } else if (line.startsWith("let c", at) || line.startsWith("let PK", at)) kinds.add("constant");
+    else {
+      if (line.startsWith("b", at)) kinds.add("held");
+      if (line.includes(" = t", at)) kinds.add("store");
+    }
+  }
+  return kinds;
+}
+
+/**
+ * This function gives the statements of a run after each rule of the pass. A rule starts only when the lines have its
+ * kind of statement, because the first run of each rule costs a compilation (COMPILE.MODULE.COST). Most small modules
+ * start no rule. A rule can make a statement of another kind, so a change asks for a new walk before a rule is left out.
+ * Each change of a rule removes a line, so the count of the lines shows a change.
+ */
+export function tidyLines(lines: readonly string[]): readonly string[] {
+  const rules: readonly (readonly [Kind, (lines: readonly string[]) => readonly string[]])[] = [
+    ["key", deadKeys],
+    ["alias", aliases],
+    ["constant", deadConstants],
+    ["cell", onceCells],
+    ["column", onceColumns],
+    ["literal", literals],
+    ["store", stores],
+    ["held", heldOnce],
+    ["constant", deadConstants],
+  ];
+  let out = lines;
+  let walked = lines;
+  let kinds = kindsIn(lines);
+  for (const [kind, rule] of rules) {
+    if (!kinds.has(kind) && walked.length !== out.length) {
+      walked = out;
+      kinds = kindsIn(out);
+    }
+    if (kinds.has(kind)) out = rule(out);
+  }
+  return out;
+}
+
 /**
  * This function gives the smaller form of a module, with the same behavior (COMPILE.MODULE.SIZE). With `faults` at
  * `throw`, each function of a domain stays a declaration, so the wrapper of `keepFaults` holds each of its exceptions.
  */
 export function tidy(parts: TidyParts, faults: "value" | "throw" = "value"): Tidied {
-  const lines = deadConstants(heldOnce(stores(literals(onceColumns(onceCells(deadConstants(aliases(deadKeys(parts.lines)))))))));
-  const live = keepsLength({ decls: liveDecls(parts.decls, [parts.kept, ...lines].join("\n")), lines }, parts.kept);
+  const lines = tidyLines(parts.lines);
+  const decls = liveDecls(parts.decls, [parts.kept, ...lines].join("\n"));
+  const live = keepsLength({ decls, lines }, parts.kept);
   const small = faults === "throw" ? live : inlineOps({ ...parts, ...live });
+  // Each change of the two rules removes a declaration. With no change, the declarations have no new dead one.
+  if (small.decls.size === decls.size) return { decls, lines };
   return { decls: liveDecls(small.decls, [parts.kept, ...small.lines].join("\n")), lines: small.lines };
 }
