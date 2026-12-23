@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { defineDomain, type AnyDomain } from "./domain.ts";
-import { app, lit, type Expr } from "./ir.ts";
+import { app, axes, each, iterate, let_, lit, ref, v as bound, type Expr } from "./ir.ts";
 import { serialize } from "./json.ts";
 import {
   compileView,
@@ -448,5 +448,66 @@ describe("the entry", () => {
     const imports = [...source.matchAll(/^import[^;]*?from "([^"]+)";/gms)].map((m) => m[1] ?? "");
     expect(imports.length).toBeGreaterThan(0);
     expect(imports.filter((from) => !/^\.\/[a-z]+\.ts$/.test(from))).toEqual([]);
+  });
+});
+
+/** A formula of a link whose list doubles at each level. With 22 levels, it makes 4,194,304 items for each record. */
+const doubled = (levels: number, end: (list: Expr) => Expr): Expr => {
+  let e = end(bound(`x${String(levels)}`));
+  for (let i = levels; i > 0; i--) e = let_({ [`x${String(i)}`]: app("append", bound(`x${String(i - 1)}`), bound(`x${String(i - 1)}`)) }, e);
+  return let_({ x0: app("fill", lit(1), lit(0)) }, e);
+};
+
+/** This function gives the view that a page opens from the link of the two formulas. */
+const opened = (formula: Expr, groupFormula: Expr): RecordView => {
+  const link = viewFromQuery(viewToQuery({ formula, groupFormula }), []);
+  expect(link.problems).toEqual([]);
+  return link.view;
+};
+const isLong = (list: Expr): Expr => app("eq", app("count", list), lit(2 ** 22));
+
+describe("the limit of the work of a view", () => {
+  const few = records.slice(0, 2);
+
+  it("QUERY.WORK: a formula of a link stops at the default limit, and its record does not match [QUERY.WORK]", () => {
+    const view = opened(doubled(22, isLong), doubled(22, (list) => app("count", list)));
+    expect(matchView(view, few, { domains: DOMAINS }).matches).toEqual([]);
+    expect(groupValues(view, few, { domains: DOMAINS }).size).toBe(0);
+  });
+
+  it("QUERY.WORK: the option maxWork sets the limit of each record, and Infinity removes it [QUERY.WORK]", () => {
+    // Each record needs 8 points: 4 of `fill`, and 4 of the body at each item.
+    const four = app("count", each(axes.list(app("fill", lit(4), lit(0))), lit(1)));
+    const view = opened(app("eq", four, lit(4)), four);
+    for (const maxWork of [8, 9, Number.POSITIVE_INFINITY, undefined]) {
+      const options = { domains: DOMAINS, ...(maxWork === undefined ? {} : { maxWork }) };
+      expect(matchView(view, few, options).matches).toEqual(["a", "b"]);
+      expect([...groupValues(view, few, options)]).toEqual([["a", 4], ["b", 4]]);
+    }
+    expect(matchView(view, few, { domains: DOMAINS, maxWork: 7 }).matches).toEqual([]);
+    expect(groupValues(view, few, { domains: DOMAINS, maxWork: 7 }).size).toBe(0);
+    // A value that is not a limit gives an error at each record (WORK.OPTION), so no record matches.
+    expect(matchView(view, few, { domains: DOMAINS, maxWork: -1 }).matches).toEqual([]);
+  });
+
+  // Six loops of 100,000 steps for each record: the two records together need more than the default.
+  // Each count is a test of its own, because a run with coverage makes each loop some times slower.
+  const counts: readonly { readonly count: number; readonly limit: string; readonly options: { readonly maxWork?: number }; readonly matches: readonly string[] }[] = [
+    { count: 6, limit: "the default", options: {}, matches: ["a", "b"] },
+    { count: 10, limit: "the default", options: {}, matches: ["a", "b"] },
+    { count: 11, limit: "the default", options: {}, matches: [] },
+    { count: 11, limit: "no limit", options: { maxWork: Number.POSITIVE_INFINITY }, matches: ["a", "b"] },
+  ];
+  it.each(counts)("QUERY.WORK: the default is 1,000,000 points for each record, and each record has its own count: $count loops with $limit [QUERY.WORK]", ({ count, options, matches }) => {
+    const loop = iterate(100_000, { s: ref("score") }, { s: bound("s") }, bound("s"));
+    const loops: Expr = app("and", ...Array.from({ length: count }, () => app("eq", loop, ref("score"))));
+    expect(matchView({ formula: loops }, few, { domains: DOMAINS, ...options }).matches).toEqual(matches);
+  });
+
+  it("QUERY.WORK: the sort has the same option, and its own key stays in each limit [QUERY.WORK]", () => {
+    const sort = { field: "score", dir: "asc" } as const;
+    expect(sortIds(["a", "b"], few, sort, { domains: DOMAINS, maxWork: 0 })).toEqual(["b", "a"]);
+    // A limit that is not valid gives each record an error as its key, so the ids keep their order.
+    expect(sortIds(["a", "b"], few, sort, { domains: DOMAINS, maxWork: -1 })).toEqual(["a", "b"]);
   });
 });

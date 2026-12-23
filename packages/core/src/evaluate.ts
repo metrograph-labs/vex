@@ -15,7 +15,7 @@ import { isListOp, isVexList, vexList, type ListItem, type ListOp, type ListOpti
 import { fail, ok, type Result } from "./result.ts";
 import { axisTargets, fixAddr, resolveAddr, type Position, type Space } from "./space.ts";
 import type { Read, Trace, TraceEvent, TraceSink } from "./trace.ts";
-import { maxWorkError, Meter, WORK_STOP } from "./work.ts";
+import { madePoints, maxWorkError, Meter, readPoints, WORK_STOP } from "./work.ts";
 
 export { describeType };
 
@@ -60,8 +60,8 @@ export interface EvalOptions {
    */
   readonly maxStep?: VexStep;
   /**
-   * The most points of work of the run (WORK.LIMIT). One point is one application of a body (WORK.UNIT). A run that
-   * needs more gives `#WORK!`. Without this option, a run has no limit. With it, the result has the field `work`, so
+   * The most points of work of the run (WORK.LIMIT). One point is one application of a body (WORK.UNIT), or one item
+   * of a list that a list op makes (WORK.LIST). A run that needs more gives `#WORK!`. Without this option, a run has no limit. With it, the result has the field `work`, so
    * the value `Infinity` measures a run.
    */
   readonly maxWork?: number;
@@ -951,7 +951,7 @@ class Compiler {
       if (!all.ok) return this.#emit(c, info, f, all);
       const values = all.value;
       const self = values[0];
-      if (listOp !== undefined && isVexList(self)) return this.#emit(c, info, f, this.listOp(listOp, self, values.slice(1), f, path));
+      if (listOp !== undefined && isVexList(self)) return this.#emit(c, info, f, this.listOp(listOp, self, values.slice(1), f, path, c));
       let accepted: AnyDomain | undefined;
       // Without arguments, the receiver is undefined, and no domain of a test accepts it.
       // Stryker disable next-line ConditionalExpression,EqualityOperator: the loop finds no domain for undefined
@@ -969,7 +969,7 @@ class Compiler {
       }
       if (fn !== undefined) return this.#emit(c, info, f, this.#checkResult(this.#invoke(() => fn(...values), op, f, path), f, path, op));
       // LIST.ARRAY and LIST.FILL come after the domains and the functions of the host, so each of their results stays.
-      if (listOp !== undefined && Array.isArray(self)) return this.#emit(c, info, f, this.arrayOp(listOp, self, values.slice(1), f, path));
+      if (listOp !== undefined && Array.isArray(self)) return this.#emit(c, info, f, this.arrayOp(listOp, self, values.slice(1), f, path, c));
       if (op === "fill") {
         // A call of `fill` that is not valid makes no items, so it spends nothing.
         if (isFillCount(self) && values[1] !== undefined) spend(c, self);
@@ -1091,16 +1091,25 @@ class Compiler {
   }
 
   /** This method gives the result of a list op on an array (LIST.ARRAY): the list op on the list of its items. */
-  arrayOp(op: ListOp, array: readonly unknown[], rest: readonly unknown[], f: Frame, path: readonly number[]): Result<unknown> {
-    return this.listOp(op, listOfArray(array, this.#missing(f, path)), rest, f, path);
+  arrayOp(op: ListOp, array: readonly unknown[], rest: readonly unknown[], f: Frame, path: readonly number[], c?: Ctx): Result<unknown> {
+    return this.listOp(op, listOfArray(array, this.#missing(f, path)), rest, f, path, c);
   }
 
-  listOp(op: ListOp, list: VexList, rest: readonly unknown[], f: Frame, path: readonly number[]): Result<unknown> {
+  /** This method gives the result of a list op. In a run with a limit, it spends the points of the op (WORK.READ, WORK.LIST). */
+  listOp(op: ListOp, list: VexList, rest: readonly unknown[], f: Frame, path: readonly number[], c?: Ctx): Result<unknown> {
+    if (c?.meter === undefined) return this.#listOp(op, list, rest, f, path, undefined);
+    spend(c, readPoints(list.items.length));
+    const r = this.#listOp(op, list, rest, f, path, c);
+    if (r.ok) spend(c, madePoints(op, r.value));
+    return r;
+  }
+
+  #listOp(op: ListOp, list: VexList, rest: readonly unknown[], f: Frame, path: readonly number[], c: Ctx | undefined): Result<unknown> {
     // The options come after the second argument of an op with one, for example the count of take.
     const optsArg = op === "setNth" ? rest[2] : WITH_ARGUMENT.has(op) ? rest[1] : rest[0];
     const strict = (optsArg as ListOptions | null | undefined)?.strict === true;
     if (op === "get") return this.#get(list, rest[0], strict, f, path);
-    if (op === "group") return this.#group(list, rest[0], strict, f, path);
+    if (op === "group") return this.#group(list, rest[0], strict, f, path, c);
     const good = goodItems(list, strict);
     if (!good.ok) return good;
     const okItems = good.value;
@@ -1123,7 +1132,9 @@ class Compiler {
     // The second list of append and without follows the rules of the first list (LIST.BUILD).
     const other = (): Result<readonly ListItem[]> => {
       const second = asList(rest[0], this.#missing(f, path));
-      return second !== undefined ? goodItems(second, strict) : this.#err("kind-mismatch", `"${op}" needs a list as its second argument, not a ${describeType(rest[0])}`, f, path, { op });
+      if (second === undefined) return this.#err("kind-mismatch", `"${op}" needs a list as its second argument, not a ${describeType(rest[0])}`, f, path, { op });
+      if (c !== undefined) spend(c, readPoints(second.items.length));
+      return goodItems(second, strict);
     };
     switch (op) {
       case "sortBy":
@@ -1136,7 +1147,9 @@ class Compiler {
       }
       case "append": {
         const more = other();
-        return more.ok ? ok(checkedList([...okItems, ...more.value])) : more;
+        if (!more.ok) return more;
+        if (c !== undefined) spend(c, okItems.length + more.value.length);
+        return ok(checkedList([...okItems, ...more.value]));
       }
       case "without": {
         const more = other();
@@ -1145,7 +1158,7 @@ class Compiler {
         return ok(checkedList(okItems.filter((it) => !gone.has(it.key))));
       }
       case "flat":
-        return this.#flat(okValues, strict, f, path);
+        return this.#flat(okValues, strict, f, path, c);
       case "distinct": {
         // The first item of each value, in the order of the list (LIST.DISTINCT). === compares the values, as for
         // indexOf, so each NaN stays.
@@ -1252,11 +1265,12 @@ class Compiler {
    * `keys`, so the two lists must have the same number of items. A pair with an error item or an error key is not in a
    * group (LIST.LENIENT). Each key gives one item, in the order of its first pair, and its value is a list of its items.
    */
-  #group(list: VexList, keys: unknown, strict: boolean, f: Frame, path: readonly number[]): Result<VexList> {
+  #group(list: VexList, keys: unknown, strict: boolean, f: Frame, path: readonly number[], c: Ctx | undefined): Result<VexList> {
     const good = goodItems(list, strict);
     if (!good.ok) return good;
     const listed = asList(keys, this.#missing(f, path));
     if (listed === undefined) return this.#err("kind-mismatch", `"group" needs a list of keys as its second argument, not a ${describeType(keys)}`, f, path, { op: "group" });
+    if (c !== undefined) spend(c, readPoints(listed.items.length));
     const goodKeys = goodItems(listed, strict);
     if (!goodKeys.ok) return goodKeys;
     const { items } = list;
@@ -1279,15 +1293,18 @@ class Compiler {
 
   /**
    * This method joins the lists that are the values of the items of a list, in order (LIST.FLAT). Each list follows the
-   * rules of LIST.BUILD. A value that is not a list gives `#VALUE!`.
+   * rules of LIST.BUILD. A value that is not a list gives `#VALUE!`. The points of each list come before its items
+   * (WORK.LIST), so a run with a limit does not make a list above it.
    */
-  #flat(values: readonly unknown[], strict: boolean, f: Frame, path: readonly number[]): Result<VexList> {
+  #flat(values: readonly unknown[], strict: boolean, f: Frame, path: readonly number[], c: Ctx | undefined): Result<VexList> {
     const out: ListItem[] = [];
     for (const value of values) {
       const inner = asList(value, this.#missing(f, path));
       if (inner === undefined) return this.#err("kind-mismatch", `"flat" needs a list as the value of each item, but an item is a ${describeType(value)}`, f, path, { op: "flat" });
+      if (c !== undefined) spend(c, readPoints(inner.items.length));
       const good = goodItems(inner, strict);
       if (!good.ok) return good;
+      if (c !== undefined) spend(c, good.value.length);
       out.push(...good.value);
     }
     return ok(checkedList(out));

@@ -1745,6 +1745,7 @@ export interface MatchOptions extends CompileOptions {
   readonly domains: readonly AnyDomain[];
   readonly catalog?: readonly FieldInfo[];
   readonly facets?: readonly string[];
+  readonly maxWork?: number;
 }
 
 ### build/query.d.ts#MatchResult
@@ -1800,7 +1801,7 @@ export declare function groupFilter(view: RecordView, value: FieldValue): Expr |
 export declare function groupKey(view: RecordView): Expr | null;
 
 ### build/query.d.ts#groupValues
-export declare function groupValues(view: RecordView, records: readonly QueryRecord[], options: Pick<MatchOptions, "domains">): Map<string, FieldValue>;
+export declare function groupValues(view: RecordView, records: readonly QueryRecord[], options: Pick<MatchOptions, "domains" | "maxWork">): Map<string, FieldValue>;
 
 ### build/query.d.ts#isActive
 export declare function isActive(view: RecordView): boolean;

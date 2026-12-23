@@ -11,7 +11,7 @@ import { fromCore } from "./compare.ts";
 
 const DOMAINS = [Vec2Domain, NumDomain, BoolDomain] as const;
 const vec = fc.tuple(fc.integer({ min: -5, max: 5 }), fc.integer({ min: -5, max: 5 })).map(([x, y]) => new Vec2(x, y));
-const OPS = ["add", "subtract", "scale", "length", "dot", "gt", "not", "and", "fill"];
+const OPS = ["add", "subtract", "scale", "length", "dot", "gt", "not", "and", "fill", "append", "flat", "take", "without", "values", "group", "count"];
 const anyProgram = arbSpace(vec).chain((s) => fc.tuple(fc.constant(s), arbExpr({ domainValue: vec, ops: OPS }), arbOrigin(s)));
 const numberProgram = arbNumberSpace.chain((s) => fc.tuple(fc.constant(s), arbNumberExpr(), arbOrigin(s)));
 

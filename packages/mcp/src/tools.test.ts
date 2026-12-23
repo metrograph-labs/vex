@@ -10,7 +10,15 @@ const vec = (x: number, y: number): unknown => ({ $vex: "domain", domain: "Vec2"
 const ref = (field: string): unknown => ({ tag: "ref", path: [field] });
 const app = (op: string, ...args: unknown[]): unknown => ({ tag: "app", op, args });
 const lit = (value: unknown): unknown => ({ tag: "lit", value });
+const x = (i: number): unknown => ({ tag: "var", name: `x${String(i)}` });
 const all = (body: unknown): unknown => ({ tag: "each", axis: { t: "all" }, body });
+
+/** A small program whose list doubles at each `let`: `levels` levels give 2 ** levels items. */
+const doubled = (levels: number): unknown => {
+  let e = app("count", x(levels));
+  for (let i = levels; i > 0; i--) e = { tag: "let", bind: { [`x${String(i)}`]: app("append", x(i - 1), x(i - 1)) }, body: e };
+  return { tag: "let", bind: { x0: app("fill", lit(1), lit(0)) }, body: e };
+};
 
 describe("the inputs of the tools", () => {
   it("names the domains by their import name or their own name, in the order of the input", () => {
@@ -160,6 +168,14 @@ describe("the tools", () => {
     const text = explainAt({ program: app("add", ref("n"), lit(1)), space: { kind: "array", records: [{ n: 2 }] }, origin: "0" });
     expect(text).toContain("add");
     expect(text).toContain("3");
+  });
+
+  it("WORK.LIMIT: vex_evaluate and vex_explain stop a small program whose list doubles at each let", () => {
+    const space = { kind: "array" as const, records: [{}, {}] };
+    const stopped = { ok: false, error: { code: "#WORK!", kind: "work", path: [] } };
+    expect(evaluateAll({ program: doubled(22), space })).toMatchObject([{ key: "0", ...stopped }, { key: "1", ...stopped }]);
+    expect(evaluateAll({ program: doubled(10), space, origins: ["0"] })).toEqual([{ key: "0", ok: true, value: 1024 }]);
+    expect(explainAt({ program: doubled(18), space, origin: "0" })).toContain("#WORK!");
   });
 
   it("SLOPE.TOOLS: vex_slope gives the program of the slope, or the reason", () => {
