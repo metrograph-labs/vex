@@ -43,7 +43,7 @@ Mark chose a ladder of steps with a setting.
 
 | ID | Item | Area | Priority | Status | Needs |
 |---|---|---|---|---|---|
-| BOUNDSCOST | Bring the print of the six modules with a line in the gate under the target of 1.10, and remove the line: `between`, `bounds`, `straight`, `measure`, `label` and `radial`. Find the cause of the 1.3 ms of `bounds` outside `emitModule`. A timed run needs a dispatch in CI. | compiler | P1 | in progress | |
+| BOUNDSCOST | Bring the print of each module with a line in the gate under the target of 1.10, and remove the line. The lines of `radial` and `straight` are gone. The lines of `between`, `bounds`, `measure` and `label` wait for 5 reads in CI of the code of today. Find the cause of the 1.3 ms of `bounds` outside `emitModule`. A timed run needs a dispatch in CI. | compiler | P1 | in progress | |
 | ROUNDCOST | Let the bench add a cost in chosen rounds, as the control of the second pair clause. | compiler | P2 | later | |
 | STEPC | Step C: functions that call themselves, with a budget of steps. Vex builds it only when a real consumer needs it. | core | P3 | later | |
 | COLUMNSCOPE | A column of a sheet can apply to some rows of a tree. At this time, a column runs at each row, and the user pays for cells that nobody reads. | core | P2 | later | |

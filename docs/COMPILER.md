@@ -393,11 +393,13 @@ The step `The gate fails a known cost` tests the gate. The branch arm adds 20 % 
 
 A pull request reads this step only if it changes a file of the gate. A miss by noise must not block each pull request. A dispatch and the weekly run read it in each rep. With the limits before 2026-12-22, the gate failed each module on 20 of 20 reads at an added 15 %. At an added 20 %, the step failed on 5 of 5 reads of run 41985651921. The limits of today are lower on both modules. A cut of the print can hide the added work under an old limit. On 2026-12-22 `shape` with the added 20 % read 1.162, under its limit of 1.19, and this step failed. The repair was the limit of 1.10. A test holds that the best read of each module, with an added 15 %, is over its limit.
 
+Fifteen jobs of 2026-12-23 and 2026-12-24 on 4 CPU models read `radial` at 0.953 to 1.003. Twelve of them read `straight` at 0.994 to 1.034. The two modules hold the target with their spread, so they have no line. The other 3 jobs are after a second cut of the print, and they read `straight` at 0.850 to 0.873. The field `leftOut` holds them, because they add only the gain to the spread. The same 3 jobs read `measure`, `label`, `bounds` and `between` at 0.938 to 1.062. Three reads are not sufficient to remove a line. The name check of COMPILE.MODULE.NAMES also adds work to each print, and no read in CI has it. So these four lines wait for 5 reads.
+
 #### What the gate holds
 
 `Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 1.00 to 1.18, and the gain rows `build` and `avoid` have 0.92 and 0.84 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`.
 
-A line holds the cost of today. In the 14 reads, the median read of each module is at most 1.083. Three reads are over 1.10: one of `shape` (1.112), one of `bounds` (1.108) and one of `between` (1.105). The read of `shape` is from before the cut of its print. Six modules do not hold the target with their spread, so they have a line. ROADMAP.md has the work that brings them under the target.
+A line holds the cost of today. In the 14 reads, the median read of each module is at most 1.083. Three reads are over 1.10: one of `shape` (1.112), one of `bounds` (1.108) and one of `between` (1.105). The read of `shape` is from before the cut of its print. Six modules did not hold the target with their spread. Later reads removed the lines of `radial` and `straight`, so four modules have a line at this time. ROADMAP.md has the work that brings them under the target.
 
 **The version of Node.js moves these ratios.** On 2026-12-18, CI went from Node.js v26.13.1 to v26.15.0, with no change of the compiler. On each of the 5 CPU models with reads of both versions, the base arm of `bounds` got slower and the branch arm got faster. The median ratio of `bounds` went from 1.172 (7 reads from 2026-12-08) to 1.079, and that of `label` from 1.151 to 1.034. Thus a part of the cost over the base is a property of the engine. After an update of Node.js, read the limits again from new jobs.
 
@@ -417,13 +419,13 @@ The 57 reads of this step in CI from 2026-11-05 to 2026-11-14 show the reason. T
 | Module | Base ms | Branch ms | Ratio | Median limit | Second pair limit |
 | --- | --- | --- | --- | --- | --- |
 | `grid` | 37.89 | 39.84 | 1.051 | 1.05 | 1.20 |
-| `radial` | 56.00 | 57.44 | 1.044 | 1.11 | 1.14 |
+| `radial` | 56.00 | 57.44 | 1.044 | 1.10 | 1.20 |
 | `layers` | 110.94 | 112.43 | 1.008 | 1.10 | 1.20 |
 | `tree` | 125.44 | 123.63 | 0.986 | 1.10 | 1.20 |
 | `shape` | 72.79 | 79.42 | 1.088 | 1.00 | 1.20 |
 | `place` | 17.49 | 18.88 | 1.080 | 1.10 | 1.20 |
 | `measure` | 36.11 | 39.99 | 1.108 | 1.13 | 1.19 |
-| `straight` | 27.61 | 29.19 | 1.060 | 1.15 | 1.17 |
+| `straight` | 27.61 | 29.19 | 1.060 | 1.10 | 1.20 |
 | `orthogonal` | 33.64 | 36.81 | 1.094 | 1.10 | 1.20 |
 | `avoid` | 206.09 | 172.48 | 0.833 | 0.84 | 1.09 |
 | `direction` | 15.65 | 15.88 | 1.038 | 1.10 | 1.20 |
