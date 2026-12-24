@@ -11,7 +11,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "^5.0.0",
+    "@mark1russell7/cue": "^6.0.0",
     "@mark1russell7/rigor-testkit": "^0.2.16",
     "@mark1russell7/splay": "^0.2.10",
     "@mark1russell7/vex-compiler": "workspace:*",
