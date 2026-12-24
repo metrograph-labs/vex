@@ -327,6 +327,17 @@ At this time, the code of a memo node in a loop is a function `m0`, `m1` and so 
 
 The largest text of `origin` went from 4.8 MB to 0.45 MB, and the text of `wideloop` went from 8.3 MB to 4.1 MB. The bytes exponents are 1.030 and 1.003. Tests hold the depth and the bytes, and a property compares nested programs with the interpreter.
 
+Five CI reads of run `51570439251` on 4 CPU models have the new source, with Node.js v26.15.0. This table gives the exponents of the shapes that had a worst read near or over the general limit. All reads of the 13 shapes pass.
+
+| Shape | `generate`: median, worst | `load`: median, worst | `load` before: median, worst |
+|---|---|---|---|
+| `loopchain` | 0.66, 0.69 | 0.73, 0.82 | 1.15, 1.24 |
+| `wideloop` | 0.70, 0.75 | 0.97, 0.98 | 1.38, 1.43 |
+| `origin` | 0.98, 1.06 | 0.83, 0.87 | 2.32, 2.42 |
+| `wideorigin` | 0.98, 1.00 | 1.04, 1.06 | 1.29, 1.43 |
+
+No shape has a time limit over the general limit of 1.25. The earlier source of `wideloop`, `origin` and `wideorigin` fails that limit at its median read.
+
 A size with no source still fails the gate.
 
 Two CI reads, run `42016811553` and run `42021404905`, both on Node 26, give the table. The time and the bytes are the second read.
@@ -393,13 +404,19 @@ The step `The gate fails a known cost` tests the gate. The branch arm adds 20 % 
 
 A pull request reads this step only if it changes a file of the gate. A miss by noise must not block each pull request. A dispatch and the weekly run read it in each rep. With the limits before 2026-12-22, the gate failed each module on 20 of 20 reads at an added 15 %. At an added 20 %, the step failed on 5 of 5 reads of run 41985651921. The limits of today are lower on both modules. A cut of the print can hide the added work under an old limit. On 2026-12-22 `shape` with the added 20 % read 1.162, under its limit of 1.19, and this step failed. The repair was the limit of 1.10. A test holds that the best read of each module, with an added 15 %, is over its limit.
 
-Fifteen jobs of 2026-12-23 and 2026-12-24 on 4 CPU models read `radial` at 0.953 to 1.003. Twelve of them read `straight` at 0.994 to 1.034. The two modules hold the target with their spread, so they have no line. The other 3 jobs are after a second cut of the print, and they read `straight` at 0.850 to 0.873. The field `leftOut` holds them, because they add only the gain to the spread. The same 3 jobs read `measure`, `label`, `bounds` and `between` at 0.938 to 1.062. Three reads are not sufficient to remove a line. The name check of COMPILE.MODULE.NAMES also adds work to each print, and no read in CI has it. So these four lines wait for 5 reads.
+Fifteen jobs of 2026-12-23 and 2026-12-24 on 4 CPU models read `radial` at 0.953 to 1.003. Twelve of them read `straight` at 0.994 to 1.034. The two modules hold the target with their spread, so they have no line. The other 3 jobs are after a second cut of the print, and they read `straight` at 0.850 to 0.873. The field `leftOut` holds them, because they add only the gain to the spread. The same 3 jobs read `measure`, `label`, `bounds` and `between` at 0.938 to 1.062.
+
+The name check of COMPILE.MODULE.NAMES then added work to each print. Five jobs of run 51570439251 on 4 CPU models read the code with that check. They read `bounds` at 1.016 to 1.032 and `between` at 0.960 to 0.994, so the two lines are gone. They read `measure` at 1.039 to 1.080 and `label` at 1.042 to 1.076. Each read is under the target. The worst read plus the spread is 1.13 for `measure` and 1.11 for `label`, so these two lines stay.
+
+The same check made `radial` and `place` slower: 1.030 to 1.079 and 1.064 to 1.094. These 5 reads alone give each of the two modules a limit of 1.13. They are in the field `leftOut`, because the next cut came after them.
+
+That cut is the text of an op. The printer took the text of each op from a parser. The first run of the parser is a large part of a small print. After the cut, a small op, for example `(a, b) => a + b`, gets its text with no parser (`smallText` in `fn-text.ts`). In 12 of the 16 modules, no op text starts the parser. The heap bytes are 11 % lower for `between` and `place`, and 16 % lower for `bounds`. The reads after this cut decide the lines of `measure` and `label`, and if `radial` and `place` need a line.
 
 #### What the gate holds
 
-`Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 1.00 to 1.18, and the gain rows `build` and `avoid` have 0.92 and 0.84 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`.
+`Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 1.00 to 1.13, and the gain rows `build` and `avoid` have 0.92 and 0.84 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`.
 
-A line holds the cost of today. In the 14 reads, the median read of each module is at most 1.083. Three reads are over 1.10: one of `shape` (1.112), one of `bounds` (1.108) and one of `between` (1.105). The read of `shape` is from before the cut of its print. Six modules did not hold the target with their spread. Later reads removed the lines of `radial` and `straight`, so four modules have a line at this time. ROADMAP.md has the work that brings them under the target.
+A line holds the cost of today. In the 14 reads, the median read of each module is at most 1.083. Three reads are over 1.10: one of `shape` (1.112), one of `bounds` (1.108) and one of `between` (1.105). The read of `shape` is from before the cut of its print. Six modules did not hold the target with their spread. Later reads removed the lines of `radial`, `straight`, `bounds` and `between`, so two modules have a line at this time. ROADMAP.md has the work that brings them under the target.
 
 **The version of Node.js moves these ratios.** On 2026-12-18, CI went from Node.js v26.13.1 to v26.15.0, with no change of the compiler. On each of the 5 CPU models with reads of both versions, the base arm of `bounds` got slower and the branch arm got faster. The median ratio of `bounds` went from 1.172 (7 reads from 2026-12-08) to 1.079, and that of `label` from 1.151 to 1.034. Thus a part of the cost over the base is a property of the engine. After an update of Node.js, read the limits again from new jobs.
 
@@ -424,16 +441,16 @@ The 57 reads of this step in CI from 2026-11-05 to 2026-11-14 show the reason. T
 | `tree` | 125.44 | 123.63 | 0.986 | 1.10 | 1.20 |
 | `shape` | 72.79 | 79.42 | 1.088 | 1.00 | 1.20 |
 | `place` | 17.49 | 18.88 | 1.080 | 1.10 | 1.20 |
-| `measure` | 36.11 | 39.99 | 1.108 | 1.13 | 1.19 |
+| `measure` | 36.11 | 39.99 | 1.108 | 1.13 | 1.17 |
 | `straight` | 27.61 | 29.19 | 1.060 | 1.10 | 1.20 |
 | `orthogonal` | 33.64 | 36.81 | 1.094 | 1.10 | 1.20 |
 | `avoid` | 206.09 | 172.48 | 0.833 | 0.84 | 1.09 |
 | `direction` | 15.65 | 15.88 | 1.038 | 1.10 | 1.20 |
-| `label` | 24.51 | 26.14 | 1.061 | 1.13 | 1.15 |
+| `label` | 24.51 | 26.14 | 1.061 | 1.11 | 1.10 |
 | `obstacles` | 40.24 | 44.95 | 1.082 | 1.10 | 1.20 |
 | `overlap` | 61.18 | 64.99 | 1.062 | 1.10 | 1.20 |
-| `bounds` | 25.97 | 29.83 | 1.149 | 1.16 | 1.23 |
-| `between` | 32.23 | 35.26 | 1.068 | 1.18 | 1.21 |
+| `bounds` | 25.97 | 29.83 | 1.149 | 1.10 | 1.20 |
+| `between` | 32.23 | 35.26 | 1.068 | 1.10 | 1.20 |
 | `build` | 463.74 | 428.00 | 0.929 | 0.92 | 1.19 |
 | `build-no-avoid` | 310.20 | 318.80 | 1.016 | 1.10 | 1.20 |
 
@@ -2015,7 +2032,17 @@ The pilot found these gaps:
 
 On 4000 seeded edges with up to 34 obstacles, the module takes 8.6 times the time of ireko. This is the median of 9 processes in CI, with arms in one process, and the worst process gives 9.8. The A/A arm gives 1.002. With an `each` for each change, the module took 103 times the time of ireko. One local profile gives shares only: 16 % of the time for the copy of `setNth` and 7 % for the garbage collector. The other time has no single large part, so an update in place does not bring the module near to ireko. The hand-written router of ireko stays.
 
-A move of the search to the kernel op `aStar` does not keep the routes. `ireko-star.ts` makes the graph of the search and calls the op, and each route has the cost of the route of ireko. But ireko breaks a tie by the order of its heap, and the op breaks a tie by the lower node (DIGRAPH.ASTAR.TIES). On the 4000 seeded edges, the op finds a path for 1822 edges, and 29 of these routes have other points. A module of ireko must give the same bits, so the program keeps its search. The nightly bench `avoid-speed.ts` times the module, the op with its graph and the op alone against ireko. If ireko accepts another route of equal cost, these numbers tell the gain of the move.
+A move of the search to the kernel op `aStar` does not keep the routes. `ireko-star.ts` makes the graph of the search and calls the op, and each route has the cost of the route of ireko. But ireko breaks a tie by the order of its heap, and the op breaks a tie by the lower node (DIGRAPH.ASTAR.TIES). On the 4000 seeded edges, the op finds a path for 1822 edges, and 29 of these routes have other points. A module of ireko must give the same bits, so the program keeps its search. The nightly bench `avoid-speed.ts` times the module, the op with its graph and the op alone against ireko. 
+
+The nightly run `51568135477` read that bench on 2026-12-24, on an EPYC 7763 with Node.js v26.15.0 and 4000 edges:
+
+| Arm | Time against the hand code of ireko |
+|---|---|
+| The module of the program | 8.373 |
+| The op `aStar` with its graph | 1.179 |
+| The hand code against itself | 1.001 |
+
+**The router of ireko keeps its search.** The target of a move is 1.10, and the op with its graph has 1.179. The op alone had a prediction of 0.330, so the graph of each edge takes most of the time. Also, 29 of the 1822 routes have other points. A move needs a faster graph first, and then a change of the golden files of ireko.
 
 The source of the module of `avoid` has approximately 44 kB, with `lists: "plain"`. The modules of `straight` and `orthogonal` have approximately 5 kB and 8 kB. ireko does not use the modules yet. It needs a decision about their size budget and a speed check in CI.
 
