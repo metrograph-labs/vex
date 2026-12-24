@@ -1,9 +1,10 @@
 import { defineConfig } from "tsdown";
 
 // The build of the package for npm: one ES module for each entry, and its declarations, in build/. The workspace uses the
-// source. The entry query has the query model of flat records. The two entries share their chunks.
+// source. The entry query has the query model of flat records, and the entry table has the cells and the totals of a
+// table. The entries share their chunks.
 export default defineConfig({
-  entry: ["src/index.ts", "src/query.ts"],
+  entry: ["src/index.ts", "src/query.ts", "src/table.ts"],
   outDir: "build",
   format: "esm",
   platform: "neutral",

@@ -1,6 +1,6 @@
 # @mark1russell7/vex-mcp
 
-The MCP server of [Vex](https://metrograph-labs.github.io/vex/). Its tools give the catalog of the domains, and they check, evaluate, explain and compile a program as JSON. An agent can test a program with these tools before it writes the program into the code of a project.
+The MCP server of [Vex](https://metrograph-labs.github.io/vex/). Its tools give the catalog of the domains, and they check, evaluate, explain and compile a program as JSON. One tool calculates a table with formula columns. An agent can test a program with these tools before it writes the program into the code of a project.
 
 ## The tools
 
@@ -12,6 +12,7 @@ The MCP server of [Vex](https://metrograph-labs.github.io/vex/). Its tools give 
 | `vex_explain` | The step of the program, and the trace at one key: each node, with its focus, its reads and its result |
 | `vex_slope` | The program of the derivative of a program against its variables or fields, or the reason that a part has no slope |
 | `vex_module` | The source of a standalone ES module, or the reason that the program cannot be one. The field `compiler` gives the version of the compiler. A working copy adds `(working copy)`. |
+| `vex_table` | The cell of each formula column of a table at each row, and the total of each column that has one. The total of a rate is the rate of the sums. |
 
 Each tool that takes a program also takes `maxStep`, the highest step that it accepts. The default is B. A program above it is not valid.
 
@@ -72,14 +73,14 @@ The command `vex-mcp` sends its telemetry only when you give it an address:
 
 ## The module entry
 
-The entry `@mark1russell7/vex-mcp/module` gives the six tools to a procedures server that loads modules. Then the tools of Vex need no second MCP server. The dev-tools server of [`@procedures/mcp-dev-tools`](https://www.npmjs.com/package/@procedures/mcp-dev-tools) loads the entry when `MCP_BUNDLES` names it:
+The entry `@mark1russell7/vex-mcp/module` gives the seven tools to a procedures server that loads modules. Then the tools of Vex need no second MCP server. The dev-tools server of [`@procedures/mcp-dev-tools`](https://www.npmjs.com/package/@procedures/mcp-dev-tools) loads the entry when `MCP_BUNDLES` names it:
 
 ```json
 "env": { "MCP_BUNDLES": "@procedures/bundle-mcp,@mark1russell7/vex-mcp" }
 ```
 
 - The default export is `vexModule`.
-- `mcpNamespaces` is `["vex"]`, so the server exposes the six tools and no other procedure.
+- `mcpNamespaces` is `["vex"]`, so the server exposes the seven tools and no other procedure.
 - `mcpInstructions` is the text of the instructions of the own server of Vex.
 - An import of the entry registers nothing and starts nothing.
 

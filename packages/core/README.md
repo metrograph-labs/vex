@@ -43,7 +43,8 @@ The types know the fields of the records and the ops of each domain. `root.from(
 - **Programs are data.** A program is a JSON tree. `explain` gives a trace, `deps` gives the reads, and `compile` gives a program that evaluates at each record of each space.
 - **Documents.** A program can also be a document of [coeval](https://github.com/mark1russell7/coeval), the kernel of the languages of the family.
 - **Queries of records.** The entry `@mark1russell7/vex/query` compiles the search, the facets and the sort of a page to Vex programs.
-- **One runtime dependency.** The package has two ES module entries, `.` and `./query`, with their type declarations. Its one dependency is `@mark1russell7/coeval`.
+- **Tables.** The entry `@mark1russell7/vex/table` calculates the formula columns and the total row of a table.
+- **One runtime dependency.** The package has three ES module entries, `.`, `./query` and `./table`, with their type declarations. Its one dependency is `@mark1russell7/coeval`.
 
 ## Documents
 
@@ -87,6 +88,34 @@ viewToQuery(view); // => "q=pick&state=open"
 ```
 
 The rules are in [the specification](https://github.com/metrograph-labs/vex/blob/main/spec/README.md#13-the-query-entry).
+
+## Tables
+
+A table is data: its columns and its rows. A column has values that a person fills, or it has a formula. A formula reads the other columns of its row, also the columns with a formula. `tableCells` gives the formula cells of each row. An error is a value of its cell, with its code and a sentence for the reader.
+
+`tableTotals` gives the total of each column that has one. The total of an amount is a sum, and the total of a rate is the rate of the sums. The mean of the rates of the rows is a different number, and it is wrong.
+
+```ts doctest
+import { app, ref } from "@mark1russell7/vex";
+import { tableCells, tableTotals, type TableColumn } from "@mark1russell7/vex/table";
+import { NumDomain } from "@mark1russell7/vex-domains";
+
+const columns: TableColumn[] = [
+  { name: "price", type: "number" },
+  { name: "count", type: "number" },
+  { name: "cost", type: "formula", result: "number", program: app("multiply", ref("price"), ref("count")) },
+  { name: "each", type: "formula", result: "number", program: app("divide", ref("cost"), ref("count")) },
+];
+const values = [{ price: 2, count: 10 }, { price: 5, count: 30 }];
+const { rows } = tableCells(columns, values, { domains: [NumDomain] });
+const totals = tableTotals(columns, values.map((row, i) => ({ values: row, formulas: rows[i] })), { domains: [NumDomain] });
+
+rows[1];        // => { cost: { value: 150 }, each: { value: 5 } }
+totals["cost"]; // => { kind: "sum", value: 170 }
+totals["each"]; // => { kind: "rate", value: 4.25 }
+```
+
+The rules are in [the specification](https://github.com/metrograph-labs/vex/blob/main/spec/README.md#14-the-table-entry).
 
 ## The kernel of coeval
 

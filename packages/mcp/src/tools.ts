@@ -5,6 +5,8 @@
  */
 import { createRequire } from "node:module";
 import { deps, domainOf, evaluate, explain, formatTrace, isDocument, isVexList, lit, MAX_NESTING, monotoneError, nestingOf, parse, programStep, serialize, shapeError, sizeError, sizeOf, slopeOf, space, stepError, type AnyDomain, type Expr, type Result, type SlopeSeed, type Space, type VexError, type VexStep } from "@mark1russell7/vex";
+import type { FieldType } from "@mark1russell7/vex/query";
+import { tableCells, tableTotals, type RowValues, type TableColumn } from "@mark1russell7/vex/table";
 import { generate, type Schema } from "@mark1russell7/vex-compiler";
 import { emitModule } from "@mark1russell7/vex-compiler/module";
 import { AngleDomain, BoolDomain, ColorDomain, DateDomain, DigraphDomain, InsetsDomain, JsonDomain, LiftedNDVectorDomain, NDVectorDomain, NumDomain, NumRecordDomain, TextDomain, Vec2Domain, XYDomain } from "@mark1russell7/vex-domains";
@@ -214,6 +216,34 @@ export function slopeProgram(input: {
   if (!r.ok) return { ok: false, reason: r.reason };
   const text = serialize(r.program, domains);
   return text.ok ? { ok: true, program: JSON.parse(text.value) as unknown } : { ok: false, reason: text.error.message };
+}
+
+/** A column of the tool `vex_table`, as JSON data. A formula has a program, and the type of its values in `result`. */
+export interface TableColumnInput {
+  readonly name: string;
+  readonly type: FieldType | "formula";
+  readonly result?: FieldType | undefined;
+  readonly program?: unknown;
+}
+
+/**
+ * This function gives the formula cells and the totals of a table (TABLE.ENTRY). A program that is not valid gives the
+ * error of the tool, with the name of its column. A program that is not a formula of a table gives an error in its cells.
+ */
+export function tableOf(input: { readonly columns: readonly TableColumnInput[]; readonly rows: readonly RowValues[]; readonly domains?: readonly string[] | undefined; readonly maxStep?: VexStep | undefined }): unknown {
+  const domains = domainsOf(input.domains);
+  if (new Set(input.columns.map((column) => column.name)).size !== input.columns.length) throw new ToolError("two columns of the table have the same name");
+  const columns = input.columns.map(({ name, type, result, program }): TableColumn => {
+    if (type !== "formula") return { name, type };
+    if (program === undefined) throw new ToolError(`the formula column "${name}" has no program`);
+    try {
+      return { name, type, result: result ?? "number", program: programOf(program, domains, input.maxStep) };
+    } catch (error) {
+      throw error instanceof ToolError ? new ToolError(`in the column "${name}", ${error.message}`) : error;
+    }
+  });
+  const { rows, errors } = tableCells(columns, input.rows, { domains });
+  return { rows, errors, totals: tableTotals(columns, input.rows.map((values, i) => ({ values, formulas: rows[i] })), { domains }) };
 }
 
 /** This function gives the source of a standalone ES module of a program, or the reason that it has none. Each result names its compiler. */

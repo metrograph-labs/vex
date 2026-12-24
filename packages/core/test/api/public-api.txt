@@ -40,10 +40,10 @@ DomainMembers: build/index.d.ts#DomainMembers
 DomainSpec: build/domain.chunk.d.ts#DomainSpec
 DomainValue: build/index.d.ts#DomainValue
 type Envelope: @mark1russell7/coeval#Envelope (external)
-ErrorCode: build/index.d.ts#ErrorCode
-ErrorDetails: build/index.d.ts#ErrorDetails
+ErrorCode: build/errors.chunk.d.ts#ErrorCode
+ErrorDetails: build/errors.chunk.d.ts#ErrorDetails
 ErrorExtra: build/index.d.ts#ErrorExtra
-ErrorKind: build/index.d.ts#ErrorKind
+ErrorKind: build/errors.chunk.d.ts#ErrorKind
 ErrorText: build/index.d.ts#ErrorText
 EvalOptions: build/index.d.ts#EvalOptions
 Expr: build/domain.chunk.d.ts#Expr
@@ -149,7 +149,7 @@ VEX_WORLD: build/index.d.ts#VEX_WORLD
 ValueOf: build/index.d.ts#ValueOf
 ValueOfDomain: build/index.d.ts#ValueOfDomain
 VexEntry: build/index.d.ts#VexEntry
-VexError: build/index.d.ts#VexError
+VexError: build/errors.chunk.d.ts#VexError
 VexList: build/index.d.ts#VexList
 VexOptions: build/index.d.ts#VexOptions
 type VexStep: build/index.d.ts#VexStep
@@ -165,7 +165,7 @@ call: build/domain.chunk.d.ts#call
 cell: build/index.d.ts#cell
 chainResult: build/index.d.ts#chainResult
 children: build/domain.chunk.d.ts#children
-codeOf: build/index.d.ts#codeOf
+codeOf: build/errors.chunk.d.ts#codeOf
 columnOrder: build/index.d.ts#columnOrder
 compile: build/index.d.ts#compile
 compileExpr: build/index.d.ts#compileExpr
@@ -191,14 +191,14 @@ fixRounds: build/index.d.ts#fixRounds
 fixValueError: build/index.d.ts#fixValueError
 fn: build/domain.chunk.d.ts#fn
 fold: build/domain.chunk.d.ts#fold
-formatError: build/index.d.ts#formatError
+formatError: build/errors.chunk.d.ts#formatError
 formatTrace: build/index.d.ts#formatTrace
 fromDocument: build/index.d.ts#fromDocument
 getOr: build/index.d.ts#getOr
 index: build/domain.chunk.d.ts#index
 isAxis: build/domain.chunk.d.ts#isAxis
 isCellRef: build/index.d.ts#isCellRef
-isDepthError: build/index.d.ts#isDepthError
+isDepthError: build/errors.chunk.d.ts#isDepthError
 isDocument: build/index.d.ts#isDocument
 isExpr: build/domain.chunk.d.ts#isExpr
 isFieldName: build/index.d.ts#isFieldName
@@ -208,7 +208,7 @@ isMove: build/domain.chunk.d.ts#isMove
 isNone: build/index.d.ts#isNone
 isOpName: build/domain.chunk.d.ts#isOpName
 isSome: build/index.d.ts#isSome
-isStackOverflow: build/index.d.ts#isStackOverflow
+isStackOverflow: build/errors.chunk.d.ts#isStackOverflow
 isVexList: build/index.d.ts#isVexList
 iterate: build/domain.chunk.d.ts#iterate
 joinKind: build/index.d.ts#joinKind
@@ -268,7 +268,7 @@ v: build/domain.chunk.d.ts#v
 vex: build/index.d.ts#vex
 vexChecker: build/index.d.ts#vexChecker
 vexDefinitions: build/index.d.ts#vexDefinitions
-vexError: build/index.d.ts#vexError
+vexError: build/errors.chunk.d.ts#vexError
 vexList: build/index.d.ts#vexList
 vexMachine: build/index.d.ts#vexMachine
 vexSelf: build/index.d.ts#vexSelf
@@ -305,6 +305,26 @@ sortIds: build/query.d.ts#sortIds
 sortKey: build/query.d.ts#sortKey
 viewFromQuery: build/query.d.ts#viewFromQuery
 viewToQuery: build/query.d.ts#viewToQuery
+
+## ./table (build/table.d.ts): names
+
+CellOptions: build/table.d.ts#CellOptions
+FormulaColumn: build/table.d.ts#FormulaColumn
+RowValues: build/table.d.ts#RowValues
+TABLE_TIME: build/table.d.ts#TABLE_TIME
+TableCell: build/table.d.ts#TableCell
+TableCells: build/table.d.ts#TableCells
+TableColumn: build/table.d.ts#TableColumn
+TableError: build/table.d.ts#TableError
+TableOptions: build/table.d.ts#TableOptions
+TableRow: build/table.d.ts#TableRow
+TableTime: build/table.d.ts#TableTime
+TotalCell: build/table.d.ts#TotalCell
+ValueColumn: build/table.d.ts#ValueColumn
+cellProgramError: build/table.d.ts#cellProgramError
+hasValue: build/table.d.ts#hasValue
+tableCells: build/table.d.ts#tableCells
+tableTotals: build/table.d.ts#tableTotals
 
 ## Declarations
 
@@ -736,6 +756,50 @@ export declare const toPath: (path: string | readonly string[]) => readonly stri
 ### build/domain.chunk.d.ts#v
 export declare const v: (name: string) => ExprOf<"var">;
 
+### build/errors.chunk.d.ts#ErrorCode
+export type ErrorCode = Extract<KernelCode, "#REF!" | "#N/A" | "#VALUE!" | "#NAME?" | "#NUM!" | "#CALC!" | "#ARGS" | "#CYCLE!" | "#DEPTH!" | "#WORK!">;
+
+### build/errors.chunk.d.ts#ErrorDetails
+export interface ErrorDetails {
+  readonly path?: readonly number[];
+  readonly origin?: string;
+  readonly focus?: string;
+  readonly op?: string;
+  readonly causes?: readonly VexError[];
+  readonly thrown?: unknown;
+}
+
+### build/errors.chunk.d.ts#ErrorKind
+export type ErrorKind = "unknown-key" | "not-a-pair" | "out-of-bounds" | "no-offset" | "no-grid" | "no-tree" | "no-table" | "no-graph" | "missing-field" | "empty" | "not-instance" | "kind-mismatch" | "unknown-op" | "unbound" | "not-finite" | "invalid-value" | "threw" | "undefined-result" | "args" | "cycle" | "depth" | "bad-expression" | "limit" | "work";
+
+### build/errors.chunk.d.ts#VexError
+export interface VexError {
+  readonly code: ErrorCode;
+  readonly kind: ErrorKind;
+  readonly message: string;
+  readonly path: readonly number[];
+  readonly origin?: string;
+  readonly focus?: string;
+  readonly op?: string;
+  readonly causes?: readonly VexError[];
+  readonly thrown?: unknown;
+}
+
+### build/errors.chunk.d.ts#codeOf
+export declare const codeOf: (kind: ErrorKind) => ErrorCode;
+
+### build/errors.chunk.d.ts#formatError
+export declare const formatError: (e: VexError) => string;
+
+### build/errors.chunk.d.ts#isDepthError
+export declare const isDepthError: (e: VexError) => boolean;
+
+### build/errors.chunk.d.ts#isStackOverflow
+export declare function isStackOverflow(thrown: unknown): boolean;
+
+### build/errors.chunk.d.ts#vexError
+export declare function vexError(kind: ErrorKind, message: string, details?: ErrorDetails): VexError;
+
 ### build/index.d.ts#AllowsOther
 export type AllowsOther<K extends string> = string extends K ? true : `${number}` extends K ? true : [Exclude<K, LastOf<K>>] extends [never] ? false : [Exclude<Exclude<K, LastOf<K>>, LastOf<Exclude<K, LastOf<K>>>>] extends [never] ? true : false;
 
@@ -884,27 +948,11 @@ export interface DomainMembers<Ctx extends ChainContext, Dm> {
 ### build/index.d.ts#DomainValue
 export type DomainValue<Dm> = Dm extends Domain<string, infer D, infer _Ops> ? D : never;
 
-### build/index.d.ts#ErrorCode
-export type ErrorCode = Extract<KernelCode, "#REF!" | "#N/A" | "#VALUE!" | "#NAME?" | "#NUM!" | "#CALC!" | "#ARGS" | "#CYCLE!" | "#DEPTH!" | "#WORK!">;
-
-### build/index.d.ts#ErrorDetails
-export interface ErrorDetails {
-  readonly path?: readonly number[];
-  readonly origin?: string;
-  readonly focus?: string;
-  readonly op?: string;
-  readonly causes?: readonly VexError[];
-  readonly thrown?: unknown;
-}
-
 ### build/index.d.ts#ErrorExtra
 export interface ErrorExtra {
   readonly causes?: readonly VexError[];
   readonly thrown?: unknown;
 }
-
-### build/index.d.ts#ErrorKind
-export type ErrorKind = "unknown-key" | "not-a-pair" | "out-of-bounds" | "no-offset" | "no-grid" | "no-tree" | "no-table" | "no-graph" | "missing-field" | "empty" | "not-instance" | "kind-mismatch" | "unknown-op" | "unbound" | "not-finite" | "invalid-value" | "threw" | "undefined-result" | "args" | "cycle" | "depth" | "bad-expression" | "limit" | "work";
 
 ### build/index.d.ts#ErrorText
 export interface ErrorText {
@@ -1382,19 +1430,6 @@ export interface VexEntry<Dms extends readonly AnyDomain[], F extends FnTable = 
   readonly domains: Dms;
 }
 
-### build/index.d.ts#VexError
-export interface VexError {
-  readonly code: ErrorCode;
-  readonly kind: ErrorKind;
-  readonly message: string;
-  readonly path: readonly number[];
-  readonly origin?: string;
-  readonly focus?: string;
-  readonly op?: string;
-  readonly causes?: readonly VexError[];
-  readonly thrown?: unknown;
-}
-
 ### build/index.d.ts#VexList
 export interface VexList<T = unknown> {
   readonly kind: "vex.list";
@@ -1431,9 +1466,6 @@ export declare const cell: (column: string, at?: Addr) => Expr;
 
 ### build/index.d.ts#chainResult
 export declare const chainResult: <T, U>(r: Result<T>, f: (value: T) => Result<U>) => Result<U>;
-
-### build/index.d.ts#codeOf
-export declare const codeOf: (kind: ErrorKind) => ErrorCode;
 
 ### build/index.d.ts#columnOrder
 export declare function columnOrder(columns: ReadonlyMap<string, Expr>, cells: CellFormulas): readonly string[];
@@ -1518,9 +1550,6 @@ export declare const fixRounds: (rows: number) => number;
 ### build/index.d.ts#fixValueError
 export declare function fixValueError(name: string, join: FixJoin, value: unknown): ErrorText | undefined;
 
-### build/index.d.ts#formatError
-export declare const formatError: (e: VexError) => string;
-
 ### build/index.d.ts#formatTrace
 export declare function formatTrace(trace: Trace, domains?: readonly AnyDomain[]): string;
 
@@ -1532,9 +1561,6 @@ export declare const getOr: <T, U>(o: Optional<T>, fallback: U) => T | U;
 
 ### build/index.d.ts#isCellRef
 export declare const isCellRef: (u: unknown) => u is CellRef;
-
-### build/index.d.ts#isDepthError
-export declare const isDepthError: (e: VexError) => boolean;
 
 ### build/index.d.ts#isDocument
 export declare function isDocument(u: unknown): u is Envelope$1;
@@ -1555,9 +1581,6 @@ export declare const isSome: <T>(o: Optional<T>) => o is {
   readonly tag: "some";
   readonly value: T;
 };
-
-### build/index.d.ts#isStackOverflow
-export declare function isStackOverflow(thrown: unknown): boolean;
 
 ### build/index.d.ts#isVexList
 export declare const isVexList: (u: unknown) => u is VexList;
@@ -1688,9 +1711,6 @@ export declare function vexChecker(): Machine;
 
 ### build/index.d.ts#vexDefinitions
 export declare function vexDefinitions(opts?: CompileOptions): Definitions;
-
-### build/index.d.ts#vexError
-export declare function vexError(kind: ErrorKind, message: string, details?: ErrorDetails): VexError;
 
 ### build/index.d.ts#vexList
 export declare const vexList: <T>(items: readonly ListItem<T>[]) => VexList<T>;
@@ -1838,3 +1858,95 @@ export declare function viewFromQuery(query: string, facets: Iterable<string>, o
 
 ### build/query.d.ts#viewToQuery
 export declare function viewToQuery(view: RecordView, rest?: readonly string[], options?: LinkOptions): string;
+
+### build/table.d.ts#CellOptions
+export interface CellOptions extends TableOptions {
+  readonly time?: TableTime | undefined;
+}
+
+### build/table.d.ts#FormulaColumn
+export interface FormulaColumn {
+  readonly name: string;
+  readonly type: "formula";
+  readonly result: FieldType;
+  readonly program: Expr;
+  readonly problem?: string | undefined;
+}
+
+### build/table.d.ts#RowValues
+export type RowValues = Readonly<Record<string, unknown>>;
+
+### build/table.d.ts#TABLE_TIME
+export declare const TABLE_TIME = "#TIME!";
+
+### build/table.d.ts#TableCell
+export type TableCell = {
+  readonly value: FieldValue;
+} | {
+  readonly error: TableError;
+};
+
+### build/table.d.ts#TableCells
+export interface TableCells {
+  readonly rows: readonly Readonly<Record<string, TableCell>>[];
+  readonly errors: number;
+  readonly late: number;
+}
+
+### build/table.d.ts#TableColumn
+export type TableColumn = ValueColumn | FormulaColumn;
+
+### build/table.d.ts#TableError
+export interface TableError {
+  readonly code: ErrorCode | typeof TABLE_TIME;
+  readonly problem: string;
+}
+
+### build/table.d.ts#TableOptions
+export interface TableOptions {
+  readonly domains: readonly AnyDomain[];
+}
+
+### build/table.d.ts#TableRow
+export interface TableRow {
+  readonly values: RowValues;
+  readonly formulas?: Readonly<Record<string, {
+    readonly value: unknown;
+  } | {
+    readonly error: unknown;
+  }>> | undefined;
+}
+
+### build/table.d.ts#TableTime
+export interface TableTime {
+  readonly limitMs: number;
+  readonly clock: () => number;
+}
+
+### build/table.d.ts#TotalCell
+export type TotalCell = {
+  readonly kind: "sum" | "rate";
+  readonly skipped?: number;
+} & ({
+  readonly value: number;
+} | {
+  readonly error: TableError;
+});
+
+### build/table.d.ts#ValueColumn
+export interface ValueColumn {
+  readonly name: string;
+  readonly type: FieldType;
+}
+
+### build/table.d.ts#cellProgramError
+export declare function cellProgramError(program: unknown): string | undefined;
+
+### build/table.d.ts#hasValue
+export declare const hasValue: (value: unknown) => boolean;
+
+### build/table.d.ts#tableCells
+export declare function tableCells(columns: readonly TableColumn[], rows: readonly RowValues[], options: CellOptions): TableCells;
+
+### build/table.d.ts#tableTotals
+export declare function tableTotals(columns: readonly TableColumn[], rows: readonly TableRow[], options: TableOptions): Readonly<Record<string, TotalCell>>;
