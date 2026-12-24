@@ -935,6 +935,12 @@ export function keepsLength(parts: Tidied, kept: string): Tidied {
 /** The kinds of statement where a rule of the pass can start. */
 type Kind = "key" | "alias" | "constant" | "cell" | "column" | "literal" | "store" | "held" | "copy";
 
+/** This function tells if the character at a place of a text is a digit. A place outside the text has no character. */
+function isDigit(text: string, at: number): boolean {
+  const c = text.charCodeAt(at);
+  return c >= 48 && c <= 57;
+}
+
 /**
  * This function gives the kinds of statement that the lines can have. It reads each line one time for all the rules, and
  * it makes no pattern. A kind too many only starts a rule that changes nothing. A kind too few loses a change, so each
@@ -948,14 +954,23 @@ function kindsIn(lines: readonly string[]): ReadonlySet<Kind> {
       const name = at + "const ".length;
       if (line.startsWith("j", name)) kinds.add("key");
       if (line.startsWith("z", name)) kinds.add("copy");
-      if (line.startsWith("c", name)) kinds.add("constant").add(line.startsWith("col", name) ? "column" : "cell");
-      // The value of an alias and of a short literal is one word, so it has no space and no bracket.
+      if (line.startsWith("c", name)) {
+        kinds.add("constant");
+        if (line.startsWith("col", name)) kinds.add("column");
+        else if (line.endsWith(" = L(() => {")) kinds.add("cell");
+      }
+      // The value of an alias and of a short literal is one word, so it has no space and no bracket. The word of an alias
+      // is a fresh name or `o`, so it starts with a letter and ends with a digit or is `o`.
       const value = line.indexOf(" = ", name) + " = ".length;
-      if (!line.includes(" ", value) && !line.includes("(", value)) kinds.add("alias").add("literal");
+      if (!line.includes(" ", value) && !line.includes("(", value)) {
+        const word = line.slice(value, -1);
+        if (isDigit(word, 0) || word === "true" || word === "false") kinds.add("literal");
+        else if (isDigit(word, word.length - 1) || word === "o") kinds.add("alias");
+      }
     } else if (line.startsWith("let c", at) || line.startsWith("let PK", at)) kinds.add("constant");
     else {
       if (line.startsWith("b", at)) kinds.add("held");
-      if (line.includes(" = t", at)) kinds.add("store");
+      if (line.includes(" = t", at) && isDigit(line, line.indexOf(" = t", at) + " = t".length)) kinds.add("store");
     }
   }
   return kinds;
