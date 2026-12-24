@@ -24,7 +24,7 @@
     "@mark1russell7/vex-domains": "workspace:*"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "^5.0.0",
+    "@mark1russell7/cue": "^6.0.0",
     "@mark1russell7/vex-testkit": "workspace:*",
     "@types/node": "^26.6.4",
     "fast-check": "^4.10.2",
