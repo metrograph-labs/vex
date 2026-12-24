@@ -362,7 +362,9 @@ A read has no power if the worst second pair of its A/A arm is over the cap `AA_
 
 The target of each module is a median ratio of 1.10 or less, with a second pair of 1.20 or less. The limits come from the reads in `packages/pilots/bench/module-cost-reads.json`: 14 jobs of CI on 6 CPU models, from 2026-12-18 to 2026-12-22. The limit of a module from its reads is the worst read plus the spread of the reads, rounded up. A module with a limit of 1.10 or less from its reads has the target as its limit. Each other module has its own line, with a cap of 1.25. A line holds the cost of today.
 
-A cut of the print of a module makes its old reads too high. The field `laterReads` of that file holds the reads after the cut, and they replace the old reads of the module. The module `shape` has one such read: 0.983 on the 9V74, where its 3 old reads are 1.084 to 1.096. So `shape` no longer has a line, and its limit went from 1.19 to the target of 1.10. The heap bytes do not depend on the CPU model, but the ratio does. Thus the reads of the other models must come from the next jobs.
+A cut of the print of a module makes its old reads too high. The field `laterReads` of that file holds the reads after the cut, and they replace the old reads of the module. The module `shape` has one such read: 0.983 on the 9V74, where its 3 old reads are 1.084 to 1.096. So `shape` no longer had a line, and its limit went from 1.19 to the target of 1.10. The heap bytes do not depend on the CPU model, but the ratio does. Thus the reads of the other models must come from the next jobs.
+
+Four jobs of 2026-12-23 and 2026-12-24 read `grid` at 0.983 to 0.995 and `shape` at 0.895 to 0.916. In one of them, `shape` with the added 20 % read under 1.10, so the test of the gate failed. Thus the table `CATCH_LINES` gives the two modules lower limits: 1.05 for `grid` and 1.00 for `shape`. The quick test of the sizes (`sizeError`) then cut both prints again. No read of these jobs has that cut.
 
 A fresh process charges the first run of new code to each module, and that charge is largest on a small module. The row `build` prints the 14 modules with a shared object in one process, in the order of the table. That total is the cost that a build pays. The row `build-no-avoid` leaves out `avoid`, because the total of `build` does not show that each module is cheap.
 
@@ -384,7 +386,7 @@ A pull request reads this step only if it changes a file of the gate. A miss by 
 
 #### What the gate holds
 
-`Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 1.10 to 1.18, and the gain rows `build` and `avoid` have 0.92 and 0.84 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`.
+`Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 1.00 to 1.18, and the gain rows `build` and `avoid` have 0.92 and 0.84 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`.
 
 A line holds the cost of today. In the 14 reads, the median read of each module is at most 1.083. Three reads are over 1.10: one of `shape` (1.112), one of `bounds` (1.108) and one of `between` (1.105). The read of `shape` is from before the cut of its print. Six modules do not hold the target with their spread, so they have a line. ROADMAP.md has the work that brings them under the target.
 
@@ -405,11 +407,11 @@ The 57 reads of this step in CI from 2026-11-05 to 2026-11-14 show the reason. T
 
 | Module | Base ms | Branch ms | Ratio | Median limit | Second pair limit |
 | --- | --- | --- | --- | --- | --- |
-| `grid` | 37.89 | 39.84 | 1.051 | 1.10 | 1.20 |
+| `grid` | 37.89 | 39.84 | 1.051 | 1.05 | 1.20 |
 | `radial` | 56.00 | 57.44 | 1.044 | 1.11 | 1.14 |
 | `layers` | 110.94 | 112.43 | 1.008 | 1.10 | 1.20 |
 | `tree` | 125.44 | 123.63 | 0.986 | 1.10 | 1.20 |
-| `shape` | 72.79 | 79.42 | 1.088 | 1.10 | 1.20 |
+| `shape` | 72.79 | 79.42 | 1.088 | 1.00 | 1.20 |
 | `place` | 17.49 | 18.88 | 1.080 | 1.10 | 1.20 |
 | `measure` | 36.11 | 39.99 | 1.108 | 1.13 | 1.19 |
 | `straight` | 27.61 | 29.19 | 1.060 | 1.15 | 1.17 |

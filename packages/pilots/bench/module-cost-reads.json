@@ -3,7 +3,11 @@
   "laterReads": {
     "why": "a cut of the print made these modules cheaper, so these reads replace the rows of the module in jobs, and those rows stay as a record",
     "jobs": [
-      {"job":"157516991999","run":"51019818819","at":"2026-12-22T09:18:58Z","cpu":"AMD EPYC 9V74 80-Core Processor","node":"v26.15.0","rows":{"shape":[0.983,0.985]}}
+      {"job":"157516991999","run":"51019818819","at":"2026-12-22T09:18:58Z","cpu":"AMD EPYC 9V74 80-Core Processor","node":"v26.15.0","rows":{"shape":[0.983,0.985]}},
+      {"job":"158884882401","run":"51419669096","at":"2026-12-23T19:31:55Z","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","node":"v26.15.0","rows":{"grid":[0.995,1.011],"shape":[0.895,0.91]}},
+      {"job":"158922033728","run":"51430489102","at":"2026-12-23T20:26:44Z","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","node":"v26.15.0","rows":{"grid":[0.983,1.007],"shape":[0.91,0.931]}},
+      {"job":"159036472130","run":"51464010122","at":"2026-12-23T23:31:04Z","cpu":"AMD EPYC 9V74 80-Core Processor","node":"v26.15.0","rows":{"grid":[0.994,1.006],"shape":[0.916,0.931]}},
+      {"job":"159065667435","run":"51472678856","at":"2026-12-24T00:25:02Z","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","node":"v26.15.0","rows":{"grid":[0.992,0.997],"shape":[0.905,0.915]}}
     ]
   },
   "jobs": [
