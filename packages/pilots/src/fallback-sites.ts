@@ -78,12 +78,13 @@ function opLocals(program: LoopProgram): Map<number, string> {
     }
   };
   walk(program.body);
+  for (const f of program.functions) walk(f.body);
   return ops;
 }
 
 /**
  * This function gives the innermost block or loop of the body that contains the line at `at`. It counts the braces, because
- * the source of tier 2 has no indent (V-089).
+ * the source of tier 2 has no indent (V-089). A function of a node has the code of a node in a list op, so its top is in an item.
  */
 function contextOf(lines: readonly string[], at: number, body: number): string {
   let closed = 0;
@@ -93,13 +94,17 @@ function contextOf(lines: readonly string[], at: number, body: number): string {
       if (closed > 0) closed--;
       else if (/^L\d+: \{$/.test(head)) return "in a block that ends at an error (ifError, a binding of let, or a memo)";
       else if (/^L\d+: for \(;;\) \{$/.test(head)) return "in the loop of iterate";
-      else if (/^L\d+: for \(/.test(head)) return "in an item of a list op";
+      else if (/^L\d+: for \(/.test(head) || NODE_FUNCTION.test(head)) return "in an item of a list op";
     }
     if (head.startsWith("}")) closed++;
   }
   return TOP;
 }
 
+/** The first line of a function of a node of the memo (COMPILE.SOURCE.DEPTH). */
+const NODE_FUNCTION = /^function m\d+\(/;
+/** The reason of the check that a function of a node gave a value. The function has the site, so the probe does not name the check. */
+const NODE_CALL = "a function of a node";
 /** The text of the statement that gives `FALLBACK`. */
 const RETURN_F = "return F;";
 /** The statement that ends a program with an error. The probe names its site too, so it can name each failed check. */
@@ -115,7 +120,7 @@ export function siteProbe(expr: Expr, options: GenerateOptions = {}): SiteProbe 
   const ops = opLocals(g.program);
   const extensions: Readonly<Record<string, ExtHandler>> = options.extensions ?? {};
   const lines = g.source.split("\n");
-  const body = lines.findIndex((l) => l.startsWith("return function vex("));
+  const body = lines.findIndex((l) => NODE_FUNCTION.test(l) || l.startsWith("return function vex("));
   const stops: Stop[] = [];
   const out = lines.map((line, i) => {
     if (i < body) return line.replace("const ext_ = R.ext;", "const ext_ = P_.ext(R.ext);");
@@ -123,6 +128,7 @@ export function siteProbe(expr: Expr, options: GenerateOptions = {}): SiteProbe 
     if (line === "} catch {" && lines[i + 1] === RETURN_F) return "} catch (e) {";
     if (line === RETURN_F && lines[i - 1] === "} catch {") return "return P_.thrown(e);";
     const comment = /\/\/ (.*)$/.exec(line)?.[1];
+    if (comment === NODE_CALL) return line;
     const read = /\bl(\d+) !== F\b/.exec(line)?.[1];
     const stop = (): string => {
       stops.push({

@@ -112,6 +112,19 @@ describe("COMPILE.SOURCE.SIZE", () => {
     expect(depthOf(make(4 * levels))).toBe(depthOf(make(levels)));
   });
 
+  it.each(["loopchain", "wideloop", "origin", "wideorigin"])("V-089 COMPILE.SOURCE.DEPTH: 4 times the levels of the loops of %s give the same depth of the blocks", (name) => {
+    const shape = GROWTH_SHAPES.find((x) => x.name === name);
+    expect(shape).toBeDefined();
+    const make = (x: number): Expr => shape?.make(x) ?? n;
+    expect(depthOf(make(8))).toBeLessThan(10);
+    expect(depthOf(make(32))).toBe(depthOf(make(8)));
+  });
+
+  it.each(["origin", "wideorigin"])("V-089 COMPILE.SOURCE.DEPTH: 4 times the levels of %s give at most 4.4 times the source, so the keys of the levels are linear", (name) => {
+    const make = GROWTH_SHAPES.find((x) => x.name === name)?.make ?? ((): Expr => n);
+    expect(lengthOf(make(80)) / lengthOf(make(20))).toBeLessThanOrEqual(4.4);
+  });
+
   it("V-089 COMPILE.SOURCE.SIZE: a line of the source has no indent, and the two forms differ only in that indent", () => {
     fc.assert(
       fc.property(blocks, (e) => {

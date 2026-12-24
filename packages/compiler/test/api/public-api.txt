@@ -229,6 +229,10 @@ type LExpr = {
   readonly t: "memo";
   readonly id: number;
 } | {
+  readonly t: "invoke";
+  readonly id: number;
+  readonly args: readonly LExpr[];
+} | {
   readonly t: "targets";
   readonly axis: number;
   readonly args: readonly [LExpr, LExpr, LExpr];
@@ -303,11 +307,12 @@ interface LazyError {
 interface LoopProgram {
   readonly body: readonly LStmt[];
   readonly locals: number;
+  readonly functions: readonly LoopFunction[];
   readonly constants: readonly unknown[];
 }
 
 ### build/index.d.ts#PrimOp
-type PrimOp = "+" | "/" | "===" | "!==" | "!" | "||" | "&&" | "min" | "max" | "isNumber" | "isFinite" | "isBoolean" | "isString" | "isValue" | "isObject" | "unless" | "get" | "member" | "records" | "recordAt" | "keysOf" | "idxOf" | "valuesOf" | "memoGet" | "memoPut" | "entryValue" | "entryOk";
+type PrimOp = "+" | "/" | "===" | "!==" | "!" | "||" | "&&" | "min" | "max" | "isNumber" | "isFinite" | "isBoolean" | "isString" | "isValue" | "isObject" | "unless" | "get" | "member" | "records" | "recordAt" | "keysOf" | "idxOf" | "valuesOf" | "memoGet" | "memoPut" | "slice" | "entryValue" | "entryOk";
 
 ### build/index.d.ts#Runtime
 interface Runtime {

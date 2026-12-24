@@ -169,8 +169,8 @@ describe("COMPILE.SOURCE.SIZE", () => {
     });
   });
 
-  it.each(GROWTH_SHAPES.flatMap((s) => (["generate", "load"] as const).map((part) => [part, s.name, s] as const)))("COMPILE.SOURCE.SIZE: the time limit of %s of %s passes the worst recorded read, and it fails a rise of 0.1", (part, name, shape) => {
-    const worst = worstRead(part, name) ?? Number.NaN;
+  it.each(GROWTH_SHAPES.flatMap((s) => (["generate", "load"] as const).map((part) => [part, s.name, s] as const)))("COMPILE.SOURCE.SIZE: the time limit of %s of %s passes the worst recorded read under the general limit, and it fails a rise of 0.1", (part, name, shape) => {
+    const worst = Math.min(worstRead(part, name) ?? Number.NaN, SOURCE_TIME_LIMIT - READ_MARGIN);
     const small = sourceRow(100, 100, 100, 1000);
     const large = (rise: number): GrowthRow => {
       const time = 100 * 4 ** (worst + rise);
@@ -181,10 +181,10 @@ describe("COMPILE.SOURCE.SIZE", () => {
   });
 
   it.each(GROWTH_SHAPES.map((s) => [s.name, s] as const))("COMPILE.SOURCE.SIZE: the flip of the gate reads red on the time of generate of %s", (name, shape) => {
-    // The clean row has the worst recorded read. The rows give the levels as the places, and the bytes stay.
+    // The clean row has the worst recorded read under the general limit. The rows give the levels as the places, and the bytes stay.
     // The fault of the flip repeats `generate` once for each 8 levels, so the time of the large size grows by the ratio of the repeats.
     const small = sourceRow(shape.small, 100, 100, 1000);
-    const clean = sourceRow(shape.large, 100 * (shape.large / shape.small) ** (worstRead("generate", name) ?? Number.NaN), 100, 1000);
+    const clean = sourceRow(shape.large, 100 * (shape.large / shape.small) ** Math.min(worstRead("generate", name) ?? Number.NaN, SOURCE_TIME_LIMIT - READ_MARGIN), 100, 1000);
     const faulted = { ...clean, ms: ((clean.ms ?? 0) * repeats(shape.large)) / repeats(shape.small) };
     expect(sourceVerdict(shape, small, clean).faults).toStrictEqual([]);
     // The doubling shapes have 14 levels at most, so the repeats of the flip do not change them.
@@ -196,6 +196,15 @@ describe("COMPILE.SOURCE.SIZE", () => {
     const limits = GROWTH_SHAPES.filter((s) => ["wide", "constlet", "chain", "letchain", "letloop"].includes(s.name)).map((s) => s.source.load ?? Number.NaN);
     expect(limits).toHaveLength(5);
     expect(Math.max(...limits)).toBeLessThan(1.2);
+  });
+
+  it("COMPILE.SOURCE.DEPTH: no shape has a time limit over the general limit, so the reads of the source with nested blocks are faults", () => {
+    expect(GROWTH_SHAPES.filter((s) => Math.max(s.source.generate ?? Number.NaN, s.source.load ?? Number.NaN) > SOURCE_TIME_LIMIT)).toStrictEqual([]);
+    const faults = GROWTH_SHAPES.filter((s) => {
+      const read = worstRead("load", s.name) ?? Number.NaN;
+      return sourceVerdict(s, sourceRow(100, 100, 100, 1000), sourceRow(400, 100, 100 * 4 ** read, 1000)).faults.length > 0;
+    });
+    expect(faults.map((s) => s.name)).toStrictEqual(["wideloop", "origin", "wideorigin"]);
   });
 
   it("COMPILE.SOURCE.SIZE: a size with no source is a fault", () => {
@@ -233,9 +242,10 @@ describe("COMPILE.SOURCE.SIZE", () => {
     expect(worstRead("load", "no shape")).toBeUndefined();
   });
 
-  it.each(GROWTH_SHAPES.map((s) => [s.name, s] as const))("COMPILE.SOURCE.SIZE: the time limits of %s are the worst read and the margin, rounded up", (name, shape) => {
+  it.each(GROWTH_SHAPES.map((s) => [s.name, s] as const))("COMPILE.SOURCE.SIZE: the time limits of %s are the worst read and the margin, rounded up, or the general limit", (name, shape) => {
     for (const part of ["generate", "load"] as const) {
-      const over = (shape.source[part] ?? Number.NaN) - (worstRead(part, name) ?? Number.NaN) - READ_MARGIN;
+      const read = (worstRead(part, name) ?? Number.NaN) + READ_MARGIN;
+      const over = (shape.source[part] ?? Number.NaN) - Math.min(read, SOURCE_TIME_LIMIT);
       expect(over).toBeGreaterThan(-1e-9);
       expect(over).toBeLessThan(0.01);
     }

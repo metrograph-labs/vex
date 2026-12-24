@@ -1,17 +1,19 @@
 "use strict";
 const F = R.F;
+const opts_ = R.opts;
+const keys_ = R.keys;
 const has_ = R.has;
 const raise_ = R.raise;
 const err_ = R.err;
-const opts_ = R.opts;
 const table_ = R.table;
-const keys_ = R.keys;
 const result_ = R.result;
 const frozen_ = R.frozen;
 const step_ = R.step;
 const addr_ = R.addr;
 const args_ = R.args;
 const rec_ = R.rec;
+const k26 = K[26];
+const k27 = K[27];
 const k1 = K[1];
 const k2 = K[2];
 const k6 = K[6];
@@ -21,22 +23,42 @@ const k15 = K[15];
 const k17 = K[17];
 const k19 = K[19];
 const k21 = K[21];
-const k26 = K[26];
-const k27 = K[27];
 const k28 = K[28];
 const k39 = K[39];
+const mo3 = R.memo();
 const a15 = R.axis(k15);
 const mo0 = R.memo();
 const a21 = R.axis(k21);
 const mo1 = R.memo();
 const mo2 = R.memo();
-const mo3 = R.memo();
 const mo4 = R.memo();
+function m0(l0) {
+  let l95, l96, l98, l99, l100, l101, l102, l103, l104;
+  l104 = false;
+  l96 = (opts_(k26) === true);
+  l98 = 0;
+  l99 = l0.records;
+  L13: {
+    l100 = keys_(l0);
+    L14: for (l101 = 0; l101 < l100.length; l101++) {
+      l102 = l100[l101];
+      l103 = (l99 !== undefined ? l99[l101] : l0.get(l102));
+      if (!((l103 !== undefined && l103 !== null))) { if (l96) break L13; continue L14; } // a record
+      if (!((typeof l103 === "object" || typeof l103 === "function"))) { if (l96) break L13; continue L14; } // an object
+      l103 = l103[k27];
+      if (!((l103 !== undefined && l103 !== null))) { if (l96) break L13; continue L14; } // a field
+      l98 = (l98 + 1);
+    }
+    l95 = l98;
+    l104 = true;
+  }
+  return mo3.put(l0, [], l95, l104);
+}
 return function vex(l0, l1, l2, l3) {
-  let l4, l5, l6, l7, l8, l9, l10, l11, l12, l13, l14, l15, l16, l17, l18, l19, l20, l21, l22, l23, l24, l25, l26, l27, l28, l29, l30, l31, l32, l33, l34, l35, l36, l37, l38, l39, l40, l41, l42, l43, l44, l45, l46, l47, l48, l49, l50, l51, l52, l53, l54, l55, l56, l57, l58, l59, l60, l61, l62, l63, l64, l65, l66, l67, l68, l69, l70, l71, l72, l73, l74, l75, l76, l77, l78, l79, l80, l81, l82, l83, l84, l85, l86, l87, l88, l89, l90, l91, l92, l93, l94, l95, l96, l97, l98, l99, l100, l101, l102, l103, l104, l105, l106, l107, l108, l109, l110, l111, l112, l113, l114, l115, l116, l117, l118, l119, l120, l121, l122, l123, l124, l125, l126, l127, l128, l129, l130, l131, l132, l133, l134, l135, l136, l137, l138, l139, l140, l141, l142, l143, l144, l145, l146, l147, l148, l149, l150, l151, l152, l153, l154, l155, l156, l157, l158, l159, l160, l161, l162, l163, l164, l165, l166, l167, l168, l169, l170, l171, l172, l173, l174, l175, l176, l177, l178, l179, l180, l181, l182, l183, l184, l185, l186, l187, l188, l189, l190, l191, l192, l193, l194, l195, l196, l197, l198, l199, l200, l201, l202, l203, l204, l205, l206, l207, l208, l209;
+  let l4, l5, l6, l7, l8, l9, l10, l11, l12, l13, l14, l15, l16, l17, l18, l19, l20, l21, l22, l23, l24, l25, l26, l27, l28, l29, l30, l31, l32, l33, l34, l35, l36, l37, l38, l39, l40, l41, l42, l43, l44, l45, l46, l47, l48, l49, l50, l51, l52, l53, l54, l55, l56, l57, l58, l59, l60, l61, l62, l63, l64, l65, l66, l67, l68, l69, l70, l71, l72, l73, l74, l75, l76, l77, l78, l79, l80, l81, l82, l83, l84, l85, l86, l87, l88, l89, l90, l91, l92, l93, l94, l97, l105, l106, l107, l108, l109, l110, l111, l112, l113, l114, l115, l116, l117, l118, l119, l120, l121, l122, l123, l124, l125, l126, l127, l128, l129, l130, l131, l132, l133, l134, l135, l136, l137, l138, l139, l140, l141, l142, l143, l144, l145, l146, l147, l148, l149, l150, l151, l152, l153, l154, l155, l156, l157, l158, l159, l160, l161, l162, l163, l164, l165, l166, l167, l168, l169, l170, l171, l172, l173, l174, l175, l176, l177, l178, l179, l180, l181, l182, l183, l184, l185, l186, l187, l188, l189, l190, l191, l192, l193, l194, l195, l196, l197, l198;
   try {
     if (!(has_(l0, l1))) return raise_(err_(K[0], l1, l1)); // the origin is a key of the space
-    L35: {
+    L33: {
       l5 = (opts_(k1) === true);
       l7 = 0;
       l6 = 0;
@@ -207,271 +229,242 @@ return function vex(l0, l1, l2, l3) {
         l84 = l67.v;
         l86 = mo2.get(l0, []);
         if ((!(l86 !== undefined && l86 !== null))) {
-          l106 = false;
+          l107 = false;
           l89 = 0;
           l90 = l0.records;
           l91 = keys_(l0);
           L12: for (l92 = 0; l92 < l91.length; l92++) {
             l93 = l91[l92];
-            l94 = mo3.get(l0, []);
-            if ((!(l94 !== undefined && l94 !== null))) {
-              l104 = false;
-              l96 = (opts_(k26) === true);
-              l98 = 0;
-              l99 = l0.records;
-              L13: {
-                l100 = keys_(l0);
-                L14: for (l101 = 0; l101 < l100.length; l101++) {
-                  l102 = l100[l101];
-                  l103 = (l99 !== undefined ? l99[l101] : l0.get(l102));
-                  if (!((l103 !== undefined && l103 !== null))) { if (l96) break L13; continue L14; } // a record
-                  if (!((typeof l103 === "object" || typeof l103 === "function"))) { if (l96) break L13; continue L14; } // an object
-                  l103 = l103[k27];
-                  if (!((l103 !== undefined && l103 !== null))) { if (l96) break L13; continue L14; } // a field
-                  l98 = (l98 + 1);
-                }
-                l95 = l98;
-                l104 = true;
-              }
-              l94 = mo3.put(l0, [], l95, l104);
+            l105 = mo3.get(l0, []);
+            if ((!(l105 !== undefined && l105 !== null))) {
+              l105 = m0(l0);
+              if (!((l105 !== F))) return F; // a function of a node
             }
-            if (!(l94.ok)) continue L12; // a value of the memo
-            l105 = l94.v;
+            if (!(l105.ok)) continue L12; // a value of the memo
+            l106 = l105.v;
             l89 = (l89 + 1);
           }
           l87 = l89;
-          l106 = true;
-          l86 = mo2.put(l0, [], l87, l106);
+          l107 = true;
+          l86 = mo2.put(l0, [], l87, l107);
         }
         if ((!l86.ok)) {
-          l108 = 0;
-          l109 = l0.records;
-          l110 = keys_(l0);
-          L15: for (l111 = 0; l111 < l110.length; l111++) {
-            l112 = l110[l111];
-            l113 = (opts_(k26) === true);
-            l115 = 0;
-            l116 = l0.records;
-            l117 = keys_(l0);
-            L16: for (l118 = 0; l118 < l117.length; l118++) {
-              l119 = l117[l118];
-              l120 = (l116 !== undefined ? l116[l118] : l0.get(l119));
-              if (!((l120 !== undefined && l120 !== null))) { if (l113) continue L15; continue L16; } // a record
-              if (!((typeof l120 === "object" || typeof l120 === "function"))) { if (l113) continue L15; continue L16; } // an object
-              l120 = l120[k27];
-              if (!((l120 !== undefined && l120 !== null))) { if (l113) continue L15; continue L16; } // a field
-              l115 = (l115 + 1);
+          l109 = 0;
+          l110 = l0.records;
+          l111 = keys_(l0);
+          L15: for (l112 = 0; l112 < l111.length; l112++) {
+            l113 = l111[l112];
+            l114 = mo3.get(l0, []);
+            if ((!(l114 !== undefined && l114 !== null))) {
+              l114 = m0(l0);
+              if (!((l114 !== F))) return F; // a function of a node
             }
-            l108 = (l108 + 1);
+            if (!(l114.ok)) continue L15; // a value of the memo
+            l115 = l114.v;
+            l109 = (l109 + 1);
           }
           if (!(l86.ok)) return F; // a value of the memo
         }
-        l121 = l86.v;
-        l123 = mo4.get(l0, []);
-        if ((!(l123 !== undefined && l123 !== null))) {
-          l133 = false;
-          l126 = 0;
-          l127 = addr_(l0, l1, l1, k28);
-          L17: {
-            if (!((l127 !== F))) break L17; // an address
-            l128 = l0.records;
-            l129 = keys_(l0);
-            L18: for (l130 = 0; l130 < l129.length; l130++) {
-              l131 = l129[l130];
-              if ((l131 === l127)) {
+        l116 = l86.v;
+        l118 = mo4.get(l0, []);
+        if ((!(l118 !== undefined && l118 !== null))) {
+          l128 = false;
+          l121 = 0;
+          l122 = addr_(l0, l1, l1, k28);
+          L16: {
+            if (!((l122 !== F))) break L16; // an address
+            l123 = l0.records;
+            l124 = keys_(l0);
+            L17: for (l125 = 0; l125 < l124.length; l125++) {
+              l126 = l124[l125];
+              if ((l126 === l122)) {
                 continue;
               }
-              l132 = (l128 !== undefined ? l128[l130] : l0.get(l131));
-              if (!((l132 !== undefined && l132 !== null))) continue L18; // a record
-              if (!((typeof l132 === "object" || typeof l132 === "function"))) continue L18; // an object
-              l132 = l132[k11];
-              if (!((l132 !== undefined && l132 !== null))) continue L18; // a field
-              l126 = (l126 + 1);
+              l127 = (l123 !== undefined ? l123[l125] : l0.get(l126));
+              if (!((l127 !== undefined && l127 !== null))) continue L17; // a record
+              if (!((typeof l127 === "object" || typeof l127 === "function"))) continue L17; // an object
+              l127 = l127[k11];
+              if (!((l127 !== undefined && l127 !== null))) continue L17; // a field
+              l121 = (l121 + 1);
             }
-            l124 = l126;
-            l133 = true;
+            l119 = l121;
+            l128 = true;
           }
-          l123 = mo4.put(l0, [], l124, l133);
+          l118 = mo4.put(l0, [], l119, l128);
         }
-        if ((!l123.ok)) {
-          l135 = 0;
-          l136 = addr_(l0, l1, l1, k28);
-          if (!((l136 !== F))) { l122 = err_(K[29], l1, l1, l0); break L0; } // an address
-          l137 = l0.records;
-          l138 = keys_(l0);
-          L19: for (l139 = 0; l139 < l138.length; l139++) {
-            l140 = l138[l139];
-            if ((l140 === l136)) {
+        if ((!l118.ok)) {
+          l130 = 0;
+          l131 = addr_(l0, l1, l1, k28);
+          if (!((l131 !== F))) { l117 = err_(K[29], l1, l1, l0); break L0; } // an address
+          l132 = l0.records;
+          l133 = keys_(l0);
+          L18: for (l134 = 0; l134 < l133.length; l134++) {
+            l135 = l133[l134];
+            if ((l135 === l131)) {
               continue;
             }
-            l141 = (l137 !== undefined ? l137[l139] : l0.get(l140));
-            if (!((l141 !== undefined && l141 !== null))) continue L19; // a record
-            if (!((typeof l141 === "object" || typeof l141 === "function"))) continue L19; // an object
-            l141 = l141[k11];
-            if (!((l141 !== undefined && l141 !== null))) continue L19; // a field
-            l135 = (l135 + 1);
+            l136 = (l132 !== undefined ? l132[l134] : l0.get(l135));
+            if (!((l136 !== undefined && l136 !== null))) continue L18; // a record
+            if (!((typeof l136 === "object" || typeof l136 === "function"))) continue L18; // an object
+            l136 = l136[k11];
+            if (!((l136 !== undefined && l136 !== null))) continue L18; // a field
+            l130 = (l130 + 1);
           }
-          if (!(l123.ok)) return F; // a value of the memo
+          if (!(l118.ok)) return F; // a value of the memo
         }
-        l142 = l123.v;
-        break L35;
+        l137 = l118.v;
+        break L33;
       }
-      if (((((((((l4 !== undefined && l4 !== null) || (l16 !== undefined && l16 !== null)) || (l25 !== undefined && l25 !== null)) || (l36 !== undefined && l36 !== null)) || (l55 !== undefined && l55 !== null)) || (l66 !== undefined && l66 !== null)) || (l85 !== undefined && l85 !== null)) || (l122 !== undefined && l122 !== null))) {
-        l143 = (l4 !== undefined && l4 !== null);
-        if (l143) {
-          l145 = 0;
-          l144 = [];
-          l146 = l0.records;
-          l147 = keys_(l0);
-          L21: for (l148 = 0; l148 < l147.length; l148++) {
-            l149 = l147[l148];
-            if ((l149 === l1)) {
+      if (((((((((l4 !== undefined && l4 !== null) || (l16 !== undefined && l16 !== null)) || (l25 !== undefined && l25 !== null)) || (l36 !== undefined && l36 !== null)) || (l55 !== undefined && l55 !== null)) || (l66 !== undefined && l66 !== null)) || (l85 !== undefined && l85 !== null)) || (l117 !== undefined && l117 !== null))) {
+        l138 = (l4 !== undefined && l4 !== null);
+        if (l138) {
+          l140 = 0;
+          l139 = [];
+          l141 = l0.records;
+          l142 = keys_(l0);
+          L20: for (l143 = 0; l143 < l142.length; l143++) {
+            l144 = l142[l143];
+            if ((l144 === l1)) {
               continue;
             }
-            l150 = (l146 !== undefined ? l146[l148] : l0.get(l149));
-            if (!((l150 !== undefined && l150 !== null))) continue L21; // a record
-            if (!((typeof l150 === "object" || typeof l150 === "function"))) continue L21; // an object
-            l150 = l150[k11];
-            if (!((l150 !== undefined && l150 !== null))) continue L21; // a field
-            l144.push(l149);
+            l145 = (l141 !== undefined ? l141[l143] : l0.get(l144));
+            if (!((l145 !== undefined && l145 !== null))) continue L20; // a record
+            if (!((typeof l145 === "object" || typeof l145 === "function"))) continue L20; // an object
+            l145 = l145[k11];
+            if (!((l145 !== undefined && l145 !== null))) continue L20; // a field
+            l139.push(l144);
           }
-          l151 = frozen_(l144);
+          l146 = frozen_(l139);
         }
-        l143 = (l143 || (l16 !== undefined && l16 !== null));
-        if (l143) {
+        l138 = (l138 || (l16 !== undefined && l16 !== null));
+        if (l138) {
           if (!((typeof k14 === "string"))) return F; // an op name
-          l153 = 0;
-          l154 = a15(l0, l1, l1);
-          L22: {
-            if (!((l154 !== F))) { l25 = err_(K[30], l1, l1, l0, l1); break L22; } // the targets of an axis
-            l155 = l154.idx;
-            l156 = l0.records;
-            l157 = l154.keys;
-            L23: for (l158 = 0; l158 < l157.length; l158++) {
-              l159 = l157[l158];
-              l160 = (l156 !== undefined ? l156[l155[l158]] : l0.get(l159));
-              if (!((l160 !== undefined && l160 !== null))) continue L23; // a record
-              if (!((typeof l160 === "object" || typeof l160 === "function"))) continue L23; // an object
-              l160 = l160[k17];
-              if (!((l160 !== undefined && l160 !== null))) continue L23; // a field
-              if ((l153 === 0)) {
-                l152 = l160;
+          l148 = 0;
+          l149 = a15(l0, l1, l1);
+          L21: {
+            if (!((l149 !== F))) { l25 = err_(K[30], l1, l1, l0, l1); break L21; } // the targets of an axis
+            l150 = l149.idx;
+            l151 = l0.records;
+            l152 = l149.keys;
+            L22: for (l153 = 0; l153 < l152.length; l153++) {
+              l154 = l152[l153];
+              l155 = (l151 !== undefined ? l151[l150[l153]] : l0.get(l154));
+              if (!((l155 !== undefined && l155 !== null))) continue L22; // a record
+              if (!((typeof l155 === "object" || typeof l155 === "function"))) continue L22; // an object
+              l155 = l155[k17];
+              if (!((l155 !== undefined && l155 !== null))) continue L22; // a field
+              if ((l148 === 0)) {
+                l147 = l155;
               } else {
-                l161 = step_(k14, l152, l160);
-                if (!((l161 !== F))) { l25 = err_(K[31], l1, l1, k14); break L22; } // a step of reduce
-                l152 = l161;
+                l156 = step_(k14, l147, l155);
+                if (!((l156 !== F))) { l25 = err_(K[31], l1, l1, k14); break L21; } // a step of reduce
+                l147 = l156;
               }
-              l153 = (l153 + 1);
+              l148 = (l148 + 1);
             }
-            if (!((l153 !== 0))) return F; // a list that is not empty
+            if (!((l148 !== 0))) return F; // a list that is not empty
           }
         }
-        l143 = (l143 || (l25 !== undefined && l25 !== null));
-        if (l143) {
-          l163 = 0;
-          l162 = false;
-          l164 = l0.records;
-          L24: {
-            l165 = keys_(l0);
-            L25: for (l166 = 0; l166 < l165.length; l166++) {
-              l167 = l165[l166];
-              l168 = (l164 !== undefined ? l164[l166] : l0.get(l167));
-              if (!((l168 !== undefined && l168 !== null))) continue L25; // a record
-              if (!((typeof l168 === "object" || typeof l168 === "function"))) continue L25; // an object
-              l168 = l168[k19];
-              if (!((l168 !== undefined && l168 !== null))) continue L25; // a field
-              if (!((typeof l168 === "boolean"))) { l36 = err_(K[32], l1, l1, l168); break L24; } // a boolean
-              l162 = (l162 || l168);
+        l138 = (l138 || (l25 !== undefined && l25 !== null));
+        if (l138) {
+          l158 = 0;
+          l157 = false;
+          l159 = l0.records;
+          L23: {
+            l160 = keys_(l0);
+            L24: for (l161 = 0; l161 < l160.length; l161++) {
+              l162 = l160[l161];
+              l163 = (l159 !== undefined ? l159[l161] : l0.get(l162));
+              if (!((l163 !== undefined && l163 !== null))) continue L24; // a record
+              if (!((typeof l163 === "object" || typeof l163 === "function"))) continue L24; // an object
+              l163 = l163[k19];
+              if (!((l163 !== undefined && l163 !== null))) continue L24; // a field
+              if (!((typeof l163 === "boolean"))) { l36 = err_(K[32], l1, l1, l163); break L23; } // a boolean
+              l157 = (l157 || l163);
             }
           }
         }
-        l143 = (l143 || (l36 !== undefined && l36 !== null));
-        if (l143) {
-          l170 = 0;
-          l169 = 0;
-          l171 = a21(l0, l1, l1);
-          L26: {
-            if (!((l171 !== F))) { l55 = err_(K[33], l1, l1, l0, l1); break L26; } // the targets of an axis
-            l172 = l171.idx;
-            l173 = l0.records;
-            l174 = l171.keys;
-            L27: for (l175 = 0; l175 < l174.length; l175++) {
-              l176 = l174[l175];
-              l177 = (l173 !== undefined ? l173[l172[l175]] : l0.get(l176));
-              if (!((l177 !== undefined && l177 !== null))) continue L27; // a record
-              if (!((typeof l177 === "object" || typeof l177 === "function"))) continue L27; // an object
-              l177 = l177[k11];
-              if (!((l177 !== undefined && l177 !== null))) continue L27; // a field
-              if (!((typeof l177 === "number"))) { l55 = err_(K[34], l1, l1, l177); break L26; } // a number
-              l169 = (l169 + l177);
-              l170 = (l170 + 1);
+        l138 = (l138 || (l36 !== undefined && l36 !== null));
+        if (l138) {
+          l165 = 0;
+          l164 = 0;
+          l166 = a21(l0, l1, l1);
+          L25: {
+            if (!((l166 !== F))) { l55 = err_(K[33], l1, l1, l0, l1); break L25; } // the targets of an axis
+            l167 = l166.idx;
+            l168 = l0.records;
+            l169 = l166.keys;
+            L26: for (l170 = 0; l170 < l169.length; l170++) {
+              l171 = l169[l170];
+              l172 = (l168 !== undefined ? l168[l167[l170]] : l0.get(l171));
+              if (!((l172 !== undefined && l172 !== null))) continue L26; // a record
+              if (!((typeof l172 === "object" || typeof l172 === "function"))) continue L26; // an object
+              l172 = l172[k11];
+              if (!((l172 !== undefined && l172 !== null))) continue L26; // a field
+              if (!((typeof l172 === "number"))) { l55 = err_(K[34], l1, l1, l172); break L25; } // a number
+              l164 = (l164 + l172);
+              l165 = (l165 + 1);
             }
-            if (!((l170 !== 0))) { l55 = err_(K[35], l1, l1); break L26; } // a list that is not empty
-            l178 = result_((l169 / l170));
-            if (!((l178 !== F))) { l55 = err_(K[36], l1, l1); break L26; } // a finite mean
+            if (!((l165 !== 0))) { l55 = err_(K[35], l1, l1); break L25; } // a list that is not empty
+            l173 = result_((l164 / l165));
+            if (!((l173 !== F))) { l55 = err_(K[36], l1, l1); break L25; } // a finite mean
           }
         }
-        l143 = (l143 || (l55 !== undefined && l55 !== null));
-        if (l143) {
-          l180 = 0;
-          l181 = l0.records;
-          l182 = keys_(l0);
-          L29: for (l183 = 0; l183 < l182.length; l183++) {
-            l184 = l182[l183];
-            l185 = (l181 !== undefined ? l181[l183] : l0.get(l184));
-            if (!((l185 !== undefined && l185 !== null))) continue L29; // a record
-            if (!((typeof l185 === "object" || typeof l185 === "function"))) continue L29; // an object
-            l185 = l185[k11];
-            if (!((l185 !== undefined && l185 !== null))) continue L29; // a field
-            l180 = (l180 + 1);
+        l138 = (l138 || (l55 !== undefined && l55 !== null));
+        if (l138) {
+          l175 = 0;
+          l176 = l0.records;
+          l177 = keys_(l0);
+          L28: for (l178 = 0; l178 < l177.length; l178++) {
+            l179 = l177[l178];
+            l180 = (l176 !== undefined ? l176[l178] : l0.get(l179));
+            if (!((l180 !== undefined && l180 !== null))) continue L28; // a record
+            if (!((typeof l180 === "object" || typeof l180 === "function"))) continue L28; // an object
+            l180 = l180[k11];
+            if (!((l180 !== undefined && l180 !== null))) continue L28; // a field
+            l175 = (l175 + 1);
           }
         }
-        l143 = (l143 || (l66 !== undefined && l66 !== null));
-        if (l143) {
-          l187 = 0;
-          l188 = l0.records;
-          l189 = keys_(l0);
-          L31: for (l190 = 0; l190 < l189.length; l190++) {
-            l191 = l189[l190];
-            l192 = (opts_(k26) === true);
-            l194 = 0;
-            l195 = l0.records;
-            l196 = keys_(l0);
-            L32: for (l197 = 0; l197 < l196.length; l197++) {
-              l198 = l196[l197];
-              l199 = (l195 !== undefined ? l195[l197] : l0.get(l198));
-              if (!((l199 !== undefined && l199 !== null))) { if (l192) continue L31; continue L32; } // a record
-              if (!((typeof l199 === "object" || typeof l199 === "function"))) { if (l192) continue L31; continue L32; } // an object
-              l199 = l199[k27];
-              if (!((l199 !== undefined && l199 !== null))) { if (l192) continue L31; continue L32; } // a field
-              l194 = (l194 + 1);
+        l138 = (l138 || (l66 !== undefined && l66 !== null));
+        if (l138) {
+          l182 = 0;
+          l183 = l0.records;
+          l184 = keys_(l0);
+          L30: for (l185 = 0; l185 < l184.length; l185++) {
+            l186 = l184[l185];
+            l187 = mo3.get(l0, []);
+            if ((!(l187 !== undefined && l187 !== null))) {
+              l187 = m0(l0);
+              if (!((l187 !== F))) return F; // a function of a node
             }
-            l187 = (l187 + 1);
+            if (!(l187.ok)) continue L30; // a value of the memo
+            l188 = l187.v;
+            l182 = (l182 + 1);
           }
         }
-        l143 = (l143 || (l85 !== undefined && l85 !== null));
-        if (l143) {
-          l201 = 0;
-          l202 = addr_(l0, l1, l1, k28);
-          L33: {
-            if (!((l202 !== F))) { l122 = err_(K[37], l1, l1, l0); break L33; } // an address
-            l203 = l0.records;
-            l204 = keys_(l0);
-            L34: for (l205 = 0; l205 < l204.length; l205++) {
-              l206 = l204[l205];
-              if ((l206 === l202)) {
+        l138 = (l138 || (l85 !== undefined && l85 !== null));
+        if (l138) {
+          l190 = 0;
+          l191 = addr_(l0, l1, l1, k28);
+          L31: {
+            if (!((l191 !== F))) { l117 = err_(K[37], l1, l1, l0); break L31; } // an address
+            l192 = l0.records;
+            l193 = keys_(l0);
+            L32: for (l194 = 0; l194 < l193.length; l194++) {
+              l195 = l193[l194];
+              if ((l195 === l191)) {
                 continue;
               }
-              l207 = (l203 !== undefined ? l203[l205] : l0.get(l206));
-              if (!((l207 !== undefined && l207 !== null))) continue L34; // a record
-              if (!((typeof l207 === "object" || typeof l207 === "function"))) continue L34; // an object
-              l207 = l207[k11];
-              if (!((l207 !== undefined && l207 !== null))) continue L34; // a field
-              l201 = (l201 + 1);
+              l196 = (l192 !== undefined ? l192[l194] : l0.get(l195));
+              if (!((l196 !== undefined && l196 !== null))) continue L32; // a record
+              if (!((typeof l196 === "object" || typeof l196 === "function"))) continue L32; // an object
+              l196 = l196[k11];
+              if (!((l196 !== undefined && l196 !== null))) continue L32; // a field
+              l190 = (l190 + 1);
             }
           }
         }
-        l208 = args_(K[38], l1, l1, [l4, l16, l25, l36, l55, l66, l85, l122]);
+        l197 = args_(K[38], l1, l1, [l4, l16, l25, l36, l55, l66, l85, l117]);
         l4 = undefined;
         l16 = undefined;
         l25 = undefined;
@@ -479,12 +472,12 @@ return function vex(l0, l1, l2, l3) {
         l55 = undefined;
         l66 = undefined;
         l85 = undefined;
-        l122 = undefined;
-        return raise_(l208);
+        l117 = undefined;
+        return raise_(l197);
       }
     }
-    l209 = rec_(k39, [l15, l24, l26, l54, l65, l84, l121, l142]);
-    return l209;
+    l198 = rec_(k39, [l15, l24, l26, l54, l65, l84, l116, l137]);
+    return l198;
   } catch {
     return F;
   }
