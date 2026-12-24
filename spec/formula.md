@@ -82,4 +82,5 @@ A document can have more tables. The context of the compiler gives the columns, 
 - **[FORMULA.ROUND-TRIP]** The text of a syntax tree, read again, gives the same expression as the tree.
 - **[FORMULA.SHEET]** On a table, the sheet evaluation of the compiled formulas gives the same results as the reference evaluator of `@mark1russell7/vex-testkit`.
 - **[FORMULA.CHAIN]** `toVexChain(expr)` gives a Vex chain as text. The Lab reader reads the text, and the chain gives the same result as the expression at each row.
+- **[FORMULA.TEXT]** `formulaText(expr)` gives the text of a program of literals, columns of the row and ops, for example `Qty * Price`. The compiler gives the same program from the text. A program with no such text gives `undefined`.
 - **[FORMULA.HIGHLIGHT]** `highlightFormula(text)` does not throw. The text of its pieces, in sequence, is the text.

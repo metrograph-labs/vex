@@ -1,3 +1,5 @@
+import { app, axes, cell, each, lit, offset, ref, type Expr } from "@mark1russell7/vex";
+import { compileFormula } from "@vex/formula";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { changesOf, editCell, sheetModel, type SheetProps } from "./model.ts";
@@ -6,8 +8,8 @@ import { sheetText } from "./text.ts";
 const ORDER: SheetProps = { label: "Order", columns: [{ name: "Item" }, { name: "Qty", total: "SUM(all.Qty)" }, { name: "Price" }, { name: "Cost", formula: "= Qty * Price", total: "SUM(all.Cost)" }] };
 const ROWS = { rows: [{ Item: "Pump", Qty: 2, Price: 40 }, { Item: "Hose", Qty: 5, Price: 6.5 }] };
 const total = (formula: string, rows: Record<string, unknown>[] = ROWS.rows): unknown => {
-  const cell = sheetModel({ columns: [{ name: "Item" }, { name: "Qty" }, { name: "Price", total: formula }] }, { rows }).totals?.[2];
-  return cell?.error?.message ?? cell?.value;
+  const found = sheetModel({ columns: [{ name: "Item" }, { name: "Qty" }, { name: "Price", total: formula }] }, { rows }).totals?.[2];
+  return found?.error?.message ?? found?.value;
 };
 
 describe("sheetModel", () => {
@@ -54,6 +56,52 @@ describe("sheetModel", () => {
     const model = sheetModel(undefined, { rows: [{ a: 1, A: 2 }] });
     expect(model.columns.map((c) => c.title)).toEqual(["a", "A"]);
     expect(model.cells[0]?.map((c) => c.value)).toEqual([1, 2]);
+  });
+});
+
+describe("a column with a program", () => {
+  const cost = app("multiply", ref(["Qty"]), ref(["Price"]));
+  const columns = (program: unknown): SheetProps => ({ columns: [{ name: "Qty" }, { name: "Price" }, { name: "Cost", program: cost }, { name: "More", program: program as Expr }] });
+
+  it("evaluates the program at each row, and a read of a column with a program gives its value", () => {
+    const model = sheetModel(columns(app("add", ref(["Cost"]), lit(1))), ROWS);
+    expect(model.cells.map((r) => r.map((c) => c.value))).toEqual([[2, 40, 80, 81], [5, 6.5, 32.5, 33.5]]);
+    expect(model.columns.map((c) => c.formula)).toEqual([undefined, undefined, "Qty * Price", "Cost + 1"]);
+    expect(changesOf(model, editCell(model, 0, 0, "3"), 0, 0).map((c) => [c.column, c.value])).toEqual([["Qty", 3], ["Cost", 120], ["More", 121]]);
+  });
+
+  it("gives the values of the formula with the same text, also for a read at another row and over an axis", () => {
+    for (const text of ["row(-1).Cost", "SUM(all.Cost)", "SUM(all WHERE Cost > 50, Qty)", 'IF(Cost > 50, "High", "Low")', "IFERROR(row(1).Cost, 0)"]) {
+      const compiled = compileFormula(text, { valueColumns: ["Qty", "Price", "Cost"], formulaColumns: [] });
+      const values = (props: SheetProps): unknown => sheetModel(props, ROWS).cells.map((r) => r[3]);
+      const byText: SheetProps = { columns: [{ name: "Qty" }, { name: "Price" }, { name: "Cost", formula: "Qty * Price" }, { name: "More", formula: text }] };
+      expect(values(columns(compiled.ok ? compiled.expr : compiled.error))).toEqual(values(byText));
+    }
+  });
+
+  it("shows a program that has no formula text as a Vex chain, and it comes before a formula", () => {
+    const sum = app("sum", each(axes.all, ref(["Qty"])));
+    expect(sheetModel(columns(sum), ROWS).columns[3]?.formula).toBe('root.start(0).each((c) => root.from("Qty")).sum()');
+    const both = sheetModel({ columns: [{ name: "Qty", formula: "Nope", program: lit(4) }] }, ROWS);
+    expect(both.cells[0]?.[0]?.value).toBe(4);
+    expect(sheetText({ columns: [{ name: "Qty" }, { name: "Two", program: app("add", ref(["Qty"]), ref(["Qty"])) }] }, ROWS)[1]).toBe("Columns: Qty (number), Two = Qty + Qty");
+  });
+
+  it("gives an error in the cells of a program that is not valid, and it does not throw", () => {
+    const loop: { tag: string; args: unknown[] } = { tag: "app", args: [] };
+    loop.args.push(loop);
+    let deep: Expr = lit(1);
+    for (let i = 0; i < 2000; i++) deep = app("abs", deep);
+    for (const bad of [null, 5, "Qty * 2", {}, { tag: "nope" }, { tag: "app", op: "add" }, loop, deep, lit(5n), lit(undefined)]) {
+      const model = sheetModel(columns(bad), ROWS);
+      expect(model.cells.map((r) => [r[2]?.value, r[3]?.error?.code])).toEqual([[80, "#VALUE!"], [32.5, "#VALUE!"]]);
+      expect(model.cells[0]?.[3]?.error?.message).toContain('the formula of "More" has an error: the ');
+      expect(model.columns[3]?.formula).toBe("#VALUE!");
+      expect(model.broken).toBe(1);
+    }
+    expect(sheetModel(columns(ref(["Nope"])), ROWS).cells[0]?.[3]?.error?.code).toBe("#N/A");
+    expect(sheetModel(columns(ref(["More"])), ROWS).cells[0]?.[3]?.error?.code).toBe("#CYCLE!");
+    expect(sheetModel(columns(cell("Cost", [offset(1)])), ROWS).cells[0]?.[3]?.value).toBe(32.5);
   });
 });
 

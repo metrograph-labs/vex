@@ -4,12 +4,10 @@
  * editor, the policy and the colors.
  */
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { build } from "vite";
+import { buildSheet } from "../../sheet/test/build.ts";
 
-const at = (path: string): string => fileURLToPath(new URL(`../../sheet-app/${path}`, import.meta.url));
 const HOST = "http://sheet.test";
 const POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:";
 /** The empty icon stops the request of Firefox for `/favicon.ico`, which the policy blocks with an error. */
@@ -30,8 +28,7 @@ el.dataset.ready = "yes";
 
 let code = "";
 test.beforeAll(async () => {
-  const out = await build({ configFile: at("vite.component.config.ts"), build: { write: false, sourcemap: false } });
-  code = [out].flat().flatMap((o) => ("output" in o ? o.output : [])).flatMap((c) => (c.type === "chunk" ? [c.code] : [])).join("\n");
+  code = (await buildSheet()).get("sheet.js")?.code ?? "";
 });
 
 /** This function opens a page with one sheet, and gives the problems that the browser reports. */
@@ -43,7 +40,7 @@ async function openSheet(page: Page, theme: "light" | "dark", rows = 1000): Prom
     "/": [HTML, "text/html"],
     "/main.js": [MAIN, "text/javascript"],
     "/shared/vex/sheet.js": [code, "text/javascript"],
-    "/shared/vex/sheet.css": [readFileSync(at("src/component/sheet.css"), "utf8"), "text/css"],
+    "/shared/vex/sheet.css": [readFileSync(new URL("../../sheet-app/src/component/sheet.css", import.meta.url), "utf8"), "text/css"],
   };
   await page.route(`${HOST}/**`, async (route) => {
     const [body, contentType] = files[new URL(route.request().url()).pathname] ?? ["", "text/plain"];

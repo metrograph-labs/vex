@@ -63,6 +63,7 @@ The packages are on npm (see the badge for the version). The specification (Vex 
 | [`@mark1russell7/vex-testkit`](./packages/testkit) | Arbitraries, law checks and the reference interpreter for property tests |
 | [`@mark1russell7/vex-compiler`](./packages/compiler) | Generated JavaScript for programs, with the results of the interpreter |
 | [`@mark1russell7/vex-mcp`](./packages/mcp) | The MCP server: the catalog of the domains, and tools that check, evaluate and explain a program |
+| [`@mark1russell7/vex-sheet`](./packages/sheet) | The spreadsheet as two built files for a page with no bundler. It is not on npm yet |
 | [`@vex/pilots`](./packages/pilots) | Programs in Vex, compared with plain TypeScript: a uniform grid layout and other use cases |
 | [`@vex/cli`](./packages/cli) | The workspace commands of the template |
 

@@ -2,13 +2,13 @@
  * The component record of the sheet, for the entry `/catalog` of `@mark1russell7/splay`. It is plain data. It accepts the
  * shape `table`: rows of records with any fields.
  *
- * The host serves the files of `build/component/` of this package below `/shared/vex/`, and it loads `sheet.css`. A host
+ * The host serves the built files of `@mark1russell7/vex-sheet` below `/shared/vex/`, and it loads `sheet.css`. A host
  * with a different address changes `module.href`. The catalog of splay 0.2.10 has no field for the text form. A record
  * with a later version of splay names `sheetText` in its field `text`.
  */
 export const SHEET_RECORD = {
   id: "table.sheet",
-  version: "1.0.0",
+  version: "1.1.0",
   kind: "table",
   places: ["page"],
   title: "Sheet",
@@ -38,6 +38,12 @@ export const SHEET_RECORD = {
             title: { type: "string", minLength: 1, description: "The text of the head of the column. The default is the name." },
             type: { type: "string", enum: ["number", "text", "boolean", "vec2", "color", "date"], description: "The type of the values. The default comes from the values." },
             formula: { type: "string", minLength: 1, maxLength: 10000, description: "The formula of the column, for example Qty * Price." },
+            program: {
+              type: "object",
+              required: ["tag"],
+              properties: { tag: { type: "string" } },
+              description: 'The formula of the column as a program: a Vex expression as JSON, for example {"tag":"app","op":"multiply","args":[{"tag":"ref","path":["Qty"]},{"tag":"ref","path":["Price"]}]}. It comes before the formula.',
+            },
             total: { type: "string", minLength: 1, maxLength: 10000, description: "The formula of the total row, for example SUM(all.Cost)." },
           },
         },
@@ -87,12 +93,17 @@ export const SHEET_RECORD = {
       { props: { label: "Prices", editable: false, columns: [{ name: "Price", title: "Price in dollars", type: "number", total: "AVERAGE(all.Price)" }] }, rows: { rows: [{ Price: 3 }, { Price: null }] } },
       // A wrong formula is correct data for the record: the sheet shows its error in the cells.
       { props: { columns: [{ name: "Price" }, { name: "Cost", formula: "Price *" }] }, rows: { rows: [{ Price: 3 }] } },
+      {
+        props: { columns: [{ name: "Price" }, { name: "Double", program: { tag: "app", op: "multiply", args: [{ tag: "ref", path: ["Price"] }, { tag: "lit", value: 2 }] } }] },
+        rows: { rows: [{ Price: 3 }] },
+      },
     ],
     misfit: [
       { props: {}, rows: { rows: ["Pump"] }, field: "/rows/rows/0" },
       { props: { label: "" }, rows: { rows: [] }, field: "/props/label" },
       { props: { colour: "red" }, rows: { rows: [] }, field: "/props/colour" },
       { props: { columns: [{ name: "Price", type: "money" }] }, rows: { rows: [] }, field: "/props/columns/0/type" },
+      { props: { columns: [{ name: "Price", program: "Price * 2" }] }, rows: { rows: [] }, field: "/props/columns/0/program" },
       { props: { columns: [{ formula: "1 + 1" }] }, rows: { rows: [] }, field: "/props/columns/0/name" },
     ],
   },

@@ -93,7 +93,8 @@ The folder `packages/sheet-app/src/component/` has the sheet as a component for 
 - `SHEET_RECORD` is the record of the component: `table.sheet`. It accepts the shape `table` with 2,000 rows at most.
 - `mountSheet(element, { props, rows, emit, theme })` draws the sheet and gives `update` and `destroy`. The call `update(rows)` keeps the elements of the page and writes only the cells that are different.
 - `sheetText(props, rows)` gives the sheet as lines of text, for a search or for a reader that sees no picture. It needs no DOM.
-- `pnpm --filter @vex/sheet-app build:component` makes `sheet.js` and `sheet.css` in `build/component/`. The host serves them below `/shared/vex/` and loads the styles.
+- The package `@mark1russell7/vex-sheet` in `packages/sheet/` holds the two built files, `sheet.js` and `sheet.css`. `pnpm --filter @mark1russell7/vex-sheet build` makes them. The host serves them below `/shared/vex/` and loads the styles.
+- The entry `./procedures` of the package gives the text of a sheet as the procedure `vex.sheet.text`.
 
 The prop `columns` gives the columns. Without it, each field of the rows is a column.
 
@@ -109,6 +110,7 @@ The prop `columns` gives the columns. Without it, each field of the rows is a co
 }
 ```
 
+- A column can have a program document in `program`, not a text in `formula`. The formula line shows the text of the program (spec `FORMULA.TEXT`). With the two fields, the sheet uses `program`.
 - The formula of a column evaluates at each row. The formula of a total evaluates at the total row, one time.
 - In a total, the axes `all`, `others`, `children` and `descendants` are the rows of the sheet. A name with no axis reads the total of that column. Thus `Paid / Due` in a total is the rate of the two totals.
 - `FOLD` does not work over the rows in a total, because it cannot read another table (spec `FORMULA.FOLD`). The cell shows the error.
