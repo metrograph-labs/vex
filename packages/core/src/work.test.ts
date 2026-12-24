@@ -227,8 +227,10 @@ describe("the limit of the work", () => {
 
   it("WORK.DEFAULT: without the option, a program of more than 200,000 points gives its value in each tier [WORK.DEFAULT]", () => {
     // 200,000 is the default limit of the kernel for its own documents.
-    const e = app("add", app("count", each(list(100_000), lit(1))), app("count", items(50_000)));
-    for (const r of tiers(e, at)) expect(value(r)).toBe(150_000);
-    expect(kernelPlan(e, { domains }).agree(at)).toMatchObject({ ok: true });
+    // The items of two lists of 100,000 give the points, and the two reads give 1000 points each.
+    const e = app("count", app("take", items(100_000), lit(100_000)));
+    expect(evaluate(e, { ...at, maxWork: Number.POSITIVE_INFINITY }).work).toBe(202_000);
+    for (const r of tiers(e, at)) expect(value(r)).toBe(100_000);
+    expect(kernelPlan(e, { domains }).agree(at)).toMatchObject({ ok: true, result: { ok: true, value: 100_000 } });
   });
 });
