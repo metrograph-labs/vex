@@ -214,6 +214,13 @@ const { step } = fc.letrec<{ readonly step: Expr }>((tie) => ({
 const steps = fc.dictionary(fc.constantFrom(...NAMES), step, { minKeys: 1, maxKeys: 3 });
 const loopOf = (of: Readonly<Record<string, Expr>>): Expr => iterate(4, { x: NONE, y: NONE, z: one(lit(1)) }, of, app("count", v("x")));
 
+/** This function gives a loop of `n` names. The step of each name copies one of the `n` old values. */
+const copyOf = (n: number): Expr => {
+  const names = Array.from({ length: n }, (_x, i) => `n${String(i)}`);
+  const of = names.reduce((e, name) => app("if", BIG, v(name), e), lit("ab") as Expr);
+  return iterate(4, Object.fromEntries(names.map((name) => [name, NONE])), Object.fromEntries(names.map((name) => [name, of])), v("n0"));
+};
+
 describe("the quick test of the loops (LOOP.SIZE)", () => {
   it("LOOP.SIZE: a program gets the result of the full check, also when the quick test accepts it", () => {
     fc.assert(
@@ -234,9 +241,15 @@ describe("the quick test of the loops (LOOP.SIZE)", () => {
       return read;
     };
     const x = v("x");
-    const usual = [x, NONE, app("add", x, lit(1)), app("append", x, one(ref("n"))), app("if", BIG, app("append", x, one(lit(1))), x), app("append", x, one(app("if", BIG, lit(1), app("nth", x, lit(0))))), app("append", x, ref("list")), app("count", app("append", x, x))];
+    const usual = [x, NONE, app("add", x, lit(1)), app("append", x, one(ref("n"))), app("if", BIG, app("append", x, one(lit(1))), x), app("append", x, one(app("if", BIG, lit(1), app("nth", x, lit(0))))), app("append", x, ref("list")), app("count", app("append", x, x)), app("if", BIG, x, v("y")), app("if", BIG, v("d"), app("if", BIG, x, app("if", BIG, lit(1), app("count", v("y")))))];
     for (const form of usual) expect([form, seen(form)]).toStrictEqual([form, 0]);
     // A step that uses two old lists, or an old list as an item, needs the check.
-    for (const form of [app("append", x, x), app("append", x, v("y")), one(x), app("append", x, one(x)), rec({ a: x }), app("if", BIG, x, v("y")), app("concat", x, x)]) expect([form, seen(form) > 0]).toStrictEqual([form, true]);
+    for (const form of [app("append", x, x), app("append", x, v("y")), one(x), app("append", x, one(x)), rec({ a: x }), app("concat", x, x), app("if", BIG, x, app("append", v("y"), NONE)), app("if", BIG, x, app("if", BIG, v("y"), v("outside")))]) expect([form, seen(form) > 0]).toStrictEqual([form, true]);
+  });
+
+  it("LOOP.SIZE: the quick test accepts a copy of one of 7 old values, because the check keeps 8 bounds at most", () => {
+    const refused = [1, 2, 7, 8, 9].filter((n) => sizeError(copyOf(n), { domains: DOMAINS }) !== undefined);
+    expect(refused).toStrictEqual([1, 2, 7, 8, 9].filter((n) => fullCheck(copyOf(n)) !== undefined));
+    expect(refused).toStrictEqual([8, 9]);
   });
 });

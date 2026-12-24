@@ -1113,7 +1113,8 @@ const widerUse = (a: Use, b: Use): Use => (a === "unknown" || b === "unknown" ? 
 /**
  * The quick test of the loops accepts three kinds of steps. A step can copy an old value, or give a value with a fixed
  * bound. It can also add outside items or one item of an old list to an old value. Such a step has the coefficient 1 in
- * the first reading of the check, so the check accepts the program too. A step that the test cannot read needs the check.
+ * the first reading of the check, so the check accepts the program too. A step can also be a copy of one of some old
+ * values, because the larger of two values is no sum. A step that the test cannot read needs the check.
  */
 class QuickTest {
   readonly #domains: readonly AnyDomain[];
@@ -1135,13 +1136,27 @@ class QuickTest {
     return true;
   }
 
-  /** This method tells if no name of a loop can grow by a factor. Each step reads the size of one name at most, so no sum has two names. */
+  /**
+   * This method tells if no name of a loop can grow by a factor. A step that adds items reads the size of one name at
+   * most, so no sum has two names. A step that only copies can read more names. The check keeps one sum for each of them
+   * and one for the values with a fixed bound. It makes one sum of more than `MOST_SUMS` sums, so the names have a limit.
+   */
   #slow(e: ExprOf<"fold"> | ExprOf<"iterate">): boolean {
     const names = new Set(Object.keys(e.init));
     return Object.values(e.step).every((step) => {
       const used = new Set<string>();
-      return this.#use(step, names, used) !== "unknown" && used.size <= 1;
+      const use = this.#use(step, names, used);
+      return use !== "unknown" && (used.size <= 1 || (used.size < MOST_SUMS && this.#copies(step, names)));
     });
+  }
+
+  /** This method tells if an expression is an old value or a value with a fixed bound, in each branch. */
+  #copies(e: Expr, names: ReadonlySet<string>): boolean {
+    if (e.tag === "var") return names.has(e.name);
+    if (e.tag !== "app") return e.tag === "lit";
+    const [, b, c] = e.args;
+    if (e.op === "if" && b !== undefined && c !== undefined) return this.#copies(b, names) && this.#copies(c, names);
+    return e.op === "and" || e.op === "or" || this.#constant(e.op);
   }
 
   /** This method gives the use of the old values in an expression, and it adds each name whose size the expression uses. */
