@@ -1,5 +1,17 @@
 # @vex/formula
 
+## 0.3.0
+
+### Minor Changes
+
+- 87987d0: A column of the sheet component takes its formula as a program document in the field `program`. `formulaText` prints a program as the text of a formula.
+
+### Patch Changes
+
+- Updated dependencies [87987d0]
+  - @mark1russell7/vex@0.24.0
+  - @mark1russell7/vex-domains@0.24.0
+
 ## 0.2.38
 
 ### Patch Changes
