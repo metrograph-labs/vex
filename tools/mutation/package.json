@@ -18,7 +18,7 @@
     "@mark1russell7/quantity": "^0.4.0",
     "@mark1russell7/rigor-bench": "^0.2.37",
     "@mark1russell7/rigor-generators": "^0.2.10",
-    "@mark1russell7/text": "^0.0.43",
+    "@mark1russell7/text": "^0.0.48",
     "@mark1russell7/vex-domains": "workspace:*",
     "@mark1russell7/vex-testkit": "workspace:*",
     "acorn": "^8.19.0",

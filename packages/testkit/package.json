@@ -63,7 +63,7 @@
   "devDependencies": {
     "@mark1russell7/cue": "^2.1.5",
     "@mark1russell7/rigor-generators": "^0.2.10",
-    "@mark1russell7/text": "^0.0.43",
+    "@mark1russell7/text": "^0.0.48",
     "@mark1russell7/vex-domains": "workspace:*",
     "@types/node": "^26.6.4",
     "typescript": "^7.0.2",
