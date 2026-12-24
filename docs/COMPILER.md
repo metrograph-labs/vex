@@ -487,6 +487,21 @@ At depth 14, the collector gives most of the spread. The compile of V8 on its ow
 
 The row of constant depth 14 sits at the line, and the noise of the row is wider than the margin. Its last reading of 1,006 MB is 18 MB under the line, which is 1.8 %. One reading of this row decides nothing. If this row becomes a gate, start its processes with the two flags of the table. The spread is then 9 MB. The numbers of these flags are not the numbers of a default run, so the line needs a new measure.
 
+#### The names of a module (COMPILE.MODULE.NAMES)
+
+A read of a name with no declaration is always a defect of the printer. It is not an error of the data. In a run, it gives a `ReferenceError`. A catch of the module makes the value of Vex from it, so the module gives a wrong value with no exception. The option `faults` finds such a defect only in a test. Thus the printer reads the names of each module before it gives the text.
+
+`emitModule` and `emitSheetModule` refuse a module with such a read. The result is `{ ok: false, reason }`. The reason starts with `a defect of the printer:` and gives the name. A host that uses the interpreter after a refusal then gives the correct values. The check examines two cases:
+
+- A name has no declaration, and it is not a global of the process.
+- A function reads a name before its declaration in the same function.
+
+The check has two parts. The first part (`quickNames` in `module-names.ts`) goes through the tokens one time and makes no tree. It is sure only about the forms that the printer writes. The second part parses the text (`text-names.ts`). It starts only when the first part is not sure, and only the second part refuses a module. Thus a limit of the first part refuses no correct module. A gate holds that no module of ireko and no module of the corpus starts the parser.
+
+A copy of a function of a domain can read a name of its host. That read is not a defect of the printer, so the check permits it. The check misses a read through a closure before the declaration has its value. It also misses each fault that is not a fault of a name. For those faults, use `faults` at `throw` in a test.
+
+The check adds no byte to a module. It adds 188000 to 313000 bytes to the heap of a first print (`print-alloc.test.ts`).
+
 #### The faults of a module (COMPILE.MODULE.FAULT)
 
 A catch of a module holds an exception of a function of a domain, because the interpreter gives an error for it. The same catch also holds a fault of the printed code. Then a defect of the printer is a value, and only a differential test finds it.
@@ -2221,6 +2236,7 @@ The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its l
 | COMPILE.MODULE.SIZE.COPY | A loop pushes into the list of the loop around it, with no list between the two | The first list has only pushes and writes of its length. The code between does not read the second list, and it does not leave the loop. Each `try` between restores the length of the second list first. |
 | COMPILE.MODULE.SIZE.KEEP | A filter in place ends with `a.length = n;` | No declaration of the module keeps a note on an array. |
 | COMPILE.MODULE.SIZE.INLINE | An op with one call prints its body at the call | Each argument is a name. The body is an expression that reads only its parameters and globals, and it has no assignment or function. |
+| COMPILE.MODULE.NAMES | The printer refuses a module that reads a name with no declaration | The result is `{ ok: false }` with the name in its reason. A read before the declaration in the same function is a refusal too. A name that a copy of a function of a domain reads from its host is not a refusal. |
 | COMPILE.MODULE.FAULT | With `faults` at `throw`, a fault of the printed code leaves the run | Each copy of a function of a domain has a wrapper that gives the error of Vex for each exception. Each other catch rethrows each value that is not the error of Vex. No op prints at its call. |
 | COMPILE.MODULE.BYTES | A committed module equals its print | The workflow `module-bytes.yml` prints each module from a pinned commit and compares the bytes. |
 | COMPILE.MODULE.BYTES.HASH | `ireko-prints.json` has the sha256 of the print of each module | A test hashes the build print of each module and compares the hashes with the file. |

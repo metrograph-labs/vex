@@ -34,6 +34,7 @@
 import { addrExprs, type AnyDomain, app, type Axis, axisExprs, CELL_KIND, type CellFormulas, children, columnOrder, type Envelope, evaluate, type Expr, type ExprOf, fromDocument, isCellRef, isDocument, isFieldName, isListOp, isStackOverflow, isVexList, type ItemNames, joinKind, limitAxis, listOf, lit, MAX_ITERATIONS, monotoneError, type Move, moveExpr, type Names, nestingError, nestingOf, readsOf, rec, shapeError, sizeError, space as spaces, splitLimit, stepError, vexList, type VexList, type VexStep } from "@mark1russell7/vex";
 import { factsOf, kindOfDomain, primitiveOf, type Facts, type Kind, type ListKind, type Schema } from "./facts.ts";
 import { functionText } from "./fn-text.ts";
+import { nameFault } from "./module-names.ts";
 import { memoNodes } from "./memo.ts";
 import { deadConstants, deadKeys, hasWord, keepFaults, liveDecls, namesOfCode, NO_KEY, tidy, type Tidied } from "./module-tidy.ts";
 import { canonical, type KeyScope, KeyTable, keyText, NotStandalone, PlaceMap } from "./scope-key.ts";
@@ -5509,7 +5510,9 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   const code = textWith("function", []);
   // The parse of the names takes time, so it starts only for a name that is a word of the code. The fixed note holds the word `run`.
   const inner = hasWord(code.replace(ERROR_NOTE, ""), name) ? innerName(name, namesOfCode(code)) : name;
-  return { ok: true, source: inner === name ? textWith(`export function ${name}`, []) : textWith(`function ${inner}`, [`export { ${inner} as ${name} };`]) };
+  const source = inner === name ? textWith(`export function ${name}`, []) : textWith(`function ${inner}`, [`export { ${inner} as ${name} };`]);
+  const fault = nameFault(source, () => [...p.copies].map((x) => p.top.get(x) as string));
+  return fault === undefined ? { ok: true, source } : { ok: false, reason: fault };
 }
 
 /**

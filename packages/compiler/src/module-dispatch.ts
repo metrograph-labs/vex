@@ -20,6 +20,7 @@ import { type AnyDomain, type Axis, children, type Expr, type ExprOf, isFieldNam
 import { kindOfDomain, primitiveOf, type Kind, type ListKind } from "./facts.ts";
 import { memoNodes } from "./memo.ts";
 import { copied, ERROR_NOTE, formOf, innerName, nameReason, SAMPLES } from "./module-copy.ts";
+import { nameFault } from "./module-names.ts";
 import { hasWord, liveDecls, namesOfCode } from "./module-tidy.ts";
 import type { DispatchModuleOptions } from "./module.ts";
 import { NotStandalone } from "./scope-key.ts";
@@ -331,6 +332,8 @@ class DispatchPrinter {
   readonly #memo: ReadonlyMap<Expr, readonly Expr[]>;
   /** The copies of the domains, the functions of the op sites and the literals, by name. */
   readonly decls = new Map<string, string>();
+  /** The names of `decls` that hold a copy of a function of a domain. */
+  readonly copies = new Set<string>();
   /** The constants of the run. */
   readonly constants: string[] = [];
   /** The variables of the run that the program reads, with the name of each in the code. */
@@ -374,7 +377,8 @@ class DispatchPrinter {
 
   /** This method declares a copy of a function of a domain, and gives its name. */
   #copy(name: string, f: (...a: never[]) => unknown, samples: readonly (readonly unknown[])[], what: string): string {
-    if (!this.decls.has(name)) this.decls.set(name, `const ${name} = ${copied(f, samples, what)};`);
+    if (!this.copies.has(name)) this.decls.set(name, `const ${name} = ${copied(f, samples, what)};`);
+    this.copies.add(name);
     return name;
   }
 
@@ -996,5 +1000,8 @@ export function printDispatched(expr: Expr, options: DispatchModuleOptions, name
     ].join("\n");
   const code = textWith("function", []);
   const inner = hasWord(code.replace(ERROR_NOTE, ""), name) ? innerName(name, namesOfCode(code)) : name;
-  return inner === name ? textWith(`export function ${name}`, []) : textWith(`function ${inner}`, [`export { ${inner} as ${name} };`]);
+  const source = inner === name ? textWith(`export function ${name}`, []) : textWith(`function ${inner}`, [`export { ${inner} as ${name} };`]);
+  const fault = nameFault(source, () => [...p.copies].map((x) => p.decls.get(x) as string));
+  if (fault !== undefined) throw new NotStandalone(fault);
+  return source;
 }
