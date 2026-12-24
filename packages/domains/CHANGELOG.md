@@ -1,5 +1,15 @@
 # @mark1russell7/vex-domains
 
+## 0.23.0
+
+### Patch Changes
+
+- 9f6fe37: `compileExpr`, `evaluateExpr` and `explainExpr` of the core, and `tieredExpr` of the compiler, take only an expression (DOC.EXPR). A bundle with only these functions does not hold the reader of documents or the check of the kernel. The builder and `SheetRun` use them. Thus the build of the sheet component goes from 375 kB to 256 kB before compression.
+- Updated dependencies [9f6fe37]
+- Updated dependencies [9f6fe37]
+- Updated dependencies [9f6fe37]
+  - @mark1russell7/vex@0.23.0
+
 ## 0.22.5
 
 ### Patch Changes

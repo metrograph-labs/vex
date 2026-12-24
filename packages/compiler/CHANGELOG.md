@@ -1,5 +1,22 @@
 # @mark1russell7/vex-compiler
 
+## 0.23.0
+
+### Minor Changes
+
+- 9f6fe37: Vex and the compiler use `@mark1russell7/coeval` `^0.42.1`, not `^0.34.0`. The result of a Vex program does not change. The `agree` of a kernel plan also gives the tiers that compared (`compared`, `waived` and `skipped`).
+  
+  The declarations of Vex refer to the types of coeval, for example `Envelope`. A project that also takes coeval 0.34 gets two copies of the kernel. Thus the change counts as a breaking change.
+
+### Patch Changes
+
+- 9f6fe37: `compileExpr`, `evaluateExpr` and `explainExpr` of the core, and `tieredExpr` of the compiler, take only an expression (DOC.EXPR). A bundle with only these functions does not hold the reader of documents or the check of the kernel. The builder and `SheetRun` use them. Thus the build of the sheet component goes from 375 kB to 256 kB before compression.
+- 9f6fe37: The printer of a module makes the key of a constant only when another constant can be equal (COMPILE.MODULE.COST). A small module has few such constants, so its print takes less time. The text of each module stays the same, byte for byte.
+- Updated dependencies [9f6fe37]
+- Updated dependencies [9f6fe37]
+- Updated dependencies [9f6fe37]
+  - @mark1russell7/vex@0.23.0
+
 ## 0.22.5
 
 ### Patch Changes
