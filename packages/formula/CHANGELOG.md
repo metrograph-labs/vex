@@ -1,5 +1,16 @@
 # @vex/formula
 
+## 0.2.38
+
+### Patch Changes
+
+- 9f6fe37: The formula language is a profile of the syntax kit of coeval, and its own tokenizer and parser are gone. Each valid formula gives the same expression. The words `WHERE` and `UNTIL` need brackets as the name of a column. The errors of a text that is not a formula have other words, at the same place. A formula can nest 500 levels, with one level for each operator of a chain.
+- Updated dependencies [9f6fe37]
+- Updated dependencies [9f6fe37]
+- Updated dependencies [9f6fe37]
+  - @mark1russell7/vex@0.23.0
+  - @mark1russell7/vex-domains@0.23.0
+
 ## 0.2.37
 
 ### Patch Changes
