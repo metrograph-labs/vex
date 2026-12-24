@@ -9,6 +9,7 @@ import { emitModule } from "@mark1russell7/vex-compiler/module";
 import { NumDomain } from "@mark1russell7/vex-domains";
 import { domainsOf, programOf } from "@mark1russell7/vex-mcp";
 import { describe, expect, it } from "vitest";
+import { quickNames } from "../../compiler/src/module-names.ts";
 import { nameFaults } from "../../compiler/test/names.ts";
 import { readCorpora, type CorpusProgram } from "./corpus.ts";
 import { IREKO_COMMITTED, IREKO_NOT_COMMITTED, irekoSource, type Faults } from "./ireko-modules.ts";
@@ -54,12 +55,17 @@ describe("V-081 COMPILE.MODULE: the names of the printed modules", () => {
     expect(MODULES.flatMap((which) => nameFaults(irekoSource(which, faults)).map((x) => `${which}: ${x}`))).toStrictEqual([]);
   });
 
+  it.each<Faults>(["value", "throw"])("COMPILE.MODULE.NAMES: the quick part of the check is sure of each module of ireko with the faults %s, so no print starts the parser", (faults) => {
+    expect(MODULES.filter((which) => !quickNames(irekoSource(which, faults)))).toStrictEqual([]);
+  });
+
   it("V-081: each module of the corpus has a declaration for each name", () => {
     const printed = readCorpora().flatMap((corpus) =>
       corpus.programs.flatMap((c) => {
         const domains = domainsOf(c.domains);
         const m = emitModule(programOf(c.program, domains), { domains, schema: schemaOf(c), ...spaceOf(c) });
-        return m.ok ? [nameFaults(m.source).map((x) => `${c.name}: ${x}`)] : [];
+        // The quick part of the check of the printer must be sure too, or each print starts the parser (COMPILE.MODULE.NAMES).
+        return m.ok ? [[...nameFaults(m.source), ...(quickNames(m.source) ? [] : ["the check starts the parser"])].map((x) => `${c.name}: ${x}`)] : [];
       }),
     );
     expect(printed.length).toBeGreaterThan(0);

@@ -5,9 +5,12 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
+import { pathToFileURL } from "node:url";
+import { fakeHost } from "../packages/sheet-app/test/fake-page.ts";
 
 const root = resolve(import.meta.dirname, "..");
-const PACKAGES = ["core", "domains", "testkit", "compiler", "mcp"];
+// The package sheet is not on npm yet. Its files still pass each check of a published package.
+const PACKAGES = ["core", "domains", "testkit", "compiler", "mcp", "sheet"];
 const work = mkdtempSync(join(tmpdir(), "vex-pack-"));
 // One command line with quoted arguments: pnpm and npm are scripts on Windows, so they need a shell.
 /** This function starts one command line in a folder, and shows its output. */
@@ -47,6 +50,40 @@ async function checkCommand(main: string): Promise<void> {
   console.info("package check: vex-mcp lists its tools and exits at the end of its input");
 }
 
+/**
+ * This function loads the sheet from its installed files, as a page with no bundler does. It mounts a sheet over 3 rows,
+ * edits a cell, and reads the event `change` of each changed cell. The test in the site does the same in 3 browsers.
+ */
+async function checkSheet(folder: string): Promise<void> {
+  const code = readFileSync(join(folder, "build/sheet.js"), "utf8");
+  if (/(?:^|[;\n}])import[\s{*"']/.test(code)) throw new Error("the module of the sheet has an import");
+  if (!readFileSync(join(folder, "build/sheet.css"), "utf8").includes(".vex-sheet")) throw new Error("the package of the sheet has no styles");
+  const { mountSheet } = (await import(pathToFileURL(join(folder, "build/sheet.js")).href)) as { readonly mountSheet: (element: object, input: object) => unknown };
+  const events: unknown[] = [];
+  const host = fakeHost();
+  const program = { tag: "app", op: "multiply", args: [{ tag: "ref", path: ["Qty"] }, { tag: "ref", path: ["Price"] }] } as const;
+  mountSheet(host, {
+    props: { columns: [{ name: "Qty" }, { name: "Price" }, { name: "Cost", program, total: "SUM(all.Cost)" }] },
+    rows: { rows: [{ Qty: 2, Price: 40 }, { Qty: 5, Price: 6 }, { Qty: 4, Price: 12 }] },
+    theme: "light",
+    emit: (name: string, payload: unknown) => events.push([name, payload]),
+  });
+  const cell = host.all("vex-sheet-row")[1]?.all("vex-sheet-cell")[0];
+  cell?.focus();
+  cell?.fire("keydown", { key: "Enter" });
+  const input = cell?.all("vex-sheet-input")[0];
+  if (input === undefined) throw new Error("the sheet has no editor for a cell");
+  input.value = "7";
+  input.fire("keydown", { key: "Enter" });
+  const wanted = [
+    ["change", { row: 1, column: "Qty", cause: "edit", value: 7 }],
+    ["change", { row: 1, column: "Cost", cause: "formula", value: 42 }],
+    ["change", { row: null, column: "Cost", cause: "formula", value: 170 }],
+  ];
+  if (JSON.stringify(events) !== JSON.stringify(wanted)) throw new Error("an edit of the sheet gave " + JSON.stringify(events));
+  console.info("package check: the installed sheet mounts over 3 rows, and an edit gives the event change");
+}
+
 try {
   const tarballs = PACKAGES.map((p) => {
     const out = join(work, p);
@@ -56,7 +93,8 @@ try {
     if (file === undefined) throw new Error(`no tarball for ${p}`);
     const tgz = join(out, file);
     run("pnpm", ["exec", "publint", "run", tgz, "--strict"], root);
-    run("pnpm", ["exec", "attw", tgz, "--profile", "esm-only"], root);
+    // A style sheet has no declarations. attw reads the list of the excluded entries to the next option.
+    run("pnpm", ["exec", "attw", tgz, "--exclude-entrypoints", "sheet.css", "--profile", "esm-only"], root);
     return tgz;
   });
 
@@ -105,6 +143,7 @@ console.info("package check: the tarballs install, import and run");
 `,
   );
   run("node", ["smoke.mjs"], app);
+  await checkSheet(join(app, "node_modules/@mark1russell7/vex-sheet"));
   await checkCommand(join(app, "node_modules/@mark1russell7/vex-mcp/build/main.js"));
   // The type Optional comes from a dev dependency, so the declarations must hold a copy of it, not an import.
   const dts = readFileSync(join(app, "node_modules/@mark1russell7/vex/build/index.d.ts"), "utf8");

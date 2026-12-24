@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json.schemastore.org/package",
+  "name": "@mark1russell7/vex-sheet",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A sheet for any page: a table of records with formula columns and a total row, as one ES module with no import and one style sheet.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./procedures": "./src/procedures.ts",
+    "./sheet.css": "./build/sheet.css",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "files": [
+    "build"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "main": "./build/sheet.js",
+    "types": "./build/sheet.d.ts",
+    "exports": {
+      ".": {
+        "types": "./build/sheet.d.ts",
+        "default": "./build/sheet.js"
+      },
+      "./procedures": {
+        "types": "./build/procedures.d.ts",
+        "default": "./build/procedures.js"
+      },
+      "./sheet.css": "./build/sheet.css",
+      "./package.json": "./package.json"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/metrograph-labs/vex.git",
+    "directory": "packages/sheet"
+  },
+  "homepage": "https://metrograph-labs.github.io/vex/",
+  "keywords": [
+    "vex",
+    "spreadsheet",
+    "sheet",
+    "table",
+    "formula",
+    "component"
+  ],
+  "license": "MIT",
+  "peerDependencies": {
+    "@procedures/client": "^0.73.0",
+    "zod": "^4.6.7"
+  },
+  "peerDependenciesMeta": {
+    "@procedures/client": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@mark1russell7/cue": "^5.0.0",
+    "@mark1russell7/rigor-testkit": "^0.2.16",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/sdk-trace": "^3.1.1",
+    "@procedures/client": "^0.73.0",
+    "@types/node": "^26.6.4",
+    "@vex/sheet-app": "workspace:*",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.3",
+    "zod": "^4.6.7"
+  }
+}

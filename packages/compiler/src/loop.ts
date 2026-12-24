@@ -67,6 +67,7 @@ export type PrimOp =
   | "valuesOf" // valuesOf(targets): the value of each target of the axis list
   | "memoGet" // memoGet(memo, space, keys): the entry of a space and the values of its keys, or undefined
   | "memoPut" // memoPut(memo, space, keys, value, ok): the new entry of a space and the values of its keys
+  | "slice" // slice(array, from, to): a copy of a part of an array
   | "entryValue" // entryValue(entry): the value of an entry of a memo
   | "entryOk"; // entryOk(entry): true if the entry has a value
 
@@ -91,6 +92,8 @@ export type LExpr =
   | { readonly t: "op"; readonly name: number; readonly args: readonly LExpr[]; readonly kinds: readonly (PrimitiveKind | undefined)[] }
   /** The memo `id` of the program: the value of one node for each space (§7.2). */
   | { readonly t: "memo"; readonly id: number }
+  /** The call of the function `id` of the program (`LoopFunction`). It gives `FALLBACK` when the program stops. */
+  | { readonly t: "invoke"; readonly id: number; readonly args: readonly LExpr[] }
   /** The targets of the base axis that is the constant `axis`, at the space, the origin and the focus of `args`. */
   | { readonly t: "targets"; readonly axis: number; readonly args: readonly [LExpr, LExpr, LExpr] };
 
@@ -185,10 +188,26 @@ export type LStmt =
   | { readonly t: "push"; readonly n: number; readonly value: LExpr }
   | { readonly t: "return"; readonly value: LExpr };
 
+/**
+ * A function of a program: the code of one node of the memo in a loop (COMPILE.SOURCE.DEPTH). It has its own locals, so it
+ * reads only its parameters. Its `return` gives the entry of the memo, and a failure `stop` gives `FALLBACK`.
+ */
+export interface LoopFunction {
+  /** The locals of the code around the call that the function reads. They are its first parameters. */
+  readonly outer: readonly number[];
+  /** The last parameter: the array with the values and the flags of the keys. A node with no keys has none. */
+  readonly table: number | undefined;
+  /** The locals that the function declares, in the order of their numbers. */
+  readonly locals: readonly number[];
+  readonly body: readonly LStmt[];
+}
+
 /** A program of the loop IR: its statements, the number of its locals and its constants. Each local is a name in the function. */
 export interface LoopProgram {
   readonly body: readonly LStmt[];
   readonly locals: number;
+  /** The functions of the program, by their `id`. The body and the functions call them. */
+  readonly functions: readonly LoopFunction[];
   /** The constants, by index: literals, paths, addresses, axes and names. Generated code reads them by index (§5). */
   readonly constants: readonly unknown[];
 }
@@ -223,4 +242,74 @@ export function keeps(f: Fail): boolean {
 export function plainOf(f: Fail): Fail {
   if (f.t === "continue") return f.strict === undefined ? f : { ...f, strict: { cond: f.strict.cond, else: plainOf(f.strict.else) } };
   return f.t === "break" && f.keep === undefined ? f : STOP;
+}
+
+/** This function gives the parameters of a function of a program, in the order of the arguments of its calls. */
+export const paramsOf = (f: LoopFunction): readonly number[] => (f.table === undefined ? f.outer : [...f.outer, f.table]);
+
+/** The locals that some statements read, and the locals that they give a value. */
+export interface LocalUse {
+  readonly reads: ReadonlySet<number>;
+  readonly writes: ReadonlySet<number>;
+}
+
+/** This function gives the locals of some statements, with the statements inside them. */
+export function localsOf(body: readonly LStmt[]): LocalUse {
+  const reads = new Set<number>();
+  const writes = new Set<number>();
+  const read = (x: LExpr | undefined): void => {
+    if (x === undefined) return;
+    if (x.t === "local") reads.add(x.n);
+    else if (x.t === "array") x.items.forEach(read);
+    else if ("args" in x) x.args.forEach(read);
+  };
+  const fail = (f: Fail): void => {
+    if (f.t === "break" && f.keep !== undefined) writes.add(f.keep);
+    if (f.t !== "continue" || f.strict === undefined) return;
+    read(f.strict.cond);
+    fail(f.strict.else);
+  };
+  const walk = (x: LStmt): void => {
+    switch (x.t) {
+      case "let":
+      case "set":
+        writes.add(x.n);
+        read(x.value);
+        return;
+      case "check":
+        read(x.ok);
+        read(x.error);
+        fail(x.fail);
+        return;
+      case "fail":
+        read(x.error);
+        fail(x.fail);
+        return;
+      case "if":
+        read(x.cond);
+        x.yes.forEach(walk);
+        x.no.forEach(walk);
+        return;
+      case "loop":
+        for (const n of [x.item, x.index, x.array]) writes.add(n);
+        read(x.over);
+        x.body.forEach(walk);
+        return;
+      case "block":
+      case "repeat":
+        x.body.forEach(walk);
+        return;
+      case "push":
+        reads.add(x.n);
+        read(x.value);
+        return;
+      case "return":
+        read(x.value);
+        return;
+      case "break":
+      case "next":
+    }
+  };
+  body.forEach(walk);
+  return { reads, writes };
 }

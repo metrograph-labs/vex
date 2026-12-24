@@ -115,9 +115,7 @@ function lineOf(limit: number, second: number): ModuleLimit {
  * Each other row has the limit of its class. A limit over 1.25 needs a ruling, and a test holds this cap.
  */
 export const MODULE_LINES: Readonly<Record<string, ModuleLimit>> = {
-  radial: lineOf(1.11, 1.14),
   measure: lineOf(1.13, 1.19),
-  straight: lineOf(1.15, 1.17),
   avoid: {
     median: 0.84,
     ceiling: 1.03,

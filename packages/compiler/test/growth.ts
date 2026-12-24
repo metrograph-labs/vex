@@ -20,8 +20,8 @@ export const TIME_LIMIT = 1.1;
 /** The most exponent of the bytes of a shape with no limit of its own. The text of a module has one size, so this limit has no spread. */
 export const BYTES_LIMIT = 1;
 /**
- * The time exponent of a part of the source of tier 2 with no held limit (COMPILE.SOURCE.SIZE). Over it, a row prints a note, and the note is report only.
- * The parts are `generate` and `load`. Each shape of `GROWTH_SHAPES` has a held limit for both, so only a new shape with no reads uses this value.
+ * The general limit of the time exponent of a part of the source of tier 2 (COMPILE.SOURCE.SIZE). The parts are `generate` and `load`.
+ * No held limit of a shape is over it (V-089). For a new shape with no reads, a row over it prints a note, and the note is report only.
  */
 export const SOURCE_TIME_LIMIT = 1.25;
 /** One CI job of `growth-reads.json`. Each list has the exponent of the medians for each shape, in the order of `shapes`. */
@@ -47,12 +47,16 @@ export function worstRead(part: "generate" | "load", shape: string): number | un
   return at === -1 || reads.length === 0 ? undefined : Math.max(...reads);
 }
 
-/** This function gives the held time limit of a part of tier 2 for a shape: the worst recorded read and `READ_MARGIN`, rounded up to 0.01. */
+/**
+ * This function gives the held time limit of a part of tier 2 for a shape: the worst recorded read and `READ_MARGIN`, rounded up to 0.01.
+ * The limit is at most `SOURCE_TIME_LIMIT`. The reads of `origin`, `wideloop` and `wideorigin` over it come from the source with nested blocks,
+ * before the nodes in a loop had functions of their own (COMPILE.SOURCE.DEPTH). So that source fails the gate.
+ */
 function heldLimit(part: "generate" | "load", shape: string): number {
   const worst = worstRead(part, shape);
   if (worst === undefined) throw new Error(`growth-reads.json has no reads of ${part} for ${shape}`);
   // The exponents have three decimals, so the sum in thousandths is exact.
-  return Math.ceil(Math.round((worst + READ_MARGIN) * 1000) / 10) / 100;
+  return Math.min(SOURCE_TIME_LIMIT, Math.ceil(Math.round((worst + READ_MARGIN) * 1000) / 10) / 100);
 }
 
 /** The rise of the bytes at the large size that the bytes limit of each shape must find (rule 8i). */
@@ -126,8 +130,8 @@ const SHAPES: readonly GrowthShape[] = [
     source: { bytes: 1.034 },
   },
   { name: "wide", make: (levels) => repeat(n, levels, (e) => app("add", e, tree(32, n))), small: 60, large: 480, source: { bytes: 0.934, why: "The text is linear (bytes exponent 0.92), and the largest text is 32.5 MB." } },
-  { name: "loopchain", make: (levels) => repeat(n, levels, (e) => app("sum", each(axes.all, app("add", e, n)))), small: 41, large: 165, source: { bytes: 1.052 } },
-  { name: "wideloop", make: (levels) => repeat(n, levels, (e) => app("sum", each(axes.all, app("add", e, tree(32, n))))), small: 40, large: 160, source: { bytes: 1.042, why: "The text is linear (bytes exponent 1.02). The time of load grows faster than the text, because each level is one loop inside the loop of the level around it (V-089)." } },
+  { name: "loopchain", make: (levels) => repeat(n, levels, (e) => app("sum", each(axes.all, app("add", e, n)))), small: 41, large: 165, source: { bytes: 1.038 } },
+  { name: "wideloop", make: (levels) => repeat(n, levels, (e) => app("sum", each(axes.all, app("add", e, tree(32, n))))), small: 40, large: 160, source: { bytes: 1.021 } },
   {
     name: "letchain",
     make: (levels) => repeat(n, levels, (e, i) => let_({ [name(i)]: n }, app("add", e, v(name(i))))),
@@ -146,7 +150,7 @@ const SHAPES: readonly GrowthShape[] = [
     time: 1.25,
     bytes: 1.72,
     why: "Each node of the memo prints a key list with one entry for each level around it. So the text is quadratic in the levels: 22,850 bytes at 41 levels, 248,611 at 166, the largest legal size. The time follows the text: the worst of 5 reads is 1.13, and the largest spread of a shape is 0.12. The cost at the largest size is a module of 248,611 bytes from 665 places, printed in 124 to 203 ms.",
-    source: { bytes: 1.877, why: "Each read of a memo in tier 2 prints the key list of its levels, as the module does. So the text is quadratic in the levels: 362,069 bytes at 41 levels and 4,832,041 at 166, the largest legal size. The exponent was 2.76 before V-089." },
+    source: { bytes: 1.048 },
   },
   {
     name: "wideorigin",
@@ -155,7 +159,7 @@ const SHAPES: readonly GrowthShape[] = [
     large: 160,
     bytes: 1.18,
     why: "This shape has the key lists of the shape origin, and its wide levels add a linear text. So the text is 128,762 bytes at 40 levels and 658,879 at 160, the largest legal size.",
-    source: { bytes: 1.115, why: "This shape has the key lists of the shape origin, and its wide levels add a linear text. So the text is 7,164,987 bytes at 40 levels and 32,769,870 at 160." },
+    source: { bytes: 1.03 },
   },
 ];
 

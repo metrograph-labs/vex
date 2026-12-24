@@ -20,10 +20,10 @@ Mark chose a ladder of steps with a setting.
 
 | ID | Item | Area | Priority | Status | Needs |
 |---|---|---|---|---|---|
-| CATCHFAULT | A print-time refusal of a fault that a catch can hide. The runtime check is dropped, and #278 is closed. | compiler | P1 | later: after 0.18.0 | |
+| CATCHFAULT | A print-time refusal of a fault that a catch can hide. The printer refuses a module that reads a name with no declaration (COMPILE.MODULE.NAMES), so a catch cannot make a value of that defect. The runtime check is dropped, and #278 is closed. | compiler | P1 | done | |
 | COMPILE-FUSE | The compiler joins each chain of list ops into one loop, with no lists between the ops. | compiler | P1 | in progress: steps 1 to 8 merged, step 10 (values without keys) done. The proof is the bench of the shapes against the hand code in the CI of ireko | |
 | ENGINE | The passes of the ireko engine as Vex modules: place, measure, shapes, layers, tree, audit and route. | ireko | P1 | in progress: place and measure merged. The modules of the shapes, the grid and the radial strategy trust their input, and the module of the tree has its committed file. Layers, audit and route are left: their modules do not fit the size limits of the entries of ireko | |
-| V-089 | The time of `load` of tier 2 grew faster than the places, because the parse of `new Function` takes the lines times the depth of the blocks. Pull request #342 keeps that depth constant, except for loops inside loops. The gate holds `generate` and `load` for each shape, with limits from 97 CI jobs. Three shapes stay over linear: `wideloop` (1.38, one loop for each level), `origin` (2.32, the key lists grow with the square of the levels) and `wideorigin` (1.29). A linear `load` for them needs a form of nested loops with a constant depth. | compiler | P1 | in progress | |
+| V-089 | The time of `load` of tier 2 grew faster than the places, because the parse of `new Function` takes the lines times the depth of the blocks. The depth is constant for each shape, and the code of a memo node in a loop is a function of its own (COMPILE.SOURCE.DEPTH). The text of the keys is linear. No shape has a time limit over the general limit of 1.25. The open part is five CI reads of the new source. | compiler | P1 | in progress | |
 | NIGHTLY1103 | The Nightly is green again. A test file that does not load fails the lane, and the lane loads each setup file of a package (V-090, V-091). | quality | P1 | in progress: #293 | |
 | LANETIME | Each part of the lane finishes in its time limit. The weekly runs of 2026-12-19 stopped `core.base.8`, `core.base.9` and `core.base.10`. The new cut uses the measured time of a full run, with 15 parts of `core.base`. The proof is the next weekly run. | quality | P1 | in progress: the next weekly run | |
 | SHAPETREESWAP | The tree strategy of ireko runs on the Vex tree module in the entry `ireko/shapes`. The draft is ireko #73, and its entry is 2.05 kB over its limit. | ireko | P1 | blocked | TREESPEED |
@@ -43,7 +43,7 @@ Mark chose a ladder of steps with a setting.
 
 | ID | Item | Area | Priority | Status | Needs |
 |---|---|---|---|---|---|
-| BOUNDSCOST | Bring the print of the six modules with a line in the gate under the target of 1.10, and remove the line: `between`, `bounds`, `straight`, `measure`, `label` and `radial`. Find the cause of the 1.3 ms of `bounds` outside `emitModule`. A timed run needs a dispatch in CI. | compiler | P1 | in progress | |
+| BOUNDSCOST | Bring the print of each module with a line in the gate under the target of 1.10, and remove the line. The lines of `radial` and `straight` are gone. The lines of `between`, `bounds`, `measure` and `label` wait for 5 reads in CI of the code of today. Find the cause of the 1.3 ms of `bounds` outside `emitModule`. A timed run needs a dispatch in CI. | compiler | P1 | in progress | |
 | ROUNDCOST | Let the bench add a cost in chosen rounds, as the control of the second pair clause. | compiler | P2 | later | |
 | STEPC | Step C: functions that call themselves, with a budget of steps. Vex builds it only when a real consumer needs it. | core | P3 | later | |
 | COLUMNSCOPE | A column of a sheet can apply to some rows of a tree. At this time, a column runs at each row, and the user pays for cells that nobody reads. | core | P2 | later | |

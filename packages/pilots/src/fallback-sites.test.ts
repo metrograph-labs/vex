@@ -76,6 +76,15 @@ describe("the probe of the sites of the fallbacks (FALLBACKOPS)", () => {
     expect(siteProbe(strict, options)?.site({ space: s, origin: "A" })).toStrictEqual({ site: "an op: divide", context });
   });
 
+  it("names the check in the function of a node, and not the call of that function (COMPILE.SOURCE.DEPTH)", () => {
+    // The sum of the inner loop has a function of its own. The field of the record B is a text, against the schema.
+    const wrong = space.record({ A: { x: 1 }, B: { x: "no" } });
+    const nested = app("sum", each(axes.all, app("add", app("sum", each(axes.all, ref("x"))), lit(1))));
+    const probe = siteProbe(nested, { ...options, schema: { fields: { x: "number" } } });
+    expect(probe?.site({ space: wrong, origin: "A" })).toStrictEqual({ site: "a field of the schema", context: "in an item of a list op" });
+    expect(probe?.run({ space: space.record({ A: { x: 1 }, B: { x: 2 } }), origin: "A" })).toStrictEqual({ value: 8 });
+  });
+
   it("gives the same counts with the probe, and a site for each fallback", () => {
     const cases = pilotCases({ seed: 7, scale: 0.1 }).filter((c) => c.name === "loan" || c.name === "invoice");
     const off = measureShare(cases);

@@ -10,7 +10,7 @@
  */
 import { liftsAt, type ParamKind } from "@mark1russell7/vex";
 import { primitiveOf, type Facts, type SiteFacts, type StaticSite } from "./facts.ts";
-import { call, constant, FIXED_LOCALS, type Fail, type LExpr, type LoopProgram, type LStmt, type RuntimeFn } from "./loop.ts";
+import { call, constant, FIXED_LOCALS, paramsOf, type Fail, type LExpr, type LoopProgram, type LStmt, type RuntimeFn } from "./loop.ts";
 
 type OpExpr = Extract<LExpr, { readonly t: "op" }>;
 
@@ -69,6 +69,8 @@ export function printJs(p: LoopProgram, facts: Facts, indented = false): string 
       case "memo":
         sites.set(`mo${x.id}`, "R.memo()");
         return `mo${x.id}`;
+      case "invoke":
+        return `m${x.id}(${x.args.map(expr).join(", ")})`;
       case "targets": {
         // An axis has one function of targets for each site, with its cache.
         const site = `a${x.axis}`;
@@ -115,6 +117,8 @@ export function printJs(p: LoopProgram, facts: Facts, indented = false): string 
             return `${a}.get(${b}, ${c})`;
           case "memoPut":
             return `${a}.put(${b}, ${c}, ${d}, ${e})`;
+          case "slice":
+            return `${a}.slice(${b}, ${c})`;
           case "entryValue":
             return `${a}.v`;
           case "entryOk":
@@ -270,7 +274,7 @@ export function printJs(p: LoopProgram, facts: Facts, indented = false): string 
         return f.strict === undefined ? `continue L${f.label};` : `{ if (${expr(f.strict.cond)}) ${action(f.strict.else, error)} continue L${f.label}; }`;
     }
   };
-  const lines: string[] = [];
+  let lines: string[] = [];
   const stmts = (ss: readonly LStmt[], indent: string): void => {
     for (const s of ss) stmt(s, indent);
   };
@@ -329,9 +333,20 @@ export function printJs(p: LoopProgram, facts: Facts, indented = false): string 
         return;
     }
   };
+  // A function of the program is not in the function `vex`, so its blocks have a constant depth (COMPILE.SOURCE.DEPTH).
+  const functions = p.functions.flatMap((f, id) => {
+    lines = [`function m${id}(${paramsOf(f).map(name).join(", ")}) {`, `  let ${f.locals.map(name).join(", ")};`];
+    stmts(f.body, "  ");
+    lines.push("}");
+    return lines;
+  });
+  lines = [];
   stmts(p.body, "    ");
   const params = Array.from({ length: FIXED_LOCALS }, (_, n) => name(n));
-  const locals = Array.from({ length: p.locals - FIXED_LOCALS }, (_, n) => name(n + FIXED_LOCALS));
+  const own = new Set(p.functions.flatMap((f) => (f.table === undefined ? f.locals : [f.table, ...f.locals])));
+  const locals = Array.from({ length: p.locals - FIXED_LOCALS }, (_, n) => n + FIXED_LOCALS)
+    .filter((n) => !own.has(n))
+    .map(name);
   const head = [
     `"use strict";`,
     `const F = R.F;`,
@@ -342,6 +357,7 @@ export function printJs(p: LoopProgram, facts: Facts, indented = false): string 
     ...[...domains].map((i) => `const d${i} = R.domain(${i});`),
     ...[...fns].map(([f, init]) => `const ${f} = ${init};`),
     ...(threw ? [`const threw_ = R.threw;`] : []),
+    ...functions,
     `return function vex(${params.join(", ")}) {`,
     ...(locals.length > 0 ? [`  let ${locals.join(", ")};`] : []),
     `  try {`,

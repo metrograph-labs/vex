@@ -46,6 +46,7 @@ import {
   FIXED_LOCALS,
   keeps,
   local,
+  localsOf,
   num,
   ORIGIN,
   plainOf,
@@ -58,6 +59,7 @@ import {
   type ErrorSite,
   type Fail,
   type LExpr,
+  type LoopFunction,
   type LoopProgram,
   type LStmt,
 } from "./loop.ts";
@@ -191,7 +193,7 @@ export function lower(expr: Expr, facts: Facts = factsOf({}), schema: Schema = {
   l.check(b, call("has", local(SPACE), local(ORIGIN)), "the origin is a key of the space", l.site(b, top, { t: "key" }));
   const value = l.expr(plain, top, [], b);
   b.stmts.push({ t: "return", value });
-  return { body: flat(b.stmts), locals: l.locals, constants: l.constants };
+  return { body: flat(b.stmts), locals: l.locals, functions: l.functions, constants: l.constants };
 }
 
 /** This function gives the statements that a statement holds, in the order of the source. */
@@ -255,6 +257,37 @@ function flat(body: readonly LStmt[]): LStmt[] {
   return walk(body);
 }
 
+/** The parameter of a function with the values of its keys. The value of key `i` is item `2 * i`, and its flag is the next item. */
+interface Table {
+  /** The local of the table. */
+  readonly n: number;
+  /** The index of each key. */
+  readonly at: ReadonlyMap<Expr, number>;
+  /** The kind of the value of each key. */
+  readonly kinds: readonly (PrimitiveKind | undefined)[];
+  /** The local of the value of each key that the code of the function reads. The flag of the key has the next local. */
+  readonly read: Map<Expr, number>;
+}
+
+/** This function gives the table of a function. A function with no keys has no table. */
+const tableOf = (table: Table): LExpr => (table.at.size === 0 ? array() : local(table.n));
+
+/** The array with the keys of a node at a place, and the kind of the value of each key. */
+interface KeysHere {
+  readonly tuple: LExpr;
+  readonly kinds: readonly (PrimitiveKind | undefined)[];
+}
+
+/** The function of a node of the memo (`#outlined`): its memo, its keys, the locals that it reads from outside, its space and its kind. */
+interface NodeFunction {
+  readonly id: number;
+  readonly memo: LExpr;
+  readonly keys: readonly Expr[];
+  readonly free: readonly number[];
+  readonly space: LExpr;
+  readonly kind: PrimitiveKind | undefined;
+}
+
 class Lowerer {
   locals = FIXED_LOCALS;
   labels = 0;
@@ -270,6 +303,11 @@ class Lowerer {
   readonly #memo: ReadonlyMap<Expr, readonly Expr[]>;
   /** The keys of the nodes of the memo whose code the lowering makes, with their values. */
   #keys: ReadonlyMap<Expr, Bound> = new Map();
+  /** The table of the keys of the function whose code the lowering makes, or `undefined` outside each function. */
+  #table: Table | undefined = undefined;
+  /** The functions of the nodes that a copy can call. */
+  readonly #called = new Map<Expr, NodeFunction>();
+  readonly functions: LoopFunction[] = [];
   /** The region of the chain whose parts the lowering makes at this time (`#chain`). */
   #region: Region | undefined = undefined;
   /** The depth of the loops around the lowering. */
@@ -389,14 +427,25 @@ class Lowerer {
 
   expr(e: Expr, s: Scope, path: readonly number[], b: Block): LExpr {
     // Inside a node of the memo, the value of a key replaces the key. An error of the key is an error at each place.
-    const key = this.#keys.get(e);
+    const key = this.#keyOf(e);
     if (key !== undefined) {
       if (key.ok !== undefined) this.check(b, key.ok, "a key with a value");
       return key.value;
     }
+    if (this.#copying > 0) {
+      // A copy calls the function of the node, so the copy of nested loops has a constant depth (COMPILE.SOURCE.DEPTH).
+      const made = this.#functionOf(e, b);
+      return made === undefined ? this.#node(e, s, path, b) : this.#invoke(e, made, this.#keysHere(made.keys, s, path, b).tuple, s, path, b);
+    }
     // In the code of a node of the memo with no keys, outside a loop of that code, a node evaluates at most once for each space. Its memo thus saves nothing (V-089).
-    const keys = this.#copying > 0 || this.#once === this.#loops ? undefined : this.#memo.get(e);
-    return keys === undefined ? this.#node(e, s, path, b) : this.#memoized(e, keys, s, path, b);
+    const keys = this.#once === this.#loops ? undefined : this.#memo.get(e);
+    if (keys === undefined) return this.#node(e, s, path, b);
+    return this.#loops > 0 ? this.#outlined(e, keys, s, path, b) : this.#memoized(e, keys, s, path, b);
+  }
+
+  /** This method gives the function of a node, if the lowering can call it here. A copy that keeps the error cannot, because an entry has no error. */
+  #functionOf(e: Expr, b: Block): NodeFunction | undefined {
+    return keeps(b.fail) ? undefined : this.#called.get(e);
   }
 
   /** This method lowers a copy of a part of a failure path. */
@@ -490,20 +539,79 @@ class Lowerer {
    */
   #memoized(e: Expr, keys: readonly Expr[], s: Scope, path: readonly number[], b: Block): LExpr {
     const memo: LExpr = { t: "memo", id: this.memos++ };
-    // Each key evaluates here, in a block of its own, as a binding does.
-    const values = keys.map((k): Bound => this.#attempt(b, (inner) => this.expr(k, s, path, inner), false));
-    const tuple = array(...values.flatMap((k) => [k.value, flag(k)]));
+    const values = this.#keyValues(keys, s, path, b);
+    const tuple = this.#tupleOf(values);
     const h = this.locals++;
     const outer = this.#keys;
     this.#keys = new Map([...outer, ...keys.map((k, i): [Expr, Bound] => [k, values[i] as Bound])]);
     const compute = block(b.fail);
-    const once = this.#once;
-    this.#once = keys.length === 0 ? this.#loops : undefined;
-    const node = this.#attempt(compute, (inner) => this.#node(e, s, path, inner), false);
-    this.#once = once;
+    const node = this.#nodeOf(e, keys, s, path, compute);
     this.#keys = outer;
     compute.stmts.push({ t: "set", n: h, value: prim("memoPut", memo, s.space, tuple, node.value, flag(node)) });
     b.stmts.push({ t: "let", n: h, value: prim("memoGet", memo, s.space, tuple) }, { t: "if", cond: prim("!", prim("isValue", local(h))), yes: compute.stmts, no: [] });
+    return this.#entry(e, h, this.kindOf(node.value), s, path, b);
+  }
+
+  /** This method lowers the code of a node of the memo, after its keys have their values. */
+  #nodeOf(e: Expr, keys: readonly Expr[], s: Scope, path: readonly number[], b: Block): Bound {
+    const once = this.#once;
+    this.#once = keys.length === 0 ? this.#loops : undefined;
+    const node = this.#attempt(b, (inner) => this.#node(e, s, path, inner), false);
+    this.#once = once;
+    return node;
+  }
+
+  /**
+   * This method gives the values of the keys of a node. Each key evaluates here, in a block of its own, as a binding does.
+   * A key that a node around this one has too keeps its value and its flag.
+   */
+  #keyValues(keys: readonly Expr[], s: Scope, path: readonly number[], b: Block): readonly Bound[] {
+    return keys.map((k): Bound => this.#keyOf(k) ?? this.#attempt(b, (inner) => this.expr(k, s, path, inner), false));
+  }
+
+  /** This method gives the value and the flag of a key of a node around this one, or `undefined`. A key of a table gets its locals at its first read. */
+  #keyOf(e: Expr): Bound | undefined {
+    const known = this.#keys.get(e);
+    if (known !== undefined) return known;
+    const table = this.#table;
+    const at = table?.at.get(e);
+    if (table === undefined || at === undefined) return undefined;
+    let n = table.read.get(e);
+    if (n === undefined) {
+      n = this.locals;
+      this.locals += 2;
+      table.read.set(e, n);
+    }
+    return { value: this.#typed(local(n), table.kinds[at]), ok: local(n + 1) };
+  }
+
+  /** This method gives the array of the values and the flags of some keys. */
+  #tupleOf(values: readonly Bound[]): LExpr {
+    return array(...values.flatMap((k) => [k.value, flag(k)]));
+  }
+
+  /**
+   * This method gives the part of the table of the function that holds some keys, or `undefined`. Keys that follow one another
+   * in the table are such a part. So the text of the keys does not grow with the levels (V-089).
+   */
+  #partOf(keys: readonly Expr[]): LExpr | undefined {
+    const table = this.#table;
+    const start = keys[0] === undefined ? undefined : table?.at.get(keys[0]);
+    if (table === undefined || start === undefined || !keys.every((k, i) => table.at.get(k) === start + i)) return undefined;
+    return keys.length === table.at.size ? local(table.n) : prim("slice", local(table.n), num(2 * start), num(2 * (start + keys.length)));
+  }
+
+  /** This method gives the array of the keys of a node with a function, and the kinds of the keys. */
+  #keysHere(keys: readonly Expr[], s: Scope, path: readonly number[], b: Block): KeysHere {
+    const part = this.#partOf(keys);
+    const table = this.#table;
+    if (part !== undefined && table !== undefined) return { tuple: this.value(b, part), kinds: keys.map((k) => table.kinds[table.at.get(k) as number]) };
+    const values = this.#keyValues(keys, s, path, b);
+    return { tuple: keys.length === 0 ? array() : this.value(b, this.#tupleOf(values)), kinds: values.map((k) => this.kindOf(k.value)) };
+  }
+
+  /** This method gives the value of an entry of the memo, with the check that the entry has a value. */
+  #entry(e: Expr, h: number, kind: PrimitiveKind | undefined, s: Scope, path: readonly number[], b: Block): LExpr {
     const entry = prim("entryOk", local(h));
     const stop: LStmt = { t: "check", ok: entry, reason: "a value of the memo", fail: plainOf(b.fail) };
     if (keeps(b.fail) && this.#copied < MAX_COPIED) {
@@ -514,7 +622,56 @@ class Lowerer {
       b.stmts.push(stop);
     }
     // Each entry of the memo comes from the code of the node, so it has the kind of the value of the node.
-    return this.#typed(this.value(b, prim("entryValue", local(h))), this.kindOf(node.value));
+    return this.#typed(this.value(b, prim("entryValue", local(h))), kind);
+  }
+
+  /**
+   * This method puts the code of a node of the memo in a loop into a function of its own (COMPILE.SOURCE.DEPTH). The code
+   * of the node around it then has a call only. So the depth of the blocks does not grow with the levels of the loops.
+   * The parse of `new Function` takes the lines times that depth (V-089).
+   *
+   * The parameters are the table of the keys and each local that the code reads from outside.
+   */
+  #outlined(e: Expr, keys: readonly Expr[], s: Scope, path: readonly number[], b: Block): LExpr {
+    const memo: LExpr = { t: "memo", id: this.memos++ };
+    const here = this.#keysHere(keys, s, path, b);
+    const table: Table = { n: this.locals++, at: new Map(keys.map((k, i) => [k, i])), kinds: here.kinds, read: new Map() };
+    const [outer, around] = [this.#keys, this.#table];
+    this.#keys = new Map();
+    this.#table = table;
+    const code = block(STOP);
+    const node = this.#nodeOf(e, keys, s, path, code);
+    this.#keys = outer;
+    this.#table = around;
+    code.stmts.push({ t: "return", value: prim("memoPut", memo, s.space, tableOf(table), node.value, flag(node)) });
+    const lets = [...table.read].flatMap(([k, n]) => [0, 1].map((i): LStmt => ({ t: "let", n: n + i, value: prim("member", local(table.n), num(2 * (table.at.get(k) as number) + i)) })));
+    const body = flat([...lets, ...code.stmts]);
+    const { reads, writes } = localsOf(body);
+    const free = [...reads].filter((n) => !writes.has(n) && n !== table.n).toSorted((x, y) => x - y);
+    const made: NodeFunction = { id: this.functions.length, memo, keys, free, space: s.space, kind: this.kindOf(node.value) };
+    this.functions.push({ outer: free, table: keys.length === 0 ? undefined : table.n, locals: [...writes].toSorted((x, y) => x - y), body });
+    // A copy of the node has other locals. It can call the function only if the function reads the space and the table.
+    if (free.every((n) => s.space.t === "local" && n === s.space.n)) this.#called.set(e, made);
+    return this.#invoke(e, made, here.tuple, s, path, b);
+  }
+
+  /** This method reads the memo of a node with a function, and it calls the function where the memo has no entry. */
+  #invoke(e: Expr, f: NodeFunction, tuple: LExpr, s: Scope, path: readonly number[], b: Block): LExpr {
+    const h = this.locals++;
+    const args = f.free.map((n) => (f.space.t === "local" && f.space.n === n ? s.space : local(n)));
+    b.stmts.push(
+      { t: "let", n: h, value: prim("memoGet", f.memo, s.space, tuple) },
+      {
+        t: "if",
+        cond: prim("!", prim("isValue", local(h))),
+        yes: [
+          { t: "set", n: h, value: { t: "invoke", id: f.id, args: f.keys.length === 0 ? args : [...args, tuple] } },
+          { t: "check", ok: prim("!==", local(h), FALLBACK_EXPR), reason: "a function of a node", fail: STOP },
+        ],
+        no: [],
+      },
+    );
+    return this.#entry(e, h, f.kind, s, path, b);
   }
 
   /**

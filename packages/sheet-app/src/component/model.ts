@@ -3,12 +3,13 @@
  * cell. It uses the document and the engine of the sheet app, so a formula has the same result in the two. It has
  * no DOM.
  */
-import type { Result } from "@mark1russell7/vex";
+import type { Expr, Result } from "@mark1russell7/vex";
 import { compileAst, FORMULA_DOMAINS, FormulaSyntaxError, parseFormula, toVexChain, type Ast } from "@vex/formula";
 import { setCell, uniqueNames, type Column, type SheetDoc, type ValueType } from "../doc.ts";
 import { evaluateBook, type Compiler } from "../engine.ts";
 import { formatValue } from "../values.ts";
 import { cellText } from "../view.ts";
+import { compileProgram, isProgramText, programFormula, programText } from "./program.ts";
 
 /** A column of the sheet component. It shows a field of the rows, or it has one formula for all the rows. */
 export interface SheetColumn {
@@ -20,6 +21,11 @@ export interface SheetColumn {
   readonly type?: ValueType | undefined;
   /** The formula of the column. Vex evaluates it at each row. */
   readonly formula?: string | undefined;
+  /**
+   * The formula of the column as a program: an expression of Vex as JSON data. A `ref` with one name reads that column at
+   * the row, and the column can have a formula. With a program, the sheet does not read `formula`.
+   */
+  readonly program?: Expr | undefined;
   /** The formula of the total row in this column, for example `SUM(all.Cost)`. */
   readonly total?: string | undefined;
 }
@@ -47,7 +53,7 @@ export interface SheetCell {
   readonly error?: { readonly code: string; readonly message: string } | undefined;
 }
 
-/** The head of a column: its name, its title and its formulas. */
+/** The head of a column: its name, its title and its formulas. A program has its text as the formula. */
 export interface SheetHead {
   readonly name: string;
   readonly title: string;
@@ -135,6 +141,7 @@ const COMPILER: Compiler = {
   domains: FORMULA_DOMAINS,
   toVexChain,
   compile: (text, ctx) => {
+    if (isProgramText(text)) return compileProgram(text, ctx);
     try {
       const ast = parseFormula(text);
       return compileAst(ctx.valueColumns.includes(TOTAL_MARK) ? readRows(ast) : ast, ctx);
@@ -188,8 +195,15 @@ export function sheetModel(props?: SheetProps | null, data?: SheetRows | null): 
   const rows = data?.rows ?? [];
   const given = columnsOf(props ?? {}, rows);
   // Two columns with one name are not a valid table, so the second one gets the next free name.
-  const columns = uniqueNames(given).map((c, i): SheetHead => ({ ...c, title: c.title ?? given[i]?.name ?? c.name, type: c.formula === undefined ? (c.type ?? typeOf(rows, given[i]?.name ?? c.name)) : undefined }));
-  const docColumns = columns.map((c, i): Column => (c.formula === undefined ? { id: `c${i}`, name: c.name, kind: "value", type: c.type ?? "text" } : { id: `c${i}`, name: c.name, kind: "formula", formula: c.formula }));
+  const columns = uniqueNames(given).map(({ program, ...c }, i): SheetHead => {
+    const formula = program === undefined ? c.formula : programFormula(program);
+    return { ...c, formula, title: c.title ?? given[i]?.name ?? c.name, type: formula === undefined ? (c.type ?? typeOf(rows, given[i]?.name ?? c.name)) : undefined };
+  });
+  const docColumns = columns.map((c, i): Column => {
+    const program = given[i]?.program;
+    const formula = program === undefined ? c.formula : programText(program);
+    return formula === undefined ? { id: `c${i}`, name: c.name, kind: "value", type: c.type ?? "text" } : { id: `c${i}`, name: c.name, kind: "formula", formula };
+  });
   const rowsDoc: SheetDoc = {
     version: 1,
     title: ROWS,

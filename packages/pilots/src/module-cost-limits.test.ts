@@ -122,6 +122,17 @@ describe("COMPILE.MODULE.COST", () => {
     expect(MODULE_LINES["bounds"]?.why).toContain(`${String(JOBS.length)} reads of CI on ${String(new Set(JOBS.map((job) => job.cpu)).size)} CPU models with Node.js v26.15.0`);
   });
 
+  it("COMPILE.MODULE.COST: radial and straight have no line, because 5 or more later reads on 4 CPU models hold the target", () => {
+    for (const module of ["radial", "straight"]) {
+      const jobs = LATER_JOBS.filter((job) => job.rows[module] !== undefined);
+      expect(jobs.length).toBeGreaterThanOrEqual(5);
+      expect(new Set(jobs.map((job) => job.cpu)).size).toBe(4);
+      expect(derived(module)[0]).toBeLessThanOrEqual(SHARED_LIMIT.median);
+      expect(limitOf(module, true)).toBe(SHARED_LIMIT);
+      expect(faultsOf([row(1.105, module)])).toEqual([`${module}: the median ratio 1.105 is over the limit 1.100`]);
+    }
+  });
+
   it("COMPILE.MODULE.COST: no limit is over the cap of 1.25 without a ruling", () => {
     expect(Object.entries(MODULE_LINES).filter(([, l]) => Math.max(l.median, l.second, l.ceiling ?? 0) > 1.25)).toEqual([]);
   });

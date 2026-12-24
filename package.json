@@ -10,7 +10,7 @@
   "scripts": {
     "package": "template package",
     "template": "template repo",
-    "build": "pnpm --filter @mark1russell7/vex --filter @mark1russell7/vex-domains --filter @mark1russell7/vex-testkit --filter @mark1russell7/vex-compiler --filter @mark1russell7/vex-mcp run build",
+    "build": "pnpm --filter @mark1russell7/vex --filter @mark1russell7/vex-domains --filter @mark1russell7/vex-testkit --filter @mark1russell7/vex-compiler --filter @mark1russell7/vex-mcp --filter @mark1russell7/vex-sheet run build",
     "check:packages": "pnpm build && node scripts/check-packages.ts",
     "changeset": "changeset",
     "typecheck": "pnpm -r run typecheck && tsc -p tsconfig.repo.json && tsc -p docs/spikes/tsconfig.json",
