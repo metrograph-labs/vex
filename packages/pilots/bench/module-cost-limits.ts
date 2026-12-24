@@ -88,7 +88,7 @@ export const GAIN_MODELS: ReadonlySet<string> = new Set([
 export const CEILING_ONLY = "gain not read on this model, ceiling only";
 
 /** The jobs of `module-cost-reads.json` as words. A test holds the count of the jobs and the version of Node.js. */
-const READS = "14 reads of CI on 6 CPU models with Node.js v26.15.0";
+const READS = "5 reads of CI on 4 CPU models with Node.js v26.15.0";
 
 /** The reason of each line. */
 const FROM_READS = `The worst value of ${READS}, plus the spread of those reads, rounded up. The gate holds the cost of today.`;
@@ -115,16 +115,14 @@ function lineOf(limit: number, second: number): ModuleLimit {
  * Each other row has the limit of its class. A limit over 1.25 needs a ruling, and a test holds this cap.
  */
 export const MODULE_LINES: Readonly<Record<string, ModuleLimit>> = {
-  measure: lineOf(1.13, 1.19),
+  measure: lineOf(1.13, 1.17),
   avoid: {
     median: 0.84,
     ceiling: 1.03,
     second: 1.09,
     why: `The limit 0.84 holds the gain against 8ae233b on the models of GAIN_MODELS. ${GAIN_READS} The ceiling 1.03 is for a model with no reads, and it holds no gain.`,
   },
-  label: lineOf(1.13, 1.15),
-  bounds: lineOf(1.16, 1.23),
-  between: lineOf(1.18, 1.21),
+  label: lineOf(1.11, 1.1),
   [BUILD_ROW]: {
     median: 0.92,
     ceiling: 1.04,
