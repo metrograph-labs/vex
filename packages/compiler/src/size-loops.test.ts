@@ -3,7 +3,7 @@
  * value with the bound. A family of steps that double stays refused, and tier 2 and the modules give the values of the
  * interpreter for the steps that the check accepts (P17).
  */
-import { app, axes, call, each, evaluate, fn, fold, isVexList, iterate, let_, lit, rec, ref, sizeError, space, v, vexList, type Expr, type ListItem } from "@mark1russell7/vex";
+import { app, axes, call, defineDomain, each, evaluate, fn, fold, isVexList, iterate, let_, lit, rec, ref, sizeError, space, v, vexList, type Expr, type ListItem } from "@mark1russell7/vex";
 import { BoolDomain, JsonDomain, NumDomain, TextDomain } from "@mark1russell7/vex-domains";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -185,5 +185,58 @@ describe("the steps that the check accepts in the tiers (P17)", () => {
     if (!emitted.ok) throw new Error(emitted.reason);
     const values = DATA.keys.map((origin) => evaluate(e, { space: DATA, origin, domains: DOMAINS }));
     expect(make(emitted.source)(RECORDS, {})).toStrictEqual(values.map((r) => (r.ok ? r.value : undefined)));
+  });
+});
+
+/** The names of the loops of the random programs. */
+const NAMES = ["x", "y", "z"] as const;
+/** A function of the host. A program with one gets the full check, because the quick test accepts no such program. */
+const HOST = { fns: { host: Object.assign(() => 0, { size: "scalar" as const }) }, domains: DOMAINS };
+const fullCheck = (e: Expr): string | undefined => sizeError(app("host", e), HOST);
+
+/** The random steps of a loop: the forms that the quick test reads, and forms that only the full check reads. */
+const { step } = fc.letrec<{ readonly step: Expr }>((tie) => ({
+  step: fc.oneof(
+    { maxDepth: 5, depthIdentifier: "step", withCrossShrink: true },
+    { arbitrary: fc.constantFrom<Expr>(v("x"), v("y"), v("z"), v("outside"), lit(1), lit("ab"), NONE, ref("n"), v("it")), weight: 3 },
+    { arbitrary: fc.tuple(tie("step"), tie("step")).map(([a, b]) => app("append", a, b)), weight: 3 },
+    { arbitrary: tie("step").map(one), weight: 3 },
+    { arbitrary: fc.tuple(fc.constantFrom("nth", "take", "drop"), tie("step"), fc.nat(2)).map(([op, a, i]) => app(op, a, lit(i))), weight: 2 },
+    { arbitrary: fc.tuple(fc.constantFrom("first", "count", "flat", "sum", "not"), tie("step")).map(([op, a]) => app(op, a)), weight: 2 },
+    { arbitrary: fc.tuple(tie("step"), tie("step")).map(([a, b]) => app("if", BIG, a, b)), weight: 2 },
+    fc.tuple(fc.constantFrom("ifError", "add", "concat", "gt", "and", "fill"), tie("step"), tie("step")).map(([op, a, b]) => app(op, a, b)),
+    fc.tuple(fc.constantFrom(...NAMES), tie("step"), tie("step")).map(([name, a, b]) => let_({ [name]: a }, b)),
+    fc.tuple(tie("step"), tie("step")).map(([a, b]) => rec({ a, b })),
+    fc.tuple(tie("step"), tie("step")).map(([a, b]) => each({ t: "list", list: a }, b, undefined, ["it"])),
+    fc.tuple(fc.constantFrom(...NAMES), tie("step"), tie("step"), tie("step")).map(([name, a, b, c]) => fold({ t: "list", list: a }, { [name]: NONE }, { [name]: b }, c, undefined, ["it"])),
+  ),
+}));
+const steps = fc.dictionary(fc.constantFrom(...NAMES), step, { minKeys: 1, maxKeys: 3 });
+const loopOf = (of: Readonly<Record<string, Expr>>): Expr => iterate(4, { x: NONE, y: NONE, z: one(lit(1)) }, of, app("count", v("x")));
+
+describe("the quick test of the loops (LOOP.SIZE)", () => {
+  it("LOOP.SIZE: a program gets the result of the full check, also when the quick test accepts it", () => {
+    fc.assert(
+      fc.property(steps, (of) => {
+        expect(sizeError(loopOf(of), { domains: DOMAINS })).toBe(fullCheck(loopOf(of)));
+      }),
+    );
+  });
+
+  it("COMPILE.MODULE.COST: the quick test accepts the usual steps, so the check of the sizes reads no node of them", () => {
+    let read = 0;
+    const probe = defineDomain({ name: "Probe", is: (u: unknown): u is Date => u instanceof Date && ++read > 0, ops: {} });
+    const seen = (x: Expr, xs: Expr = v("x")): number => {
+      read = 0;
+      // The check asks each domain for the kind of a literal value, and the quick test does not.
+      const e = fold(axes.all, { x: NONE, y: NONE, d: lit(new Date(0)) }, { x, y: xs }, v("x"));
+      expect(sizeError(e, { domains: [...DOMAINS, probe] })).toBe(fullCheck(e));
+      return read;
+    };
+    const x = v("x");
+    const usual = [x, NONE, app("add", x, lit(1)), app("append", x, one(ref("n"))), app("if", BIG, app("append", x, one(lit(1))), x), app("append", x, one(app("if", BIG, lit(1), app("nth", x, lit(0))))), app("append", x, ref("list")), app("count", app("append", x, x))];
+    for (const form of usual) expect([form, seen(form)]).toStrictEqual([form, 0]);
+    // A step that uses two old lists, or an old list as an item, needs the check.
+    for (const form of [app("append", x, x), app("append", x, v("y")), one(x), app("append", x, one(x)), rec({ a: x }), app("if", BIG, x, v("y")), app("concat", x, x)]) expect([form, seen(form) > 0]).toStrictEqual([form, true]);
   });
 });
