@@ -3,7 +3,7 @@
  * 1 is the closure compiler of the core, and it gives each result that tier 2 cannot give. Thus a tiered program gives
  * the results of the interpreter.
  */
-import { compileTier1, fail, fromDocument, isDocument, monotoneError, ok, sizeError, stepError, type CompileOptions, type Envelope, type Expr, type Program, type Space, type VexError } from "@mark1russell7/vex";
+import { compileExpr, compileTier1, fail, fromDocument, isDocument, monotoneError, ok, sizeError, stepError, type CompileOptions, type Envelope, type Expr, type Program, type Space, type VexError } from "@mark1russell7/vex";
 import { factsOf, type Schema } from "./facts.ts";
 
 /** The options of the compiler: the options of `compile`, and the schema of the host (docs/COMPILER.md §3.2). */
@@ -35,12 +35,16 @@ const refusal = (e: Expr, options: GenerateOptions): string | undefined => sizeE
 export function generate(source: Expr | Envelope, options: GenerateOptions = {}): Generated {
   // DOC.ENTRY: a document gives its expression first, or the reason that it is not valid.
   const read = isDocument(source) ? fromDocument(source, options.domains) : ok(source);
-  if (!read.ok) return { ok: false, reason: read.error.message };
+  return read.ok ? generateExpr(read.value, options) : { ok: false, reason: read.error.message };
+}
+
+/** This function lowers an expression and prints its source, as `generate` does. It reads no document (DOC.EXPR). */
+function generateExpr(expr: Expr, options: GenerateOptions): Generated {
   try {
     const facts = factsOf(options);
-    const program = lower(read.value, facts, options.schema);
+    const program = lower(expr, facts, options.schema);
     // LOOP.SIZE, STEP.MAX: tier 2 refuses the programs that tier 1 refuses. The lowering checks the shape and the nesting first.
-    const size = refusal(read.value, options);
+    const size = refusal(expr, options);
     if (size !== undefined) return { ok: false, reason: size };
     return { ok: true, program, source: printJs(program, facts), options };
   } catch (thrown) {
@@ -109,7 +113,19 @@ const FALLBACK_LIMIT = 16;
  */
 export function tiered(source: Expr | Envelope, options: TieredOptions = {}): TieredProgram {
   // Tier 1 comes from the closure compiler itself, because `compile` can call this function (EVAL.COMPILER).
-  const slow = compileTier1(source, options);
+  return withTier2(compileTier1(source, options), options, generate);
+}
+
+/**
+ * This function compiles an expression, as `tiered` does. It reads no document (DOC.EXPR). Thus a bundle that has only
+ * expressions does not hold the reader of documents and the check of the kernel.
+ */
+export function tieredExpr(expr: Expr, options: TieredOptions = {}): TieredProgram {
+  return withTier2(compileExpr(expr, options), options, generateExpr);
+}
+
+/** This function adds tier 2 to a program of tier 1. `lowered` gives the generated code of its expression. */
+function withTier2(slow: Program, options: TieredOptions, lowered: (expr: Expr, options: GenerateOptions) => Generated): TieredProgram {
   // The program of tier 1 has the expression of a document, so tier 2 does not read the document again.
   const { expr } = slow;
   const { after, onTier } = options;
@@ -128,7 +144,7 @@ export function tiered(source: Expr | Envelope, options: TieredOptions = {}): Ti
   };
   const loadFast = (): void => {
     loaded = true;
-    const generated = generate(expr, options);
+    const generated = lowered(expr, options);
     if (generated.ok) {
       try {
         fast = link(generated);

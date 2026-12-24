@@ -7,7 +7,7 @@ import { armOrder } from "@mark1russell7/rigor-bench";
 import { freshRun, type FreshRun } from "@mark1russell7/rigor-bench/fresh";
 import { describe, expect, it } from "vitest";
 import { placesRead } from "../../compiler/src/unshared.ts";
-import { AA_CAP, ARMS, BUILD_NO_AVOID_ROW, BUILD_ROW, CATCH_ADD, catchFaults, CATCH_MUST_FAIL, ceilingOnly, falseFails, GAIN_BASE, GAIN_MODELS, limitFromReads, limitOf, medianLimit, MODULE_LINES, moduleCostFaults, moduleTimesOf, moduleVerdict, orderCount, NOT_SHARED_LIMIT, readingOf, recordsOf, ROUND_ADD, roundReads, SHARED_LIMIT, type ModuleTimes, type ReadRow, cpuFacts, gateRecords, readStep, RECORD_FORMAT, recordLines, unreadGains } from "../bench/module-cost-limits.ts";
+import { AA_CAP, ARMS, BUILD_NO_AVOID_ROW, BUILD_ROW, CATCH_ADD, catchFaults, CATCH_LINES, CATCH_MUST_FAIL, ceilingOnly, falseFails, GAIN_BASE, GAIN_MODELS, limitFromReads, limitOf, medianLimit, MODULE_LINES, moduleCostFaults, moduleTimesOf, moduleVerdict, orderCount, NOT_SHARED_LIMIT, readingOf, recordsOf, ROUND_ADD, roundReads, SHARED_LIMIT, type ModuleTimes, type ReadRow, cpuFacts, gateRecords, readStep, RECORD_FORMAT, recordLines, unreadGains } from "../bench/module-cost-limits.ts";
 import { IREKO_MODULES, irekoExprs } from "./ireko-modules.ts";
 
 /** One job of `module-cost-reads.json`: each row is the median ratio and the second pair. */
@@ -289,6 +289,12 @@ describe("COMPILE.MODULE.COST", () => {
 
   it("COMPILE.MODULE.COST: the read that tests the gate adds a cost in each module that must fail", () => {
     expect(CATCH_MUST_FAIL.filter((module) => !Object.hasOwn(CATCH_ADD, module))).toEqual([]);
+  });
+
+  it("COMPILE.MODULE.COST: each module that must fail has its own limit, lower than the limit of its class", () => {
+    expect(Object.keys(CATCH_LINES)).toEqual(CATCH_MUST_FAIL);
+    expect(Object.keys(CATCH_LINES).filter((module) => Object.hasOwn(MODULE_LINES, module))).toEqual([]);
+    expect(Object.entries(CATCH_LINES).filter(([module, line]) => limitOf(module, true) !== line || line.median >= SHARED_LIMIT.median || line.second > SHARED_LIMIT.second)).toEqual([]);
   });
 
   it("COMPILE.MODULE.COST: the best read of each module that must fail, with 15 % of added work, is over its limit", () => {

@@ -12,11 +12,12 @@ A table is a tree space. Each row is a record, and a row without a parent is a r
 
 - **[FORMULA.START]** A formula can start with `=`. White space between two tokens has no effect.
 - **[FORMULA.LITERAL]** A number has digits, a decimal point and an exponent, for example `2`, `0.5`, `.5` and `1e3`. A number that is not finite is an error. A text is in double quotes, and two double quotes in a text are one quote. `TRUE` and `FALSE` are booleans, in capital or small letters.
+- **[FORMULA.SYNTAX]** The syntax is a profile of the syntax kit of coeval, `FORMULA_SYNTAX`. The kit reads the text into a document with the place of each part. The message of a text that the kit cannot read comes from the kit.
 - **[FORMULA.ERROR]** A problem gives an error with a message and the span of the text that has the problem. The compiler does not throw. A formula of more than 10000 characters is an error.
 
 ## 3. Names and navigation
 
-- **[FORMULA.NAME]** A name is a word, or a text in square brackets: `cost` or `[Unit price]`. Brackets also make a name of a word of the language, for example `[children]`. The compiler looks for a column with the same name, and then for a column with the same name in small letters. A name with a dot is an error, and a name of no column is an error with its span.
+- **[FORMULA.NAME]** A name is a word, or a text in square brackets: `cost` or `[Unit price]`. Brackets also make a name of a word of the language, for example `[children]` or `[where]`. A name that starts with a digit needs brackets too. The compiler looks for a column with the same name, and then for a column with the same name in small letters. A name with a dot is an error, and a name of no column is an error with its span.
 - **[FORMULA.NAME.VALUE]** A name of a value column reads the field at the focus: `ref(name)`.
 - **[FORMULA.NAME.FORMULA]** A name of a formula column reads the cell at the focus: the cell reference `cell(name)`. Thus a cycle of formula columns gives `#CYCLE!`, and the other cells stay correct.
 - **[FORMULA.NAV]** `this.`, `parent.`, `row(n).` and `row("name").` before a name are moves of the address of the read. They are `origin`, `parent`, `offset(n)` and `key(k)`, and they apply in sequence. In a tree space, `row(-1)` is the previous sibling (spec `NAV.OFFSET.TREE`). `n` must be a whole number.
@@ -29,7 +30,7 @@ A table is a tree space. Each row is a record, and a row without a parent is a r
 - **[FORMULA.COMPARE]** The comparisons `=`, `<`, `<=`, `>` and `>=` apply `eq`, `lt`, `lte`, `gt` and `gte`. `a <> b` is `not(eq(a, b))`.
 - **[FORMULA.CONCAT]** `&` joins the text of the two values, as in a spreadsheet. A number on the left side gives its text too, so `1 & "a"` gives `"1a"`.
 - **[FORMULA.VEC]** `VEC(x, y)` gives the vector with the components `x` and `y`. The two values must be numbers. `X(v)` and `Y(v)` give the components of the vector `v`.
-- **[FORMULA.NESTING]** A formula can nest parentheses, function calls and signs up to 200 levels deep. A deeper formula gives an error with its position.
+- **[FORMULA.NESTING]** A formula can nest up to 500 levels deep, the limit of an expression of the core. The formula itself, each pair of parentheses, each function call, each sign and each operator of a chain are one level. A deeper formula gives an error with its position.
 - **[FORMULA.PRECEDENCE]** The order of the operators is the order of a spreadsheet. A minus sign before a value comes first, then `^`, then `*` and `/`, then `+` and `-`, then `&`, and last the comparisons. Each operator with two values is left-associative, also `^`. Parentheses change the order.
 
 ## 5. Functions

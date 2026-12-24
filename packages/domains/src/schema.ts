@@ -6,7 +6,7 @@
  * object at the depth 3, with the kind `object`. It does not go into an array. The kind of an array is `array<k1|k2>`,
  * from the distinct kinds of its items, or `array` when it is empty.
  */
-import { app, axes, call, each, evaluate, fn, let_, lit, rec, space, v, vexList, type AnyDomain, type Expr, type ItemNames } from "@mark1russell7/vex";
+import { app, axes, call, each, evaluateExpr, fn, let_, lit, rec, space, v, vexList, type AnyDomain, type Expr, type ItemNames } from "@mark1russell7/vex";
 import { JsonDomain } from "./json.ts";
 import { BoolDomain, NumDomain } from "./scalars.ts";
 import { TextDomain } from "./text.ts";
@@ -71,7 +71,7 @@ export const SCHEMA_PROGRAM: Expr = let_({ arrayKind }, let_({ notes }, records)
  * an `Error` with the code and the message when the program gives an error, for example when `docs` is not an array.
  */
 export function schemaOf(docs: readonly unknown[]): readonly JsonFieldSchema[] {
-  const r = evaluate(SCHEMA_PROGRAM, { space: space.array([{}]), origin: "0", domains: SCHEMA_DOMAINS, vars: { docs } });
+  const r = evaluateExpr(SCHEMA_PROGRAM, { space: space.array([{}]), origin: "0", domains: SCHEMA_DOMAINS, vars: { docs } });
   if (!r.ok) throw new Error(`the schema program gave ${r.error.code}: ${r.error.message}`);
   return r.value as readonly JsonFieldSchema[];
 }

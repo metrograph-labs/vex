@@ -4,7 +4,7 @@ import { arbChain, arbExpr, arbLiteral, arbOrigin, arbSpace, fromCore, fromRefer
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { emitModule } from "./module.ts";
-import { generate, tiered, type GenerateOptions } from "./tiers.ts";
+import { generate, tiered, tieredExpr, type GenerateOptions } from "./tiers.ts";
 
 const DOMAINS = [Vec2Domain, NumDomain, BoolDomain] as const;
 
@@ -534,6 +534,19 @@ describe("the tiers", () => {
     expect([slow.tier, slow.reason, slow.expr]).toEqual([1, reason, bad]);
     const r = slow.run({ space: s, origin: "0" });
     expect(r.ok ? undefined : r.error.message).toBe(reason);
+  });
+
+  it("DOC.EXPR: tieredExpr gives the tier and the results of tiered, and it reads no document", () => {
+    const s = space.array([{ n: 1 }, { n: 2 }, { n: 4 }]);
+    const e = app("add", ref("n"), app("sum", each(axes.others, ref("n"))));
+    const [program, same] = [tieredExpr(e, { domains: DOMAINS }), tiered(e, { domains: DOMAINS })];
+    expect([program.tier, program.expr]).toEqual([2, e]);
+    for (const origin of s.keys) expect(fromCore(program.run({ space: s, origin }))).toStrictEqual(fromCore(same.run({ space: s, origin })));
+    const d = toDocument(e);
+    if (!d.ok) throw new Error(d.error.message);
+    const slow = tieredExpr(d.value as unknown as Expr, { domains: DOMAINS });
+    expect(slow.tier).toBe(1);
+    expect(slow.run({ space: s, origin: "0" })).toMatchObject({ ok: false, error: { code: "#VALUE!" } });
   });
 
   it("P17 VEC2.COMPOSE VEC2.SELECT: a program with the frame ops of Vec2 gives the result of the interpreter in tier 2", () => {

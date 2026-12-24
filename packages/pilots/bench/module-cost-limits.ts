@@ -145,6 +145,15 @@ export const CATCH_ADD: Readonly<Record<string, number>> = { grid: 0.2, radial: 
 export const CATCH_MUST_FAIL: readonly string[] = ["grid", "shape"];
 
 /**
+ * The lower limits of the modules of `CATCH_MUST_FAIL`. Later cuts made their prints cheaper than the target of 1.10, so
+ * the added work of `CATCH_ADD` read under that target. Each limit is over each read that counts, and it is under the best read with 15 % of added work.
+ */
+export const CATCH_LINES: Readonly<Record<string, ModuleLimit>> = {
+  grid: { median: 1.05, second: 1.2, why: "The later reads of CI are 0.983 to 0.995, and the gate must find the added work of CATCH_ADD." },
+  shape: { median: 1, second: 1.2, why: "The later reads of CI are 0.895 to 0.983, and the gate must find the added work of CATCH_ADD." },
+};
+
+/**
  * The added work of each module in the read that tests the second pair clause. The cost goes in the first
  * `ROUND_ADD_STARTS` rounds of a read only. So the median can stay under its limit, and the clause must fail alone.
  * `roundReads` reads in each read if its rounds set up that case. A read that does not set it up is a no read.
@@ -280,9 +289,12 @@ export function gateRecords(text: string): readonly ModuleRecord[] {
     .filter((record) => record.kind === "gate" && record.decided);
 }
 
+/** The line of each module that has one, from the two tables. No module is in both tables. */
+const LINES: ReadonlyMap<string, ModuleLimit> = new Map([...Object.entries(MODULE_LINES), ...Object.entries(CATCH_LINES)]);
+
 /** This function gives the limit of a module. A line of the module comes first, and then the class that its program gives. */
 export function limitOf(module: string, shares: boolean): ModuleLimit {
-  return Object.hasOwn(MODULE_LINES, module) ? (MODULE_LINES[module] ?? SHARED_LIMIT) : shares ? SHARED_LIMIT : NOT_SHARED_LIMIT;
+  return LINES.get(module) ?? (shares ? SHARED_LIMIT : NOT_SHARED_LIMIT);
 }
 
 /** This function tells if a row reads its ceiling on this model, and so does not read the gain. */

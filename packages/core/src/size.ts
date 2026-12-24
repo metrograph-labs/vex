@@ -1091,6 +1091,102 @@ function findOpen(at: Expr, open: ReadonlyMap<Expr, boolean>): ExprOf<"app"> | u
   return undefined;
 }
 
+/**
+ * This type tells what a value uses from the old values of a loop, at most. The value uses no size, one item of a list or
+ * one whole value. The use `unknown` needs the full check.
+ */
+type Use = "none" | "item" | "whole" | "unknown";
+
+/** This function tells if an expression reads one of the names. A name that another node binds again counts too. */
+function reads(e: Expr, names: ReadonlySet<string>): boolean {
+  const seen = new Set<Expr>([e]);
+  for (const x of seen) {
+    if (x.tag === "var" && names.has(x.name)) return true;
+    for (const c of children(x)) seen.add(c);
+  }
+  return false;
+}
+
+/** This function gives the wider of two uses, for a value that is one of two values. */
+const widerUse = (a: Use, b: Use): Use => (a === "unknown" || b === "unknown" ? "unknown" : a === "whole" || b === "whole" ? "whole" : a === "none" ? b : a);
+
+/**
+ * The quick test of the loops accepts three kinds of steps. A step can copy an old value, or give a value with a fixed
+ * bound. It can also add outside items or one item of an old list to an old value. Such a step has the coefficient 1 in
+ * the first reading of the check, so the check accepts the program too. A step that the test cannot read needs the check.
+ */
+class QuickTest {
+  readonly #domains: readonly AnyDomain[];
+  readonly #fns: Readonly<Record<string, unknown>>;
+
+  constructor(opts: SizeOptions) {
+    this.#domains = opts.domains ?? [];
+    this.#fns = opts.fns ?? {};
+  }
+
+  /** This method tells if each loop of an expression passes the test. The check reads each function of the host, so a program with one fails here. */
+  accepts(e: Expr): boolean {
+    const seen = new Set<Expr>([e]);
+    for (const x of seen) {
+      if (x.tag === "app" && Object.hasOwn(this.#fns, x.op)) return false;
+      if ((x.tag === "fold" || x.tag === "iterate") && !this.#slow(x)) return false;
+      for (const c of children(x)) seen.add(c);
+    }
+    return true;
+  }
+
+  /** This method tells if no name of a loop can grow by a factor. Each step reads the size of one name at most, so no sum has two names. */
+  #slow(e: ExprOf<"fold"> | ExprOf<"iterate">): boolean {
+    const names = new Set(Object.keys(e.init));
+    return Object.values(e.step).every((step) => {
+      const used = new Set<string>();
+      return this.#use(step, names, used) !== "unknown" && used.size <= 1;
+    });
+  }
+
+  /** This method gives the use of the old values in an expression, and it adds each name whose size the expression uses. */
+  #use(e: Expr, names: ReadonlySet<string>, used: Set<string>): Use {
+    if (e.tag === "var" && names.has(e.name)) {
+      used.add(e.name);
+      return "whole";
+    }
+    if (e.tag === "app") {
+      const [a, b, c] = e.args;
+      if (e.op === "and" || e.op === "or") return "none";
+      if (e.op === "if" && b !== undefined && c !== undefined) return widerUse(this.#use(b, names, used), this.#use(c, names, used));
+      if (this.#constant(e.op)) return "none";
+      if (a !== undefined && this.#onlyList(e.op)) {
+        if (e.op === "nth" || e.op === "first") return this.#use(a, names, used) === "unknown" ? "unknown" : "item";
+        if (e.op === "append" && b !== undefined) return this.#adds(b, names, used) ? widerUse("whole", this.#use(a, names, used)) : "unknown";
+      }
+    }
+    return reads(e, names) ? "unknown" : "none";
+  }
+
+  /** This method tells if a list adds outside items or one item of an old list: a list with no old value, or `fill(1, x)`. */
+  #adds(e: Expr, names: ReadonlySet<string>, used: Set<string>): boolean {
+    if (e.tag !== "app" || e.op !== "fill" || !this.#onlyList("fill") || literalNumber(e.args[0]) !== 1 || e.args[1] === undefined) return !reads(e, names);
+    const use = this.#use(e.args[1], names, used);
+    return use === "none" || use === "item";
+  }
+
+  /** This method tells if no domain has an op. A domain with each method can have it. */
+  #onlyList(op: string): boolean {
+    return this.#domains.every((d) => d.methods !== "all" && !Object.hasOwn(d.ops, op));
+  }
+
+  /** This method tells if no result of an op uses its arguments: the core lists and each domain give the rule `scalar` or `fixed`. */
+  #constant(op: string): boolean {
+    if (op === "fill" || op === "if" || op === "ifError" || (isListOp(op) && LIST_SIZES[op] !== "scalar")) return false;
+    return this.#domains.every((d) => {
+      if (d.methods === "all") return false;
+      if (!Object.hasOwn(d.ops, op)) return true;
+      const rule = ruleOf(d, d.ops[op] as OpSpec<unknown>, this.#domains);
+      return rule === "scalar" || rule === "fixed";
+    });
+  }
+}
+
 /** This function reads an expression one time, and it gives the reason of a refusal or `undefined`. */
 function refusalOf(e: Expr, opts: SizeOptions, parts: boolean): string | undefined {
   try {
@@ -1106,9 +1202,10 @@ function refusalOf(e: Expr, opts: SizeOptions, parts: boolean): string | undefin
  * This function checks the sizes of the loops of an expression (LOOP.SIZE). It gives the reason of a refusal, or
  * `undefined`. The expression must pass `shapeError` and the limit of the nesting first. Each reading gives a sound
  * bound, so one reading that accepts the expression makes it valid. A refusal tells the reason of the first reading
- * (LOOP.SIZE.READINGS).
+ * (LOOP.SIZE.READINGS). The quick test accepts most programs, and it saves the check for them.
  */
 export function sizeError(e: Expr, opts: SizeOptions = {}): string | undefined {
+  if (new QuickTest(opts).accepts(e)) return undefined;
   const reason = refusalOf(e, opts, false);
   return reason === undefined || refusalOf(e, opts, true) === undefined ? undefined : reason;
 }

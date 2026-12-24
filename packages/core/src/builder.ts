@@ -4,7 +4,7 @@
  */
 import type { AnyDomain, Domain, OpSpec, PrimitiveKind } from "./domain.ts";
 import type { VexError } from "./errors.ts";
-import { evaluate, explain, type EvalOptions, type ExtHandler, type FreeFn } from "./evaluate.ts";
+import { evaluateExpr, explainExpr, type EvalOptions, type ExtHandler, type FreeFn } from "./evaluate.ts";
 import { addrExprs, app, axisExprs, call as callExpr, children, dataLimit, each, ext, fix as fixExpr, fn as fnExpr, fold as foldExpr, index as indexMove, iterate as iterateExpr, key as keyMove, last as lastExpr, let_, lit, listOf, offset as offsetMove, other as otherMove, origin as originMove, parent as parentMove, rec, ref, toPath, v, type Addr, type Axis, type DataLimit, type Expr, type FixJoin, type ItemNames, type Move } from "./ir.ts";
 import { cell as cellRef, SheetRun, type CellFormulas } from "./sheet.ts";
 import { ok, toOptional, type Optional, type Result } from "./result.ts";
@@ -752,7 +752,7 @@ class ChainImpl {
   }
 
   result(k: string): Result<unknown> {
-    return evaluate(this.#s.expr, this.#opts(k));
+    return evaluateExpr(this.#s.expr, this.#opts(k));
   }
   at(k: string): Optional<unknown> {
     return toOptional(this.result(k));
@@ -761,7 +761,7 @@ class ChainImpl {
     return this.at(k);
   }
   explain(k: string): Trace {
-    return explain(this.#s.expr, this.#opts(k));
+    return explainExpr(this.#s.expr, this.#opts(k));
   }
   all(): Traversal<string, unknown> {
     const { env } = this.#s;
@@ -1086,13 +1086,13 @@ class ListChainImpl {
     return new ListChainImpl({ ...this.#s, expr: each(axis, program, undefined, as) });
   }
   result(k: string): Result<unknown> {
-    return evaluate(this.#s.expr, evalOptions(this.#s, k));
+    return evaluateExpr(this.#s.expr, evalOptions(this.#s, k));
   }
   at(k: string): Optional<unknown> {
     return toOptional(this.result(k));
   }
   explain(k: string): Trace {
-    return explain(this.#s.expr, evalOptions(this.#s, k));
+    return explainExpr(this.#s.expr, evalOptions(this.#s, k));
   }
 }
 

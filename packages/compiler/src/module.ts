@@ -36,7 +36,7 @@ import { factsOf, kindOfDomain, primitiveOf, type Facts, type Kind, type ListKin
 import { functionText } from "./fn-text.ts";
 import { memoNodes } from "./memo.ts";
 import { deadConstants, deadKeys, hasWord, keepFaults, liveDecls, namesOfCode, NO_KEY, tidy, type Tidied } from "./module-tidy.ts";
-import { canonical, type KeyScope, KeyTable, keyText, NotStandalone } from "./scope-key.ts";
+import { canonical, type KeyScope, KeyTable, keyText, NotStandalone, PlaceMap } from "./scope-key.ts";
 import { keyOrderOf, readsFinished } from "./sheet-order.ts";
 import { LOWERING_STACK } from "./stack.ts";
 import { originalOf, placesRead, unsharedAll } from "./unshared.ts";
@@ -2370,12 +2370,13 @@ class Printer {
   readonly #unproved = new Set<string>();
   /** The functions of ops that the module calls, not in an inline form. */
   readonly #called = new Set<string>();
-  /** The key of the expression of each code that is a constant of the run, and the read of each hoisted constant by key. */
-  readonly #keyOf = new WeakMap<Code, string>();
+  /** The place of the expression of each code that is a constant of the run. */
+  readonly #placeOf = new WeakMap<Code, { readonly e: Expr; readonly ctx: Ctx }>();
   readonly #keyTable = new KeyTable();
-  readonly #constants = new Map<string, Code>();
+  /** The read of each hoisted constant, by the key of its place. */
+  readonly #constants = new PlaceMap<Ctx, Code>((e, ctx) => this.#constKey(e, ctx));
   /** The columns of the run, by the structure of their expression. */
-  readonly #columns = new Map<string, string>();
+  readonly #columns = new PlaceMap<Ctx, string>((e, ctx) => this.#constKey(e, ctx));
   /** The expressions whose code is the read of a column of the run. */
   readonly #columned = new WeakSet<Expr>();
   /** The kind of each column at the start of a run that holds no list. A column of a call is not in this map. */
@@ -2673,8 +2674,8 @@ class Printer {
     // The loop over the keys reads each constant of the run again.
     const node = this.#nodeOf.get(c);
     if (node !== undefined) this.#shared.add(node);
-    const key = this.#keyOf.get(c);
-    const hit = key === undefined ? undefined : this.#constants.get(key);
+    const place = this.#placeOf.get(c);
+    const hit = place === undefined ? undefined : this.#constants.get(place.e, place.ctx);
     if (hit !== undefined) return hit;
     // A pack is a local of the loop of a second print, so a constant of the run cannot read it (V-077).
     this.#leavePack([c.v.code, ...c.s]);
@@ -2686,7 +2687,7 @@ class Printer {
     } else this.run.push(...this.#store(name, c, true));
     const { list } = c.v;
     const read = bare(this.#read(deferred ? { code: `${name}()`, kind: c.v.kind, lazy: true, deps: NO_DEPS, list } : { code: name, kind: c.v.kind, lazy: !c.v.safe, deps: NO_DEPS, list }));
-    if (key !== undefined) this.#constants.set(key, read);
+    if (place !== undefined) this.#constants.set(place.e, place.ctx, read);
     return read;
   }
 
@@ -2715,12 +2716,14 @@ class Printer {
     if (key !== undefined) return bare(this.#read(key));
     const keys = this.#memo.get(e);
     // In the second print of a fast sum, a column of the run at the item is the read of its pack, with no print of its parts.
-    const packed = this.#packAt(ctx) && this.#columned.has(e) ? this.#packRead(this.#columns.get(this.#constKey(e, ctx)), ctx) : undefined;
+    const packed = this.#packAt(ctx) && this.#columned.has(e) ? this.#packRead(this.#columns.get(e, ctx), ctx) : undefined;
     if (packed !== undefined) return packed;
     const c = keys !== undefined && this.#inside !== e ? this.#unpacked(() => this.#memoized(e, keys, ctx)) : this.#node(e, ctx);
     if (c.v.deps.size === 0) {
-      // A constant of the run with the structure of an earlier one is that constant.
-      this.#keyOf.set(c, this.#constKey(e, ctx));
+      // A constant of the run with the structure of an earlier one is that constant. Most constants stay in the text of
+      // a larger one, so only `#hoist` compares them (COMPILE.MODULE.COST).
+      this.#placeOf.set(c, { e, ctx });
+      this.#probeKey(e, ctx);
       this.#constant.add(originalOf(e));
     }
     // A list is a value only at a place that takes a list: a result, a binding, an argument, a field and the body of a
@@ -2934,8 +2937,8 @@ class Printer {
 
   /** This method gives the read of a column of the run. Two parts with the same structure share one column. */
   #column(e: Expr, c: Code, ctx: Ctx): Code {
-    const key = this.#constKey(e, ctx);
-    let name = this.#columns.get(key);
+    this.#probeKey(e, ctx);
+    let name = this.#columns.get(e, ctx);
     if (name === undefined) {
       // The first print of a fast sum makes each column of its term, so the second print makes none (`#packed`).
       if (this.#pack !== undefined) throw new NoPack();
@@ -2947,7 +2950,7 @@ class Printer {
         if (scope === undefined) this.#runColumns.set(name, c.v.kind);
         else this.#callColumns.set(name, { scope, kind: c.v.kind, deps: new Set([...c.v.deps].filter((d) => d !== ctx.level)) });
       }
-      this.#columns.set(key, name);
+      this.#columns.set(e, ctx, name);
     }
     this.#columned.add(e);
     // Each key of the column reads the array of the column again.
@@ -5268,6 +5271,11 @@ class Printer {
     const key = keyText(e, ctx, this.#keyTable);
     keyProbe?.(e, ctx, key, this.#keyTable);
     return key;
+  }
+
+  /** This method shows the key of a constant or a column to the gate of the keys. The print itself does not always need the key. */
+  #probeKey(e: Expr, ctx: Ctx): void {
+    if (keyProbe !== undefined) this.#constKey(e, ctx);
   }
 }
 

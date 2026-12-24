@@ -15,6 +15,8 @@ describe("the build of the sheet component", () => {
     // React is the largest thing that can come in by mistake. A strict content security policy refuses generated code.
     expect(Object.keys(chunk?.modules ?? {}).filter((id) => /\/react(-dom)?\//.test(id))).toEqual([]);
     expect(chunk?.code).not.toMatch(/\bnew Function\b|\beval\(/);
+    // The component makes only expressions, so it does not hold the reader of documents and the check of the kernel (DOC.EXPR).
+    expect(Object.keys(chunk?.modules ?? {}).filter((id) => id.endsWith("/core/src/document.ts") && (chunk?.modules[id]?.renderedLength ?? 0) > 0)).toEqual([]);
     // A build of 2026-12-21 had 296 kB before compression, and 81 kB with gzip.
     expect((chunk?.code.length ?? 0) / 1000).toBeLessThan(340);
   }, 60_000);

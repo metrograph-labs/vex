@@ -281,3 +281,74 @@ export function keyText(e: Expr, scope: KeyScope, table: KeyTable): string {
   meanings(at.reads, scope, { names: new Set(), rounds: new Set() }, reads);
   return JSON.stringify({ "#": table.numberOf(JSON.stringify([structure, reads])) });
 }
+
+/**
+ * This function gives a short text of an expression with no walk of its parts. Two expressions with one key have one
+ * mark, because the structure of a key holds each part of the mark. A name of a variable or of a function is not in the
+ * mark, because two names can have one meaning.
+ */
+export function markOf(e: Expr): string {
+  switch (e.tag) {
+    case "lit": {
+      const { value } = e;
+      if (typeof value !== "object" || value === null) return `lit ${typeof value} ${String(value)}`;
+      const { items } = value as { readonly items?: unknown };
+      return `lit ${String(Array.isArray(items) ? items.length : undefined)}`;
+    }
+    case "app":
+      return `app ${e.op} ${String(e.args.length)}`;
+    case "ref":
+      return `ref ${e.path.join(" ")}`;
+    case "rec":
+      return `rec ${Object.keys(e.fields).join(" ")}`;
+    case "let":
+      return `let ${Object.keys(e.bind).join(" ")}`;
+    case "fold":
+    case "iterate":
+      return `${e.tag} ${Object.keys(e.init).join(" ")}`;
+    case "var":
+    case "last":
+    case "call":
+    case "fn":
+    case "each":
+    case "fix":
+    case "ext":
+      return e.tag;
+  }
+}
+
+/** The values of one mark: the values by key, and the values whose key no read needed yet. */
+interface Marked<S, T> {
+  readonly byKey: Map<string, T>;
+  readonly waiting: { readonly e: Expr; readonly scope: S; readonly value: T }[];
+}
+
+/**
+ * This class is a map from the key of an expression at a place to a value. It makes a key only when a read finds a value
+ * with the same mark. A small module has few such reads, so it makes few keys (COMPILE.MODULE.COST). The maps of a scope
+ * must not change after the scope comes to this class, because the key can come later.
+ */
+export class PlaceMap<S extends KeyScope, T> {
+  readonly #marks = new Map<string, Marked<S, T>>();
+  readonly #keyOf: (e: Expr, scope: S) => string;
+
+  constructor(keyOf: (e: Expr, scope: S) => string) {
+    this.#keyOf = keyOf;
+  }
+
+  /** This method gives the value of an expression with the same key, or `undefined`. */
+  get(e: Expr, scope: S): T | undefined {
+    const marked = this.#marks.get(markOf(e));
+    if (marked === undefined) return undefined;
+    for (const x of marked.waiting.splice(0)) marked.byKey.set(this.#keyOf(x.e, x.scope), x.value);
+    return marked.byKey.get(this.#keyOf(e, scope));
+  }
+
+  /** This method keeps the value of an expression at its place. */
+  set(e: Expr, scope: S, value: T): void {
+    const mark = markOf(e);
+    const marked = this.#marks.get(mark) ?? { byKey: new Map<string, T>(), waiting: [] };
+    marked.waiting.push({ e, scope, value });
+    this.#marks.set(mark, marked);
+  }
+}

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { fromDocument, isDocument, toDocument, type Envelope } from "./document.ts";
 import { MAX_DOCUMENT_DEPTH, vexMachine } from "./kernel.ts";
 import { kernelPlan } from "./plan.ts";
-import { compile, evaluate, explain } from "./evaluate.ts";
+import { compile, compileExpr, evaluate, evaluateExpr, explain, explainExpr } from "./evaluate.ts";
 import { app, axes, call, each, ext, fn, fold, index, iterate, key, let_, lit, offset, origin, other, parent, rec, ref, shapeError, v, type Axis, type Expr } from "./ir.ts";
 import { parse, serialize } from "./json.ts";
 import { space } from "./space.ts";
@@ -389,6 +389,25 @@ describe("the documents of the expressions (DOC.*)", () => {
     let deep: unknown = 1;
     for (let i = 0; i < 100_000; i++) deep = { type: ["ops", "f"], value: [deep] };
     expect(error(evaluate(deep as Envelope, { space: s, origin: "A" }))).toMatchObject({ code: "#DEPTH!", kind: "depth", origin: "A", focus: "A" });
+  });
+
+  it("DOC.EXPR: the functions for an expression give the results of compile, evaluate and explain, and they read no document", () => {
+    const s = space.array([{ n: 1 }, { n: 2 }]);
+    const e = rec({ a: ref("n"), b: lit("t") });
+    const d = value(toDocument(e));
+    for (const element of s.keys) {
+      expect(evaluateExpr(e, { space: s, origin: element })).toEqual(evaluate(e, { space: s, origin: element }));
+      expect(explainExpr(e, { space: s, origin: element })).toEqual(explain(e, { space: s, origin: element }));
+      expect(compileExpr(e).run({ space: s, origin: element })).toEqual(compile(e).run({ space: s, origin: element }));
+    }
+    // The cache keeps no program of one function for the other: the document has its results before and after.
+    const opts = { space: s, origin: "0" };
+    const good = evaluate(d, opts);
+    expect(good.ok).toBe(true);
+    for (const r of [evaluateExpr(d as unknown as Expr, opts), compileExpr(d as unknown as Expr).run(opts), explainExpr(d as unknown as Expr, opts).result]) {
+      expect(error(r)).toMatchObject({ code: "#VALUE!", kind: "bad-expression", origin: "0" });
+    }
+    expect(evaluate(d, opts)).toEqual(good);
   });
 
   it("DOC.ENTRY: parse checks a document as isExpr does, so a move needs whole numbers", () => {

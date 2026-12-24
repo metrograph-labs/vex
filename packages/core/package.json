@@ -68,7 +68,7 @@
     "bench:gate": "node bench/gate.ts"
   },
   "dependencies": {
-    "@mark1russell7/coeval": "^0.34.0"
+    "@mark1russell7/coeval": "^0.42.1"
   },
   "devDependencies": {
     "@mark1russell7/cue": "^2.1.5",

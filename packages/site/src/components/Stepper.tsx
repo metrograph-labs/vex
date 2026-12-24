@@ -3,7 +3,7 @@
  * time. For each node, it shows the focus, the fields that the node reads, and the value or the error. A table
  * shows the result of the program at each origin (the start axis).
  */
-import { evaluate, explain, type Expr, type TraceEvent } from "@mark1russell7/vex";
+import { evaluateExpr, explainExpr, type Expr, type TraceEvent } from "@mark1russell7/vex";
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { errorHref, show, showResult } from "../lib/format.ts";
 import { programById, type SiteProgram } from "../lib/programs.ts";
@@ -38,8 +38,8 @@ export default function Stepper(props: StepperProps): ReactElement {
     if (program === undefined) return undefined;
     const expr: Expr = program.build(rootOf(boxes));
     const opts = { space: spaceOf(boxes), domains: DOMAINS, ...(program.fns === undefined ? {} : { fns: program.fns }) };
-    const trace = explain(expr, { ...opts, origin });
-    const all = KEYS.map((k) => ({ key: k, result: evaluate(expr, { ...opts, origin: k }) }));
+    const trace = explainExpr(expr, { ...opts, origin });
+    const all = KEYS.map((k) => ({ key: k, result: evaluateExpr(expr, { ...opts, origin: k }) }));
     return { expr, trace, all };
   }, [program, boxes, origin]);
 

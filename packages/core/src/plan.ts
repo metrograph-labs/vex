@@ -101,7 +101,7 @@ export function kernelPlan(source: Expr | Envelope, opts: CompileOptions = {}): 
     if (first === undefined) return metered(undefined, () => kernelAgree(machine, doc, contextOf(r), { definitions: vexDefinitions(opts), equal: sameVex, ...tier }));
     // The kernel does not evaluate the program, so only the tier can give another result.
     const second = tier.other?.() ?? first;
-    return !second.ok && second.error.code === first.error.code ? { ok: true, result: first, effects: [] } : { ok: false, tier: "other", plan: first, other: second, reason: "The plan does not evaluate the program, and the tier gives another result." };
+    return !second.ok && second.error.code === first.error.code ? { ok: true, result: first, effects: [], compared: other === undefined ? [] : ["other"], waived: [], skipped: [] } : { ok: false, tier: "other", plan: first, other: second, reason: "The plan does not evaluate the program, and the tier gives another result." };
   };
   const run = (r: KernelRunOptions): Result<unknown> => {
     const { work, ...result } = evaluate(r);

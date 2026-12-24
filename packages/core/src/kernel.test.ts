@@ -224,8 +224,9 @@ describe("the reference interpreter of the kernel and agree (EVAL.REFERENCE, EVA
   it("EVAL.AGREE EVAL.ORIGIN EVAL.SHAPE: for a program that the kernel does not evaluate, a tier agrees when it gives the same error code", () => {
     const outside = { space: s, origin: "Z" };
     const plan = kernelPlan(ref("n"));
-    expect(plan.agree(outside)).toMatchObject({ ok: true, result: { ok: false, error: { code: "#REF!" } } });
-    expect(plan.agree(outside, () => evaluate(ref("n"), outside))).toMatchObject({ ok: true });
+    // The report names only the tiers that compared: the kernel evaluated nothing.
+    expect(plan.agree(outside)).toMatchObject({ ok: true, result: { ok: false, error: { code: "#REF!" } }, compared: [], waived: [], skipped: [] });
+    expect(plan.agree(outside, () => evaluate(ref("n"), outside))).toMatchObject({ ok: true, compared: ["other"], waived: [], skipped: [] });
     expect(plan.agree(outside, () => ({ ok: true, value: 1 }))).toMatchObject({ ok: false, tier: "other" });
     const bad = { tag: "nope" } as unknown as Expr;
     expect(kernelPlan(bad).agree(at, () => evaluate(bad, at))).toMatchObject({ ok: true });

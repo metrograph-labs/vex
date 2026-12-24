@@ -436,7 +436,7 @@ describe("the plan of the kernel (EVAL.REFERENCE, EVAL.AGREE)", () => {
     const outside = { space: s, origin: "Z" };
     expect(plan.run(outside)).toEqual({ ok: false, error: { code: "#REF!", kind: "unknown-key", message: 'the space has no key "Z"', path: [], origin: "Z", focus: "Z" } });
     const first = plan.evaluate(outside);
-    expect(plan.agree(outside)).toEqual({ ok: true, result: first, effects: [] });
+    expect(plan.agree(outside)).toEqual({ ok: true, result: first, effects: [], compared: [], waived: [], skipped: [] });
     const reason = "The plan does not evaluate the program, and the tier gives another result.";
     expect(plan.agree(outside, () => ({ ok: true, value: 1 }))).toEqual({ ok: false, tier: "other", plan: first, other: { ok: true, value: 1 }, reason });
   });

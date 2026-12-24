@@ -6,11 +6,12 @@ import { app, axes, call, each, evaluate, fix, fn, fold, iterate, last, let_, li
 import { BoolDomain, NumDomain, TextDomain } from "@mark1russell7/vex-domains";
 import { fromCore } from "@mark1russell7/vex-testkit";
 import * as fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { keyWatch } from "../test/key-gate.ts";
 import { plainKey } from "../test/plain-key.ts";
+import type * as Module from "./module.ts";
 import { emitModule, withKeyProbe } from "./module.ts";
-import { KeyTable, keyText, type KeyScope } from "./scope-key.ts";
+import { KeyTable, keyText, markOf, PlaceMap, type KeyScope } from "./scope-key.ts";
 
 const DOMAINS = [NumDomain, BoolDomain, TextDomain];
 /** The names of the programs. Two of them are also codes, so a name of the run can have the text of a variable. */
@@ -154,6 +155,9 @@ function walkOfLets(levels: number): number {
   return count;
 }
 
+/** A literal list with `count` numbers. */
+const listOf = (count: number): Expr => lit(vexList(Array.from({ length: count }, (_, i) => ({ key: String(i), result: { ok: true, value: i } }))));
+
 describe("V-078 KEY: a key holds the meaning of each read", () => {
   it("V-078 P17 KEY: two expressions with one key at their places have one value", () => {
     fc.assert(
@@ -228,6 +232,90 @@ describe("V-078 KEY: a key holds the meaning of each read", () => {
     watch.probe(X, SCOPE, "a", table);
     watch.probe(X, SCOPE, "b", table);
     expect(watch.faults).toStrictEqual(["one plain key has the keys a and b"]);
+  });
+
+  it("KEY: the gate finds two marks for one key", () => {
+    const table = new KeyTable();
+    const watch = keyWatch();
+    watch.probe(X, SCOPE, "a", table);
+    watch.probe(add(X, X), SCOPE, "a", table);
+    expect(watch.faults).toContain("the key a has the marks var and app add 2");
+  });
+
+  it("KEY: two expressions with one key have one mark", () => {
+    fc.assert(
+      fc.property(fc.array(fc.tuple(shape, fc.array(someName, { minLength: 1, maxLength: 6 }), site), { minLength: 2, maxLength: 6 }), (cases) => {
+        const table = new KeyTable();
+        const marks = new Map<string, string>();
+        for (const [s, reads, at] of cases) {
+          const e = filled(s, reads);
+          const text = keyText(e, scopeOf(at), table);
+          expect(markOf(e)).toBe(marks.get(text) ?? markOf(e));
+          marks.set(text, markOf(e));
+        }
+      }),
+    );
+  });
+
+  it("KEY: a mark tells the literals, the ops, the paths and the own names of the forms apart", () => {
+    const apart = [lit(1), lit(2), lit("1"), lit(true), lit(null), listOf(1), listOf(2), lit({ a: 1 }), app("add", X, X), app("min", X, X), app("add", X), ref("a"), ref("b"), rec({ a: X }), rec({ b: X }), let_({ x: X }, X), let_({ y: X }, X), foldOf(X, X, X), fold(axes.all, { y: X }, { y: X }, X), iterateOf(X, X, X), X, last("r"), call("h", X), fn(["x"], X), eachOver(ITEMS, X), first("r", X)];
+    expect(new Set(apart.map(markOf)).size).toBe(apart.length);
+  });
+
+  it("KEY: a map of places gives the values of a map of keys", () => {
+    fc.assert(
+      fc.property(fc.array(fc.tuple(shape, fc.array(someName, { minLength: 1, maxLength: 6 }), site), { maxLength: 8 }), (cases) => {
+        const table = new KeyTable();
+        const places = new PlaceMap<KeyScope, number>((e, scope) => keyText(e, scope, table));
+        const plain = new Map<string, number>();
+        for (const [i, [s, reads, at]] of cases.entries()) {
+          const e = filled(s, reads);
+          const text = keyText(e, scopeOf(at), table);
+          expect(places.get(e, scopeOf(at))).toBe(plain.get(text));
+          places.set(e, scopeOf(at), i);
+          plain.set(text, i);
+        }
+      }),
+    );
+  });
+
+  it("COMPILE.MODULE.COST: a map of places makes a key only for two expressions with one mark", () => {
+    const made: Expr[] = [];
+    const places = new PlaceMap<KeyScope, string>((e, scope) => {
+      made.push(e);
+      return key(e, scope);
+    });
+    const [one, two, three] = [add(X, lit(1)), app("min", X, lit(1)), add(X, lit(2))];
+    for (const e of [one, two]) {
+      expect(places.get(e, SCOPE)).toBeUndefined();
+      places.set(e, SCOPE, markOf(e));
+    }
+    expect(made).toStrictEqual([]);
+    expect(places.get(three, SCOPE)).toBeUndefined();
+    expect(made).toStrictEqual([one, three]);
+    // The key of an expression in the map stays, so the next read makes only its own key.
+    expect(places.get(add(Y, lit(1)), SCOPE)).toBe("app add 2");
+    expect(made.length).toBe(3);
+  });
+
+  it("COMPILE.MODULE.COST: a print makes no key for constants with different marks", async () => {
+    // The setup of the tests puts the gate of the keys around each print, and the gate reads each key. So this test takes the module itself.
+    const actual = await vi.importActual<typeof Module>("./module.ts");
+    const numbers = vi.spyOn(KeyTable.prototype, "numberOf");
+    const options = { domains: DOMAINS, schema: { fields: { n: "number" }, vars: { x: "number" } } } as const;
+    const keysOf = (e: Expr): number => {
+      numbers.mockClear();
+      expect(actual.emitModule(e, options).ok).toBe(true);
+      return numbers.mock.calls.length;
+    };
+    try {
+      const sum = app("sum", each(axes.all, ref("n")));
+      const most = app("max", each(axes.all, ref("n")));
+      expect(keysOf(add(ref("n"), app("subtract", sum, most)))).toBe(0);
+      expect(keysOf(add(ref("n"), app("subtract", app("multiply", sum, ref("n")), app("multiply", app("sum", each(axes.all, add(ref("n"), lit(1)))), ref("n")))))).toBeGreaterThan(0);
+    } finally {
+      numbers.mockRestore();
+    }
   });
 
   it("KEY: the gate reads each table apart", () => {

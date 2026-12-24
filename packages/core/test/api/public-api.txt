@@ -168,6 +168,7 @@ children: build/domain.chunk.d.ts#children
 codeOf: build/index.d.ts#codeOf
 columnOrder: build/index.d.ts#columnOrder
 compile: build/index.d.ts#compile
+compileExpr: build/index.d.ts#compileExpr
 compileTier1: build/index.d.ts#compileTier1
 dataLimit: build/domain.chunk.d.ts#dataLimit
 defineDomain: build/domain.chunk.d.ts#defineDomain
@@ -178,7 +179,9 @@ each: build/domain.chunk.d.ts#each
 errorAt: build/index.d.ts#errorAt
 errorText: build/index.d.ts#errorText
 evaluate: build/index.d.ts#evaluate
+evaluateExpr: build/index.d.ts#evaluateExpr
 explain: build/index.d.ts#explain
+explainExpr: build/index.d.ts#explainExpr
 ext: build/domain.chunk.d.ts#ext
 fail: build/index.d.ts#fail
 findMethod: build/domain.chunk.d.ts#findMethod
@@ -1438,6 +1441,9 @@ export declare function columnOrder(columns: ReadonlyMap<string, Expr>, cells: C
 ### build/index.d.ts#compile
 export declare function compile(source: Expr | Envelope, opts?: CompileOptions): Program;
 
+### build/index.d.ts#compileExpr
+export declare function compileExpr(expr: Expr, opts?: CompileOptions): Program;
+
 ### build/index.d.ts#compileTier1
 export declare function compileTier1(source: Expr | Envelope, opts?: CompileOptions): Program;
 
@@ -1491,8 +1497,14 @@ export declare const errorText: {
 ### build/index.d.ts#evaluate
 export declare function evaluate(expr: Expr | Envelope, opts: EvalOptions): Result<unknown>;
 
+### build/index.d.ts#evaluateExpr
+export declare function evaluateExpr(expr: Expr, opts: EvalOptions): Result<unknown>;
+
 ### build/index.d.ts#explain
 export declare function explain(expr: Expr | Envelope, opts: Omit<EvalOptions, "trace">): Trace;
+
+### build/index.d.ts#explainExpr
+export declare function explainExpr(expr: Expr, opts: Omit<EvalOptions, "trace">): Trace;
 
 ### build/index.d.ts#fail
 export declare const fail: <T = never>(error: VexError) => Result<T>;

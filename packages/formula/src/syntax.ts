@@ -1,9 +1,11 @@
 /**
- * The syntax of the formula language: the tokens, the syntax tree and the parser. The parser uses the order of the
- * operators of a spreadsheet. A minus sign before a value comes first. Then come `^`, then `*` and `/`, then `+`
- * and `-`, then `&`, and last the comparisons. Each node of the tree has the span of its text, for error messages.
+ * The syntax of the formula language: a syntax profile for the syntax kit of coeval, and the syntax tree. The kit reads
+ * the text into a document with the place of each part, and `parseFormula` gives the tree of the language from it.
+ * Refer to `spec/formula.md`. Each node of the tree has the span of its text, for error messages.
  */
-import type { FixJoin } from "@mark1russell7/vex";
+import { parseSpans, type Json, type SyntaxFixity, type SyntaxOperator, type SyntaxProfile, type SyntaxSpan } from "@mark1russell7/coeval";
+import { isRecord } from "@mark1russell7/optional/read";
+import { MAX_NESTING, type FixJoin } from "@mark1russell7/vex";
 
 /** A part of the source text, from `start` to `end` (not included). */
 export interface Span {
@@ -24,104 +26,50 @@ export class FormulaSyntaxError extends Error {
 /** The longest formula that the reader accepts, so a pasted text cannot block the page. */
 export const MAX_LENGTH = 10_000;
 
-/** The deepest nesting of a formula: parentheses, function calls and signs (FORMULA.NESTING). */
-export const MAX_NESTING = 200;
-
-export type Token =
-  | { readonly t: "num"; readonly v: number; readonly span: Span }
-  | { readonly t: "str"; readonly v: string; readonly span: Span }
-  | { readonly t: "id"; readonly v: string; readonly span: Span }
-  | { readonly t: "bracket"; readonly v: string; readonly span: Span }
-  | { readonly t: "op"; readonly v: string; readonly span: Span }
-  | { readonly t: "punct"; readonly v: "(" | ")" | "," | "." | ":"; readonly span: Span }
-  | { readonly t: "end"; readonly span: Span };
+/**
+ * The operators with two values, from the loosest to the tightest. The order is the order of a spreadsheet, and each
+ * operator is left-associative, also `^` (FORMULA.PRECEDENCE).
+ */
+const LEVELS = [["=", "<>", "<", "<=", ">", ">="], ["&"], ["+", "-"], ["*", "/"], ["^"]] as const;
 
 /** The operators, longest first, so `<=` is one token and not `<` and `=`. */
-export const OPERATORS = ["<=", ">=", "<>", "<", ">", "=", "+", "-", "*", "/", "^", "&"] as const;
-const PUNCT = ["(", ")", ",", ".", ":"] as const;
+export const OPERATORS: readonly BinaryOp[] = LEVELS.flat().toSorted((a, b) => b.length - a.length);
+
 /** A cell address of a grid with a dollar sign, for example `$A$1`. The dollar signs have no effect on the address. */
-const ADDRESS_ABS = /^\$?([A-Za-z]{1,3})\$?(\d+)(?![\p{L}\p{N}_])/u;
+const ADDRESS_ABS = /\$[A-Za-z]{1,3}\$?\d+|[A-Za-z]{1,3}\$\d+/y;
 /** A cell address of a grid, for example `B12`. */
 export const ADDRESS: RegExp = /^([A-Za-z]{1,3})(\d+)$/;
-const ID_START = /[\p{L}_]/u;
-const ID_PART = /[\p{L}\p{N}_]/u;
 
-/** This function splits a formula into tokens. White space is not a token. A problem gives a `FormulaSyntaxError`. */
-export function tokenize(src: string): readonly Token[] {
-  if (src.length > MAX_LENGTH) throw new FormulaSyntaxError(`the formula is too long: the limit is ${MAX_LENGTH} characters`, { start: MAX_LENGTH, end: src.length });
-  const out: Token[] = [];
-  let i = 0;
-  while (i < src.length) {
-    const c = src[i] ?? "";
-    if (/\s/.test(c)) {
-      i++;
-      continue;
-    }
-    const start = i;
-    const num = /^(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?/.exec(src.slice(i));
-    if (num !== null) {
-      i += num[0].length;
-      out.push({ t: "num", v: Number(num[0]), span: { start, end: i } });
-      continue;
-    }
-    if (c === '"') {
-      // A text in double quotes. Two quotes in the text are one quote, as in a spreadsheet.
-      let v = "";
-      i++;
-      for (;;) {
-        if (i >= src.length) throw new FormulaSyntaxError("the text has no closing quote", { start, end: src.length });
-        if (src[i] === '"') {
-          if (src[i + 1] === '"') {
-            v += '"';
-            i += 2;
-            continue;
-          }
-          i++;
-          break;
-        }
-        v += src[i];
-        i++;
-      }
-      out.push({ t: "str", v, span: { start, end: i } });
-      continue;
-    }
-    if (c === "[") {
-      const close = src.indexOf("]", i + 1);
-      if (close < 0) throw new FormulaSyntaxError("the column name has no closing bracket", { start, end: src.length });
-      const v = src.slice(i + 1, close);
-      i = close + 1;
-      if (v.trim() === "") throw new FormulaSyntaxError("the brackets have no column name", { start, end: i });
-      out.push({ t: "bracket", v, span: { start, end: i } });
-      continue;
-    }
-    const abs = ADDRESS_ABS.exec(src.slice(i));
-    if (abs !== null && abs[0].includes("$")) {
-      i += abs[0].length;
-      out.push({ t: "id", v: `${abs[1] ?? ""}${abs[2] ?? ""}`, span: { start, end: i } });
-      continue;
-    }
-    if (ID_START.test(c)) {
-      while (i < src.length && ID_PART.test(src[i] ?? "")) i++;
-      out.push({ t: "id", v: src.slice(start, i), span: { start, end: i } });
-      continue;
-    }
-    const op = OPERATORS.find((o) => src.startsWith(o, i));
-    if (op !== undefined) {
-      i += op.length;
-      out.push({ t: "op", v: op, span: { start, end: i } });
-      continue;
-    }
-    const p = PUNCT.find((x) => x === c);
-    if (p !== undefined) {
-      i++;
-      out.push({ t: "punct", v: p, span: { start, end: i } });
-      continue;
-    }
-    throw new FormulaSyntaxError(`"${c}" is not part of a formula`, { start, end: i + 1 });
-  }
-  out.push({ t: "end", span: { start: src.length, end: src.length } });
-  return out;
-}
+const operator = (symbol: string, kind: string, fixity: SyntaxFixity, prec: number): SyntaxOperator => ({ symbol, kind, fixity, prec });
+
+/**
+ * The syntax of the formula language as data. `WHERE` and `UNTIL` are the loosest operators, thus the test after them is
+ * one expression. A sign before a value and the colon of a range are the tightest.
+ */
+export const FORMULA_SYNTAX: SyntaxProfile = {
+  caseless: true,
+  literals: { signed: false, numbers: "loose", strings: { quote: '"', escape: "double" }, words: { true: true, false: false } },
+  refs: {
+    bare: "names",
+    roots: ["this", "parent"],
+    unicode: true,
+    quotes: "brackets",
+    index: "step.name",
+    call: "step.call",
+    // The dollar signs are not in the document, thus such a text does not come back from it.
+    patterns: [{ pattern: ADDRESS_ABS, read: (text) => ["names", text.replaceAll("$", "")], write: () => undefined }],
+  },
+  operators: [
+    operator("WHERE", "part.where", "infix", 1),
+    operator("UNTIL", "part.until", "prefix", 1),
+    ...LEVELS.flatMap((level, i) => level.map((op) => operator(op, `binary.${op}`, "infix", i + 2))),
+    operator("-", "sign.-", "prefix", 8),
+    operator("+", "sign.+", "prefix", 8),
+    operator(":", "part.range", "infix", 9),
+  ],
+  calls: { ops: true },
+  maxDepth: MAX_NESTING,
+};
 
 /**
  * A step of navigation before a column name: `this.`, `parent.`, `row(n).`, `row("name").`, `index(e).` or
@@ -214,383 +162,301 @@ export type Ast =
 /** The words of the joins of `FIX`, by their capital letters. */
 const FIX_JOINS: ReadonlyMap<string, FixJoin> = new Map([["OR", "or"], ["AND", "and"], ["MAX", "max"], ["MIN", "min"]]);
 
-const PRECEDENCE: Readonly<Record<BinaryOp, number>> = { "=": 1, "<>": 1, "<": 1, "<=": 1, ">": 1, ">=": 1, "&": 2, "+": 3, "-": 3, "*": 4, "/": 4, "^": 5 };
-
-const isWord = (tok: Token | undefined, word: string): boolean => tok?.t === "id" && tok.v.toLowerCase() === word;
-const isPunct = (tok: Token | undefined, p: string): boolean => tok?.t === "punct" && tok.v === p;
-const isAxis = (tok: Token | undefined): boolean => tok?.t === "id" && (AXES as readonly string[]).includes(tok.v.toLowerCase());
-
 const RANGE_ONLY = "a range like A1:B3 is valid only as the argument of an aggregate, for example SUM(A1:B3)";
+const WORD = /^[A-Za-z_]\w*$/;
+const AXIS_WORDS: ReadonlySet<string> = new Set(AXES);
+
+/** A document of the kit with its place in the text. */
+interface Part {
+  readonly doc: Json;
+  readonly at: SyntaxSpan;
+}
+
+/** A document of a kind, for example `["ops", "SUM"]`, with its value. */
+interface Node {
+  readonly type: string | readonly string[];
+  readonly value: Json;
+}
+
+/** One step of a path: a name with its text, or a call. `plain` is `false` for a name between brackets. */
+type Step =
+  | { readonly t: "name"; readonly name: string; readonly plain: boolean; readonly span: Span }
+  | { readonly t: "call"; readonly fn: string; readonly fnSpan: Span; readonly args: readonly Part[]; readonly span: Span };
+
+const fail = (message: string, span: Span): never => {
+  throw new FormulaSyntaxError(message, span);
+};
+const spanOf = (at: SyntaxSpan): Span => ({ start: at.offset, end: at.offset + at.length });
+const nodeOf = (doc: Json): Node | undefined => (isRecord(doc) ? (doc as unknown as Node) : undefined);
+
+/** This function gives the item `i` of the value of a document, with its place. */
+const item = (p: Part, i: number): Part => ({ doc: ((nodeOf(p.doc) as Node).value as readonly Json[])[i] as Json, at: p.at.parts?.[i] ?? p.at });
+
+/** This function gives the family and the name of the kind of a document, for example `binary` and `+`. */
+function kindOf(doc: Json): readonly [family: string, name: string] {
+  const type = nodeOf(doc)?.type;
+  return typeof type === "string" ? [type, ""] : [type?.[0] ?? "", type?.[1] ?? ""];
+}
+
+const isPart = (doc: Json, name: string): boolean => {
+  const [family, kind] = kindOf(doc);
+  return family === "part" && kind === name;
+};
+
+/** The reader of one formula: it gives the syntax tree from the document of the kit. */
+class Reader {
+  private readonly text: string;
+  constructor(text: string) {
+    this.text = text;
+  }
+
+  /** This method gives a part of the text for a message. */
+  private quoted(span: Span): string {
+    return `"${this.text.slice(span.start, span.end)}"`;
+  }
+
+  /** This method gives the steps of a path, for example of `parent.row(-1).cost`. Another document gives `undefined`. */
+  private steps(p: Part): Step[] | undefined {
+    const [family, name] = kindOf(p.doc);
+    if (family === "ref") {
+      const path = (nodeOf(p.doc) as Node).value as readonly (string | number)[];
+      return path.slice(path[0] === "names" ? 1 : 0).map((key, i): Step => {
+        const at = p.at.parts?.[path[0] === "names" ? i + 1 : i] ?? p.at;
+        const span = spanOf(at);
+        const plain = this.text[span.start] !== "[";
+        if (plain && /\d/.test(this.text.charAt(span.start))) return fail(`${this.quoted(span)} is not a word. Write a name that starts with a digit in brackets`, span);
+        // The document has the root of the profile. The name of a column keeps the letters of the text.
+        return { t: "name", name: plain && i === 0 && path[0] !== "names" ? this.text.slice(span.start, span.end) : String(key), plain, span };
+      });
+    }
+    if (family === "ops") {
+      const args = ((nodeOf(p.doc) as Node).value as readonly Json[]).map((_, i) => item(p, i));
+      const start = p.at.offset + (/^[\s(]*/.exec(this.text.slice(p.at.offset)) as RegExpExecArray)[0].length;
+      // A name between brackets does not name a function.
+      if (this.text[start] === "[") return undefined;
+      return [{ t: "call", fn: name, fnSpan: { start, end: start + name.length }, args, span: spanOf(p.at) }];
+    }
+    if (family !== "step") return undefined;
+    const before = this.steps(item(p, 0));
+    if (before === undefined) return undefined;
+    const last = item(p, 1);
+    if (name === "call") return [...before, ...(this.steps(last) ?? [])];
+    const span = spanOf(last.at);
+    return [...before, { t: "name", name: last.doc as string, plain: this.text[span.start] !== "[", span }];
+  }
+
+  /** This method gives the navigation at the start of a path, and the number of its steps. The last step is not navigation. */
+  private nav(steps: readonly Step[]): readonly Nav[] {
+    const out: Nav[] = [];
+    for (const step of steps.slice(0, -1)) {
+      const nav = step.t === "name" ? this.wordNav(step) : this.callNav(step);
+      if (nav === undefined) break;
+      out.push(nav);
+    }
+    return out;
+  }
+
+  private wordNav(step: Extract<Step, { t: "name" }>): Nav | undefined {
+    const word = step.name.toLowerCase();
+    return step.plain && (word === "this" || word === "parent") ? { t: word } : undefined;
+  }
+
+  private callNav(step: Extract<Step, { t: "call" }>): Nav | undefined {
+    const word = step.fn.toLowerCase();
+    if (word !== "row" && word !== "index" && word !== "table") return undefined;
+    const [arg, more] = step.args;
+    if (arg === undefined || more !== undefined) return fail(`${word}(...) before a name takes one argument`, step.span);
+    if (word === "index") return { t: "index", e: this.ast(arg), span: { start: step.fnSpan.start, end: step.span.end } };
+    if (typeof arg.doc === "string") return { t: word === "row" ? "key" : "table", name: arg.doc, span: spanOf(arg.at) };
+    if (word === "table") return fail("the name of a table is a text in double quotes", spanOf(arg.at));
+    return { t: "row", n: this.whole(arg, "the row offset must be a whole number") };
+  }
+
+  /** This method reads a whole number with an optional sign. */
+  private whole(p: Part, message: string): number {
+    const [family, sign] = kindOf(p.doc);
+    const number = family === "sign" ? item(p, 0) : p;
+    const value = (sign === "-" && family === "sign" ? -1 : 1) * (typeof number.doc === "number" ? number.doc : Number.NaN);
+    return Number.isSafeInteger(value) ? value : fail(message, spanOf(number.at));
+  }
+
+  /** This method reads the axis of an aggregate or of a fold. A path without an axis gives `undefined`. */
+  private axis(p: Part): { readonly nav: readonly Nav[]; readonly axis: AggAxis; readonly rest: readonly Step[] } | undefined {
+    const steps = this.steps(p);
+    if (steps === undefined) return undefined;
+    // table("name") is the axis of the rows of another table, but table("name").row("row"). reads one row of it. The
+    // axis has no navigation before it, because the rows of a table do not depend on the row of the formula.
+    const [first, second] = steps;
+    if (first?.t === "call" && first.fn.toLowerCase() === "table" && !(second?.t === "call" && second.fn.toLowerCase() === "row")) {
+      const table = this.callNav(first);
+      if (table?.t === "table") return { nav: [], axis: { table: table.name }, rest: steps.slice(1) };
+    }
+    const nav = this.nav(steps);
+    const at = steps[nav.length];
+    const rest = steps.slice(nav.length + 1);
+    if (at?.t === "name") return at.plain && AXIS_WORDS.has(at.name.toLowerCase()) ? { nav, axis: at.name.toLowerCase() as AxisName, rest } : undefined;
+    if (at?.fn.toLowerCase() !== "rows") return undefined;
+    const [from, to, more] = at.args;
+    if (from === undefined || to === undefined || more !== undefined) return fail("rows(from, to) needs two offsets, for example rows(-1, 0)", at.span);
+    const offset = (arg: Part): number => this.whole(arg, "the offsets of rows(from, to) must be whole numbers");
+    return { nav, axis: { from: offset(from), to: offset(to) }, rest };
+  }
+
+  /** This method splits `axis WHERE test`. */
+  private tested(p: Part): { readonly head: Part; readonly where?: Ast } {
+    return isPart(p.doc, "where") ? { head: item(p, 0), where: this.ast(item(p, 1)) } : { head: p };
+  }
+
+  /** This method gives the syntax tree of an expression. */
+  ast(p: Part): Ast {
+    const span = spanOf(p.at);
+    const { doc } = p;
+    if (typeof doc === "number") return { k: "num", v: doc, span };
+    if (typeof doc === "string") return { k: "str", v: doc, span };
+    if (typeof doc === "boolean") return { k: "bool", v: doc, span };
+    const [family, name] = kindOf(doc);
+    if (family === "binary") return { k: "binary", op: name as BinaryOp, left: this.ast(item(p, 0)), right: this.ast(item(p, 1)), span };
+    if (family === "sign") {
+      const arg = this.ast(item(p, 0));
+      return name === "-" ? { k: "neg", arg, span } : { ...arg, span };
+    }
+    if (family === "part") return this.misplaced(p, name);
+    // The number has too many digits for a float: the compiler gives the error.
+    if (family === "ext") return { k: "num", v: Number.POSITIVE_INFINITY, span };
+    const steps = this.steps(p);
+    if (steps === undefined) return fail("a dot is valid only after this, parent, row(n), index(e) or table(\"name\")", span);
+    return this.path(steps, span);
+  }
+
+  /** This method gives the error of a part that is valid only in an argument of some functions. */
+  private misplaced(p: Part, name: string): never {
+    const start = name === "until" ? p.at.offset : item(p, 0).at.offset + item(p, 0).at.length;
+    const at = start + (/^[\s(]*/.exec(this.text.slice(start)) as RegExpExecArray)[0].length;
+    if (name === "range") return fail(RANGE_ONLY, { start: at, end: at + 1 });
+    return fail(name === "until" ? "UNTIL is valid only in the last argument of ITERATE" : "WHERE is valid only after the axis of an aggregate or of FOLD", { start: at, end: at + 5 });
+  }
+
+  /** This method reads a name with its navigation, or a call of a function. */
+  private path(steps: readonly Step[], span: Span): Ast {
+    const nav = this.nav(steps);
+    const [last, next] = steps.slice(nav.length) as [Step, Step?];
+    if (last.t === "call") return nav.length === 0 && next === undefined ? this.call(last) : fail(`a column name is necessary after the navigation, not ${this.quoted(last.span)}`, last.span);
+    if (last.plain && AXIS_WORDS.has(last.name.toLowerCase())) return fail(`"${last.name}" is an axis. An axis is valid only as the first argument of an aggregate, for example SUM(${last.name}.cost)`, last.span);
+    if (next !== undefined) return fail(`${this.quoted(next.span)} is not expected here: ${this.quoted(last.span)} is not a navigation`, next.span);
+    return { k: "name", nav, name: last.name, span };
+  }
+
+  private call(step: Extract<Step, { t: "call" }>): Ast {
+    const upper = step.fn.toUpperCase();
+    if (upper === "ITERATE") return this.iterate(step);
+    if (upper === "FOLD") return this.fold(step);
+    if (upper === "FIX") return this.fix(step);
+    if (upper === "LAST") return this.last(step);
+    if (Object.hasOwn(AGGREGATES, upper)) {
+      const agg = this.aggregate(upper as AggregateName, step);
+      if (agg !== undefined) return agg;
+    }
+    return { k: "call", fn: step.fn, fnSpan: step.fnSpan, args: step.args.map((arg) => this.ast(arg)), span: step.span };
+  }
+
+  /** This method reads an aggregate. A call without an axis or a range gives `undefined`: then it is an op of the domains. */
+  private aggregate(fn: AggregateName, step: Extract<Step, { t: "call" }>): Ast | undefined {
+    const [first, value, more] = step.args;
+    if (first === undefined) return undefined;
+    const { fnSpan, span } = step;
+    if (isPart(first.doc, "range")) {
+      const [from, to] = [this.address(item(first, 0)), this.address(item(first, 1))];
+      if (from === undefined || to === undefined) return fail("a range needs two cell addresses, for example A1:B3", spanOf(first.at));
+      if (value !== undefined) return fail(`${fn} takes only one range`, spanOf(value.at));
+      return { k: "agg", fn, fnSpan, nav: [], axis: { range: { from, to } }, span };
+    }
+    const { head, where } = this.tested(first);
+    const found = this.axis(head);
+    if (found === undefined) return undefined;
+    const { nav, axis, rest } = found;
+    const [column, extra] = rest;
+    const wrong = extra ?? (column?.t === "call" ? column : undefined);
+    if (wrong !== undefined) return fail(`${this.quoted(wrong.span)} is not expected after the axis or its column`, wrong.span);
+    if (column !== undefined && value !== undefined) return fail(`${fn} has a column after the axis, so it takes no second argument`, spanOf(value.at));
+    if (more !== undefined) return fail(`${fn} takes an axis and one value`, spanOf(more.at));
+    const body = column === undefined ? (value === undefined ? undefined : this.ast(value)) : this.path([column], column.span);
+    return { k: "agg", fn, fnSpan, nav, axis, ...(where === undefined ? {} : { where }), ...(body === undefined ? {} : { body }), span };
+  }
+
+  /** This method gives a cell address in capital letters. Another document gives `undefined`. */
+  private address(p: Part): string | undefined {
+    const [step, more] = this.steps(p) ?? [];
+    return more === undefined && step?.t === "name" && step.plain && ADDRESS.test(step.name) ? step.name.toUpperCase() : undefined;
+  }
+
+  /** This method gives the word of a name of the function `fn`. Another part is an error. */
+  private word(p: Part, fn: string): string {
+    const [step, more] = this.steps(p) ?? [];
+    return more === undefined && step?.t === "name" && WORD.test(step.name) ? step.name : fail(`a name of ${fn} must be a word, for example x`, spanOf(p.at));
+  }
+
+  /** This method reads the names of a loop and its result: `name, first, step` for each name, and then the result. */
+  private loop(fn: string, args: readonly Part[], span: Span): { readonly names: readonly LoopName[]; readonly result: Ast } {
+    const result = args.at(-1);
+    if (result === undefined || args.length % 3 !== 1) return fail(`${fn} needs a name, a first value and a step for each name, and then a result`, { start: args[0]?.at.offset ?? span.start, end: span.end });
+    const names: LoopName[] = [];
+    for (let k = 0; k + 1 < args.length; k += 3) {
+      const [at, first, step] = args.slice(k, k + 3) as [Part, Part, Part];
+      const name = this.word(at, fn);
+      if (names.some((n) => n.name === name)) return fail(`the name "${name}" is already a name of this ${fn}`, spanOf(at.at));
+      names.push({ name, span: spanOf(at.at), first: this.ast(first), step: this.ast(step) });
+    }
+    return { names, result: this.ast(result) };
+  }
+
+  private iterate({ args, fnSpan, span }: Extract<Step, { t: "call" }>): Ast {
+    const [limit, ...rest] = args;
+    const value = limit?.doc;
+    if (typeof value !== "number" || !Number.isInteger(value) || value > MAX_ITERATE) return fail(`the limit of ITERATE must be a whole number from 0 to ${MAX_ITERATE}`, limit === undefined ? span : spanOf(limit.at));
+    // UNTIL before a value is the test of the loop, and it is the last argument.
+    const last = rest.at(-1);
+    const until = last !== undefined && isPart(last.doc, "until") ? this.ast(item(last, 0)) : undefined;
+    const { names, result } = this.loop("ITERATE", until === undefined ? rest : rest.slice(0, -1), span);
+    return { k: "iterate", fnSpan, limit: value, names, ...(until === undefined ? {} : { until }), result, span };
+  }
+
+  private fold({ args, fnSpan, span }: Extract<Step, { t: "call" }>): Ast {
+    const [first, ...rest] = args;
+    const { head, where } = first === undefined ? { head: undefined, where: undefined } : this.tested(first);
+    const found = head === undefined ? undefined : this.axis(head);
+    if (found === undefined || found.rest.length > 0) return fail("the first argument of FOLD is an axis, for example children", head === undefined ? span : spanOf(head.at));
+    return { k: "fold", fnSpan, nav: found.nav, axis: found.axis, ...(where === undefined ? {} : { where }), ...this.loop("FOLD", rest, span), span };
+  }
+
+  private fix({ args, fnSpan, span }: Extract<Step, { t: "call" }>): Ast {
+    const [at, by, first, step, more] = args;
+    if (at === undefined || by === undefined || first === undefined || step === undefined || more !== undefined) return fail("FIX needs a name, a join, a first value and a step", span);
+    const name = this.word(at, "FIX");
+    const joinSpan = spanOf(by.at);
+    const join = FIX_JOINS.get(this.text.slice(joinSpan.start, joinSpan.end).toUpperCase());
+    if (join === undefined) return fail("the join of FIX must be OR, AND, MAX or MIN", joinSpan);
+    return { k: "fix", fnSpan, name, join, first: this.ast(first), step: this.ast(step), span };
+  }
+
+  private last({ args, fnSpan, span }: Extract<Step, { t: "call" }>): Ast {
+    const [at, more] = args;
+    if (at === undefined || more !== undefined) return fail("LAST needs the name of a FIX", span);
+    return { k: "last", fnSpan, name: this.word(at, "LAST"), span };
+  }
+}
 
 /** This function reads a formula. An optional `=` can start it. A problem gives a `FormulaSyntaxError`. */
 export function parseFormula(src: string): Ast {
-  const toks = tokenize(src);
-  let i = 0;
-  const peek = (d = 0): Token => toks[Math.min(i + d, toks.length - 1)] ?? { t: "end", span: { start: src.length, end: src.length } };
-  const next = (): Token => {
-    const t = peek();
-    if (t.t !== "end") i++;
-    return t;
-  };
-  const expect = (p: string, what: string): Token => {
-    const t = peek();
-    if (!isPunct(t, p)) throw new FormulaSyntaxError(`${what} is necessary here`, t.span);
-    return next();
-  };
-  const describe = (t: Token): string => (t.t === "end" ? "the end of the formula" : `"${src.slice(t.span.start, t.span.end)}"`);
-
-  // The index of the ")" that closes the "(" at `open`, or -1.
-  const closing = (open: number): number => {
-    let depth = 0;
-    for (let k = open; k < toks.length; k++) {
-      if (isPunct(toks[k], "(")) depth++;
-      else if (isPunct(toks[k], ")") && --depth === 0) return k;
-    }
-    return -1;
-  };
-  // The navigation steps before a name or an axis: this., parent., row(n)., row("name"). and index(e).
-  const navLength = (from: number): number => {
-    let j = from;
-    for (;;) {
-      const t = toks[j];
-      if ((isWord(t, "this") || isWord(t, "parent")) && isPunct(toks[j + 1], ".")) {
-        j += 2;
-        continue;
-      }
-      if (isWord(t, "index") && isPunct(toks[j + 1], "(")) {
-        const close = closing(j + 1);
-        if (close > 0 && isPunct(toks[close + 1], ".")) {
-          j = close + 2;
-          continue;
-        }
-      }
-      if (isWord(t, "table") && isPunct(toks[j + 1], "(") && toks[j + 2]?.t === "str" && isPunct(toks[j + 3], ")") && isPunct(toks[j + 4], ".")) {
-        j += 5;
-        continue;
-      }
-      if (isWord(t, "row") && isPunct(toks[j + 1], "(")) {
-        let k = j + 2;
-        if (toks[k]?.t === "str" && isPunct(toks[k + 1], ")") && isPunct(toks[k + 2], ".")) {
-          j = k + 3;
-          continue;
-        }
-        const sign = toks[k];
-        if (sign?.t === "op" && (sign.v === "-" || sign.v === "+")) k++;
-        if (toks[k]?.t === "num" && isPunct(toks[k + 1], ")") && isPunct(toks[k + 2], ".")) {
-          j = k + 3;
-          continue;
-        }
-      }
-      return j - from;
-    }
-  };
-  // navLength has checked the tokens of each step, so this function reads them without more checks.
-  const parseNav = (): Nav[] => {
-    const out: Nav[] = [];
-    for (let steps = navLength(i); steps > 0; steps = navLength(i)) {
-      const t = next();
-      if (isWord(t, "this")) out.push({ t: "this" });
-      else if (isWord(t, "parent")) out.push({ t: "parent" });
-      else if (isWord(t, "index")) {
-        next(); // "("
-        const e = parseExpr(0);
-        const close = expect(")", '")" after the position of "index"');
-        out.push({ t: "index", e, span: { start: t.span.start, end: close.span.end } });
-      } else if (isWord(t, "table")) {
-        next(); // "("
-        const name = next() as Extract<Token, { t: "str" }>;
-        next(); // ")"
-        out.push({ t: "table", name: name.v, span: name.span });
-      } else {
-        next(); // "("
-        const arg = peek();
-        if (arg.t === "str") {
-          next();
-          out.push({ t: "key", name: arg.v, span: arg.span });
-        } else {
-          const sign = arg.t === "op" && arg.v === "-" ? -1 : 1;
-          if (arg.t === "op") next();
-          const n = next();
-          const v = n.t === "num" ? n.v : Number.NaN;
-          if (!Number.isInteger(v)) throw new FormulaSyntaxError("the row offset must be a whole number", n.span);
-          out.push({ t: "row", n: sign * v });
-        }
-        next(); // ")"
-      }
-      next(); // "."
-    }
-    return out;
-  };
-  const parseName = (start: number, nav: readonly Nav[]): Ast => {
-    const t = next();
-    if (t.t === "bracket") return { k: "name", nav, name: t.v.trim(), span: { start, end: t.span.end } };
-    if (t.t === "id") {
-      if (isAxis(t)) throw new FormulaSyntaxError(`"${t.v}" is an axis. An axis is valid only as the first argument of an aggregate, for example SUM(${t.v}.cost)`, t.span);
-      return { k: "name", nav, name: t.v, span: { start, end: t.span.end } };
-    }
-    throw new FormulaSyntaxError(`a column name is necessary after the navigation, not ${describe(t)}`, t.span);
-  };
-
-  // A whole number with an optional sign, for an offset of rows(from, to).
-  const parseOffset = (): number => {
-    const sign = peek();
-    if (sign.t === "op" && (sign.v === "-" || sign.v === "+")) next();
-    const n = next();
-    const v = (sign.t === "op" && sign.v === "-" ? -1 : 1) * (n.t === "num" ? n.v : Number.NaN);
-    if (!Number.isSafeInteger(v)) throw new FormulaSyntaxError("the offsets of rows(from, to) must be whole numbers", n.span);
-    return v;
-  };
-
-  /** This function reads the axis of an aggregate or of a fold: the navigation, then a named axis, rows(from, to) or table("name"). */
-  const parseAxis = (): { readonly nav: readonly Nav[]; readonly axis: AggAxis } => {
-    // The axis table("name") has no navigation before it: the rows of a table do not depend on the row of the formula.
-    const tableAxis = isWord(peek(), "table");
-    const nav = tableAxis ? [] : parseNav();
-    const axisTok = next() as Extract<Token, { t: "id" }>;
-    let axis: AggAxis = axisTok.v.toLowerCase() as AxisName;
-    if (tableAxis) {
-      next(); // "("
-      const name = next() as Extract<Token, { t: "str" }>;
-      next(); // ")"
-      axis = { table: name.v };
-    } else if (isWord(axisTok, "rows")) {
-      next(); // "("
-      const from = parseOffset();
-      expect(",", `"," between the two offsets of rows(from, to)`);
-      const to = parseOffset();
-      expect(")", `")" after the offsets of rows(from, to)`);
-      axis = { from, to };
-    }
-    return { nav, axis };
-  };
-
-  /** This function gives the word of a name of the function `fn`. Another syntax tree is an error. */
-  const wordOf = (name: Ast, fn: string): string => {
-    if (name.k !== "name" || name.nav.length > 0 || !/^[A-Za-z_]\w*$/.test(name.name)) throw new FormulaSyntaxError(`a name of ${fn} must be a word, for example x`, name.span);
-    return name.name;
-  };
-
-  /**
-   * This function reads the names of a loop and its result: `name, first, step` for each name, and then the result.
-   * `until` permits a last argument `UNTIL test`.
-   */
-  const parseLoop = (fn: string, until: boolean): { readonly names: readonly LoopName[]; readonly result: Ast; readonly until?: Ast; readonly close: Token } => {
-    const args: Ast[] = [];
-    let test: Ast | undefined;
-    for (;;) {
-      expect(",", `"," before the next argument of ${fn}`);
-      // UNTIL before a value is the test of the loop, and it is the last argument.
-      if (until && isWord(peek(), "until") && !isPunct(peek(1), ",") && !isPunct(peek(1), ")")) {
-        next();
-        test = parseExpr(0);
-        break;
-      }
-      args.push(parseExpr(0));
-      if (!isPunct(peek(), ",")) break;
-    }
-    const close = expect(")", `")" after the arguments of ${fn}`);
-    const result = args.at(-1);
-    if (result === undefined || args.length % 3 !== 1) throw new FormulaSyntaxError(`${fn} needs a name, a first value and a step for each name, and then a result`, { start: args[0]?.span.start ?? close.span.start, end: close.span.end });
-    const names: LoopName[] = [];
-    for (let k = 0; k + 1 < args.length; k += 3) {
-      const [name, first, step] = [args[k], args[k + 1], args[k + 2]] as [Ast, Ast, Ast];
-      const word = wordOf(name, fn);
-      if (names.some((n) => n.name === word)) throw new FormulaSyntaxError(`the name "${word}" is already a name of this ${fn}`, name.span);
-      names.push({ name: word, span: name.span, first, step });
-    }
-    return { names, result, ...(test === undefined ? {} : { until: test }), close };
-  };
-
-  const parseIterate = (fnTok: Token): Ast => {
-    const limit = parseExpr(0);
-    if (limit.k !== "num" || !Number.isInteger(limit.v) || limit.v < 0 || limit.v > MAX_ITERATE) throw new FormulaSyntaxError(`the limit of ITERATE must be a whole number from 0 to ${MAX_ITERATE}`, limit.span);
-    const { names, result, until, close } = parseLoop("ITERATE", true);
-    return { k: "iterate", fnSpan: fnTok.span, limit: limit.v, names, ...(until === undefined ? {} : { until }), result, span: { start: fnTok.span.start, end: close.span.end } };
-  };
-
-  const parseFold = (fnTok: Token): Ast => {
-    const at = i;
-    if (!isAxis(toks[at + navLength(at)]) && !isWord(toks[at + navLength(at)], "rows") && !isWord(toks[at], "table")) throw new FormulaSyntaxError("the first argument of FOLD is an axis, for example children", peek().span);
-    const { nav, axis } = parseAxis();
-    let where: Ast | undefined;
-    if (isWord(peek(), "where")) {
-      next();
-      where = parseExpr(0);
-    }
-    const { names, result, close } = parseLoop("FOLD", false);
-    return { k: "fold", fnSpan: fnTok.span, nav, axis, ...(where === undefined ? {} : { where }), names, result, span: { start: fnTok.span.start, end: close.span.end } };
-  };
-
-  const parseFix = (fnTok: Token): Ast => {
-    const name = wordOf(parseExpr(0), "FIX");
-    expect(",", `"," after the name of FIX`);
-    const joinTok = next();
-    const join = joinTok.t === "id" ? FIX_JOINS.get(joinTok.v.toUpperCase()) : undefined;
-    if (join === undefined) throw new FormulaSyntaxError("the join of FIX must be OR, AND, MAX or MIN", joinTok.span);
-    expect(",", `"," after the join of FIX`);
-    const first = parseExpr(0);
-    expect(",", `"," after the first value of FIX`);
-    const step = parseExpr(0);
-    const close = expect(")", `")" after the step of FIX`);
-    return { k: "fix", fnSpan: fnTok.span, name, join, first, step, span: { start: fnTok.span.start, end: close.span.end } };
-  };
-
-  const parseLast = (fnTok: Token): Ast => {
-    const name = wordOf(parseExpr(0), "LAST");
-    const close = expect(")", `")" after the name of LAST`);
-    return { k: "last", fnSpan: fnTok.span, name, span: { start: fnTok.span.start, end: close.span.end } };
-  };
-
-  const parseAggregate = (fn: AggregateName, fnTok: Token): Ast => {
-    const { nav, axis } = parseAxis();
-    let body: Ast | undefined;
-    if (isPunct(peek(), ".")) {
-      next();
-      body = parseName(peek().span.start, []);
-    }
-    let where: Ast | undefined;
-    if (isWord(peek(), "where")) {
-      next();
-      where = parseExpr(0);
-    }
-    if (isPunct(peek(), ",")) {
-      if (body !== undefined) throw new FormulaSyntaxError(`${fn} has a column after the axis, so it takes no second argument`, peek().span);
-      next();
-      body = parseExpr(0);
-    }
-    const close = expect(")", `")" after the arguments of ${fn}`);
-    return {
-      k: "agg",
-      fn,
-      fnSpan: fnTok.span,
-      nav,
-      axis,
-      ...(where === undefined ? {} : { where }),
-      ...(body === undefined ? {} : { body }),
-      span: { start: fnTok.span.start, end: close.span.end },
-    };
-  };
-
-  const parseCall = (fnTok: Extract<Token, { t: "id" }>): Ast => {
-    next(); // the function name
-    next(); // "("
-    const upper = fnTok.v.toUpperCase();
-    if (upper === "ITERATE") return parseIterate(fnTok);
-    if (upper === "FOLD") return parseFold(fnTok);
-    if (upper === "FIX") return parseFix(fnTok);
-    if (upper === "LAST") return parseLast(fnTok);
-    // The axis "all" and the function ALL have one name. An axis name before "(" is a function, not an axis. The
-    // axis rows(from, to) is the exception: it has its offsets in parentheses.
-    const axisAt = i + navLength(i);
-    const named = isAxis(toks[axisAt]) && !isPunct(toks[axisAt + 1], "(");
-    const rows = isWord(toks[axisAt], "rows") && isPunct(toks[axisAt + 1], "(");
-    // table("name") is the axis of the rows of another table, but table("name").row("row"). reads one row of it.
-    const table =
-      isWord(toks[i], "table") && isPunct(toks[i + 1], "(") && toks[i + 2]?.t === "str" && isPunct(toks[i + 3], ")") && !(isPunct(toks[i + 4], ".") && isWord(toks[i + 5], "row"));
-    if (upper in AGGREGATES && (named || rows || table)) return parseAggregate(upper as AggregateName, fnTok);
-    // A range of a grid, for example SUM(B2:D4): two cell addresses with a colon.
-    const [from, colon, to] = [toks[i], toks[i + 1], toks[i + 2]];
-    if (upper in AGGREGATES && from?.t === "id" && isPunct(colon, ":") && to?.t === "id") {
-      if (!ADDRESS.test(from.v) || !ADDRESS.test(to.v)) throw new FormulaSyntaxError("a range needs two cell addresses, for example A1:B3", { start: from.span.start, end: to.span.end });
-      i += 3;
-      const close = expect(")", `")" after the range of ${upper}`);
-      return { k: "agg", fn: upper as AggregateName, fnSpan: fnTok.span, nav: [], axis: { range: { from: from.v.toUpperCase(), to: to.v.toUpperCase() } }, span: { start: fnTok.span.start, end: close.span.end } };
-    }
-    const args: Ast[] = [];
-    if (!isPunct(peek(), ")")) {
-      for (;;) {
-        args.push(parseExpr(0));
-        if (isPunct(peek(), ":")) throw new FormulaSyntaxError(RANGE_ONLY, peek().span);
-        if (!isPunct(peek(), ",")) break;
-        next();
-      }
-    }
-    const close = expect(")", `")" after the arguments of ${fnTok.v}`);
-    return { k: "call", fn: fnTok.v, fnSpan: fnTok.span, args, span: { start: fnTok.span.start, end: close.span.end } };
-  };
-
-  const parsePrimary = (): Ast => {
-    const t = peek();
-    switch (t.t) {
-      case "num":
-        next();
-        return { k: "num", v: t.v, span: t.span };
-      case "str":
-        next();
-        return { k: "str", v: t.v, span: t.span };
-      case "bracket":
-        return parseName(t.span.start, []);
-      case "id": {
-        const nav = navLength(i);
-        if (nav > 0) {
-          const start = t.span.start;
-          return parseName(start, parseNav());
-        }
-        if (isPunct(peek(1), "(")) return parseCall(t);
-        if (isWord(t, "true") || isWord(t, "false")) {
-          next();
-          return { k: "bool", v: t.v.toLowerCase() === "true", span: t.span };
-        }
-        return parseName(t.span.start, []);
-      }
-      case "punct":
-        if (t.v === "(") {
-          next();
-          const inner = parseExpr(0);
-          const close = expect(")", `")"`);
-          return { ...inner, span: { start: t.span.start, end: close.span.end } };
-        }
-        throw new FormulaSyntaxError(`a value is necessary here, not ${describe(t)}`, t.span);
-      case "op":
-      case "end":
-        throw new FormulaSyntaxError(`a value is necessary here, not ${describe(t)}`, t.span);
-    }
-  };
-
-  // The parser uses recursion, so a limit on the nesting keeps the call stack small in each engine (EVAL.NESTING).
-  let depth = 0;
-  const deeper = <T>(at: Span, f: () => T): T => {
-    if (++depth > MAX_NESTING) throw new FormulaSyntaxError(`the formula is nested more than ${MAX_NESTING} levels deep`, at);
-    try {
-      return f();
-    } finally {
-      depth--;
-    }
-  };
-
-  const parseUnary = (): Ast => {
-    const t = peek();
-    if (t.t === "op" && (t.v === "-" || t.v === "+")) {
-      next();
-      // Each sign is one level: a chain of signs is a chain of recursive calls.
-      const arg = deeper(t.span, parseUnary);
-      return t.v === "+" ? { ...arg, span: { start: t.span.start, end: arg.span.end } } : { k: "neg", arg, span: { start: t.span.start, end: arg.span.end } };
-    }
-    return parsePrimary();
-  };
-
-  const parseExpr = (min: number): Ast => deeper(peek().span, () => parseExprAt(min));
-  const parseExprAt = (min: number): Ast => {
-    let left = parseUnary();
-    for (;;) {
-      const t = peek();
-      if (t.t !== "op" || !(t.v in PRECEDENCE)) return left;
-      const op = t.v as BinaryOp;
-      const prec = PRECEDENCE[op];
-      if (prec < min) return left;
-      next();
-      // Each binary operator is left-associative, also `^`, as in a spreadsheet.
-      const right = parseExpr(prec + 1);
-      left = { k: "binary", op, left, right, span: { start: left.span.start, end: right.span.end } };
-    }
-  };
-
-  if (peek().t === "op" && (peek() as { v: string }).v === "=") next();
-  if (peek().t === "end") throw new FormulaSyntaxError("the formula is empty", peek().span);
-  // The formula itself is not a level: each parenthesis, argument and sign in it is one level.
-  const ast = parseExprAt(0);
-  const rest = peek();
-  if (isPunct(rest, ":")) throw new FormulaSyntaxError(RANGE_ONLY, rest.span);
-  if (rest.t !== "end") throw new FormulaSyntaxError(`${describe(rest)} is not expected here`, rest.span);
-  return ast;
+  if (src.length > MAX_LENGTH) return fail(`the formula is too long: the limit is ${MAX_LENGTH} characters`, { start: MAX_LENGTH, end: src.length });
+  // A space in the place of the mark keeps the offsets of the text.
+  const text = src.replace(/^(\s*)=/, "$1 ");
+  if (text.trim() === "") return fail("the formula is empty", { start: src.length, end: src.length });
+  const read = parseSpans(FORMULA_SYNTAX, text);
+  if (!read.ok) {
+    const [issue] = read.issues;
+    if (issue === undefined) return fail("the formula is not valid", { start: 0, end: src.length });
+    const message = issue.message.replace(/\.$/, "");
+    return fail(message.charAt(0).toLowerCase() + message.slice(1), { start: issue.offset, end: issue.offset + issue.length });
+  }
+  return new Reader(text).ast({ doc: read.doc, at: read.spans });
 }
