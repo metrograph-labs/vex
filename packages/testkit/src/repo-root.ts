@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 /**
  * This function gives the root of the repository: the first folder above this file that holds `pnpm-workspace.yaml`.
- * The mutation lane starts a copy of each test in `tools/mutation/.stryker-tmp`. A fixed number of steps up does not find
+ * The mutation lane starts a copy of each test in `tools/lane/.stryker-tmp`. A fixed number of steps up does not find
  * the root from that copy.
  */
 export function repoRoot(): string {

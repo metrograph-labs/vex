@@ -228,6 +228,30 @@
     "comment": "// Stryker disable next-line ConditionalExpression: a walk gives the same text as the plain form, so this test only saves the walk."
   },
   {
+    "file": "packages/testkit/src/builder-model.ts",
+    "comment": "// Stryker disable next-line UpdateOperator: fresh-- also gives a new name at each call"
+  },
+  {
+    "file": "packages/testkit/src/compare.ts",
+    "comment": "// Stryker disable next-line ConditionalExpression: a primitive has a prototype that is not plain, so it gives itself either way"
+  },
+  {
+    "file": "packages/testkit/src/reference-sheet.ts",
+    "comment": "// Stryker disable next-line ArrayDeclaration: the search never reads below the root of a component"
+  },
+  {
+    "file": "packages/testkit/src/reference-sheet.ts",
+    "comment": "// Stryker disable next-line all: the placeholder at the top is not a cell, so the search reads none of its fields"
+  },
+  {
+    "file": "packages/testkit/src/reference-sheet.ts",
+    "comment": "// Stryker disable next-line ConditionalExpression,LogicalOperator: members.length > 1 implies visit.reread"
+  },
+  {
+    "file": "packages/testkit/src/reference-sheet.ts",
+    "comment": "// Stryker disable next-line CallExpression,OptionalChaining: a finished cell has a result, and a read looks for the result first"
+  },
+  {
     "file": "packages/core/src/builder.ts",
     "comment": "// Stryker disable next-line ConditionalExpression: an undefined option and an absent option are the same"
   },
@@ -510,29 +534,5 @@
   {
     "file": "packages/domains/src/vec2.ts",
     "comment": "// Stryker disable next-line ArrayDeclaration: a list with a text gives NaN components, like the empty list"
-  },
-  {
-    "file": "packages/testkit/src/builder-model.ts",
-    "comment": "// Stryker disable next-line UpdateOperator: fresh-- also gives a new name at each call"
-  },
-  {
-    "file": "packages/testkit/src/compare.ts",
-    "comment": "// Stryker disable next-line ConditionalExpression: a primitive has a prototype that is not plain, so it gives itself either way"
-  },
-  {
-    "file": "packages/testkit/src/reference-sheet.ts",
-    "comment": "// Stryker disable next-line ArrayDeclaration: the search never reads below the root of a component"
-  },
-  {
-    "file": "packages/testkit/src/reference-sheet.ts",
-    "comment": "// Stryker disable next-line all: the placeholder at the top is not a cell, so the search reads none of its fields"
-  },
-  {
-    "file": "packages/testkit/src/reference-sheet.ts",
-    "comment": "// Stryker disable next-line ConditionalExpression,LogicalOperator: members.length > 1 implies visit.reread"
-  },
-  {
-    "file": "packages/testkit/src/reference-sheet.ts",
-    "comment": "// Stryker disable next-line CallExpression,OptionalChaining: a finished cell has a result, and a read looks for the result first"
   }
 ]

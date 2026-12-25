@@ -17,7 +17,7 @@
     "test": "pnpm -r run test",
     "test:coverage": "vitest run --coverage",
     "test:docs": "pnpm --filter @vex/site run test:docs",
-    "lint": "oxlint && node tools/mutation/disables.mjs",
+    "lint": "oxlint && rigor-mutation disables && rigor-mutation cost-check",
     "lint:ste": "ste-lint",
     "check:conventions": "conventions check",
     "check": "pnpm typecheck && pnpm lint && pnpm check:conventions && pnpm test:coverage && pnpm test && pnpm test:docs && pnpm lint:ste",
@@ -33,9 +33,12 @@
     "@mark1russell7/api-report": "^0.5.0",
     "@mark1russell7/conventions": "^0.70.0",
     "@mark1russell7/cue": "^6.0.0",
+    "@mark1russell7/rigor-mutation": "^0.4.4",
     "@mark1russell7/rigor-statistics": "^0.2.0",
     "@mark1russell7/ste-lint": "^0.12.0",
     "@mark1russell7/template-cli": "^0.1.2",
+    "@stryker-mutator/core": "^10.1.1",
+    "@stryker-mutator/vitest-runner": "^10.1.1",
     "@vitest/coverage-v8": "^5.0.3",
     "oxlint": "^1.87.0",
     "oxlint-tsgolint": "^7.0.2003",
@@ -50,10 +53,9 @@
       "typed-scripts": {
         "ignore": [
           "packages/compiler/src/__golden__/*.js",
-          "plugins/vex/mcp.mjs",
-          "tools/mutation/*.mjs"
+          "plugins/vex/mcp.mjs"
         ],
-        "reason": "The goldens are output of the compiler, compared byte for byte. plugins/vex/mcp.mjs is the build of plugins/vex/mcp.ts, because the Node of a user of the plugin can be older than 22.18 (no TypeScript), and a test compares the two. The files of tools/mutation move to the shared package of the mutation lane."
+        "reason": "The goldens are output of the compiler, compared byte for byte. plugins/vex/mcp.mjs is the build of plugins/vex/mcp.ts, because the Node of a user of the plugin can be older than 22.18 (no TypeScript), and a test compares the two."
       },
       "no-console": {
         "baseline": 0,

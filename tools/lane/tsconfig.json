@@ -4,12 +4,7 @@
     "@mark1russell7/cue/ts/config/node.json",
     "../../tsconfig.repo.json"
   ],
-  "compilerOptions": {
-    "allowJs": true,
-    "checkJs": false
-  },
   "include": [
-    "*.ts",
-    "*.mjs"
+    "*.ts"
   ]
 }

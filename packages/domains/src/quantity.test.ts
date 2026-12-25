@@ -40,6 +40,9 @@ describe("the value of QuantityDomain (QTY.VALUE)", () => {
     expect(isQuantityValue({ value: 2, unit: "m", note: "x" })).toBe(false);
     expect(isQuantityValue(new (class { value = 2; unit = "m"; })())).toBe(false);
     expect(isQuantityValue(2)).toBe(false);
+    // These two values have no prototype to read. The random values of the laws give them only in some runs.
+    expect(isQuantityValue(null)).toBe(false);
+    expect(isQuantityValue(undefined)).toBe(false);
   });
 
   it("is not valid with a value that is not finite (QTY.FINITE)", () => {

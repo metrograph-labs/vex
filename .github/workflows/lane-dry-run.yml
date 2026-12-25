@@ -1,7 +1,7 @@
 name: Mutation dry run
 
-# The first test run of Stryker on each part of the lane (LANE.DRYRUN, tools/mutation/README.md). A part that fails this run
-# gives no report, and on Saturday the gate reads that as no read. So a change of the lane shows this fault before the merge.
+# The first test run of Stryker on each part of the lane (LANE.DRYRUN, tools/lane/README.md). A part that fails this run gives
+# no report, and on Saturday the gate reads that as no read. So a change of the lane shows this fault before the merge.
 on:
   # gates.yml calls this workflow on a pull request that changes an input of its programs (scripts/gate-plan.ts).
   workflow_call:
@@ -15,38 +15,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  lane-plan:
-    name: mutation plan
+  # Vitest reports no test of a file that does not load, so its mutants survive with no failed test (V-072). This job starts
+  # each test file of the lane as far as its list of tests, and a file that does not load fails it.
+  load:
+    name: each test file of the lane loads
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
-    outputs:
-      parts: ${{ steps.plan.outputs.parts }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-      - run: node scripts/workflow-gate.ts
-      - id: plan
-        run: node tools/mutation/plan.ts --full
-
-  dry-run:
-    name: dry run (${{ matrix.part }})
-    needs: lane-plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      # All parts of the run are this one matrix, so the run holds at most 3 slots.
-      max-parallel: 3
-      matrix:
-        part: ${{ fromJSON(needs.lane-plan.outputs.parts) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,7 +33,17 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - uses: ./.github/actions/mutation-part
-        with:
-          part: ${{ matrix.part }}
-          dry-run: "1"
+      - uses: mark1russell7/template/.github/actions/pnpm-install@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+      # The check of the relative paths also makes the copies of the lane.
+      - run: pnpm exec rigor-mutation load-check
+      - run: pnpm exec vitest list --no-static-parse > "$RUNNER_TEMP/tests.txt"
+        working-directory: tools/lane
+
+  dry-run:
+    needs: load
+    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+    permissions:
+      contents: read
+    with:
+      dry-run: true
+      timeout-minutes: 30

@@ -1,0 +1,346 @@
+{
+  "costs": "mutation-costs.json",
+  "targetMinutes": 85,
+  "stopMinutes": 140,
+  "packages": {
+    "core": {
+      "dir": "tools/lane",
+      "mutate": [
+        "work/core/**/*.ts",
+        "!work/core/**/*.test.ts",
+        "!work/core/index.ts",
+        "!work/core/test-support.ts"
+      ],
+      "gate": 95,
+      "gateOver": "package",
+      "timeoutMS": 120000,
+      "dryRunTimeoutMinutes": 15,
+      "stryker": {
+        "disableTypeChecks": false,
+        "ignorePatterns": [
+          "/tsconfig.json"
+        ],
+        "concurrency": 4
+      },
+      "vitestConfig": "vitest.core.config.ts",
+      "staticLimits": {
+        "work/core/kernel.ts": 350,
+        "work/core/list.ts": 200
+      },
+      "cuts": {
+        "kernel": {
+          "files": [
+            "work/core/kernel.ts",
+            "work/core/plan.ts",
+            "work/core/same.ts",
+            "work/core/document.ts",
+            "work/core/deps.ts",
+            "work/core/write.ts"
+          ],
+          "count": 2
+        },
+        "base": {
+          "files": [
+            "work/core/!(kernel|plan|same|document|deps|write).ts"
+          ],
+          "count": 18
+        }
+      },
+      "copies": [
+        {
+          "from": "packages/core/src",
+          "to": "work/core"
+        },
+        {
+          "from": "packages/domains/src",
+          "to": "work/domains"
+        },
+        {
+          "from": "packages/testkit/src",
+          "to": "work/testkit"
+        },
+        {
+          "from": "packages/compiler/src",
+          "to": "work/compiler",
+          "imports": {
+            "../../core/src/": "../core/"
+          }
+        },
+        {
+          "from": "packages/domains/src",
+          "to": "work/domains-plain",
+          "tests": false
+        },
+        {
+          "from": "packages/pilots/src",
+          "to": "pilots/src",
+          "tests": false
+        },
+        {
+          "from": "packages/testkit/src",
+          "to": "testkit/src",
+          "tests": false
+        },
+        {
+          "from": "packages/compiler/src",
+          "to": "compiler/src",
+          "tests": false
+        },
+        {
+          "from": "packages/compiler/test",
+          "to": "work/test",
+          "tests": false,
+          "imports": {
+            "../src/scope-key.ts": "../../compiler/src/scope-key.ts",
+            "../src/": "../compiler/"
+          }
+        }
+      ]
+    },
+    "domains": {
+      "dir": "tools/lane",
+      "mutate": [
+        "work/domains/**/*.ts",
+        "!work/domains/**/*.test.ts",
+        "!work/domains/index.ts"
+      ],
+      "gate": 95,
+      "gateOver": "package",
+      "timeoutMS": 120000,
+      "dryRunTimeoutMinutes": 15,
+      "stryker": {
+        "disableTypeChecks": false,
+        "ignorePatterns": [
+          "/tsconfig.json"
+        ],
+        "concurrency": 4
+      },
+      "vitestConfig": "vitest.domains.config.ts",
+      "cuts": {
+        "all": {
+          "files": [
+            "work/domains/**/*.ts"
+          ],
+          "count": 2
+        }
+      },
+      "copies": [
+        {
+          "from": "packages/core/src",
+          "to": "work/core"
+        },
+        {
+          "from": "packages/domains/src",
+          "to": "work/domains"
+        },
+        {
+          "from": "packages/testkit/src",
+          "to": "work/testkit"
+        },
+        {
+          "from": "packages/compiler/src",
+          "to": "work/compiler",
+          "imports": {
+            "../../core/src/": "../core/"
+          }
+        },
+        {
+          "from": "packages/domains/src",
+          "to": "work/domains-plain",
+          "tests": false
+        },
+        {
+          "from": "packages/pilots/src",
+          "to": "pilots/src",
+          "tests": false
+        },
+        {
+          "from": "packages/testkit/src",
+          "to": "testkit/src",
+          "tests": false
+        },
+        {
+          "from": "packages/compiler/src",
+          "to": "compiler/src",
+          "tests": false
+        },
+        {
+          "from": "packages/compiler/test",
+          "to": "work/test",
+          "tests": false,
+          "imports": {
+            "../src/scope-key.ts": "../../compiler/src/scope-key.ts",
+            "../src/": "../compiler/"
+          }
+        }
+      ]
+    },
+    "testkit": {
+      "dir": "tools/lane",
+      "mutate": [
+        "work/testkit/**/*.ts",
+        "!work/testkit/**/*.test.ts",
+        "!work/testkit/index.ts",
+        "!work/testkit/fc-setup.ts",
+        "!work/testkit/repo-root.ts",
+        "!work/testkit/arbitraries.ts",
+        "!work/testkit/builder-model-arbitraries.ts",
+        "!work/testkit/sheet-arbitraries.ts"
+      ],
+      "gate": 95,
+      "timeoutMS": 120000,
+      "dryRunTimeoutMinutes": 15,
+      "stryker": {
+        "disableTypeChecks": false,
+        "ignorePatterns": [
+          "/tsconfig.json"
+        ],
+        "concurrency": 4
+      },
+      "vitestConfig": "vitest.testkit.config.ts",
+      "copies": [
+        {
+          "from": "packages/core/src",
+          "to": "work/core"
+        },
+        {
+          "from": "packages/domains/src",
+          "to": "work/domains"
+        },
+        {
+          "from": "packages/testkit/src",
+          "to": "work/testkit"
+        },
+        {
+          "from": "packages/compiler/src",
+          "to": "work/compiler",
+          "imports": {
+            "../../core/src/": "../core/"
+          }
+        },
+        {
+          "from": "packages/domains/src",
+          "to": "work/domains-plain",
+          "tests": false
+        },
+        {
+          "from": "packages/pilots/src",
+          "to": "pilots/src",
+          "tests": false
+        },
+        {
+          "from": "packages/testkit/src",
+          "to": "testkit/src",
+          "tests": false
+        },
+        {
+          "from": "packages/compiler/src",
+          "to": "compiler/src",
+          "tests": false
+        },
+        {
+          "from": "packages/compiler/test",
+          "to": "work/test",
+          "tests": false,
+          "imports": {
+            "../src/scope-key.ts": "../../compiler/src/scope-key.ts",
+            "../src/": "../compiler/"
+          }
+        }
+      ]
+    },
+    "compiler": {
+      "dir": "tools/lane",
+      "mutate": [
+        "work/compiler/**/*.ts",
+        "!work/compiler/**/*.test.ts",
+        "!work/compiler/index.ts"
+      ],
+      "gate": 95,
+      "gateOver": "package",
+      "timeoutMS": 120000,
+      "dryRunTimeoutMinutes": 15,
+      "stryker": {
+        "disableTypeChecks": false,
+        "ignorePatterns": [
+          "/tsconfig.json"
+        ],
+        "concurrency": 4
+      },
+      "vitestConfig": "vitest.compiler.config.ts",
+      "staticLimits": {
+        "work/compiler/module.ts": 600
+      },
+      "computedImports": {
+        "work/compiler/module.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/compiler/module-run-name.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/compiler/program-fixed.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/compiler/slope.test.ts": "it imports a module that the test prints to a temporary folder"
+      },
+      "cuts": {
+        "module": {
+          "files": [
+            "work/compiler/module.ts"
+          ],
+          "count": 7
+        },
+        "rest": {
+          "files": [
+            "work/compiler/!(module).ts"
+          ],
+          "count": 8
+        }
+      },
+      "copies": [
+        {
+          "from": "packages/core/src",
+          "to": "work/core"
+        },
+        {
+          "from": "packages/domains/src",
+          "to": "work/domains"
+        },
+        {
+          "from": "packages/testkit/src",
+          "to": "work/testkit"
+        },
+        {
+          "from": "packages/compiler/src",
+          "to": "work/compiler",
+          "imports": {
+            "../../core/src/": "../core/"
+          }
+        },
+        {
+          "from": "packages/domains/src",
+          "to": "work/domains-plain",
+          "tests": false
+        },
+        {
+          "from": "packages/pilots/src",
+          "to": "pilots/src",
+          "tests": false
+        },
+        {
+          "from": "packages/testkit/src",
+          "to": "testkit/src",
+          "tests": false
+        },
+        {
+          "from": "packages/compiler/src",
+          "to": "compiler/src",
+          "tests": false
+        },
+        {
+          "from": "packages/compiler/test",
+          "to": "work/test",
+          "tests": false,
+          "imports": {
+            "../src/scope-key.ts": "../../compiler/src/scope-key.ts",
+            "../src/": "../compiler/"
+          }
+        }
+      ]
+    }
+  }
+}

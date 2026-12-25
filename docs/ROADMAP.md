@@ -19,7 +19,7 @@ Mark chose a ladder of steps with a setting.
 | ID | Item | Area | Priority | Status | Needs |
 |---|---|---|---|---|---|
 | ENGINE | The passes of the ireko engine as Vex modules: place, measure, shapes, layers, tree, audit and route. | ireko | P1 | in progress: ireko has the modules of place, measure, the shapes, the grid, the radial strategy and the tree. Layers, audit and route are left: their modules do not fit the size limits of the entries of ireko | |
-| MUTATIONMOVE | The lane of `tools/mutation` goes to the shared lane `@mark1russell7/rigor-mutation`. The shared lane has `copies` for the tests of a different package since 0.4.4. The move changes the weekly workflow, and one full weekly run must give the scores of the lane of this repository. | quality | P2 | next: the change of the workflow | |
+| MUTATIONMOVE | The lane of the four published packages uses the shared lane `@mark1russell7/rigor-mutation`, with `mutation.json` and the shared workflow of the template. The folder `tools/lane` holds the rules of the copies. One full weekly run must give scores that are not lower than the last scores of the old lane. | quality | P2 | next: the first weekly run | |
 
 ## Next
 
