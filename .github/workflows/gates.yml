@@ -111,7 +111,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
         with:
           gate: speed
           needs: >-
