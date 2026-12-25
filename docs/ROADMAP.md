@@ -30,5 +30,5 @@ Mark chose a ladder of steps with a setting.
 
 | ID | Item | Area | Priority | Status | Needs |
 |---|---|---|---|---|---|
-| BOUNDSCOST | Bring the print of each module with a line in the gate under the target of 1.10, and remove the line. Five reads in CI removed the lines of `bounds` and `between`. The lines of `measure` and `label` have 1.13 and 1.11. They wait for 5 reads in CI of the print with no parser for the text of a small op. The same reads tell if `radial` and `place` need a line. A timed run needs a dispatch in CI. | compiler | P1 | in progress | |
+| BOUNDSCOST | Bring the print of each module with a line in the gate under the target of 1.10, and remove the line. Each line is gone: 5 reads in CI removed those of `bounds` and `between`, and 3 reads after the last cut removed those of `measure` and `label`. In these 3 reads, the largest ratio of the two modules is 1.029. Two more reads in CI end the row, because it asks for 5 reads. | compiler | P1 | in progress | |
 | C5 | The later phase of the compiler: a `SheetRun` with `compile` reads its cells without the extension, a module of a sheet updates only the cells that a change reaches, and a second back end. Each part waits for a consumer that needs it. | compiler | P3 | later | |

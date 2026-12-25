@@ -32,6 +32,9 @@ const derived = (module: string, jobs: readonly ReadJob[] = JOBS): readonly [num
   return [limitFromReads(reads.map(([ratio]) => ratio)), limitFromReads(reads.map(([, second]) => second))];
 };
 
+/** This function gives the smallest ratio of the reads of a module that count. */
+const bestOf = (module: string): number => Math.min(...readsOf(module).map(([ratio]) => ratio));
+
 /** A model where the reads show the gain. */
 const HELD = "AMD EPYC 7763 64-Core Processor";
 
@@ -83,9 +86,9 @@ async function fakeRun(): Promise<FreshRun> {
   });
 }
 
-/** This function gives a module with a cost in the first 2 rounds of the branch only, as the read of the rounds adds it. */
+/** This function gives a module with a cost in the first 2 rounds of the branch only, as the read of the rounds adds it. A clean round has a ratio of 0.9, under each line. */
 function costFirst(second: number, module: string): ModuleTimes {
-  return { ...row(1, module), branch: [100 * second, 100 * second, 100, 100, 100, 100, 100] };
+  return { ...row(1, module), branch: [100 * second, 100 * second, 90, 90, 90, 90, 90] };
 }
 
 /** This function gives the rows of a read of the gate for the record of the run. */
@@ -116,25 +119,30 @@ describe("COMPILE.MODULE.COST", () => {
     expect(lines.map(([module, line]) => [module, line.median, line.second])).toEqual(lines.map(([module]) => [module, ...derived(module)]));
   });
 
-  it("COMPILE.MODULE.COST: each recorded read passes the gate, and the reason of a line names the reads", () => {
+  it("COMPILE.MODULE.COST: each recorded read passes the gate", () => {
     const replaced = new Set(LATER_JOBS.flatMap((job) => Object.keys(job.rows)));
     const counted = [...JOBS.map((job) => ({ cpu: job.cpu, rows: Object.fromEntries(Object.entries(job.rows).filter(([module]) => !replaced.has(module))) })), ...LATER_JOBS];
     const failed = counted.flatMap((job) => Object.entries(job.rows).filter(([module, [ratio, second]]) => ratio > medianLimit(limitOf(module, true), job.cpu) || second > limitOf(module, true).second).map(([module]) => module));
     expect(failed).toEqual([]);
     expect(new Set([...JOBS, ...LATER_JOBS].map((job) => job.node))).toEqual(new Set(["v26.15.0"]));
-    for (const module of ["measure", "label"]) {
-      const later = LATER_JOBS.filter((job) => job.rows[module] !== undefined);
-      expect(MODULE_LINES[module]?.why).toContain(`${String(later.length)} reads of CI on ${String(new Set(later.map((job) => job.cpu)).size)} CPU models with Node.js v26.15.0`);
-    }
   });
 
-  it("COMPILE.MODULE.COST: radial, straight, bounds and between have no line, because 5 or more later reads on 4 CPU models hold the target", () => {
+  it("COMPILE.MODULE.COST: radial, straight, bounds and between have no line, because 5 or more later reads on 4 or more CPU models hold the target", () => {
     for (const module of ["radial", "straight", "bounds", "between"]) {
       const jobs = LATER_JOBS.filter((job) => job.rows[module] !== undefined);
       expect(jobs.length).toBeGreaterThanOrEqual(5);
-      expect(new Set(jobs.map((job) => job.cpu)).size).toBe(4);
+      expect(new Set(jobs.map((job) => job.cpu)).size).toBeGreaterThanOrEqual(4);
       expect(derived(module)[0]).toBeLessThanOrEqual(SHARED_LIMIT.median);
       expect(limitOf(module, true)).toBe(SHARED_LIMIT);
+      expect(faultsOf([row(1.105, module)])).toEqual([`${module}: the median ratio 1.105 is over the limit 1.100`]);
+    }
+  });
+
+  it("COMPILE.MODULE.COST: measure, label and place have no line, because each later read on 3 CPU models holds the target with the spread", () => {
+    for (const module of ["measure", "label", "place"]) {
+      expect(new Set(LATER_JOBS.filter((job) => job.rows[module] !== undefined).map((job) => job.cpu)).size).toBe(3);
+      expect(derived(module)[0]).toBeLessThanOrEqual(SHARED_LIMIT.median);
+      expect(limitOf(module, module !== "label").median).toBe(1.1);
       expect(faultsOf([row(1.105, module)])).toEqual([`${module}: the median ratio 1.105 is over the limit 1.100`]);
     }
   });
@@ -146,8 +154,8 @@ describe("COMPILE.MODULE.COST", () => {
   it("COMPILE.MODULE.COST: a line of a module comes first, and the program of a new module picks its limit", () => {
     expect(limitOf("next", true)).toBe(SHARED_LIMIT);
     expect(limitOf("next", false)).toBe(NOT_SHARED_LIMIT);
-    expect(limitOf("measure", true)).toBe(MODULE_LINES["measure"]);
-    expect(limitOf("measure", false)).toBe(MODULE_LINES["measure"]);
+    expect(limitOf("avoid", true)).toBe(MODULE_LINES["avoid"]);
+    expect(limitOf("avoid", false)).toBe(MODULE_LINES["avoid"]);
     expect(limitOf("toString", true)).toBe(SHARED_LIMIT);
     expect(limitOf(BUILD_ROW, true)).toBe(MODULE_LINES[BUILD_ROW]);
   });
@@ -208,7 +216,7 @@ describe("COMPILE.MODULE.COST", () => {
     const rows = modules.map((module) => costFirst(1.3, module));
     expect(roundReads(rows, moduleVerdict(rows, HELD), HELD).map((r) => r.outcome)).toEqual(modules.map(() => "ok"));
     // The rounds set up the case, so a rule that does not fail the module alone is a fault.
-    expect(roundReads(rows, moduleVerdict(modules.map((module) => row(1, module)), HELD), HELD).map((r) => r.outcome)).toEqual(modules.map(() => "fault"));
+    expect(roundReads(rows, moduleVerdict(modules.map((module) => row(0.9, module)), HELD), HELD).map((r) => r.outcome)).toEqual(modules.map(() => "fault"));
     const [one = "", other = ""] = modules;
     expect(roundReads([costFirst(1.3, one)], moduleVerdict([costFirst(1.3, one)], HELD), HELD).find((r) => r.module === other)?.outcome).toBe("fault");
   });
@@ -221,11 +229,11 @@ describe("COMPILE.MODULE.COST", () => {
     expect(reads.map((r) => r.outcome)).toEqual(["ok", "no read"]);
     expect(reads[1]?.why).toContain("the clean rounds can put the median over its limit");
     // One round of the cost reads only 1.1, under the second pair limit.
-    const faint = { ...costFirst(1.3, other), branch: [110, 130, 100, 100, 100, 100, 100] };
+    const faint = { ...costFirst(1.3, other), branch: [110, 130, 90, 90, 90, 90, 90] };
     expect(roundReads([costFirst(1.3, one), faint], moduleVerdict([costFirst(1.3, one), faint], HELD), HELD)[1]?.why).toContain("a round of the cost is not over the second pair limit");
   });
 
-  it("COMPILE.MODULE.COST: the read of run 43632190156 on the 9V45 is a no read of shape and a pass of grid (ROUNDMARGIN)", () => {
+  it("COMPILE.MODULE.COST: the read of run 43632190156 on the 9V45 is a no read of the two modules under the lines of today (ROUNDMARGIN)", () => {
     // The rows of the rounds read of job Module cost 3, main 44cc548, in ms to 2 decimals. The median of shape is 1.192.
     // The old harness started round r in the order armOrder(ARMS, r).
     const rows: readonly ModuleTimes[] = [
@@ -235,7 +243,7 @@ describe("COMPILE.MODULE.COST", () => {
     const verdict = moduleVerdict(rows, NOT_HELD);
     expect(verdict.cases.find((c) => c.case === "shape")?.overMedian).toBe(true);
     expect(roundReads(rows, verdict, NOT_HELD).map((r) => [r.module, r.outcome])).toEqual([
-      ["grid", "ok"],
+      ["grid", "no read"],
       ["shape", "no read"],
     ]);
   });
@@ -275,7 +283,7 @@ describe("COMPILE.MODULE.COST", () => {
   });
 
   it("COMPILE.MODULE.COST: a read of 3 rows decides, because the read that tests the gate has 3 rows", () => {
-    expect(moduleVerdict([row(1, "grid"), row(1, "radial"), row(1, "shape")], HELD).outcome).toBe("within");
+    expect(moduleVerdict([row(0.9, "grid"), row(1, "radial"), row(1, "shape")], HELD).outcome).toBe("within");
   });
 
   it("COMPILE.MODULE.COST: a read of a row with few rounds does not decide", () => {
@@ -316,14 +324,20 @@ describe("COMPILE.MODULE.COST", () => {
 
   it("COMPILE.MODULE.COST: the best read of each module that must fail, with 15 % of added work, is over its limit", () => {
     // A cut of the print makes a module cheaper. With its old limit, the gate then passes the added work, and only a lower limit repairs that.
-    const passes = CATCH_MUST_FAIL.filter((module) => Math.min(...readsOf(module).map(([ratio]) => ratio)) * 1.15 <= limitOf(module, true).median);
+    const passes = CATCH_MUST_FAIL.filter((module) => bestOf(module) * 1.15 <= limitOf(module, true).median);
     expect(passes).toEqual([]);
     expect(CATCH_MUST_FAIL.filter((module) => (CATCH_ADD[module] ?? 0) < 0.15)).toEqual([]);
   });
 
-  it("COMPILE.MODULE.COST: a case of 1.12 on a limit of 1.13 passes, and that is what the limit lets through", () => {
-    expect(limitOf("measure", true).median).toBe(1.13);
-    expect(faultsOf([row(1.12, "measure")])).toEqual([]);
+  it("COMPILE.MODULE.COST: a case of 1.09 on the target of 1.10 passes, and that is what the target lets through", () => {
+    expect(faultsOf([row(1.09, "measure")])).toEqual([]);
+    expect(faultsOf([row(1.12, "measure")])).toEqual(["measure: the median ratio 1.120 is over the limit 1.100"]);
+  });
+
+  it("COMPILE.MODULE.COST: the added work of the rounds comes over the second pair limit on the best read of each module (ROUNDMARGIN)", () => {
+    // The reads of CI show at least 0.8 of the added share. A cut of the print makes the ratio smaller, so a share that no longer reaches the limit gives only no reads.
+    const faint = Object.entries(ROUND_ADD).filter(([module, share]) => bestOf(module) * (1 + 0.8 * share) <= limitOf(module, true).second * 1.05);
+    expect(faint).toEqual([]);
   });
 
   it("COMPILE.MODULE.COST: the limits read each module alone, so a fast module hides no slow module", () => {
@@ -331,8 +345,8 @@ describe("COMPILE.MODULE.COST", () => {
   });
 
   it("COMPILE.MODULE.COST: a line of a module sets its limit", () => {
-    expect(faultsOf([row(1.13, "measure")])).toEqual([]);
-    expect(faultsOf([row(1.14, "measure")])).toEqual(["measure: the median ratio 1.140 is over the limit 1.130"]);
+    expect(faultsOf([row(0.95, "grid")])).toEqual([]);
+    expect(faultsOf([row(0.96, "grid")])).toEqual(["grid: the median ratio 0.960 is over the limit 0.950"]);
   });
 
   it("COMPILE.MODULE.COST: each row fails on its second pair", () => {
@@ -374,8 +388,8 @@ describe("COMPILE.MODULE.COST", () => {
   it("COMPILE.MODULE.COST: a row with no ceiling has one limit on each model", () => {
     expect(Object.keys(MODULE_LINES).filter((module) => limitOf(module, true).ceiling !== undefined)).toEqual(["avoid", BUILD_ROW]);
     expect(ceilingOnly(limitOf("measure", true), NOT_HELD)).toBe(false);
-    expect(medianLimit(limitOf("measure", true), NOT_HELD)).toBe(1.13);
-    expect(faultsOf([row(1.14, "measure")], NOT_HELD)).toEqual(["measure: the median ratio 1.140 is over the limit 1.130"]);
+    expect(medianLimit(limitOf("measure", true), NOT_HELD)).toBe(1.1);
+    expect(faultsOf([row(1.14, "measure")], NOT_HELD)).toEqual(["measure: the median ratio 1.140 is over the limit 1.100"]);
   });
 
   it("COMPILE.MODULE.COST: the fixed commit of the limits is the commit that the job of the gate checks out", () => {
@@ -431,7 +445,7 @@ describe("COMPILE.MODULE.COST", () => {
   });
 
   it("COMPILE.MODULE.RECORD: the record of the run has one row for each clause of each module, and the clause that fails is the block", () => {
-    const clean = rowsOf([row(1), row(1, "grid")]);
+    const clean = rowsOf([row(1), row(0.9, "grid")]);
     expect(clean.map((c) => [c.case, c.outcome])).toEqual([["next median", "within"], ["next second pair", "within"], ["grid median", "within"], ["grid second pair", "within"]]);
     expect(clean[0]).toEqual({ case: "next median", outcome: "within", value: 1, limit: limitOf("next", true).median, unit: "ratio" });
     expect(gateRecordOutcome(clean)).toBe("pass");
@@ -456,7 +470,7 @@ describe("COMPILE.MODULE.COST", () => {
     expect(caught.map((c) => [c.case, c.outcome, c.kind])).toEqual([["grid median with 20 % more", "beyond", "catch"], ["shape median with 20 % more", "beyond", "catch"]]);
     const first = [costFirst(1.5, "grid"), costFirst(1.5, "shape")];
     const rounds = moduleRecordCases("rounds", first, moduleVerdict(first, HELD), HELD);
-    expect(rounds.map((c) => [c.case, c.outcome, c.kind])).toEqual([["grid second pair with 40 % more in 2 rounds", "beyond", "catch"], ["shape second pair with 40 % more in 2 rounds", "beyond", "catch"]]);
+    expect(rounds.map((c) => [c.case, c.outcome, c.kind])).toEqual([["grid second pair with 70 % more in 2 rounds", "beyond", "catch"], ["shape second pair with 70 % more in 2 rounds", "beyond", "catch"]]);
     const clean = moduleRecordCases("gate", [row(1)], moduleVerdict([row(1)], HELD), HELD);
     expect(gateRows({ cases: [...clean, ...caught, ...rounds] })).toEqual(clean);
     expect(gateRecordOutcome([...clean, ...caught, ...rounds])).toBe("pass");
@@ -464,7 +478,7 @@ describe("COMPILE.MODULE.COST", () => {
 
   it("COMPILE.MODULE.RECORD: a gate that passes the added work gives a no read, not a pass", () => {
     const clean = moduleRecordCases("gate", [row(1)], moduleVerdict([row(1)], HELD), HELD);
-    const blind = [row(1, "grid"), row(1, "shape")];
+    const blind = [row(0.9, "grid"), row(1, "shape")];
     for (const step of ["catch", "rounds"] as const) expect(gateRecordOutcome([...clean, ...moduleRecordCases(step, blind, moduleVerdict(blind, HELD), HELD)])).toBe("no read");
   });
 

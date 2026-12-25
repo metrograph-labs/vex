@@ -87,12 +87,6 @@ export const GAIN_MODELS: ReadonlySet<string> = new Set([
 /** The words of a row that reads its ceiling. */
 export const CEILING_ONLY = "gain not read on this model, ceiling only";
 
-/** The jobs of `module-cost-reads.json` as words. A test holds the count of the jobs and the version of Node.js. */
-const READS = "5 reads of CI on 4 CPU models with Node.js v26.15.0";
-
-/** The reason of each line. */
-const FROM_READS = `The worst value of ${READS}, plus the spread of those reads, rounded up. The gate holds the cost of today.`;
-
 /** The source of a limit that holds a gain. The rows have the reads of `jobs` and of `gainJobs` in `module-cost-reads.json`. */
 const GAIN_READS = "It is the worst value of 22 reads of CI on 6 CPU models, plus the spread of those reads, rounded up.";
 
@@ -105,24 +99,17 @@ export function limitFromReads(values: readonly number[]): number {
   return Math.ceil((2 * worst - Math.min(...values)) * 100 - 1e-6) / 100;
 }
 
-/** This function gives the line of a module from its two limits. */
-function lineOf(limit: number, second: number): ModuleLimit {
-  return { median: limit, second, why: FROM_READS };
-}
-
 /**
- * The limit of each row that does not hold the target of 1.10 with the spread of its reads, and of each row that holds a gain.
- * Each other row has the limit of its class. A limit over 1.25 needs a ruling, and a test holds this cap.
+ * The limit of each row that holds a gain. A row that does not hold the target of 1.10 with the spread of its reads also has
+ * a line here, and no row of today needs one. Each other row has the limit of its class. A limit over 1.25 needs a ruling, and a test holds this cap.
  */
 export const MODULE_LINES: Readonly<Record<string, ModuleLimit>> = {
-  measure: lineOf(1.13, 1.17),
   avoid: {
     median: 0.84,
     ceiling: 1.03,
     second: 1.09,
     why: `The limit 0.84 holds the gain against 8ae233b on the models of GAIN_MODELS. ${GAIN_READS} The ceiling 1.03 is for a model with no reads, and it holds no gain.`,
   },
-  label: lineOf(1.11, 1.1),
   [BUILD_ROW]: {
     median: 0.92,
     ceiling: 1.04,
@@ -145,7 +132,7 @@ export const CATCH_MUST_FAIL: readonly string[] = ["grid", "shape"];
  * the added work of `CATCH_ADD` read under that target. Each limit is over each read that counts, and it is under the best read with 15 % of added work.
  */
 export const CATCH_LINES: Readonly<Record<string, ModuleLimit>> = {
-  grid: { median: 1.05, second: 1.2, why: "The later reads of CI are 0.983 to 0.995, and the gate must find the added work of CATCH_ADD." },
+  grid: { median: 0.95, second: 1.2, why: "The later reads of CI are 0.834 to 0.858, and the gate must find the added work of CATCH_ADD." },
   shape: { median: 1, second: 1.2, why: "The later reads of CI are 0.895 to 0.983, and the gate must find the added work of CATCH_ADD." },
 };
 
@@ -153,8 +140,11 @@ export const CATCH_LINES: Readonly<Record<string, ModuleLimit>> = {
  * The added work of each module in the read that tests the second pair clause. The cost goes in the first
  * `ROUND_ADD_STARTS` rounds of a read only. So the median can stay under its limit, and the clause must fail alone.
  * `roundReads` reads in each read if its rounds set up that case. A read that does not set it up is a no read.
+ *
+ * The ratio is against the fixed base commit. So a cheaper print needs a larger share to come over the second pair limit.
+ * With 40 % more, 4 of 6 reads after the last cut were no reads.
  */
-export const ROUND_ADD: Readonly<Record<string, number>> = { grid: 0.4, shape: 0.4 };
+export const ROUND_ADD: Readonly<Record<string, number>> = { grid: 0.7, shape: 0.7 };
 
 /** The count of rounds with the added work in the read that tests the second pair clause. */
 export const ROUND_ADD_STARTS = 2;

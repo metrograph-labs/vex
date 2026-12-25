@@ -368,6 +368,10 @@ The lowering runs on the call stack. A stack overflow gives tier 1, and the reas
 
 The gate `packages/pilots/bench/module-cost.ts` runs in the speed gate. It prints each of the 16 modules of ireko on the branch and on a fixed base commit, 8ae233b. Each print has a fresh process, and each arm has 7 rounds with an A/A arm. The order of the modules turns at each round. The order of the arms comes from `armOrder` of `@mark1russell7/rigor-bench`. Each odd round is the reverse of the round before it. Each even round turns the arms by one more place. So each pair of arms has each order within 1 over the rounds.
 
+**The order effect.** The speed gates of the core and of the compiler have 16 rounds, so each pair has each order 8 times. The order cannot move their ratios. This gate has 7 rounds, so each pair has the counts 4 and 3. Each read prints the line `order effect` for the pair with the branch and for the A/A pair. The size comes from `orderSize` of the home, on the scale of a logarithm.
+
+Twelve reads of CI from 2026-12-24 and 2026-12-25 hold 216 pairs of a module and a read. The median effect of the branch pair is 0.0016, and that of the A/A pair is -0.0034. The effect has the two signs: 8 of the 12 reads of the branch pair are over 0, and 5 of the 12 A/A reads. The counts 4 and 3 move the mean of a pair by a median of 0.0011. The largest value is 0.0143, on `orthogonal`, and 6 of the 216 values are over 0.005. A limit has two decimals, and the rule reads a median. So the order moves no limit of this gate.
+
 Each read writes `module-cost.jsonl`, and the job saves it with its text output (`COMPILE.MODULE.RECORD`). The log also shows the rows of the steps that test the gate, and these rows hold added work. So a read of a cost uses `gateRecords` on the record, and not the log.
 
 Each speed gate also writes its run as a `gate-run/1` record of `@mark1russell7/rigor-bench`: `core-speed`, `compiler-speed`, `compiler-growth` and `module-cost`. The writer is `packages/core/bench/gate-run.ts`. The speed gate and the nightly run upload the records in artifacts with a name that starts with `gate-run`. A record holds the outcome, the value and the limit of each case. A row with a known cost has the kind `catch`, so `gateRows` leaves it out of a comparison of two runs. With no `GATE_RECORD_DIR`, a gate writes no record.
@@ -386,7 +390,7 @@ The target of each module is a median ratio of 1.10 or less, with a second pair 
 
 A cut of the print of a module makes its old reads too high. The field `laterReads` of that file holds the reads after the cut, and they replace the old reads of the module. The module `shape` has one such read: 0.983 on the 9V74, where its 3 old reads are 1.084 to 1.096. So `shape` no longer had a line, and its limit went from 1.19 to the target of 1.10. The heap bytes do not depend on the CPU model, but the ratio does. Thus the reads of the other models must come from the next jobs.
 
-Four jobs of 2026-12-23 and 2026-12-24 read `grid` at 0.983 to 0.995 and `shape` at 0.895 to 0.916. In one of them, `shape` with the added 20 % read under 1.10, so the test of the gate failed. Thus the table `CATCH_LINES` gives the two modules lower limits: 1.05 for `grid` and 1.00 for `shape`. The quick test of the sizes (`sizeError`) then cut both prints again. No read of these jobs has that cut.
+Four jobs of 2026-12-23 and 2026-12-24 read `grid` at 0.983 to 0.995 and `shape` at 0.895 to 0.916. In one of them, `shape` with the added 20 % read under 1.10, so the test of the gate failed. Thus the table `CATCH_LINES` gives the two modules lower limits. The first limits were 1.05 for `grid` and 1.00 for `shape`. The later cut of the text of an op made `grid` cheaper: 3 jobs on 3 CPU models read it at 0.834 to 0.858. With 1.05, an added 20 % then passed the gate. So the limit of `grid` is 0.95.
 
 A fresh process charges the first run of new code to each module, and that charge is largest on a small module. The row `build` prints the 14 modules with a shared object in one process, in the order of the table. That total is the cost that a build pays. The row `build-no-avoid` leaves out `avoid`, because the total of `build` does not show that each module is cheap.
 
@@ -408,21 +412,23 @@ A pull request reads this step only if it changes a file of the gate. A miss by 
 
 Fifteen jobs of 2026-12-23 and 2026-12-24 on 4 CPU models read `radial` at 0.953 to 1.003. Twelve of them read `straight` at 0.994 to 1.034. The two modules hold the target with their spread, so they have no line. The other 3 jobs are after a second cut of the print, and they read `straight` at 0.850 to 0.873. The field `leftOut` holds them, because they add only the gain to the spread. The same 3 jobs read `measure`, `label`, `bounds` and `between` at 0.938 to 1.062.
 
-The name check of COMPILE.MODULE.NAMES then added work to each print. Five jobs of run 51570439251 on 4 CPU models read the code with that check. They read `bounds` at 1.016 to 1.032 and `between` at 0.960 to 0.994, so the two lines are gone. They read `measure` at 1.039 to 1.080 and `label` at 1.042 to 1.076. Each read is under the target. The worst read plus the spread is 1.13 for `measure` and 1.11 for `label`, so these two lines stay.
+The name check of COMPILE.MODULE.NAMES then added work to each print. Five jobs of run 51570439251 on 4 CPU models read the code with that check. They read `bounds` at 1.016 to 1.032 and `between` at 0.960 to 0.994, so the two lines are gone. They read `measure` at 1.039 to 1.080 and `label` at 1.042 to 1.076. Each read is under the target. The worst read plus the spread was 1.13 for `measure` and 1.11 for `label`, so the two modules kept a line until the next cut.
 
 The same check made `radial` and `place` slower: 1.030 to 1.079 and 1.064 to 1.094. These 5 reads alone give each of the two modules a limit of 1.13. They are in the field `leftOut`, because the next cut came after them.
 
-That cut is the text of an op. The printer took the text of each op from a parser. The first run of the parser is a large part of a small print. After the cut, a small op, for example `(a, b) => a + b`, gets its text with no parser (`smallText` in `fn-text.ts`). In 12 of the 16 modules, no op text starts the parser. The heap bytes are 11 % lower for `between` and `place`, and 16 % lower for `bounds`. The reads after this cut decide the lines of `measure` and `label`, and if `radial` and `place` need a line.
+That cut is the text of an op. The printer took the text of each op from a parser. The first run of the parser is a large part of a small print. After the cut, a small op, for example `(a, b) => a + b`, gets its text with no parser (`smallText` in `fn-text.ts`). In 12 of the 16 modules, no op text starts the parser. The heap bytes are 11 % lower for `between` and `place`, and 16 % lower for `bounds`.
+
+Three jobs of 2026-12-25 on 3 CPU models read the code after this cut. They read `measure` at 0.936 to 0.951 and `label` at 1.017 to 1.029. The worst read plus the spread is 0.97 and 1.05, so the two lines are gone. They read `radial` at 0.975 to 0.986 and `place` at 0.890 to 0.922, so these modules need no line. The same jobs read `bounds` and `between` at 0.803 to 0.821.
 
 #### What the gate holds
 
-`Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 1.00 to 1.13, and the gain rows `build` and `avoid` have 0.92 and 0.84 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`.
+`Speed gate OK` states that no module has a slowdown over its limit. It does not state that a module is not slower. The limits are 0.95 to 1.10, and the gain rows `build` and `avoid` have 0.92 and 0.84 on the models of `GAIN_MODELS`. The gate catches an added 15 % or more on `grid` and `shape`.
 
-A line holds the cost of today. In the 14 reads, the median read of each module is at most 1.083. Three reads are over 1.10: one of `shape` (1.112), one of `bounds` (1.108) and one of `between` (1.105). The read of `shape` is from before the cut of its print. Six modules did not hold the target with their spread. Later reads removed the lines of `radial`, `straight`, `bounds` and `between`, so two modules have a line at this time. ROADMAP.md has the work that brings them under the target.
+A line holds the cost of today. In the 14 reads, the median read of each module is at most 1.083. Three reads are over 1.10: one of `shape` (1.112), one of `bounds` (1.108) and one of `between` (1.105). The read of `shape` is from before the cut of its print. Six modules did not hold the target with their spread. Later reads removed the line of each of them, so each module holds the target at this time. Only `grid` and `shape` have a line, and it is under the target.
 
 **The version of Node.js moves these ratios.** On 2026-12-18, CI went from Node.js v26.13.1 to v26.15.0, with no change of the compiler. On each of the 5 CPU models with reads of both versions, the base arm of `bounds` got slower and the branch arm got faster. The median ratio of `bounds` went from 1.172 (7 reads from 2026-12-08) to 1.079, and that of `label` from 1.151 to 1.034. Thus a part of the cost over the base is a property of the engine. After an update of Node.js, read the limits again from new jobs.
 
-The step `The gate fails a known cost` holds the median clause only. The step `The gate fails a cost in 2 rounds` holds the second pair clause. The branch arm adds 40 % of work in `grid` and `shape` in the first 2 of the 7 rounds. The read of the gate in the same job is the clean copy.
+The step `The gate fails a known cost` holds the median clause only. The step `The gate fails a cost in 2 rounds` holds the second pair clause. The branch arm adds 70 % of work in `grid` and `shape` in the first 2 of the 7 rounds. The ratio is against the fixed base, so a cheaper print needs a larger share to come over the second pair limit. With 40 %, 4 of the 6 reads after the last cut were no reads. A test holds the share against the best read of each module. The read of the gate in the same job is the clean copy.
 
 **The read sets up its own case (ROUNDMARGIN).** The step tests the clause in a module only when the rounds of that module set up the case:
 
@@ -433,22 +439,22 @@ When both conditions hold, the step fails if the second pair clause does not fai
 
 The 57 reads of this step in CI from 2026-11-05 to 2026-11-14 show the reason. These reads are on 43 commits and 6 models. The clean round of `shape` at the rank of the median reads up to 1.192, against its limit of that time, 1.19. The worst read plus the spread of the reads is over that limit on 5 of the 6 models. On the 9V45 the worst read plus the spread is 1.313. Thus no module of this read has a margin on each model. The old rule failed 3 of the 57 reads by noise. The new rule fails none of them, and it gives 3 no reads of one module. In each of those 3 reads, the other module passes.
 
-`emitModule` is a tool of a build. A caller on a request path keeps the printed module. This table gives the median of 5 reads of run 41985651921, against the base 8ae233b. The Module cost jobs had the models 8573C, 9V74 and 7763, so this table has no read on 9V45. The rows `build` and `build-no-avoid` read the modules in one process.
+`emitModule` is a tool of a build. A caller on a request path keeps the printed module. This table gives the median of 5 reads of run 41985651921, against the base 8ae233b. The Module cost jobs had the models 8573C, 9V74 and 7763, so this table has no read on 9V45. The rows `build` and `build-no-avoid` read the modules in one process. The limits are those of today, and the ratios are older than the last cuts of the print.
 
 | Module | Base ms | Branch ms | Ratio | Median limit | Second pair limit |
 | --- | --- | --- | --- | --- | --- |
-| `grid` | 37.89 | 39.84 | 1.051 | 1.05 | 1.20 |
+| `grid` | 37.89 | 39.84 | 1.051 | 0.95 | 1.20 |
 | `radial` | 56.00 | 57.44 | 1.044 | 1.10 | 1.20 |
 | `layers` | 110.94 | 112.43 | 1.008 | 1.10 | 1.20 |
 | `tree` | 125.44 | 123.63 | 0.986 | 1.10 | 1.20 |
 | `shape` | 72.79 | 79.42 | 1.088 | 1.00 | 1.20 |
 | `place` | 17.49 | 18.88 | 1.080 | 1.10 | 1.20 |
-| `measure` | 36.11 | 39.99 | 1.108 | 1.13 | 1.17 |
+| `measure` | 36.11 | 39.99 | 1.108 | 1.10 | 1.20 |
 | `straight` | 27.61 | 29.19 | 1.060 | 1.10 | 1.20 |
 | `orthogonal` | 33.64 | 36.81 | 1.094 | 1.10 | 1.20 |
 | `avoid` | 206.09 | 172.48 | 0.833 | 0.84 | 1.09 |
 | `direction` | 15.65 | 15.88 | 1.038 | 1.10 | 1.20 |
-| `label` | 24.51 | 26.14 | 1.061 | 1.11 | 1.10 |
+| `label` | 24.51 | 26.14 | 1.061 | 1.10 | 1.20 |
 | `obstacles` | 40.24 | 44.95 | 1.082 | 1.10 | 1.20 |
 | `overlap` | 61.18 | 64.99 | 1.062 | 1.10 | 1.20 |
 | `bounds` | 25.97 | 29.83 | 1.149 | 1.10 | 1.20 |

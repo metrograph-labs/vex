@@ -45,7 +45,8 @@ import { placesRead } from "../../compiler/src/unshared.ts";
 import { addCatchRows, saveGateRun } from "../../core/bench/gate-run.ts";
 import { envLine } from "../../core/bench/measure.ts";
 import { IREKO_MODULES, irekoExprs } from "../src/ireko-modules.ts";
-import { BUILD_NO_AVOID_ROW, BUILD_ROW, catchFaults, CATCH_ADD, CATCH_MUST_FAIL, CEILING_ONLY, ceilingOnly, falseFails, GAIN_BASE, limitOf, medianLimit, moduleCostFaults, moduleRecordCases, moduleTimesOf, moduleVerdict, orderCount, readingOf, ROUND_ADD, ROUND_ADD_STARTS, roundReads, type ModuleTimes, type ReadRow, cpuFacts, readStep, recordLines, unreadGains } from "./module-cost-limits.ts";
+import { BUILD_NO_AVOID_ROW, BUILD_ROW, catchFaults, CATCH_ADD, CATCH_MUST_FAIL, CEILING_ONLY, ceilingOnly, falseFails, GAIN_BASE, limitOf, medianLimit, moduleCostFaults, moduleRecordCases, moduleTimesOf, moduleVerdict, orderCount, readingOf, recordsOf, ROUND_ADD, ROUND_ADD_STARTS, roundReads, type ModuleTimes, type ReadRow, cpuFacts, readStep, recordLines, unreadGains } from "./module-cost-limits.ts";
+import { orderEffectLine } from "./order-effect.ts";
 
 /** The fresh processes of each arm on each module. */
 const ROUNDS = 7;
@@ -137,6 +138,7 @@ for (let read = 0; read < MAX_READS && !decided; read++) {
   decided = verdict.outcome !== "cannot decide";
   recordRows = moduleRecordCases(step, times, verdict, machine.cpu);
   const faults = printRead(times, verdict, prefix);
+  for (const side of ["branch", "aa"] as const) console.info(`${prefix}${orderEffectLine(side, recordsOf(times, side))}`);
   if (values.record !== undefined) {
     appendFileSync(values.record, recordLines({ step, read, decided, cpu: machine.cpu, cpuFacts: facts, node: machine.node, commit: process.env["GITHUB_SHA"] ?? "unknown", baseCommit: process.env["BASE"] ?? "unknown" }, times));
   }
