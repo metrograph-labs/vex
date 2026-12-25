@@ -144,8 +144,10 @@ jobs:
         run: |
           git worktree add -q ../base "$BASE"
           cp packages/pilots/bench/module-cost-child.ts ../base/packages/pilots/bench/
-          cd ../base
-          pnpm install --frozen-lockfile --filter @vex/pilots...
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
+        with:
+          args: --frozen-lockfile --filter @vex/pilots...
+          working-directory: ../base
       - run: pnpm --filter @vex/pilots run module-cost "$(dirname "$PWD")/base" --turn "$((REP - 1))" --record "$PWD/module-cost.jsonl" | tee module-cost.txt
         env:
           REP: ${{ matrix.rep }}

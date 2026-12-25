@@ -26,8 +26,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - run: pnpm install --frozen-lockfile
-      shell: bash
+    - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
     # Stryker, in tools/mutation, with the Vitest of the repository
     # The number of the disabled mutants of each file. A new disable must also go into tools/mutation/disables.json.
     - name: The disabled mutants
