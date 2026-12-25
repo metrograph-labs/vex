@@ -1,5 +1,18 @@
 # @mark1russell7/vex-mcp
 
+## 0.19.12
+
+### Patch Changes
+
+- 3494367: The new entry `@mark1russell7/vex/table` calculates the formula columns and the total row of a table. The total of a rate is the rate of the sums, and not the mean of the rates. An error of a cell has its code and a sentence for the reader.
+  
+  The new tool `vex_table` of the MCP server gives the cells and the totals of a table in one call.
+- Updated dependencies [3494367]
+- Updated dependencies [3494367]
+  - @mark1russell7/vex@0.24.1
+  - @mark1russell7/vex-compiler@0.24.1
+  - @mark1russell7/vex-domains@0.24.1
+
 ## 0.19.11
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @vex/sheet-app
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [3494367]
+  - @mark1russell7/vex@0.24.1
+  - @mark1russell7/vex-domains@0.24.1
+  - @vex/formula@0.3.1
+
 ## 0.3.0
 
 ### Minor Changes
