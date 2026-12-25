@@ -136,6 +136,18 @@ export const CATCH_LINES: Readonly<Record<string, ModuleLimit>> = {
   shape: { median: 1, second: 1.2, why: "The later reads of CI are 0.895 to 0.983, and the gate must find the added work of CATCH_ADD." },
 };
 
+/** The reason of each line of `TAIL_LINES`. */
+const TAIL_KEPT = "The median limit is the target. The second pair limit is the one of the old line of this module, because a limit never gets looser.";
+
+/**
+ * The modules that had a line over the target, and whose reads now hold the target. Each has the median limit of its class.
+ * The second pair limit of its old line is lower than the one of the class, so it stays.
+ */
+export const TAIL_LINES: Readonly<Record<string, ModuleLimit>> = {
+  measure: { median: SHARED_LIMIT.median, second: 1.17, why: TAIL_KEPT },
+  label: { median: NOT_SHARED_LIMIT.median, second: 1.1, why: TAIL_KEPT },
+};
+
 /**
  * The added work of each module in the read that tests the second pair clause. The cost goes in the first
  * `ROUND_ADD_STARTS` rounds of a read only. So the median can stay under its limit, and the clause must fail alone.
@@ -275,8 +287,8 @@ export function gateRecords(text: string): readonly ModuleRecord[] {
     .filter((record) => record.kind === "gate" && record.decided);
 }
 
-/** The line of each module that has one, from the two tables. No module is in both tables. */
-const LINES: ReadonlyMap<string, ModuleLimit> = new Map([...Object.entries(MODULE_LINES), ...Object.entries(CATCH_LINES)]);
+/** The line of each module that has one, from the three tables. No module is in two tables. */
+const LINES: ReadonlyMap<string, ModuleLimit> = new Map([...Object.entries(MODULE_LINES), ...Object.entries(CATCH_LINES), ...Object.entries(TAIL_LINES)]);
 
 /** This function gives the limit of a module. A line of the module comes first, and then the class that its program gives. */
 export function limitOf(module: string, shares: boolean): ModuleLimit {

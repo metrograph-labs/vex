@@ -418,7 +418,7 @@ The same check made `radial` and `place` slower: 1.030 to 1.079 and 1.064 to 1.0
 
 That cut is the text of an op. The printer took the text of each op from a parser. The first run of the parser is a large part of a small print. After the cut, a small op, for example `(a, b) => a + b`, gets its text with no parser (`smallText` in `fn-text.ts`). In 12 of the 16 modules, no op text starts the parser. The heap bytes are 11 % lower for `between` and `place`, and 16 % lower for `bounds`.
 
-Three jobs of 2026-12-25 on 3 CPU models read the code after this cut. They read `measure` at 0.936 to 0.951 and `label` at 1.017 to 1.029. The worst read plus the spread is 0.97 and 1.05, so the two lines are gone. They read `radial` at 0.975 to 0.986 and `place` at 0.890 to 0.922, so these modules need no line. The same jobs read `bounds` and `between` at 0.803 to 0.821.
+Three jobs of 2026-12-25 on 3 CPU models read the code after this cut. They read `measure` at 0.936 to 0.951 and `label` at 1.017 to 1.029. The worst read plus the spread is 0.97 and 1.05, so the median limit of the two modules is the target, 1.10. The table `TAIL_LINES` keeps the second pair limits of the old lines, 1.17 and 1.10, because the limit of the class is looser. They read `radial` at 0.975 to 0.986 and `place` at 0.890 to 0.922, so these modules need no line. The same jobs read `bounds` and `between` at 0.803 to 0.821.
 
 #### What the gate holds
 
@@ -449,12 +449,12 @@ The 57 reads of this step in CI from 2026-11-05 to 2026-11-14 show the reason. T
 | `tree` | 125.44 | 123.63 | 0.986 | 1.10 | 1.20 |
 | `shape` | 72.79 | 79.42 | 1.088 | 1.00 | 1.20 |
 | `place` | 17.49 | 18.88 | 1.080 | 1.10 | 1.20 |
-| `measure` | 36.11 | 39.99 | 1.108 | 1.10 | 1.20 |
+| `measure` | 36.11 | 39.99 | 1.108 | 1.10 | 1.17 |
 | `straight` | 27.61 | 29.19 | 1.060 | 1.10 | 1.20 |
 | `orthogonal` | 33.64 | 36.81 | 1.094 | 1.10 | 1.20 |
 | `avoid` | 206.09 | 172.48 | 0.833 | 0.84 | 1.09 |
 | `direction` | 15.65 | 15.88 | 1.038 | 1.10 | 1.20 |
-| `label` | 24.51 | 26.14 | 1.061 | 1.10 | 1.20 |
+| `label` | 24.51 | 26.14 | 1.061 | 1.10 | 1.10 |
 | `obstacles` | 40.24 | 44.95 | 1.082 | 1.10 | 1.20 |
 | `overlap` | 61.18 | 64.99 | 1.062 | 1.10 | 1.20 |
 | `bounds` | 25.97 | 29.83 | 1.149 | 1.10 | 1.20 |

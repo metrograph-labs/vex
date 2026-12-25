@@ -7,7 +7,7 @@ import { armOrder, gateRecordOutcome, gateRows, type GateRecordCase } from "@mar
 import { freshRun, type FreshRun } from "@mark1russell7/rigor-bench/fresh";
 import { describe, expect, it } from "vitest";
 import { placesRead } from "../../compiler/src/unshared.ts";
-import { AA_CAP, ARMS, BUILD_NO_AVOID_ROW, BUILD_ROW, CATCH_ADD, catchFaults, CATCH_LINES, CATCH_MUST_FAIL, ceilingOnly, falseFails, GAIN_BASE, GAIN_MODELS, limitFromReads, limitOf, medianLimit, MODULE_LINES, moduleCostFaults, moduleRecordCases, moduleTimesOf, moduleVerdict, orderCount, NOT_SHARED_LIMIT, readingOf, recordsOf, ROUND_ADD, roundReads, SHARED_LIMIT, type ModuleTimes, type ReadRow, cpuFacts, gateRecords, readStep, RECORD_FORMAT, recordLines, unreadGains } from "../bench/module-cost-limits.ts";
+import { AA_CAP, ARMS, BUILD_NO_AVOID_ROW, BUILD_ROW, CATCH_ADD, catchFaults, CATCH_LINES, CATCH_MUST_FAIL, ceilingOnly, falseFails, GAIN_BASE, GAIN_MODELS, limitFromReads, limitOf, medianLimit, MODULE_LINES, moduleCostFaults, moduleRecordCases, moduleTimesOf, moduleVerdict, orderCount, NOT_SHARED_LIMIT, readingOf, recordsOf, ROUND_ADD, roundReads, SHARED_LIMIT, TAIL_LINES, type ModuleTimes, type ReadRow, cpuFacts, gateRecords, readStep, RECORD_FORMAT, recordLines, unreadGains } from "../bench/module-cost-limits.ts";
 import { IREKO_MODULES, irekoExprs } from "./ireko-modules.ts";
 
 /** One job of `module-cost-reads.json`: each row is the median ratio and the second pair. */
@@ -138,12 +138,22 @@ describe("COMPILE.MODULE.COST", () => {
     }
   });
 
-  it("COMPILE.MODULE.COST: measure, label and place have no line, because each later read on 3 CPU models holds the target with the spread", () => {
+  it("COMPILE.MODULE.COST: measure, label and place have no line over the target, because each later read on 3 CPU models holds the target with the spread", () => {
     for (const module of ["measure", "label", "place"]) {
       expect(new Set(LATER_JOBS.filter((job) => job.rows[module] !== undefined).map((job) => job.cpu)).size).toBe(3);
       expect(derived(module)[0]).toBeLessThanOrEqual(SHARED_LIMIT.median);
       expect(limitOf(module, module !== "label").median).toBe(1.1);
-      expect(faultsOf([row(1.105, module)])).toEqual([`${module}: the median ratio 1.105 is over the limit 1.100`]);
+      expect(faultsOf([row(1.105, module)])).toContain(`${module}: the median ratio 1.105 is over the limit 1.100`);
+    }
+  });
+
+  it("COMPILE.MODULE.COST: measure and label keep the second pair limit of their old lines, under the one of the class", () => {
+    expect(Object.entries(TAIL_LINES).map(([module, line]) => [module, line.median, line.second])).toEqual([["measure", 1.1, 1.17], ["label", 1.1, 1.1]]);
+    for (const [module, line] of Object.entries(TAIL_LINES)) {
+      expect(limitOf(module, true)).toBe(line);
+      expect(line.second).toBeLessThan(SHARED_LIMIT.second);
+      expect(derived(module)[1]).toBeLessThanOrEqual(line.second);
+      expect(faultsOf([tail(1.18, module)])).toEqual([`${module}: the second pair 1.180 is over the limit ${line.second.toFixed(3)} and over the second pair 1.000 of the A/A arm of the run`]);
     }
   });
 
