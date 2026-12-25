@@ -1150,6 +1150,26 @@ To update the record:
 2. Examine the diff of the record. A lower share needs a reason in the pull request.
 3. To add a corpus, put its file in `packages/pilots/corpus` and start the script again.
 
+### 10.2 The scale ladder
+
+The file `ladders/vex.json` is the scale ladder of Vex, in the format `rigor-ladder/1` of rigor-bench. It has the rungs 10, 100, 1,000 and 10,000. Each rung gives a size in three dimensions, and each dimension has one program:
+
+| Dimension | Program | Reads of the fields of one record |
+| --- | --- | --- |
+| `records` | the share of each value in the total | 2 |
+| `tree-nodes` | the three columns of the bill of materials | 4 |
+| `grid-cells` | one step of the diffusion of heat | 9 |
+
+The budgets are counts, not times:
+
+- One record has at most 9 reads of its fields, at each size. The interpreter reads each record of the table one time for each key, so it goes over this limit at 10 records.
+- No value differs from plain TypeScript.
+- No run goes back to the interpreter.
+
+The counts are the same on each machine. The test `packages/pilots/src/scale-ladder.test.ts` runs each rung in each pull request, and `ladderVerdict` decides. Each rung is locked, so a rung over a budget is a failure. The time of the programs is not in the ladder: the speed gate holds it.
+
+To add a rung, put it in the file. To add a dimension, also add its program to `SCALE_RUNS`.
+
 ## 11. Decisions of the owner
 
 The owner made these decisions on 2026-10-13:

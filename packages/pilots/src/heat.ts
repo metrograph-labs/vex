@@ -6,18 +6,18 @@
  *
  * The Vex program is one step at one cell. The host compiles the program once and runs it at each cell of each step.
  */
-import { compile, space, vex, type Program } from "@mark1russell7/vex";
+import { compile, space, vex, type CompileFn, type Program } from "@mark1russell7/vex";
 import { NumDomain } from "@mark1russell7/vex-domains";
 
 /** A grid of temperatures: rows of cells. */
 export type HeatGrid = readonly (readonly number[])[];
 
-/** This function gives the compiled Vex program of one step at one cell. */
-export function heatStep(alpha: number): Program {
+/** This function gives the compiled Vex program of one step at one cell. The optional `make` is the compiler, for example `tiered`. */
+export function heatStep(alpha: number, make: CompileFn = compile): Program {
   // The builder needs a space for the types. The program reads only the field `t`, so any grid of that shape works.
   const root = vex(NumDomain).over(space.grid([[{ t: 0 }]]));
   const flow = root.start(0).neighbors(4, (n) => n.from("t")._.subtract(n.origin().from("t"))).sum();
-  return compile(root.from("t")._.add(flow._.multiply(alpha)).program, { domains: [NumDomain] });
+  return make(root.from("t")._.add(flow._.multiply(alpha)).program, { domains: [NumDomain] });
 }
 
 /**
