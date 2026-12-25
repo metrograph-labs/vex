@@ -30,7 +30,7 @@ const file = writeKpi(join(site, "dist"), {
   measures: [
     { id: "requirements", value: requirementCount(text("spec", "README.md")), unit: "IDs" },
     { id: "regression-rows-pending", value: pendingRows(text("spec", "regressions.md")), unit: "rows", notCounted: "a defect that has no row in spec/regressions.md" },
-    { id: "disabled-mutants", value: (JSON.parse(text("tools", "mutation", "disables.json")) as readonly unknown[]).length, unit: "comments" },
+    { id: "disabled-mutants", value: (JSON.parse(text("mutation-disables.json")) as readonly unknown[]).length, unit: "comments" },
     { id: "module-limits-over-target", value: Object.values(MODULE_LINES).filter((line) => line.median > MODULE_TARGET).length, unit: "modules", notCounted: "a module cost under its limit and over the target" },
     ...read.measures,
   ],
