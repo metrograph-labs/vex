@@ -4,7 +4,7 @@
  * programs, under the limit of the nesting and under the limit of the places. The larger size is near those limits.
  */
 import { readFileSync } from "node:fs";
-import { growthVerdict, type GrowthOutcome } from "@mark1russell7/rigor-bench";
+import { growthVerdict, type GateRecordCase, type GrowthOutcome } from "@mark1russell7/rigor-bench";
 import { app, axes, each, let_, ref, v, type Expr } from "@mark1russell7/vex";
 import { doubling } from "@mark1russell7/vex-testkit";
 
@@ -333,6 +333,53 @@ export function sourceVerdict(shape: GrowthShape, small: GrowthRow, large: Growt
   ];
   if (bytesUnread(small, large)) return { faults: timeFaults, notes: [...timeNotes, `${label} has different bytes in its processes, so its bytes are report only`], unread };
   return { faults: [...timeFaults, ...(found.bytes > shape.source.bytes ? [`${label} has a bytes exponent of ${found.bytes.toFixed(3)}, and the limit is ${String(shape.source.bytes)}`] : [])], notes: timeNotes, unread };
+}
+
+/** This function gives the row of a time exponent for the record of the run. A size with no time is over each limit, as in the verdict. */
+function timeRow(label: string, read: TimeRead | undefined, limit: number): GateRecordCase {
+  if (read === undefined) return { case: label, outcome: "beyond", limit, unit: "exponent" };
+  return { case: label, outcome: read.outcome, value: read.exponent, low: read.low, high: read.high, limit, unit: "exponent" };
+}
+
+/** This function gives the row of a value with no interval: the value decides. A value that does not exist is over each limit, as in the verdict. */
+function valueRow(label: string, value: number | undefined, limit: number, unit: string): GateRecordCase {
+  return { case: label, outcome: value !== undefined && value <= limit ? "within" : "beyond", ...(value === undefined ? {} : { value }), limit, unit };
+}
+
+/**
+ * This function gives the rows of a shape for the record of the run (`gate-run/1`), from its rows of the print. `names` is the
+ * count of the faults of the names, and a count under 0 is a gate of names with no result. The rows agree with `shapeVerdict`:
+ * a fault is a block, and a no read is a no read.
+ */
+export function shapeRecordCases(shape: GrowthShape, small: GrowthRow, large: GrowthRow, names: number): readonly GateRecordCase[] {
+  const found = exponentsOf(small, large);
+  const time = found === undefined ? undefined : timeRead(timesOf(small), timesOf(large), small.places, large.places, shape.time ?? TIME_LIMIT);
+  return [
+    timeRow(`${shape.name} time`, time, shape.time ?? TIME_LIMIT),
+    valueRow(`${shape.name} bytes`, found?.bytes, shape.bytes ?? BYTES_LIMIT, "exponent"),
+    valueRow(`${shape.name} names`, names < 0 ? undefined : names, 0, "faults"),
+  ];
+}
+
+/**
+ * This function gives the rows of the source of tier 2 of a shape for the record of the run, in agreement with `sourceVerdict`.
+ * A time with no limit of its own is report only, so it has no row. Different bytes in the processes of a size are a no read.
+ * The row with `BYTES_FLIP` times the bytes has the kind `catch`: its good result is a block.
+ */
+export function sourceRecordCases(shape: GrowthShape, small: GrowthRow, large: GrowthRow): readonly GateRecordCase[] {
+  const found = exponentsOf(small, large);
+  const label = `${shape.name} source`;
+  const { bytes, generate, load } = shape.source;
+  const read = (a: readonly number[], b: readonly number[], limit: number): TimeRead | undefined => (found === undefined ? undefined : timeRead(a, b, small.places, large.places, limit));
+  const loaded = loadExponentOf(small, large) !== undefined;
+  const flipped = found === undefined ? undefined : exponentsOf(small, { ...large, bytes: (large.bytes ?? Number.NaN) * BYTES_FLIP });
+  const unread = found !== undefined && bytesUnread(small, large);
+  return [
+    ...(generate === undefined ? [] : [timeRow(`${label} generate`, read(timesOf(small), timesOf(large), generate), generate)]),
+    ...(load === undefined ? [] : [timeRow(`${label} load`, loaded ? read(loadsOf(small), loadsOf(large), load) : undefined, load)]),
+    unread ? { case: `${label} bytes`, outcome: "cannot decide", limit: bytes, unit: "exponent" } : valueRow(`${label} bytes`, found?.bytes, bytes, "exponent"),
+    ...(flipped === undefined || unread ? [] : [{ ...valueRow(`${label} with 5 % more bytes`, flipped.bytes, bytes, "exponent"), kind: "catch" as const }]),
+  ];
 }
 
 /** This function tells if the bytes limit of a shape finds `BYTES_FLIP` times the bytes at the large size. A row with no bytes or with different bytes reads true, because its bytes do not hold. */

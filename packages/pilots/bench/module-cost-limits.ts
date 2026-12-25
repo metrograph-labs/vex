@@ -22,7 +22,7 @@
  * A limit under 1 holds a gain. It holds that gain only on a model of `GAIN_MODELS`. On each other model the row reads its
  * ceiling, and it prints that it does not read the gain. A pass on such a model does not show that the gain holds.
  */
-import { armOrder, type CaseTailLimit, caseRatios, caseTails, type PairedTime, tailFalseFails, type TailFalseFails, type TailLimit, tailLimitVerdict, type TailLimitVerdict } from "@mark1russell7/rigor-bench";
+import { armOrder, type CaseTailLimit, caseRatios, caseTails, type GateRecordCase, type PairedTime, tailFalseFails, type TailFalseFails, type TailLimit, tailLimitVerdict, type TailLimitVerdict } from "@mark1russell7/rigor-bench";
 import type { FreshRun } from "@mark1russell7/rigor-bench/fresh";
 import { median } from "@mark1russell7/rigor-statistics";
 
@@ -87,12 +87,6 @@ export const GAIN_MODELS: ReadonlySet<string> = new Set([
 /** The words of a row that reads its ceiling. */
 export const CEILING_ONLY = "gain not read on this model, ceiling only";
 
-/** The jobs of `module-cost-reads.json` as words. A test holds the count of the jobs and the version of Node.js. */
-const READS = "5 reads of CI on 4 CPU models with Node.js v26.15.0";
-
-/** The reason of each line. */
-const FROM_READS = `The worst value of ${READS}, plus the spread of those reads, rounded up. The gate holds the cost of today.`;
-
 /** The source of a limit that holds a gain. The rows have the reads of `jobs` and of `gainJobs` in `module-cost-reads.json`. */
 const GAIN_READS = "It is the worst value of 22 reads of CI on 6 CPU models, plus the spread of those reads, rounded up.";
 
@@ -105,24 +99,17 @@ export function limitFromReads(values: readonly number[]): number {
   return Math.ceil((2 * worst - Math.min(...values)) * 100 - 1e-6) / 100;
 }
 
-/** This function gives the line of a module from its two limits. */
-function lineOf(limit: number, second: number): ModuleLimit {
-  return { median: limit, second, why: FROM_READS };
-}
-
 /**
- * The limit of each row that does not hold the target of 1.10 with the spread of its reads, and of each row that holds a gain.
- * Each other row has the limit of its class. A limit over 1.25 needs a ruling, and a test holds this cap.
+ * The limit of each row that holds a gain. A row that does not hold the target of 1.10 with the spread of its reads also has
+ * a line here, and no row of today needs one. Each other row has the limit of its class. A limit over 1.25 needs a ruling, and a test holds this cap.
  */
 export const MODULE_LINES: Readonly<Record<string, ModuleLimit>> = {
-  measure: lineOf(1.13, 1.17),
   avoid: {
     median: 0.84,
     ceiling: 1.03,
     second: 1.09,
     why: `The limit 0.84 holds the gain against 8ae233b on the models of GAIN_MODELS. ${GAIN_READS} The ceiling 1.03 is for a model with no reads, and it holds no gain.`,
   },
-  label: lineOf(1.11, 1.1),
   [BUILD_ROW]: {
     median: 0.92,
     ceiling: 1.04,
@@ -145,16 +132,31 @@ export const CATCH_MUST_FAIL: readonly string[] = ["grid", "shape"];
  * the added work of `CATCH_ADD` read under that target. Each limit is over each read that counts, and it is under the best read with 15 % of added work.
  */
 export const CATCH_LINES: Readonly<Record<string, ModuleLimit>> = {
-  grid: { median: 1.05, second: 1.2, why: "The later reads of CI are 0.983 to 0.995, and the gate must find the added work of CATCH_ADD." },
+  grid: { median: 0.95, second: 1.2, why: "The later reads of CI are 0.834 to 0.858, and the gate must find the added work of CATCH_ADD." },
   shape: { median: 1, second: 1.2, why: "The later reads of CI are 0.895 to 0.983, and the gate must find the added work of CATCH_ADD." },
+};
+
+/** The reason of each line of `TAIL_LINES`. */
+const TAIL_KEPT = "The median limit is the target. The second pair limit is the one of the old line of this module, because a limit never gets looser.";
+
+/**
+ * The modules that had a line over the target, and whose reads now hold the target. Each has the median limit of its class.
+ * The second pair limit of its old line is lower than the one of the class, so it stays.
+ */
+export const TAIL_LINES: Readonly<Record<string, ModuleLimit>> = {
+  measure: { median: SHARED_LIMIT.median, second: 1.17, why: TAIL_KEPT },
+  label: { median: NOT_SHARED_LIMIT.median, second: 1.1, why: TAIL_KEPT },
 };
 
 /**
  * The added work of each module in the read that tests the second pair clause. The cost goes in the first
  * `ROUND_ADD_STARTS` rounds of a read only. So the median can stay under its limit, and the clause must fail alone.
  * `roundReads` reads in each read if its rounds set up that case. A read that does not set it up is a no read.
+ *
+ * The ratio is against the fixed base commit. So a cheaper print needs a larger share to come over the second pair limit.
+ * With 40 % more, 4 of 6 reads after the last cut were no reads.
  */
-export const ROUND_ADD: Readonly<Record<string, number>> = { grid: 0.4, shape: 0.4 };
+export const ROUND_ADD: Readonly<Record<string, number>> = { grid: 0.7, shape: 0.7 };
 
 /** The count of rounds with the added work in the read that tests the second pair clause. */
 export const ROUND_ADD_STARTS = 2;
@@ -285,8 +287,8 @@ export function gateRecords(text: string): readonly ModuleRecord[] {
     .filter((record) => record.kind === "gate" && record.decided);
 }
 
-/** The line of each module that has one, from the two tables. No module is in both tables. */
-const LINES: ReadonlyMap<string, ModuleLimit> = new Map([...Object.entries(MODULE_LINES), ...Object.entries(CATCH_LINES)]);
+/** The line of each module that has one, from the three tables. No module is in two tables. */
+const LINES: ReadonlyMap<string, ModuleLimit> = new Map([...Object.entries(MODULE_LINES), ...Object.entries(CATCH_LINES), ...Object.entries(TAIL_LINES)]);
 
 /** This function gives the limit of a module. A line of the module comes first, and then the class that its program gives. */
 export function limitOf(module: string, shares: boolean): ModuleLimit {
@@ -482,4 +484,43 @@ export function roundReads(rows: readonly ModuleTimes[], verdict: TailLimitVerdi
 /** This function gives a line for each module that the gate must fail and passes in the read that tests the median clause. */
 export function catchFaults(verdict: TailLimitVerdict): readonly string[] {
   return CATCH_MUST_FAIL.filter((module) => verdict.cases.find((row) => row.case === module)?.outcome !== "beyond").map((module) => `${module}: the gate passes a module with an added cost`);
+}
+
+/** This function gives one row of a clause of the rule: a value against its limit. A value with no read has no `value`. */
+function clauseRow(name: string, outcome: string, value: number | undefined, limit: number): GateRecordCase {
+  return { case: name, outcome, ...(value === undefined || !Number.isFinite(value) ? {} : { value }), limit, unit: "ratio" };
+}
+
+/** This function gives the percent of an added share, for example `20 %`. */
+const percent = (share: number | undefined): string => `${String(Math.round((share ?? 0) * 100))} %`;
+
+/**
+ * This function gives the rows of the last read of a step for the record of the run (`gate-run/1`).
+ *
+ * - The step `gate` gives two rows for each module, one for each clause: the median ratio and the second pair. The limit of
+ *   the second pair is at least the second pair of the A/A arm of the run, because the clause reads both.
+ * - The steps `catch` and `rounds` give the kind `catch` to each row, because their branch arm does added work. A row is
+ *   a block only when the gate failed the module as the step expects. Each other result is a no read of the gate.
+ *
+ * A read that does not decide gives no outcome to a row, so each row is then `cannot decide`.
+ */
+export function moduleRecordCases(step: ReadStep, rows: readonly ModuleTimes[], verdict: TailLimitVerdict, model: string): readonly GateRecordCase[] {
+  const decided = verdict.outcome !== "cannot decide";
+  const tailLimit = (read: CaseTailLimit): number => Math.max(read.limit.tail, verdict.aaTail ?? 0);
+  if (step === "gate") {
+    const word = (read: CaseTailLimit, over: boolean): string => (!decided || read.outcome === "cannot decide" ? "cannot decide" : over ? "beyond" : "within");
+    return verdict.cases.flatMap((read) => [
+      clauseRow(`${read.case} median`, word(read, read.overMedian), read.ratio, read.limit.median),
+      clauseRow(`${read.case} second pair`, word(read, read.overTail), read.tail, tailLimit(read)),
+    ]);
+  }
+  const rounds = step === "rounds" ? roundReads(rows, verdict, model) : [];
+  return verdict.cases.flatMap((read): readonly GateRecordCase[] => {
+    if (step === "rounds") {
+      const seen = decided && rounds.find((r) => r.module === read.case)?.outcome === "ok";
+      return [{ ...clauseRow(`${read.case} second pair with ${percent(ROUND_ADD[read.case])} more in ${String(ROUND_ADD_STARTS)} rounds`, seen ? "beyond" : "cannot decide", read.tail, tailLimit(read)), kind: "catch" }];
+    }
+    if (!CATCH_MUST_FAIL.includes(read.case)) return [];
+    return [{ ...clauseRow(`${read.case} median with ${percent(CATCH_ADD[read.case])} more`, decided ? read.outcome : "cannot decide", read.ratio, read.limit.median), kind: "catch" }];
+  });
 }

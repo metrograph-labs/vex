@@ -81,6 +81,10 @@ jobs:
           cache: pnpm
       - run: node scripts/workflow-gate.ts
       - uses: mark1russell7/template/.github/actions/pnpm-install@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+      # Each gate writes its rows as a gate-run/1 record (packages/core/bench/gate-run.ts), so a reader needs no log.
+      - uses: mark1russell7/template/.github/actions/gate-record@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+        with:
+          mode: start
       # A dispatch with the input case measures only these cases of the compiler gate, so the core gate does not run.
       - if: ${{ !inputs.case }}
         run: pnpm --filter @mark1russell7/vex run bench:gate | tee gates.txt
@@ -106,6 +110,11 @@ jobs:
             grep -E "^(runner|flags|ok|FAIL|gc|no read)" gates.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      # A gate that blocks also keeps its record.
+      - if: always()
+        uses: mark1russell7/template/.github/actions/gate-record@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+        with:
+          mode: upload
 
   # The time of a print of each module of ireko against a fixed base (COMPILE.MODULE.COST). The base is the commit that
   # the limits were read against. A fixed base also finds a cost that grows over many pull requests.
@@ -144,8 +153,14 @@ jobs:
         run: |
           git worktree add -q ../base "$BASE"
           cp packages/pilots/bench/module-cost-child.ts ../base/packages/pilots/bench/
-          cd ../base
-          pnpm install --frozen-lockfile --filter @vex/pilots...
+      - uses: mark1russell7/template/.github/actions/pnpm-install@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+        with:
+          args: --frozen-lockfile --filter @vex/pilots...
+          working-directory: ../base
+      # The steps with a known cost add rows of the kind catch to the record of the gate. A reader keeps them apart.
+      - uses: mark1russell7/template/.github/actions/gate-record@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+        with:
+          mode: start
       - run: pnpm --filter @vex/pilots run module-cost "$(dirname "$PWD")/base" --turn "$((REP - 1))" --record "$PWD/module-cost.jsonl" | tee module-cost.txt
         env:
           REP: ${{ matrix.rep }}
@@ -181,6 +196,11 @@ jobs:
             module-cost.txt
             module-cost.jsonl
           retention-days: 90
+      # A gate that blocks also keeps its record.
+      - if: always()
+        uses: mark1russell7/template/.github/actions/gate-record@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+        with:
+          mode: upload
 
   # On a pull request, the job "Speed gate OK" of gates.yml gives the result.
   speed-gate-ok:

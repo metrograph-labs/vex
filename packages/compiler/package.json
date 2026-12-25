@@ -71,7 +71,7 @@
   },
   "devDependencies": {
     "@mark1russell7/cue": "^6.0.0",
-    "@mark1russell7/rigor-bench": "^0.2.63",
+    "@mark1russell7/rigor-bench": "^0.5.1",
     "@mark1russell7/rigor-statistics": "^0.2.11",
     "@mark1russell7/vex-domains": "workspace:*",
     "@mark1russell7/vex-testkit": "workspace:*",

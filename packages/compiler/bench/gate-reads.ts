@@ -8,7 +8,7 @@
  * A read line that is not valid gives its reason, not a throw. Thus one bad process does not stop the gate, and the other
  * cases keep their records.
  */
-import type { CpuEntry, ProcessLimits, ProcessRead } from "@mark1russell7/rigor-bench";
+import type { CaseProcesses, CpuEntry, GateRecordCase, ProcessLimits, ProcessRead } from "@mark1russell7/rigor-bench";
 
 /** The read of one case in one process, as `gate.ts` prints it. */
 export interface GateRead {
@@ -121,3 +121,15 @@ export function processRead(process: string, title: string, limits: CpuEntry<Pro
   ];
   return { process, case: title, ratio: read.ratio, aa: read.aa, ...(faults.length === 0 ? {} : { fault: faults.join(", ") }) };
 }
+
+/**
+ * This function gives the row of one case for the record of the run. The value is the median ratio of the processes. The
+ * outcome is the outcome of `processVerdict`, which also reads the count of slow processes. A case with no verdict is a no read.
+ */
+export function processRecordCase(name: string, v: CaseProcesses | undefined): GateRecordCase {
+  if (v === undefined) return { case: name, outcome: "cannot decide" };
+  return { case: v.case, outcome: v.outcome, ...(v.median === undefined ? {} : { value: v.median }), limit: v.limit, unit: "ratio" };
+}
+
+/** The row of a run with a process that broke. The gate fails on such a run, and a broken process measured nothing. */
+export const BROKEN_ROW: GateRecordCase = { case: "each process gives a read", outcome: "no read" };
