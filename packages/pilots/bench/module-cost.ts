@@ -20,6 +20,8 @@
  *
  * The flag `--catch` tests the gate. The branch arm does added work in the modules of `CATCH_ADD`, and the gate must fail
  * the modules of `CATCH_MUST_FAIL`. A failed row is then the expected result, and a row that does not fail is the fault.
+ * The base arm of this read is the branch with no added work. So a change that makes a module faster does not hide the
+ * added work.
  *
  * The flag `--rounds` tests the second pair clause. The branch arm does added work in the modules of `ROUND_ADD`, in the
  * first rounds of a read only. So the median can stay under its limit, and the clause must fail alone. The read of a
@@ -87,6 +89,7 @@ const testsTheGate = values.catch || testsTheRounds;
 const step = readStep(values);
 const prefix = step === "gate" ? "" : `${step} `;
 const added = testsTheRounds ? ROUND_ADD : CATCH_ADD;
+const ownChild = fileURLToPath(new URL("module-cost-child.ts", import.meta.url));
 
 const moduleRows: readonly ReadRow[] = IREKO_MODULES.map((module) => ({ module, input: module as string, shares: placesRead(irekoExprs(module)).shares }));
 const shared = moduleRows.filter((r) => r.shares).map((r) => r.module);
@@ -112,9 +115,9 @@ for (let read = 0; read < MAX_READS && !decided; read++) {
   // The reads run one at a time: two reads at one time change the times of each other.
   // oxlint-disable-next-line no-await-in-loop
   const run = await freshRun({
-    base: { id: "base", command: [process.execPath, join(baseFolder, "packages/pilots/bench/module-cost-child.ts")] },
+    base: { id: "base", command: [process.execPath, values.catch ? ownChild : join(baseFolder, "packages/pilots/bench/module-cost-child.ts")] },
     // Each read counts the rounds of the added work again, in its own folder.
-    candidates: [{ id: "branch", command: [process.execPath, fileURLToPath(new URL("module-cost-child.ts", import.meta.url)), ...add, ...(testsTheRounds ? ["--add-first", `${String(ROUND_ADD_STARTS)}:${mkdtempSync(join(tmpdir(), "module-cost-"))}`] : [])] }],
+    candidates: [{ id: "branch", command: [process.execPath, ownChild, ...add, ...(testsTheRounds ? ["--add-first", `${String(ROUND_ADD_STARTS)}:${mkdtempSync(join(tmpdir(), "module-cost-"))}`] : [])] }],
     cases: rows.map((r) => r.input),
     rounds: ROUNDS,
     order: "arms",
