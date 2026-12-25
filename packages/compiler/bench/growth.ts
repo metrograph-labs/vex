@@ -13,20 +13,24 @@
 // The gate also reads the source of tier 2 of each shape, with `generate` and `load` in a fresh process (COMPILE.SOURCE.SIZE).
 // Its bytes hold. The time of `generate` and the time of `load` hold for each shape with reads in `test/growth-reads.json` (V-089).
 //
+// A run of all the shapes also writes its gate-run/1 record to GATE_RECORD_DIR (gate-run.ts of the core).
+//
 // The parser of the gate of names has a larger stack here than in a test, so that gate reads the largest size of each shape.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { GCProfiler } from "node:v8";
 import type { Expr } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain, TextDomain } from "@mark1russell7/vex-domains";
+import type { GateRecordCase } from "@mark1russell7/rigor-bench";
 import { benchEnv } from "@mark1russell7/rigor-bench/fresh";
 import { median } from "@mark1russell7/rigor-statistics";
+import { saveGateRun } from "../../core/bench/gate-run.ts";
 import { emitModule, withKeyProbe, type KeyProbe } from "../src/module.ts";
 import { generate, load } from "../src/tiers.ts";
 import { placesOf } from "../src/unshared.ts";
 import { keyWatch } from "../test/key-gate.ts";
 import { nameFaults } from "../test/names.ts";
-import { bytesFlipReadsRed, bytesUnread, exponentsOf, GROWTH_SHAPES, loadExponentOf, shapeVerdict, sourceVerdict, timeText, type GrowthRow, type GrowthShape } from "../test/growth.ts";
+import { bytesFlipReadsRed, bytesUnread, exponentsOf, GROWTH_SHAPES, loadExponentOf, shapeRecordCases, shapeVerdict, sourceRecordCases, sourceVerdict, timeText, type GrowthRow, type GrowthShape } from "../test/growth.ts";
 
 /** The pairs of processes of a read. A pair starts one process of each size. A read that cannot decide reads this count once more (COMPILE.GROWTH.NOISE). */
 const PAIRS = 5;
@@ -257,8 +261,9 @@ function warnUnread(unread: readonly string[]): void {
   for (const text of unread) console.info(`::warning title=Growth: no read::${text} on ${benchEnv().cpu}. The interval of the pairs holds the limit after two reads, so the gate does not decide.`);
 }
 
-/** This function measures some shapes, and it fails on a fault of the rule. */
-function gate(shapes: readonly GrowthShape[]): void {
+/** This function measures some shapes, and it fails on a fault of the rule. It gives the rows of the shapes for the record of the run. */
+function gate(shapes: readonly GrowthShape[]): readonly GateRecordCase[] {
+  const rows: GateRecordCase[] = [];
   for (const shape of shapes) {
     const { small, large, verdict } = readShape(shape, "child", (s, l) => shapeVerdict(shape, s, l));
     const found = exponentsOf(small, large);
@@ -269,8 +274,9 @@ function gate(shapes: readonly GrowthShape[]): void {
     warnUnread(verdict.unread);
     for (const fault of faults) console.error(`FAIL ${fault}`);
     if (faults.length > 0) process.exitCode = 1;
-    sourceGate(shape);
+    rows.push(...shapeRecordCases(shape, small, large, count), ...sourceGate(shape));
   }
+  return rows;
 }
 
 /** This function gives the largest level of a shape with a source, in a fresh process for each level. It reads the sizes between the two sizes of the shape. */
@@ -288,8 +294,9 @@ function deepestSource(shape: GrowthShape, flags: readonly string[] = []): numbe
 /**
  * This function reads the source of tier 2 of a shape. It fails on a size with no source, on bytes over the limit and on a limit under the flip of its row.
  * It also fails on a time of `generate` or `load` over the limit of the shape. A shape with no limit for a part reads its time as report only (V-089).
+ * It gives the rows of the source for the record of the run.
  */
-function sourceGate(shape: GrowthShape): void {
+function sourceGate(shape: GrowthShape): readonly GateRecordCase[] {
   const { small, large, verdict } = readShape(shape, "source", (s, l) => sourceVerdict(shape, s, l));
   const found = exponentsOf(small, large);
   const { faults, notes, unread: timeUnread } = verdict;
@@ -315,6 +322,7 @@ function sourceGate(shape: GrowthShape): void {
   if (shape.name === DEPTH_SHAPE) console.info(`depth ${shape.name}: with a stack of ${LESS_STACK.slice(LESS_STACK.indexOf("=") + 1)} KB, the last level with a source is ${String(deepestSource(shape, [LESS_STACK]))}, and the shape has ${String(shape.large)} levels`);
   for (const fault of faults) console.error(`FAIL ${fault}`);
   if (faults.length > 0) process.exitCode = 1;
+  return sourceRecordCases(shape, small, large);
 }
 
 const [command, ...rest] = process.argv.slice(2);
@@ -323,4 +331,6 @@ else if (command === "source") sourceChild(rest[0] ?? "", Number(rest[1]));
 else if (command === "names") names(rest[0] ?? "", Number(rest[1]));
 else if (command === "gated") gated(rest[0] ?? "");
 else if (command === "gates") gates();
-else gate(command === undefined ? GROWTH_SHAPES : [shapeOf(command)]);
+// A run of one shape is not a run of the gate, so it keeps no record.
+else if (command === undefined) saveGateRun({ gate: "compiler-growth", title: "The growth of a compile" }, gate(GROWTH_SHAPES));
+else gate([shapeOf(command)]);

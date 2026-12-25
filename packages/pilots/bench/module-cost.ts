@@ -28,6 +28,9 @@
  * module is a no read with a warning in two cases. Its clean rounds can put the median over its limit, or its rounds of
  * the cost do not show the cost.
  *
+ * With GATE_RECORD_DIR, the gate also writes the last read as a gate-run/1 record (gate-run.ts of the core). The rows of a
+ * read with added work have the kind `catch`. They go in the record of the gate of the same job, and they are no gate rows.
+ *
  * The flag `--record` adds one JSON line for each row of each read to a file. Each line names its format, its kind, its
  * step and if its read decided. A read of a cost uses this record and `gateRecords`, and not the log, because the log also shows the rows with added work.
  */
@@ -36,12 +39,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import type { TailLimitVerdict } from "@mark1russell7/rigor-bench";
+import type { GateRecordCase, TailLimitVerdict } from "@mark1russell7/rigor-bench";
 import { benchEnv, freshRun } from "@mark1russell7/rigor-bench/fresh";
 import { placesRead } from "../../compiler/src/unshared.ts";
+import { addCatchRows, saveGateRun } from "../../core/bench/gate-run.ts";
 import { envLine } from "../../core/bench/measure.ts";
 import { IREKO_MODULES, irekoExprs } from "../src/ireko-modules.ts";
-import { BUILD_NO_AVOID_ROW, BUILD_ROW, catchFaults, CATCH_ADD, CATCH_MUST_FAIL, CEILING_ONLY, ceilingOnly, falseFails, GAIN_BASE, limitOf, medianLimit, moduleCostFaults, moduleTimesOf, moduleVerdict, orderCount, readingOf, ROUND_ADD, ROUND_ADD_STARTS, roundReads, type ModuleTimes, type ReadRow, cpuFacts, readStep, recordLines, unreadGains } from "./module-cost-limits.ts";
+import { BUILD_NO_AVOID_ROW, BUILD_ROW, catchFaults, CATCH_ADD, CATCH_MUST_FAIL, CEILING_ONLY, ceilingOnly, falseFails, GAIN_BASE, limitOf, medianLimit, moduleCostFaults, moduleRecordCases, moduleTimesOf, moduleVerdict, orderCount, readingOf, ROUND_ADD, ROUND_ADD_STARTS, roundReads, type ModuleTimes, type ReadRow, cpuFacts, readStep, recordLines, unreadGains } from "./module-cost-limits.ts";
 
 /** The fresh processes of each arm on each module. */
 const ROUNDS = 7;
@@ -111,6 +115,7 @@ if (unread !== undefined) {
   console.info(`::warning title=Module cost: no read::${unread}`);
 }
 let decided = false;
+let recordRows: readonly GateRecordCase[] = [];
 for (let read = 0; read < MAX_READS && !decided; read++) {
   // The reads run one at a time: two reads at one time change the times of each other.
   // oxlint-disable-next-line no-await-in-loop
@@ -130,6 +135,7 @@ for (let read = 0; read < MAX_READS && !decided; read++) {
   const times: readonly ModuleTimes[] = moduleTimesOf(run, rows, ROUNDS);
   const verdict = moduleVerdict(times, machine.cpu);
   decided = verdict.outcome !== "cannot decide";
+  recordRows = moduleRecordCases(step, times, verdict, machine.cpu);
   const faults = printRead(times, verdict, prefix);
   if (values.record !== undefined) {
     appendFileSync(values.record, recordLines({ step, read, decided, cpu: machine.cpu, cpuFacts: facts, node: machine.node, commit: process.env["GITHUB_SHA"] ?? "unknown", baseCommit: process.env["BASE"] ?? "unknown" }, times));
@@ -164,6 +170,7 @@ for (let read = 0; read < MAX_READS && !decided; read++) {
     console.info(`${prefix}UNDECIDED read ${String(read + 1)} of ${String(MAX_READS)}: ${verdict.reason}`);
   }
 }
+(step === "gate" ? saveGateRun : addCatchRows)({ gate: "module-cost", title: "The time of a print of each module" }, recordRows);
 if (!decided) {
   console.error(`FAIL ${prefix}no read of ${String(MAX_READS)} decided`);
   process.exitCode = 1;

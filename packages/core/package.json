@@ -78,7 +78,7 @@
   "devDependencies": {
     "@mark1russell7/cue": "^6.0.0",
     "@mark1russell7/optional": "^1.6.0",
-    "@mark1russell7/rigor-bench": "^0.2.63",
+    "@mark1russell7/rigor-bench": "^0.5.1",
     "@mark1russell7/rigor-statistics": "^0.2.11",
     "@types/node": "^26.6.4",
     "typescript": "^7.0.2",

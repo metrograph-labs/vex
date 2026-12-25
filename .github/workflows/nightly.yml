@@ -171,6 +171,10 @@ jobs:
       - run: mkdir -p reports && node --input-type=module -e 'import { envLine } from "./packages/core/bench/measure.ts"; console.info(envLine("process"));' | tee reports/bench.txt
       # The times of the vitest bench are absolute times for this runner, and the report claims no ratio from them.
       - run: pnpm --filter @mark1russell7/vex run bench | tee -a reports/bench.txt
+      # The two gates write their gate-run/1 records here, so each day main has a new read of each gate.
+      - uses: mark1russell7/template/.github/actions/gate-record@88d867839b2a903ee8c988bdb51044a843fb070b # main
+        with:
+          mode: start
       # The gate fails when Vex is much slower than the hand-written loops (bench/gate.ts gives the limits).
       - run: pnpm --filter @mark1russell7/vex run bench:gate | tee -a reports/bench.txt
       # The gate of the compiler: generated code against the same loops, with no fallback (docs/COMPILER.md §10). It runs
@@ -205,6 +209,11 @@ jobs:
             reports/schema-cold.json
             reports/avoid-speed.json
             reports/shape-speed.json
+      # A gate that blocks also keeps its record.
+      - if: always()
+        uses: mark1russell7/template/.github/actions/gate-record@88d867839b2a903ee8c988bdb51044a843fb070b # main
+        with:
+          mode: upload
 
   typescript-next:
     name: typescript@next

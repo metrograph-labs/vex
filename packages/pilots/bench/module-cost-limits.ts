@@ -22,7 +22,7 @@
  * A limit under 1 holds a gain. It holds that gain only on a model of `GAIN_MODELS`. On each other model the row reads its
  * ceiling, and it prints that it does not read the gain. A pass on such a model does not show that the gain holds.
  */
-import { armOrder, type CaseTailLimit, caseRatios, caseTails, type PairedTime, tailFalseFails, type TailFalseFails, type TailLimit, tailLimitVerdict, type TailLimitVerdict } from "@mark1russell7/rigor-bench";
+import { armOrder, type CaseTailLimit, caseRatios, caseTails, type GateRecordCase, type PairedTime, tailFalseFails, type TailFalseFails, type TailLimit, tailLimitVerdict, type TailLimitVerdict } from "@mark1russell7/rigor-bench";
 import type { FreshRun } from "@mark1russell7/rigor-bench/fresh";
 import { median } from "@mark1russell7/rigor-statistics";
 
@@ -482,4 +482,43 @@ export function roundReads(rows: readonly ModuleTimes[], verdict: TailLimitVerdi
 /** This function gives a line for each module that the gate must fail and passes in the read that tests the median clause. */
 export function catchFaults(verdict: TailLimitVerdict): readonly string[] {
   return CATCH_MUST_FAIL.filter((module) => verdict.cases.find((row) => row.case === module)?.outcome !== "beyond").map((module) => `${module}: the gate passes a module with an added cost`);
+}
+
+/** This function gives one row of a clause of the rule: a value against its limit. A value with no read has no `value`. */
+function clauseRow(name: string, outcome: string, value: number | undefined, limit: number): GateRecordCase {
+  return { case: name, outcome, ...(value === undefined || !Number.isFinite(value) ? {} : { value }), limit, unit: "ratio" };
+}
+
+/** This function gives the percent of an added share, for example `20 %`. */
+const percent = (share: number | undefined): string => `${String(Math.round((share ?? 0) * 100))} %`;
+
+/**
+ * This function gives the rows of the last read of a step for the record of the run (`gate-run/1`).
+ *
+ * - The step `gate` gives two rows for each module, one for each clause: the median ratio and the second pair. The limit of
+ *   the second pair is at least the second pair of the A/A arm of the run, because the clause reads both.
+ * - The steps `catch` and `rounds` give the kind `catch` to each row, because their branch arm does added work. A row is
+ *   a block only when the gate failed the module as the step expects. Each other result is a no read of the gate.
+ *
+ * A read that does not decide gives no outcome to a row, so each row is then `cannot decide`.
+ */
+export function moduleRecordCases(step: ReadStep, rows: readonly ModuleTimes[], verdict: TailLimitVerdict, model: string): readonly GateRecordCase[] {
+  const decided = verdict.outcome !== "cannot decide";
+  const tailLimit = (read: CaseTailLimit): number => Math.max(read.limit.tail, verdict.aaTail ?? 0);
+  if (step === "gate") {
+    const word = (read: CaseTailLimit, over: boolean): string => (!decided || read.outcome === "cannot decide" ? "cannot decide" : over ? "beyond" : "within");
+    return verdict.cases.flatMap((read) => [
+      clauseRow(`${read.case} median`, word(read, read.overMedian), read.ratio, read.limit.median),
+      clauseRow(`${read.case} second pair`, word(read, read.overTail), read.tail, tailLimit(read)),
+    ]);
+  }
+  const rounds = step === "rounds" ? roundReads(rows, verdict, model) : [];
+  return verdict.cases.flatMap((read): readonly GateRecordCase[] => {
+    if (step === "rounds") {
+      const seen = decided && rounds.find((r) => r.module === read.case)?.outcome === "ok";
+      return [{ ...clauseRow(`${read.case} second pair with ${percent(ROUND_ADD[read.case])} more in ${String(ROUND_ADD_STARTS)} rounds`, seen ? "beyond" : "cannot decide", read.tail, tailLimit(read)), kind: "catch" }];
+    }
+    if (!CATCH_MUST_FAIL.includes(read.case)) return [];
+    return [{ ...clauseRow(`${read.case} median with ${percent(CATCH_ADD[read.case])} more`, decided ? read.outcome : "cannot decide", read.ratio, read.limit.median), kind: "catch" }];
+  });
 }

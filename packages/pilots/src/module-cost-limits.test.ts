@@ -3,11 +3,11 @@
  * in the speed gate. This file tests the limits, the use of the home rule and the class of each module with no measure of a time.
  */
 import { readFileSync } from "node:fs";
-import { armOrder } from "@mark1russell7/rigor-bench";
+import { armOrder, gateRecordOutcome, gateRows, type GateRecordCase } from "@mark1russell7/rigor-bench";
 import { freshRun, type FreshRun } from "@mark1russell7/rigor-bench/fresh";
 import { describe, expect, it } from "vitest";
 import { placesRead } from "../../compiler/src/unshared.ts";
-import { AA_CAP, ARMS, BUILD_NO_AVOID_ROW, BUILD_ROW, CATCH_ADD, catchFaults, CATCH_LINES, CATCH_MUST_FAIL, ceilingOnly, falseFails, GAIN_BASE, GAIN_MODELS, limitFromReads, limitOf, medianLimit, MODULE_LINES, moduleCostFaults, moduleTimesOf, moduleVerdict, orderCount, NOT_SHARED_LIMIT, readingOf, recordsOf, ROUND_ADD, roundReads, SHARED_LIMIT, type ModuleTimes, type ReadRow, cpuFacts, gateRecords, readStep, RECORD_FORMAT, recordLines, unreadGains } from "../bench/module-cost-limits.ts";
+import { AA_CAP, ARMS, BUILD_NO_AVOID_ROW, BUILD_ROW, CATCH_ADD, catchFaults, CATCH_LINES, CATCH_MUST_FAIL, ceilingOnly, falseFails, GAIN_BASE, GAIN_MODELS, limitFromReads, limitOf, medianLimit, MODULE_LINES, moduleCostFaults, moduleRecordCases, moduleTimesOf, moduleVerdict, orderCount, NOT_SHARED_LIMIT, readingOf, recordsOf, ROUND_ADD, roundReads, SHARED_LIMIT, type ModuleTimes, type ReadRow, cpuFacts, gateRecords, readStep, RECORD_FORMAT, recordLines, unreadGains } from "../bench/module-cost-limits.ts";
 import { IREKO_MODULES, irekoExprs } from "./ireko-modules.ts";
 
 /** One job of `module-cost-reads.json`: each row is the median ratio and the second pair. */
@@ -87,6 +87,9 @@ async function fakeRun(): Promise<FreshRun> {
 function costFirst(second: number, module: string): ModuleTimes {
   return { ...row(1, module), branch: [100 * second, 100 * second, 100, 100, 100, 100, 100] };
 }
+
+/** This function gives the rows of a read of the gate for the record of the run. */
+const rowsOf = (rows: readonly ModuleTimes[]): readonly GateRecordCase[] => moduleRecordCases("gate", rows, moduleVerdict(rows, HELD), HELD);
 
 /** This function gives one block of the text of `/proc/cpuinfo`. */
 const block = (mhz: string, flags: string): string => `processor\t: 0\nstepping\t: 1\nmicrocode\t: 0xffffffff\ncpu MHz\t\t: ${mhz}\nflags\t\t: ${flags}\n`;
@@ -425,6 +428,44 @@ describe("COMPILE.MODULE.COST", () => {
     expect(steps).toHaveLength(3);
     expect(steps.filter((line) => line.includes('--record "$PWD/module-cost.jsonl"'))).toHaveLength(3);
     expect(workflow).toMatch(/module-cost\.txt\n\s+module-cost\.jsonl\n/);
+  });
+
+  it("COMPILE.MODULE.RECORD: the record of the run has one row for each clause of each module, and the clause that fails is the block", () => {
+    const clean = rowsOf([row(1), row(1, "grid")]);
+    expect(clean.map((c) => [c.case, c.outcome])).toEqual([["next median", "within"], ["next second pair", "within"], ["grid median", "within"], ["grid second pair", "within"]]);
+    expect(clean[0]).toEqual({ case: "next median", outcome: "within", value: 1, limit: limitOf("next", true).median, unit: "ratio" });
+    expect(gateRecordOutcome(clean)).toBe("pass");
+    expect(rowsOf([row(1), costFirst(1.5, "grid")]).filter((c) => c.outcome === "beyond").map((c) => c.case)).toEqual(["grid second pair"]);
+    expect(rowsOf([row(1.4)]).map((c) => c.outcome)).toEqual(["beyond", "beyond"]);
+  });
+
+  it("COMPILE.MODULE.RECORD: a read that does not decide gives a record with no pass and no block", () => {
+    const loudRead = [row(1.4), loud(AA_CAP + 0.01)];
+    const verdict = moduleVerdict(loudRead, HELD);
+    expect(verdict.outcome).toBe("cannot decide");
+    for (const step of ["gate", "catch", "rounds"] as const) {
+      const rows = moduleRecordCases(step, [...loudRead, row(1.4, "grid")], moduleVerdict([...loudRead, row(1.4, "grid")], HELD), HELD);
+      expect(rows.length).toBeGreaterThan(0);
+      expect(new Set(rows.map((c) => c.outcome))).toEqual(new Set(["cannot decide"]));
+    }
+  });
+
+  it("COMPILE.MODULE.RECORD: a row with added work has the kind catch, so it does not read as a row of the gate", () => {
+    const added = [row(1.3, "grid"), row(1.11, "radial"), row(1.3, "shape")];
+    const caught = moduleRecordCases("catch", added, moduleVerdict(added, HELD), HELD);
+    expect(caught.map((c) => [c.case, c.outcome, c.kind])).toEqual([["grid median with 20 % more", "beyond", "catch"], ["shape median with 20 % more", "beyond", "catch"]]);
+    const first = [costFirst(1.5, "grid"), costFirst(1.5, "shape")];
+    const rounds = moduleRecordCases("rounds", first, moduleVerdict(first, HELD), HELD);
+    expect(rounds.map((c) => [c.case, c.outcome, c.kind])).toEqual([["grid second pair with 40 % more in 2 rounds", "beyond", "catch"], ["shape second pair with 40 % more in 2 rounds", "beyond", "catch"]]);
+    const clean = moduleRecordCases("gate", [row(1)], moduleVerdict([row(1)], HELD), HELD);
+    expect(gateRows({ cases: [...clean, ...caught, ...rounds] })).toEqual(clean);
+    expect(gateRecordOutcome([...clean, ...caught, ...rounds])).toBe("pass");
+  });
+
+  it("COMPILE.MODULE.RECORD: a gate that passes the added work gives a no read, not a pass", () => {
+    const clean = moduleRecordCases("gate", [row(1)], moduleVerdict([row(1)], HELD), HELD);
+    const blind = [row(1, "grid"), row(1, "shape")];
+    for (const step of ["catch", "rounds"] as const) expect(gateRecordOutcome([...clean, ...moduleRecordCases(step, blind, moduleVerdict(blind, HELD), HELD)])).toBe("no read");
   });
 
   it("COMPILE.MODULE.COST: no times, or arms with different rounds, are a fault", () => {

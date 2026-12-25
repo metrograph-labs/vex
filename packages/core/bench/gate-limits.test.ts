@@ -1,7 +1,7 @@
 import { cpuEntry, limitVerdict, type PairedTime } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
 import { aaOf, coreJob, deriveCoreLimits, readJobs } from "./derive-limits.ts";
-import { CORE_CASES, CORE_LIMITS, coreReadLine, decide, isQuiet, noiseReason, type CoreLimits } from "./gate-limits.ts";
+import { CORE_CASES, CORE_LIMITS, coreReadLine, coreRecordCase, decide, isQuiet, noiseReason, type CoreLimits } from "./gate-limits.ts";
 import { addJobs, jobsText, MINIMUM, modelKey, otherLimit, readLog } from "./limit-rows.ts";
 
 /** This function gives one record for each ratio `b / a`, with `a` 1 ms and the first arm turning each round. */
@@ -153,6 +153,12 @@ describe("the log of a job", () => {
     const jobs = addJobs([facts("2", "2026-12-02")], [facts("1", "2026-12-01"), facts("2", "2026-12-09")]);
     expect(jobs.map((j) => `${j.job} ${j.at}`)).toEqual(["1 2026-12-01", "2 2026-12-02"]);
     expect(JSON.parse(jobsText("text", jobs))).toEqual({ reads: "text", jobs });
+  });
+
+  it("gives the row of a read for the record of the run: a decision, or a read that cannot decide", () => {
+    expect(coreRecordCase("life", 40, 41.8, true)).toEqual({ case: "life", outcome: "within", value: 40, limit: 41.8, unit: "ratio" });
+    expect(coreRecordCase("life", 42, 41.8, false).outcome).toBe("beyond");
+    expect(coreRecordCase("life", 40, 41.8, undefined).outcome).toBe("cannot decide");
   });
 
   it("gives the key of each CPU model", () => {
