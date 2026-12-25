@@ -8,6 +8,10 @@
  * larger stack, so it reads each module past that stack.
  *
  * Each key of a print also goes through the gate of `key-gate.ts`, so a key that differs from its plain key fails at the print.
+ *
+ * The path of each mock is a call of `String`. Vitest 5 follows a literal path of a mock in a setup file. With such a path,
+ * each mutant of the compiler starts each test file of the mutation lane (LANE.FILES). This setup loads the printer only
+ * for a test that imports the printer, and Vitest selects such a test by its own imports.
  */
 import { vi } from "vitest";
 import type * as Module from "../src/module.ts";
@@ -31,10 +35,13 @@ function checked(m: Module.Emitted, names: typeof Names): Module.Emitted {
   return m;
 }
 
-vi.mock("../src/module.ts", async () => {
-  const actual = await vi.importActual<typeof Module>("../src/module.ts");
+// oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- a computed path (LANE.FILES).
+vi.mock(String("../src/module.ts"), async () => {
+  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- a computed path (LANE.FILES).
+  const actual = await vi.importActual<typeof Module>(String("../src/module.ts"));
   // The gate reads `text-names.ts` of the compiler. An import at the top of this file makes each test a test of that file (LANE.FILES).
-  const names = await vi.importActual<typeof Names>("./names.ts");
+  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- a computed path (LANE.FILES).
+  const names = await vi.importActual<typeof Names>(String("./names.ts"));
   /** This function gives the result of a print under the gate of the keys. */
   const watched = (emit: () => Module.Emitted): Module.Emitted => {
     const watch = keyWatch();

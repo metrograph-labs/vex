@@ -1,6 +1,6 @@
 /**
- * The flip of the normal test run on a test file that does not load (rule 8i). The load check of the
- * mutation lane holds the lane. This script reads the same fault in the normal run. A file that does not load must end
+ * The flip of the normal test run on a test file that does not load (rule 8i). The dry run of the
+ * mutation lane loads each test file of the lane. This script reads the same fault in the normal run. A file that does not load must end
  * the run with a non-zero exit code. A clean copy must end it with 0.
  *
  * The script reads each fault under the root config and under the config of one package. It also prints what `collect`
@@ -8,7 +8,7 @@
  * The default form parses the file and does not start it. The other form has the option `staticParse: false`.
  * Each fault holds a test, because a file with no test has an error of its own, and that error can hide the answer.
  * Each row reads the reason text of the run, because a run can end red for another fault. Each row also reads the form of
- * `collect` that the load check uses (`COLLECT_OPTIONS`), so that row fails if the option goes missing on this version.
+ * `collect` that starts each file (`COLLECT_OPTIONS`), so that row fails if the option goes missing on this version.
  * Start: node scripts/load-run-flip.ts
  */
 import { spawnSync } from "node:child_process";
@@ -16,9 +16,11 @@ import { realpathSync, rmSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { createVitest, version } from "vitest/node";
-import { COLLECT_OPTIONS } from "../tools/mutation/layout.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+
+/** With these options, `collect` starts each file. The dry run of the lane uses the same form: `vitest list --no-static-parse`. */
+const COLLECT_OPTIONS = { staticParse: false } as const;
 
 /** This name selects only the files that this script adds. */
 const FILTER = "load-run-flip";
@@ -49,10 +51,10 @@ const NO_TEST = "export {};\n";
 /** The run states this reason for a file with no test. */
 const NO_TEST_REASON = "No test suite found";
 
-/** The form of `collect` that the load check uses reads a file with no test as this row, with no error. */
+/** The form of `collect` that starts each file reads a file with no test as this row, with no error. */
 const NO_TEST_ROW = `${FILTER}.test.ts with 0 errors and 0 tests`;
 
-/** The form of `collect` that the load check uses reads a clean file as this row. */
+/** The form of `collect` that starts each file reads a clean file as this row. */
 const CLEAN_ROW = `${FILTER}.test.ts with 0 errors and 1 tests`;
 
 /** The two configs of the normal run: the folder of the config, and the folder of the added files. */
@@ -101,7 +103,7 @@ async function readRow(name: string, config: string, cwd: string, folder: string
     console.info(`${good ? "ok" : "FAIL"} ${name}, ${config}: the exit code is ${String(run.code)}. Test files: ${run.failed}.`);
     console.info(`  the reason of the run: ${said?.trim().slice(0, 160) ?? "none"}`);
     console.info(`  collect, the default form: ${parsed}`);
-    console.info(`  collect, the form of the load check: ${started}`);
+    console.info(`  collect, the form that starts the file: ${started}`);
     return good;
   } finally {
     rmSync(faulty, { force: true });

@@ -34,11 +34,19 @@ export const TABLE: Table = {
       workflow: ".github/workflows/gate-flip.yml",
       // The flips start Vitest in the root and in the package testkit, and Vitest finds these files.
       entries: ["scripts/workflow-gate.ts", "vitest.config.ts", "packages/testkit/test/budget-flip/flip.config.ts", "packages/testkit/test/budget-flip/budget.flip.ts"],
-      within: ["packages/core/bench/", "packages/compiler/bench/", "packages/compiler/test/growth", "packages/pilots/scripts/", "packages/testkit/src/fc-", "packages/testkit/src/workflow-faults.ts", "packages/testkit/test/", "scripts/", "tools/mutation/", "vitest.config.ts"],
+      within: ["packages/core/bench/", "packages/compiler/bench/", "packages/compiler/test/growth", "packages/pilots/scripts/", "packages/testkit/src/fc-", "packages/testkit/src/workflow-faults.ts", "packages/testkit/test/", "scripts/", "vitest.config.ts"],
       lock: false,
     },
     // The dry run starts for a change of the lane (LANE.DRYRUN). The nightly and the weekly run read the sources.
-    { id: "lane", workflow: ".github/workflows/lane-dry-run.yml", within: ["tools/mutation/"], files: ["packages/compiler/test/module-fault.setup.ts"], lock: false },
+    {
+      id: "lane",
+      workflow: ".github/workflows/lane-dry-run.yml",
+      // Vitest and the shared lane find these files.
+      entries: ["core", "domains", "testkit", "compiler"].map((name) => `tools/lane/vitest.${name}.config.ts`),
+      within: ["tools/lane/"],
+      files: ["mutation.json", "mutation-costs.json", "tools/lane/package.json", "packages/compiler/test/module-fault.setup.ts"],
+      lock: false,
+    },
   ],
   plan: [".github/workflows/gates.yml", "scripts/gate-plan.ts", "scripts/gate-walk.ts"],
   known: [
@@ -49,18 +57,17 @@ export const TABLE: Table = {
     // The code and the data of the packages. The walk and the names in the programs give the gates that read them.
     /^packages\/[\w-]+\/(?:src|bench|scripts|test|corpus|e2e|public)\//,
     /^packages\/pilots\/share-record\.json$/,
-    /^(?:scripts|tools\/mutation)\/[\w-]+\.(?:ts|mjs|json)$/,
+    /^(?:scripts|tools\/lane)\/[\w-]+\.(?:ts|mjs|json)$/,
     // The settings of the tools. The lock file holds the packages.
-    /^(?:packages\/[\w-]+\/|tools\/mutation\/)?(?:package\.json|LICENSE|\.gitignore|tsconfig[\w.]*\.json|(?:vite|vitest|tsdown|astro|playwright|stryker)[\w.]*\.config\.(?:ts|mjs))$/,
+    /^(?:packages\/[\w-]+\/|tools\/lane\/)?(?:package\.json|LICENSE|\.gitignore|tsconfig[\w.]*\.json|(?:vite|vitest|tsdown|astro|playwright)[\w.]*\.config\.(?:ts|mjs))$/,
+    /^mutation(?:-costs|-disables|-test-counts)?\.json$/,
     /^(?:pnpm-lock\.yaml|pnpm-workspace\.yaml|ste\.config\.json|\.oxlintrc\.json|\.gitattributes)$/,
   ],
   // Each of these files loads a file by a computed path, or holds the text of a test with an import.
   opaque: {
     "packages/compiler/src/module.test.ts": 1,
     "scripts/load-run-flip.ts": 1,
-    "tools/mutation/layout.ts": 2,
-    "tools/mutation/load-check.ts": 3,
-    "tools/mutation/vitest.config.ts": 1,
+    "tools/lane/vitest.config.ts": 1,
   },
   // Each job starts the check of the workflows first. A list of the lane names test files that it does not start.
   aside: [/^scripts\/workflow-gate\.ts$/, /\.test\.ts$/],

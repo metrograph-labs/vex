@@ -3,11 +3,8 @@
   "name": "@vex/mutation",
   "version": "0.0.0",
   "private": true,
-  "description": "The mutation lane: Stryker on copies of the four published packages (docs/REVIEW.md §8.6).",
+  "description": "The mutation lane: the package that Stryker tests, with copies of the four published packages (docs/REVIEW.md §8.6).",
   "type": "module",
-  "scripts": {
-    "mutation": "node prepare.mjs && node load-check.ts && stryker run stryker.config.mjs && node lane-read.ts"
-  },
   "devDependencies": {
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
@@ -15,6 +12,7 @@
   },
   "dependencies": {
     "@mark1russell7/coeval": "^0.42.1",
+    "@mark1russell7/files": "^0.0.13",
     "@mark1russell7/quantity": "^0.4.0",
     "@mark1russell7/rigor-bench": "^0.2.37",
     "@mark1russell7/rigor-generators": "^0.2.10",

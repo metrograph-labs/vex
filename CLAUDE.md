@@ -36,5 +36,5 @@ Write all prose of this repository in the style of ASD-STE100 Simplified Technic
 - A golden file in `packages/core/src/__golden__` changes only with a change of the semantics. To accept it, start `vitest run -u`.
 - The coverage of each published package must stay at 98, 96, 98 and 98 or more. The root `vitest.config.ts` sets these gates.
 - The compiler must give the result of the interpreter for each program. Property P17 tests this. Read `docs/COMPILER.md` before a change to the compiler.
-- The mutation lane (`pnpm --filter @vex/mutation run mutation`) fails under 95 %. Write a test that finds each surviving mutant.
+- The mutation lane (`mutation.json`, `tools/lane/README.md`) fails under 95 %. Write a test that finds each surviving mutant.
 - Disable a mutant only if it is equivalent. Write `// Stryker disable next-line <Mutator>: <reason>` above the line.

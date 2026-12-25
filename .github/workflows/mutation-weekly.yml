@@ -1,15 +1,17 @@
 name: Mutation weekly
 
-# The full read of the mutation lane and its gate (LANE.GATE, tools/mutation/README.md). This workflow has its own file, so a
-# red run stays on the row of the role vex until the next full run: a green Nightly on Sunday does not clear it.
+# The full read of the mutation lane and its gate (LANE.GATE, tools/lane/README.md): the shared workflow of the template with
+# the lane file mutation.json. This workflow has its own file, so a red run stays red until the next full run: a green Nightly
+# on Sunday does not clear it.
 on:
   schedule:
     # The rule runner-budget of @mark1russell7/conventions gives the minute of each schedule. Thus the scheduled runs of the account start at different minutes.
     - cron: "13 6 * * 6"
   workflow_dispatch:
     inputs:
-      timeout_ms:
-        description: The added clock limit of one mutant in milliseconds. Empty keeps the default of the lane.
+      selections:
+        description: The packages or parts to mutate, for example "domains.all.1 testkit". Empty reads each part.
+        type: string
         default: ""
 
 permissions: {}
@@ -18,40 +20,34 @@ concurrency:
   group: mutation-weekly-${{ github.ref }}
   cancel-in-progress: false
 
-jobs:
-  lane-plan:
-    name: mutation plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    outputs:
-      parts: ${{ steps.plan.outputs.parts }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-      - run: node scripts/workflow-gate.ts
-      - id: plan
-        run: node tools/mutation/plan.ts --full
+env:
+  # The plan, one runner for each of the 37 parts, the gate and the costs.
+  STATED_JOBS: 40
+  STATED_JOB_MINUTES: 2700
+  STATED_REASON: one runner for each part of the four published packages, at most 3 at one time
 
+jobs:
   mutation:
-    name: mutation (${{ matrix.part }})
-    needs: lane-plan
-    runs-on: ubuntu-latest
-    # Each job has one part of the lane (tools/mutation/layout.ts).
-    timeout-minutes: 150
+    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      # All parts of the run are this one matrix, so the run holds at most 3 slots of the heavy work.
-      max-parallel: 3
-      matrix:
-        part: ${{ fromJSON(needs.lane-plan.outputs.parts) }}
+    with:
+      selections: ${{ inputs.selections }}
+      # The stop of the lane is stopMinutes of mutation.json: 10 minutes under this limit, for the upload of the costs.
+      timeout-minutes: 150
+      # The counts of the tests of the last good run. The first good run gives the file as the artifact mutation-test-counts.
+      test-counts: mutation-test-counts.json
+
+  # The plan of each part against the limits of mutation.json (LANE.STATIC), and new cost maps for the cut (LANE.COST).
+  plans:
+    name: The plans and the costs
+    needs: mutation
+    # A part under its gate has a plan too, so this job also starts after a red run.
+    if: ${{ !cancelled() && inputs.selections == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,58 +58,23 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - uses: ./.github/actions/mutation-part
-        with:
-          part: ${{ matrix.part }}
-          timeout-ms: ${{ inputs.timeout_ms }}
-          # 10 minutes under the limit of the job, for the upload of the costs (LANE.COST).
-          stop-minutes: 140
-
-  lane-read:
-    name: The gate of the lane
-    needs: mutation
-    # A cancelled part gives no report, and the gate reads that as no read. So this job also starts after a failed part.
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      # This job reads the artifact `lane-tests` of the last full run on main.
-      actions: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-      - run: node scripts/workflow-gate.ts
-      # Rule 8i: this job shows in its log that the gate can fail, before it reads the run.
-      - name: The flip of the gate
-        run: node tools/mutation/lane-read.ts --flip
+      - uses: mark1russell7/template/.github/actions/pnpm-install@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: mutation-report-*
+          pattern: mutation-*
           path: reports/parts
-      # The newest run that holds this artifact can have a red gate: a part that fell keeps its old count in that file (LANE.TESTS).
-      - name: The last read of the tests
+      # The new cost maps are an artifact. A person commits them after a large change of a file or of its tests.
+      - name: The cost maps of this run
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          run=$(gh api "repos/$REPO/actions/artifacts?name=lane-tests&per_page=30" --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")][0].workflow_run.id // empty')
-          if [ -n "$run" ]; then gh run download "$run" -R "$REPO" -n lane-tests -D reports/last-tests; else echo "No earlier read of the tests."; fi
-      - name: The gate
-        run: node tools/mutation/lane-read.ts --gate reports/parts --last reports/last-tests/lane-tests.json
+          RUN: ${{ github.run_id }}
+        run: pnpm exec rigor-mutation costs "$RUN" --reports reports/parts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: mutation-read
-          path: reports/lane-read.json
+          name: costs
+          path: mutation-costs.json
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: lane-tests
-          path: reports/lane-tests.json
-          if-no-files-found: ignore
+      - name: The plans
+        if: ${{ !cancelled() }}
+        run: pnpm exec rigor-mutation list --runs | xargs pnpm exec rigor-mutation plan-check --reports reports/parts
+        shell: bash

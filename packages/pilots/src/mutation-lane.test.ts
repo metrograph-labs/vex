@@ -1,0 +1,238 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+import { laneEntries, laneFiles, laneTests, missingPackages, missingSetups, mutatedInSetups, NOT_STARTED, plainFaults, printsModule, testsOf, unresolvedImports } from "../../../tools/lane/entries.ts";
+
+const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+
+/** This function gives the text of a file of the repository. */
+const text = (file: string): string => readFileSync(join(ROOT, file), "utf8");
+
+/** The part of `mutation.json` that this test reads. */
+interface LaneFile {
+  readonly targetMinutes: number;
+  readonly stopMinutes: number;
+  readonly packages: Readonly<Record<string, { readonly gate: number; readonly staticLimits?: Readonly<Record<string, number>>; readonly computedImports?: Readonly<Record<string, string>> }>>;
+}
+
+const LANE = JSON.parse(text("mutation.json")) as LaneFile;
+
+const WEEKLY = text(".github/workflows/mutation-weekly.yml");
+const NIGHT = text(".github/workflows/nightly.yml");
+const DRY_RUN = text(".github/workflows/lane-dry-run.yml");
+
+/** The call of the shared workflow, pinned to a commit. */
+const SHARED = /uses: mark1russell7\/template\/\.github\/workflows\/reusable-mutation\.yml@[0-9a-f]{40}/u;
+
+/** The four published packages, each with its folder. */
+const PUBLISHED = { core: "@mark1russell7/vex", domains: "@mark1russell7/vex-domains", testkit: "@mark1russell7/vex-testkit", compiler: "@mark1russell7/vex-compiler" };
+
+const folders: string[] = [];
+
+/** This function makes a new empty folder. It goes away after the test. */
+function temporary(): string {
+  const folder = mkdtempSync(join(tmpdir(), "vex-lane-"));
+  folders.push(folder);
+  return folder;
+}
+
+/** This function writes a file in a folder. */
+function write(folder: string, file: string, content: string): void {
+  mkdirSync(dirname(join(folder, file)), { recursive: true });
+  writeFileSync(join(folder, file), content);
+}
+
+/** This function makes a small repository with the lane file and the lane config of this repository, and with some files. */
+function repository(files: Readonly<Record<string, string>>): string {
+  const root = temporary();
+  const all = { "mutation.json": text("mutation.json"), "tools/lane/vitest.config.ts": text("tools/lane/vitest.config.ts"), "tools/lane/package.json": '{ "dependencies": {}, "devDependencies": {} }', ...files };
+  for (const [file, content] of Object.entries(all)) write(root, file, content);
+  return root;
+}
+
+/** This function gives the text of a read of a file by the URL of the module. */
+const read = (path: string): string => `readFileSync(new URL(${JSON.stringify(path)}, import.meta.url));\n`;
+
+/** This function gives the files of a repository whose setup files reach mutated files: by an import, and by a mock with this path. */
+const setups = (mock: string): Record<string, string> => ({
+  "packages/testkit/src/fc-setup.ts": 'import "./fc-budget.ts";\n',
+  "packages/testkit/src/fc-budget.ts": "",
+  "packages/compiler/test/module-fault.setup.ts": `import "./gate.ts";\nvi.mock(${mock}, () => 1);\n`,
+  "packages/compiler/test/gate.ts": 'import type { B } from "../src/types.ts";\nimport "../src/keys.ts";\n',
+  ...Object.fromEntries(["module", "keys", "types"].map((name) => [`packages/compiler/src/${name}.ts`, ""])),
+});
+
+afterEach(() => {
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true });
+});
+
+describe("the copies of the mutation lane", () => {
+  // A test file whose import finds no file does not load in the lane. Stryker sees no failed test, so each mutant that the file
+  // kills survives. On 2026-11-03, three test files of the compiler did not load.
+  it("V-072: each relative import of a file of the lane finds a file of the lane", () => {
+    expect(unresolvedImports(ROOT)).toEqual([]);
+  });
+
+  it("V-072: the check reads an import after the change of its path", () => {
+    const root = repository({
+      "packages/core/src/a.ts": "",
+      "packages/compiler/src/b.ts": 'import "../../core/src/a.ts";\nimport "../../domains/src/a.ts";\n',
+    });
+    // The compiler has two copies in the lane.
+    expect(unresolvedImports(root)).toEqual(["work/compiler/b.ts: ../../domains/src/a.ts", "compiler/src/b.ts: ../../core/src/a.ts", "compiler/src/b.ts: ../../domains/src/a.ts"]);
+  });
+
+  // On 2026-11-21 a test of the core read `../package.json`, and the lane has no such file, so the dry run of each part of the
+  // core failed. A source with the URL of a file that no test of the lane reads is not a fault.
+  it("V-103: the check names a read of a file by a test that finds no file in the lane", () => {
+    const root = repository({
+      "packages/core/src/a.ts": "export const a = 1;\n",
+      "packages/core/src/a.test.ts": read("./a.ts") + read("../package.json"),
+      "packages/pilots/src/b.ts": read("../corpus/"),
+    });
+    expect(unresolvedImports(root)).toEqual(["work/core/a.test.ts: ../package.json"]);
+  });
+
+  // The printer imports `acorn` and `astring`, and on 2026-11-05 the lane did not have these packages. Each test file of the
+  // printer did not load, so the lane read 69.13 %, and that figure was no reading.
+  it("V-090: each import of a package by a file of the lane finds a package of the lane", () => {
+    expect(missingPackages(ROOT)).toEqual([]);
+  });
+
+  // On 2026-11-21 the lane had an alias for `@mark1russell7/vex` only. The test of the entry `./query` did not load, and the test
+  // of `@mark1russell7/vex-domains/quantity` read the package of the workspace, so it killed no mutant of the copy.
+  it("V-102: the lane gives each entry of the export map of each package that it copies, as a file of the copy", () => {
+    const entries = laneEntries(ROOT);
+    expect(entries).toContainEqual({ specifier: "@mark1russell7/vex/query", file: "work/core/query.ts" });
+    expect(entries).toContainEqual({ specifier: "@mark1russell7/vex-domains/quantity", file: "work/domains/quantity.ts" });
+    expect(entries.filter((e) => !existsSync(join(ROOT, e.file.replace(/^work\/(\w+)\//u, "packages/$1/src/"))))).toEqual([]);
+  });
+
+  it("V-102: the check names an import of an entry or of a package that the lane does not have", () => {
+    const packages = Object.entries(PUBLISHED).map(([folder, name]) => [`packages/${folder}/package.json`, JSON.stringify({ name, exports: { ".": "./src/index.ts" } })]);
+    const root = repository({
+      ...Object.fromEntries(packages),
+      "packages/compiler/src/a.test.ts": 'import { a } from "@mark1russell7/vex";\nimport { b } from "@mark1russell7/vex/query";\nimport { c } from "acorn";\n',
+    });
+    expect(missingPackages(root)).toEqual(["packages/compiler/src/a.test.ts: @mark1russell7/vex/query", "packages/compiler/src/a.test.ts: acorn"]);
+  });
+
+  // The configuration of the compiler loads `module-fault.setup.ts`, and on 2026-11-05 the lane did not load it. So the tests of a
+  // module printed other code in the lane than in CI, and one test failed at the dry run of Stryker.
+  it("V-091: each setup file of a package with tests in the lane is a setup file of the lane", () => {
+    expect(missingSetups(ROOT)).toEqual([]);
+  });
+
+  it("V-091: the check names a setup file that the lane does not load", () => {
+    const root = repository({ "packages/compiler/vitest.config.ts": 'export default { test: { setupFiles: ["../testkit/src/fc-setup.ts", "./src/not-in-the-lane.ts"] } };\n' });
+    expect(missingSetups(root)).toEqual(["packages/compiler/vitest.config.ts: packages/compiler/src/not-in-the-lane.ts"]);
+  });
+
+  // Vitest 5 follows the imports and the mocks of the setup files. On 2026-12-22 the setups reached 3 mutated files, so Vitest
+  // selected all 131 test files, and the check by name could not fail.
+  it("LANE.FILES: no setup file of the lane reaches a mutated file", () => {
+    expect(mutatedInSetups(ROOT)).toEqual([]);
+  });
+
+  it("LANE.FILES: the check of the setups names a mutated file behind an import and behind a mock", () => {
+    const setup = "work/test/module-fault.setup.ts";
+    expect(mutatedInSetups(repository(setups('String("../src/module.ts")')))).toEqual([`${setup}: work/compiler/keys.ts`]);
+    expect(mutatedInSetups(repository(setups('"../src/module.ts"')))).toEqual([`${setup}: work/compiler/module.ts`, `${setup}: work/compiler/keys.ts`]);
+  });
+
+  // The gate of the shared lane reads the tests of each package. A test that no package names goes out of each read with no word.
+  it("LANE.FILES: each test file of the lane is a test of a package of the lane, or it has a reason", () => {
+    const folder = temporary();
+    for (const [file, content] of laneFiles(ROOT)) write(folder, file, content);
+    const started = new Set(Object.keys(LANE.packages).flatMap((name) => testsOf(ROOT, folder, name)));
+    expect(laneTests(folder).filter((file) => !started.has(file))).toEqual([]);
+    expect(Object.keys(NOT_STARTED).filter((file) => !existsSync(join(folder, file)))).toEqual([]);
+    write(folder, "work/core/alone.test.ts", 'import { it } from "vitest";\n');
+    expect(laneTests(folder).filter((file) => !started.has(file))).toEqual(["work/core/alone.test.ts"]);
+    expect(testsOf(ROOT, folder, "core")).not.toContain("work/core/alone.test.ts");
+  });
+});
+
+// A module copies the text of each op function, and the counters of Stryker stop that copy. On 2026-11-05 the rule read the name
+// of a file, so `module-vec2.test.ts` and 12 other files got the mutated domains, and the dry run of each part failed.
+describe("the two copies of the domains", () => {
+  const source = join(ROOT, "packages", "compiler", "src");
+
+  it("LANE.PLAIN: a test file with an import that reaches the printer reads the copy of the domains that Stryker does not mutate", () => {
+    expect(["module-vec2.test.ts", "module-sheet.test.ts", "sheet-order.test.ts"].map((file) => printsModule(join(source, file)))).toEqual([true, true, false]);
+  });
+
+  it("LANE.PLAIN: the rule classifies each test file of the repository, and no test reads two copies of the domains", () => {
+    expect(plainFaults(ROOT)).toEqual([]);
+  });
+
+  /** The files of a small repository with no fault. Each file with a computed import has one. */
+  const clean: Readonly<Record<string, string>> = {
+    "packages/compiler/src/module.ts": "export const printer = 1;\n",
+    "packages/pilots/src/a.ts": "export const a = 1;\n",
+    ...Object.fromEntries(Object.keys(LANE.packages["compiler"]?.computedImports ?? {}).map((file) => [file.replace("work/compiler/", "packages/compiler/src/"), 'import("./module.ts"); await import(url);\n'])),
+  };
+
+  it("LANE.PLAIN: the rule gives no fault for a clean repository", () => {
+    expect(Object.keys(clean).length).toBeGreaterThan(2);
+    expect(plainFaults(repository(clean))).toEqual([]);
+  });
+
+  // Each row holds only its stated fault, so it must give its own reason and no other fault.
+  it.each([
+    ["packages/compiler/src/zz-computed.test.ts", "await import(name);\n", "a computed import"],
+    ["packages/compiler/src/zz-name.test.ts", 'import { emitModule } from "./other.ts";\n', "do not reach the file of the printer"],
+    ["packages/compiler/src/zz-pilots.test.ts", 'import "../../pilots/src/a.ts";\n', "two copies of the domains"],
+    ["packages/compiler/src/slope.test.ts", 'import "./module.ts";\n', "it has no computed import"],
+    ["packages/domains/src/zz-outside.test.ts", 'import "../../compiler/src/module.ts";\n', "outside the folder"],
+    ["packages/testkit/src/zz-helper.ts", 'import { Vec2 } from "@mark1russell7/vex-domains";\n', "imports the domains"],
+  ])("LANE.PLAIN: the rule refuses %s for its reason", (file, content, words) => {
+    expect(plainFaults(repository({ ...clean, [file]: content }))).toEqual([expect.stringMatching(new RegExp(`^${file}: .*${words}`, "u"))]);
+  });
+});
+
+describe("the lane file and its workflows", () => {
+  it("LANE.GATE: each published package has a gate of 95 %, and the weekly run reads each part of them", () => {
+    expect(Object.entries(LANE.packages).map(([name, { gate }]) => [name, gate])).toEqual(Object.keys(PUBLISHED).map((name) => [name, 95]));
+    expect(WEEKLY).toMatch(SHARED);
+    expect(WEEKLY).not.toMatch(/report-only|dry-run|changed:/u);
+  });
+
+  it("LANE.COST: the lint holds the estimate of each part under the target, and a part stops before the limit of its job", () => {
+    const { scripts } = JSON.parse(text("package.json")) as { readonly scripts: Readonly<Record<string, string>> };
+    expect(scripts["lint"]).toContain("rigor-mutation cost-check");
+    expect(LANE.targetMinutes).toBe(85);
+    expect(Number(/timeout-minutes: (?<limit>\d+)\n\s+# The counts/u.exec(WEEKLY)?.groups?.["limit"]) - LANE.stopMinutes).toBe(10);
+  });
+
+  it("LANE.STATIC: the lane file has the limits of the static runs, and the weekly run reads each plan against them", () => {
+    expect(Object.assign({}, ...Object.values(LANE.packages).map((p) => p.staticLimits ?? {}))).toEqual({ "work/compiler/module.ts": 600, "work/core/kernel.ts": 350, "work/core/list.ts": 200 });
+    expect(WEEKLY).toContain("rigor-mutation plan-check");
+  });
+
+  it("LANE.TESTS: the weekly run compares the count of the tests of each part", () => {
+    expect(WEEKLY).toContain("test-counts: mutation-test-counts.json");
+  });
+
+  it("LANE.DELAY: the full run starts each week, and the night reads the changed files and fails nothing", () => {
+    expect(WEEKLY).toMatch(/- cron: "\d+ \d+ \* \* 6"/u);
+    const job = NIGHT.slice(NIGHT.search(SHARED));
+    expect(job.slice(0, 400)).toContain("report-only: true");
+    expect(job.slice(0, 400)).toContain("changed: ${{ needs.lane-changes.outputs.changed }}");
+    // An empty list mutates each file, so the night starts the lane for a list with a file only.
+    expect(NIGHT).toContain("needs.lane-changes.outputs.changed != ''");
+  });
+
+  it("LANE.DRYRUN: a change of the lane loads each test file, then starts the first test run of each part", () => {
+    expect(DRY_RUN).toContain("vitest list --no-static-parse");
+    expect(DRY_RUN).toMatch(SHARED);
+    expect(DRY_RUN).toContain("dry-run: true");
+    expect(text(".github/workflows/gates.yml")).toContain("lane-dry-run.yml");
+  });
+
+  it("LANE.FIRST: the lane stops a property at its first failure", () => {
+    expect(text("tools/lane/vitest.config.ts")).toContain('FC_END_ON_FAILURE: "1"');
+  });
+});

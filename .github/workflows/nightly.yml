@@ -8,13 +8,6 @@ on:
     # The rule runner-budget of @mark1russell7/conventions gives the minute of each schedule. Thus the scheduled runs of the account start at different minutes.
     - cron: "26 3 * * *"
   workflow_dispatch:
-    inputs:
-      packages:
-        description: The parts of the mutation lane, as a JSON list. Empty reads the files that changed in the last 25 hours.
-        default: ""
-      timeout_ms:
-        description: The added clock limit of one mutant in milliseconds. Empty keeps the default of the lane.
-        default: ""
 
 permissions: {}
 
@@ -66,29 +59,11 @@ jobs:
           FC_NUM_RUNS: "10000"
           PACKAGE: ${{ matrix.package }}
 
-  # The check of the lane that a test file loads can fail: an added fault turns it red, and a clean copy in the same
-  # job stays green.
-  mutation-load:
-    name: mutation load check flip
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          cache: pnpm
-      - run: node scripts/workflow-gate.ts
-      - uses: mark1russell7/template/.github/actions/pnpm-install@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
-      - run: node prepare.mjs && node load-check.ts --flip
-        working-directory: tools/mutation
-
-  lane-plan:
-    name: mutation plan
-    # The lane starts after the other jobs, so the workflow holds at most 3 runner slots (max-parallel below).
+  # The changed sources of the last 25 hours: the commits of the main line, each with its diff to the line, so a merge
+  # counts on the day of the merge. On Saturday the weekly run reads each file, so the night has no list.
+  lane-changes:
+    name: changed files of the mutation lane
+    # The lane starts after the other jobs, so the workflow holds at most 3 runner slots.
     needs: [properties, bench, typescript-next, links]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
@@ -96,55 +71,35 @@ jobs:
     permissions:
       contents: read
     outputs:
-      parts: ${{ steps.plan.outputs.parts }}
-      changed: ${{ steps.plan.outputs.changed }}
+      changed: ${{ steps.changes.outputs.changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The plan reads the commits of the last 25 hours.
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
       - run: node scripts/workflow-gate.ts
-      - id: plan
-        run: node tools/mutation/plan.ts
-        env:
-          VEX_PARTS: ${{ inputs.packages }}
+      - id: changes
+        run: |
+          changed=""
+          if [ "$(date -u +%u)" != 6 ]; then
+            changed=$(git log --first-parent -m --name-only --format= --since=25.hours HEAD -- packages/{core,domains,testkit,compiler}/src | sort -u | paste -sd, -)
+          fi
+          echo "changed=$changed" | tee -a "$GITHUB_OUTPUT"
 
   mutation:
-    name: mutation (${{ matrix.package }})
-    needs: lane-plan
-    if: ${{ !cancelled() && needs.lane-plan.outputs.parts != '[]' && needs.lane-plan.outputs.parts != '' }}
-    runs-on: ubuntu-latest
-    # Each job has one part of the lane (tools/mutation/layout.ts).
-    timeout-minutes: 150
+    needs: lane-changes
+    # An empty list of files mutates each file, so a night with no change starts no lane.
+    if: ${{ !cancelled() && needs.lane-changes.outputs.changed != '' }}
+    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      # At most 3 jobs of the matrix at one time, so the gates and the releases of the other repositories of the account keep their slots.
-      max-parallel: 3
-      matrix:
-        package: ${{ fromJSON(needs.lane-plan.outputs.parts) }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          cache: pnpm
-      - run: node scripts/workflow-gate.ts
-      - uses: ./.github/actions/mutation-part
-        with:
-          part: ${{ matrix.package }}
-          changed: ${{ needs.lane-plan.outputs.changed }}
-          timeout-ms: ${{ inputs.timeout_ms }}
-          # 10 minutes under the limit of the job, for the upload of the costs (LANE.COST).
-          stop-minutes: 140
+    with:
+      changed: ${{ needs.lane-changes.outputs.changed }}
+      report-only: true
+      timeout-minutes: 150
 
   bench:
     name: speed
