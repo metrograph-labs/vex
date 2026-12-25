@@ -119,11 +119,14 @@ describe("COMPILE.MODULE.COST", () => {
     const failed = counted.flatMap((job) => Object.entries(job.rows).filter(([module, [ratio, second]]) => ratio > medianLimit(limitOf(module, true), job.cpu) || second > limitOf(module, true).second).map(([module]) => module));
     expect(failed).toEqual([]);
     expect(new Set([...JOBS, ...LATER_JOBS].map((job) => job.node))).toEqual(new Set(["v26.15.0"]));
-    expect(MODULE_LINES["bounds"]?.why).toContain(`${String(JOBS.length)} reads of CI on ${String(new Set(JOBS.map((job) => job.cpu)).size)} CPU models with Node.js v26.15.0`);
+    for (const module of ["measure", "label"]) {
+      const later = LATER_JOBS.filter((job) => job.rows[module] !== undefined);
+      expect(MODULE_LINES[module]?.why).toContain(`${String(later.length)} reads of CI on ${String(new Set(later.map((job) => job.cpu)).size)} CPU models with Node.js v26.15.0`);
+    }
   });
 
-  it("COMPILE.MODULE.COST: radial and straight have no line, because 5 or more later reads on 4 CPU models hold the target", () => {
-    for (const module of ["radial", "straight"]) {
+  it("COMPILE.MODULE.COST: radial, straight, bounds and between have no line, because 5 or more later reads on 4 CPU models hold the target", () => {
+    for (const module of ["radial", "straight", "bounds", "between"]) {
       const jobs = LATER_JOBS.filter((job) => job.rows[module] !== undefined);
       expect(jobs.length).toBeGreaterThanOrEqual(5);
       expect(new Set(jobs.map((job) => job.cpu)).size).toBe(4);
@@ -140,8 +143,8 @@ describe("COMPILE.MODULE.COST", () => {
   it("COMPILE.MODULE.COST: a line of a module comes first, and the program of a new module picks its limit", () => {
     expect(limitOf("next", true)).toBe(SHARED_LIMIT);
     expect(limitOf("next", false)).toBe(NOT_SHARED_LIMIT);
-    expect(limitOf("bounds", true)).toBe(MODULE_LINES["bounds"]);
-    expect(limitOf("bounds", false)).toBe(MODULE_LINES["bounds"]);
+    expect(limitOf("measure", true)).toBe(MODULE_LINES["measure"]);
+    expect(limitOf("measure", false)).toBe(MODULE_LINES["measure"]);
     expect(limitOf("toString", true)).toBe(SHARED_LIMIT);
     expect(limitOf(BUILD_ROW, true)).toBe(MODULE_LINES[BUILD_ROW]);
   });
@@ -325,8 +328,8 @@ describe("COMPILE.MODULE.COST", () => {
   });
 
   it("COMPILE.MODULE.COST: a line of a module sets its limit", () => {
-    expect(faultsOf([row(1.16, "bounds")])).toEqual([]);
-    expect(faultsOf([row(1.17, "bounds")])).toEqual(["bounds: the median ratio 1.170 is over the limit 1.160"]);
+    expect(faultsOf([row(1.13, "measure")])).toEqual([]);
+    expect(faultsOf([row(1.14, "measure")])).toEqual(["measure: the median ratio 1.140 is over the limit 1.130"]);
   });
 
   it("COMPILE.MODULE.COST: each row fails on its second pair", () => {
@@ -367,9 +370,9 @@ describe("COMPILE.MODULE.COST", () => {
 
   it("COMPILE.MODULE.COST: a row with no ceiling has one limit on each model", () => {
     expect(Object.keys(MODULE_LINES).filter((module) => limitOf(module, true).ceiling !== undefined)).toEqual(["avoid", BUILD_ROW]);
-    expect(ceilingOnly(limitOf("between", true), NOT_HELD)).toBe(false);
-    expect(medianLimit(limitOf("between", true), NOT_HELD)).toBe(1.18);
-    expect(faultsOf([row(1.19, "between")], NOT_HELD)).toEqual(["between: the median ratio 1.190 is over the limit 1.180"]);
+    expect(ceilingOnly(limitOf("measure", true), NOT_HELD)).toBe(false);
+    expect(medianLimit(limitOf("measure", true), NOT_HELD)).toBe(1.13);
+    expect(faultsOf([row(1.14, "measure")], NOT_HELD)).toEqual(["measure: the median ratio 1.140 is over the limit 1.130"]);
   });
 
   it("COMPILE.MODULE.COST: the fixed commit of the limits is the commit that the job of the gate checks out", () => {

@@ -26,6 +26,7 @@ Vex is a TypeScript library for typed spreadsheet formulas over records. A progr
 | `vex_explain` | The trace at one key: each node, with its focus, its reads and its result |
 | `vex_slope` | The program of the derivative against variables or fields, or the reason that a part has no slope |
 | `vex_module` | The source of a standalone ES module, or the reason that the program cannot be one |
+| `vex_table` | The cell of each formula column of a table at each row, and the total of each column that has one |
 
 A program is the JSON form of the IR. A value of a domain has the form `{ "$vex": "domain", "domain": "Vec2", "value": [1, 2] }`, in the program, in the records and in the results.
 

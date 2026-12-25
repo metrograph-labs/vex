@@ -23,6 +23,7 @@ interface Layout {
   readonly cutOfLane: (root: string, parts: readonly (readonly [part: string, entries: readonly string[]])[]) => FileCuts;
   readonly PACKAGES: readonly string[];
   readonly mutateOf: (root: string, part: string) => readonly string[];
+  readonly entriesOfParts: (root?: string) => readonly (readonly [part: string, entries: readonly string[]])[];
   readonly cutByCost: (files: readonly { readonly path: string; readonly lines: readonly string[]; readonly weights: readonly number[] }[], count: number) => readonly (readonly string[])[];
   readonly weightedFiles: (root: string, paths: readonly string[], maps: Readonly<Record<string, { readonly run: string; readonly segments: Readonly<Record<string, number>> }>>) => readonly { readonly path: string; readonly weights: readonly number[] }[];
   readonly partEnds: (text: string, count: number, weights?: readonly number[]) => { readonly ends: readonly number[]; readonly lines: number };
@@ -283,7 +284,10 @@ describe("the parts of the mutation lane", () => {
   it("LANE.PARTS: the parts of a package cover each file of the package once, and the parts of a file cover each line once", async () => {
     const layout = await loadLayout();
     const root = repoRoot();
-    const entries = layout.laneParts().flatMap((part) => layout.mutateOf(root, part));
+    const parts = layout.laneParts().map((part) => [part, layout.mutateOf(root, part)] as const);
+    // The one cut of each group gives the same parts, with the same entries, as the cut for each part.
+    expect(layout.entriesOfParts(root)).toEqual(parts);
+    const entries = parts.flatMap(([, list]) => list);
     const whole = layout.PACKAGES.flatMap((name) => layout.mutateOf(root, name));
     expect([...new Set(entries.map(fileOfEntry))].toSorted()).toEqual([...whole].toSorted());
     const ranges = new Map<string, number[][]>();
@@ -404,7 +408,10 @@ describe("the parts of the mutation lane", () => {
     const selected = layout.changedParts(root, ["packages/core/src/evaluate.test.ts", "docs/ROADMAP.md", "packages/core/src/not-a-file.ts"]);
     expect(selected.files).toEqual([lanePath("core", "evaluate.ts")]);
     // A large file can have its lines in more than one part, and the change selects each of them.
-    const holders = layout.laneParts().filter((part) => layout.mutateOf(root, part).some((entry) => fileOfEntry(entry) === lanePath("core", "evaluate.ts")));
+    const holders = layout
+      .entriesOfParts(root)
+      .filter(([, entries]) => entries.some((entry) => fileOfEntry(entry) === lanePath("core", "evaluate.ts")))
+      .map(([part]) => part);
     expect(selected.parts).toEqual(holders);
     expect(holders.length).toBeGreaterThan(0);
     for (const part of holders) expect(part).toMatch(/^core\.base\.\d+$/u);
@@ -1081,7 +1088,7 @@ describe("the measured times of the parts", () => {
     // A piece with no end line inside it is one part. No file of the lane has such a piece over the target.
     expect(parts.filter((part) => layout.minutesOfPart(root, part) > cost.TARGET_MINUTES)).toEqual([]);
     // The names of the cut find the end of each part again, so the next full run can add its times.
-    const cuts = layout.cutOfLane(root, parts.map((part) => [part, layout.mutateOf(root, part)]));
+    const cuts = layout.cutOfLane(root, layout.entriesOfParts(root));
     expect([...new Set(Object.values(cuts).flatMap((file) => file.map(([part]) => part)))].toSorted()).toEqual([...parts].toSorted());
     expect(Object.values(cuts).flatMap((file) => file.filter(([, key]) => key === ""))).toEqual([]);
   });

@@ -63,5 +63,6 @@ The four packages `vex`, `vex-domains`, `vex-testkit` and `vex-compiler` have on
 | `change(space, table)` of a `SheetRun`: the run after a change of records, with the results of the cells that the change does not reach | the next release |
 | `swap`, `along`, `across`, `compose` and `select` of `XYDomain`: the ops of the axes on plain data, also in a module | the next release |
 | `startsWith(text, prefix)` and `slice(text, start, end)` of `TextDomain`, in each tier and in a module. `end` is optional | the next release |
+| The entry `@mark1russell7/vex/table`: `tableCells` and `tableTotals`, for the formula columns and the total row of a table. The tool `vex_table` | the next release |
 
 A feature of the main branch that is not on npm yet has the version "the next release". Until it is on npm, a project can use it only from a local copy of the repository, for example with `pnpm link`. Do not write a workaround for a missing feature without a note. Tell the user which version has it.

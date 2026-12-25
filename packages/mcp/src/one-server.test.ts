@@ -1,6 +1,6 @@
 /**
  * The tools of Vex in the one procedures server. The dev-tools server of `@procedures/mcp-dev-tools` loads the module
- * entry (`src/module.ts`) through `MCP_BUNDLES`. Each of the six tools must give the same result there as in the own
+ * entry (`src/module.ts`) through `MCP_BUNDLES`. Each of the seven tools must give the same result there as in the own
  * server of Vex, and the two servers must give the same instructions. The plugin of Vex starts the one server
  * (`plugins/vex/mcp.mjs`).
  *
@@ -51,6 +51,8 @@ const CALLS: readonly { readonly label: string; readonly tool: string; readonly 
   { label: "vex.explain", tool: "explain", arguments: { program, space, origin: "1" } },
   { label: "vex.slope", tool: "slope", arguments: { program, fields: { n: 1 } } },
   { label: "vex.module", tool: "module", arguments: { program, domains: ["NumDomain"], schema: { fields: { n: "number" } } } },
+  { label: "vex.table", tool: "table", arguments: { columns: [{ name: "n", type: "number" }, { name: "twice", type: "formula", program }], rows: [{ n: 1 }, { n: 4 }] } },
+  { label: "vex.table with a formula of no program", tool: "table", arguments: { columns: [{ name: "x", type: "formula" }], rows: [] }, refused: true },
 ];
 
 let own: Client;
@@ -80,9 +82,9 @@ afterAll(async () => {
 });
 
 describe("the tools of Vex in the one procedures server", () => {
-  it("lists the same six tools, with the same descriptions, input schemas and hints", async () => {
+  it("lists the same seven tools, with the same descriptions, input schemas and hints", async () => {
     const ownTools = shape((await own.listTools()).tools);
-    expect(ownTools.map((t) => t.name)).toEqual(["vex_catalog", "vex_check", "vex_evaluate", "vex_explain", "vex_module", "vex_slope"]);
+    expect(ownTools.map((t) => t.name)).toEqual(["vex_catalog", "vex_check", "vex_evaluate", "vex_explain", "vex_module", "vex_slope", "vex_table"]);
     expect(shape((await one.listTools()).tools)).toEqual(ownTools);
   });
 

@@ -33,6 +33,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./query": "./src/query.ts",
+    "./table": "./src/table.ts",
     "./package.json": "./package.json"
   },
   "files": [
@@ -55,6 +56,10 @@
       "./query": {
         "types": "./build/query.d.ts",
         "default": "./build/query.js"
+      },
+      "./table": {
+        "types": "./build/table.d.ts",
+        "default": "./build/table.js"
       },
       "./package.json": "./package.json"
     }

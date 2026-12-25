@@ -52,6 +52,12 @@ describe("the telemetry of a call of a tool", () => {
     expect(JSON.stringify(spans.map((span) => [span.name, span.attributes, span.events, span.status]))).not.toContain(PRIVATE);
   });
 
+  it("is one server span for a call of vex_table, and the span does not have the columns or the rows", async () => {
+    const spans = await serverSpansOf("vex_table", { columns: [{ name: PRIVATE, type: "number" }, { name: "x", type: "formula", program }], rows: [{ [PRIVATE]: 1 }] });
+    expect(spans.map((span) => [span.name, span.attributes["rpc.method"], span.status.code])).toEqual([["vex.table", "vex.table", SpanStatusCode.UNSET]]);
+    expect(JSON.stringify(spans.map((span) => [span.name, span.attributes, span.events, span.status]))).not.toContain(PRIVATE);
+  });
+
   it("has the error on the span of a call that a tool refuses", async () => {
     const spans = await serverSpansOf("vex_check", { program: { tag: "loop" } });
     expect(spans.map((span) => [span.name, span.status.code])).toEqual([["vex.check", SpanStatusCode.ERROR]]);

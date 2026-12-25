@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { check, compilerVersion, dataOf, DEFAULT_DOMAINS, domainsOf, evaluateAll, explainAt, jsonOf, moduleOf, programOf, slopeProgram, spaceOf, ToolError } from "./tools.ts";
+import { check, compilerVersion, dataOf, DEFAULT_DOMAINS, domainsOf, evaluateAll, explainAt, jsonOf, moduleOf, programOf, slopeProgram, spaceOf, tableOf, ToolError } from "./tools.ts";
 import { Vec2 } from "@mark1russell7/vex-domains";
 
 /** The text of the compiler of this repository: a working copy. */
@@ -209,5 +209,39 @@ describe("the tools", () => {
     const successors = { tag: "each", axis: { t: "successors" }, body: ref("n") };
     const graph = moduleOf({ program: app("count", successors), schema: { fields: { n: "number" } }, space: "graph" }) as { readonly ok: boolean; readonly source: string };
     expect(graph.source).toContain("export function run(records, vars, edges) {");
+  });
+});
+
+/** This function gives a call of `vex_table` with no row, for the columns that the tool refuses. */
+const refusal = (...columns: Parameters<typeof tableOf>[0]["columns"]) => () => tableOf({ columns, rows: [] });
+
+describe("vex_table", () => {
+  const cost = app("multiply", ref("price"), ref("count"));
+  const columns = [
+    { name: "price", type: "number" },
+    { name: "count", type: "number" },
+    { name: "cost", type: "formula", program: cost },
+    { name: "each", type: "formula", result: "number", program: app("divide", ref("cost"), ref("count")) },
+    { name: "large", type: "formula", result: "boolean", program: app("gt", ref("cost"), lit(100)) },
+  ] as const;
+
+  it("TABLE.ENTRY: gives the cells, the count of the errors and the totals of a table", () => {
+    expect(tableOf({ columns, rows: [{ price: 2, count: 10 }, { price: 5, count: 30 }, { price: 7 }] })).toMatchObject({
+      rows: [{ cost: { value: 20 }, each: { value: 2 }, large: { value: false } }, { cost: { value: 150 }, each: { value: 5 }, large: { value: true } }, { cost: { error: { code: "#N/A" } } }],
+      errors: 3,
+      // The price of one part over the rows is 170 ÷ 40, and not the mean of 2 and 5.
+      totals: { price: { kind: "sum", value: 14 }, count: { kind: "sum", value: 40 }, cost: { kind: "sum", value: 170, skipped: 1 }, each: { kind: "rate", value: 4.25, skipped: 1 } },
+    });
+  });
+
+  it("refuses two columns with one name, a formula with no program and a program that is not valid, by the name of the column", () => {
+    expect(refusal({ name: "a", type: "number" }, { name: "a", type: "text" })).toThrow(new ToolError("two columns of the table have the same name"));
+    expect(refusal({ name: "a", type: "formula" })).toThrow(new ToolError('the formula column "a" has no program'));
+    expect(refusal({ name: "a", type: "formula", program: { tag: "loop" } })).toThrow(/^in the column "a", the program is not valid: .*does not know it/);
+    expect(() => tableOf({ columns, rows: [], domains: ["Nope"] })).toThrow('no domain has the name "Nope"');
+  });
+
+  it("TABLE.PROGRAM: gives the error of a program that is not a formula of a table in its cells", () => {
+    expect(tableOf({ columns: [{ name: "x", type: "formula", program: app("sum", all(ref("a"))) }], rows: [{ a: 1 }] })).toMatchObject({ rows: [{ x: { error: { code: "#VALUE!" } } }], errors: 1, totals: {} });
   });
 });
