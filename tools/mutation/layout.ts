@@ -774,6 +774,20 @@ export function mutateOf(root: string, part: string): string[] {
   return groupFiles(root, part);
 }
 
+/**
+ * This function gives each part of a full run with its entries, in the order of the jobs. It cuts each group one time. A
+ * call of `mutateOf` for each part cuts the group again for each of its parts, so a caller that reads all parts uses this
+ * function (LANE.DELAY).
+ */
+export function entriesOfParts(root: string = REPO): (readonly [part: string, entries: readonly string[]])[] {
+  return GROUPS.flatMap((group): (readonly [string, readonly string[]])[] => {
+    const files = sharedFiles(root, group);
+    const count = countOf(files);
+    if (count === 1) return [[group, groupFiles(root, group)]];
+    return cutByCost(files, count).map((entries, index) => [`${group}.${String(index + 1)}`, entries]);
+  });
+}
+
 /** This function gives the sum of the weights of the lines of the entries of a part. The files are all files of its group. */
 function weightOfPart(root: string, part: string, weighted: (group: string) => readonly WeightedFile[]): number {
   const group = GROUPS.find((name) => part === name || part.startsWith(`${name}.`)) ?? part;
@@ -904,7 +918,9 @@ export function entriesIn(entries: readonly string[], files: readonly string[]):
  */
 export function changedParts(root: string, changed: readonly string[]): { readonly parts: string[]; readonly files: string[] } {
   const selected = [...new Set(changed.map(selectedBy))].filter((file) => file !== undefined);
-  const parts = laneParts(root).filter((part) => entriesIn(mutateOf(root, part), selected).length > 0);
-  const known = new Set(parts.flatMap((part) => entriesIn(mutateOf(root, part), selected)).map((entry) => entry.split(":")[0] ?? entry));
-  return { parts, files: selected.filter((file) => known.has(file)).toSorted() };
+  const held = entriesOfParts(root)
+    .map(([part, entries]) => ({ part, entries: entriesIn(entries, selected) }))
+    .filter(({ entries }) => entries.length > 0);
+  const known = new Set(held.flatMap(({ entries }) => entries).map((entry) => entry.split(":")[0] ?? entry));
+  return { parts: held.map(({ part }) => part), files: selected.filter((file) => known.has(file)).toSorted() };
 }
