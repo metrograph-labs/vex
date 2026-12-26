@@ -74,15 +74,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - uses: mark1russell7/template/.github/actions/pnpm-install@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       # Each gate writes its rows as a gate-run/1 record (packages/core/bench/gate-run.ts), so a reader needs no log.
-      - uses: mark1russell7/template/.github/actions/gate-record@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+      - uses: mark1russell7/template/.github/actions/gate-record@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           mode: start
       # A dispatch with the input case measures only these cases of the compiler gate, so the core gate does not run.
@@ -112,7 +112,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       # A gate that blocks also keeps its record.
       - if: always()
-        uses: mark1russell7/template/.github/actions/gate-record@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+        uses: mark1russell7/template/.github/actions/gate-record@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           mode: upload
 
@@ -140,25 +140,25 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - uses: mark1russell7/template/.github/actions/pnpm-install@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           args: --frozen-lockfile --filter @vex/pilots...
       - name: The base
         run: |
           git worktree add -q ../base "$BASE"
           cp packages/pilots/bench/module-cost-child.ts ../base/packages/pilots/bench/
-      - uses: mark1russell7/template/.github/actions/pnpm-install@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           args: --frozen-lockfile --filter @vex/pilots...
           working-directory: ../base
       # The steps with a known cost add rows of the kind catch to the record of the gate. A reader keeps them apart.
-      - uses: mark1russell7/template/.github/actions/gate-record@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+      - uses: mark1russell7/template/.github/actions/gate-record@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           mode: start
       - run: pnpm --filter @vex/pilots run module-cost "$(dirname "$PWD")/base" --turn "$((REP - 1))" --record "$PWD/module-cost.jsonl" | tee module-cost.txt
@@ -198,7 +198,7 @@ jobs:
           retention-days: 90
       # A gate that blocks also keeps its record.
       - if: always()
-        uses: mark1russell7/template/.github/actions/gate-record@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+        uses: mark1russell7/template/.github/actions/gate-record@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           mode: upload
 
@@ -213,7 +213,7 @@ jobs:
     permissions:
       checks: read
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           gate: speed
           needs: ${{ toJSON(needs) }}

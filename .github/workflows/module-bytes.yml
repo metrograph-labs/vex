@@ -45,10 +45,10 @@ jobs:
           ref: ${{ steps.ref.outputs.ref }}
           path: vex
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           package-json-file: vex/package.json
-      - uses: mark1russell7/template/.github/actions/pnpm-install@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
         with:
           working-directory: vex
           args: --frozen-lockfile --filter @vex/pilots...
