@@ -45,7 +45,7 @@
     "@vex/pilots": "workspace:*",
     "@vex/sheet-app": "workspace:*",
     "astro": "^7.3.8",
-    "fast-check": "^4.10.2",
+    "fast-check": "^5.0.0",
     "motion": "^15.0.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
