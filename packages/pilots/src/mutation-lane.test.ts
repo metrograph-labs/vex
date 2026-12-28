@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { laneEntries, laneFiles, laneTests, missingPackages, missingSetups, mutatedInSetups, NOT_STARTED, otherCopies, plainFaults, printsModule, testsOf, unresolvedImports } from "../../../tools/lane/entries.ts";
 import { compareFound, compareRun, LAST_SCORES } from "../../../tools/lane/compare.ts";
 import { goldenFaults, goldenFiles, isGolden } from "../../../tools/lane/golden.ts";
+import { emptyTests } from "../../../tools/lane/listed.ts";
 import { coverFaults, laneParts, NOT_MUTATED } from "../../../tools/lane/parts.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -325,6 +326,12 @@ const report = (folder: string, part: string, counts: Readonly<Record<string, nu
   const mutants = Object.entries(counts).flatMap(([status, count]) => Array.from({ length: count }, () => ({ status, mutatorName: "BooleanLiteral", location: { start: { line: 1 } } })));
   write(folder, `mutation-${part}/mutation.json`, JSON.stringify({ files: { "work/a.ts": { mutants } } }));
 };
+
+it("LANE.LISTED: a test file of the lane with no test in the output of vitest list is a fault", () => {
+  const listing = "work/core/a.test.ts > the size > LOOP.SIZE: a > b\nwork/core/ab.test.ts > c\n";
+  expect(emptyTests(["work/core/a.test.ts", "work/core/ab.test.ts"], listing)).toEqual([]);
+  expect(emptyTests(["work/core/a.test.ts", "work/core/b.test.ts"], listing)).toEqual(["work/core/b.test.ts"]);
+});
 
 describe("the compare with the last scores of the old lane", () => {
   const lane = parseLane({ packages: { core: { dir: "tools/lane", mutate: ["work/core/*.ts"], cuts: { base: { files: ["work/core/*.ts"], count: 2 } } } } });

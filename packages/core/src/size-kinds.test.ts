@@ -25,6 +25,23 @@ const listOf = (...values: readonly unknown[]): VexList => vexList(values.map((x
 /** The equality of texts, which the op `includes` needs. */
 const TextEq = defineDomain({ name: "Text", primitive: "string", is: (u: unknown): u is string => typeof u === "string", ops: { eq: { fn: (a: string, b: string) => a === b, returns: "boolean" } } });
 
+/** A domain of booleans. The domain of words names it as the kind of a result. */
+const FlagDomain = defineDomain({ name: "Flag", primitive: "boolean", is: (u: unknown): u is boolean => typeof u === "boolean", ops: { not: { fn: (f: boolean) => !f, returns: "domain", size: "fixed" } } });
+
+/** A domain of texts whose ops give a value of each kind that `returns` can state (KIND.RETURNS). */
+const WordDomain = defineDomain({
+  name: "Word",
+  primitive: "string",
+  is: (u: unknown): u is string => typeof u === "string",
+  ops: {
+    length: { fn: (w: string) => w.length, returns: "number" },
+    initial: { fn: (w: string) => w.slice(0, 1), returns: "string", size: "fixed" },
+    blank: { fn: (w: string) => w === "", returns: "boolean" },
+    same: { fn: (w: string) => w, returns: "domain", size: { size: [1] } },
+    flag: { fn: (w: string) => w === "a", returns: "domain:Flag", size: "fixed" },
+  },
+});
+
 /** A step that gives the loop list and a value to an op with no size rule. The check refuses it when the op can take the value. */
 const probed = (value: Expr): Expr => iterate(3, { xs: lit(listOf()) }, { xs: app("append", v("xs"), app("fill", lit(1), app("probe", value, v("xs")))) }, app("count", v("xs")));
 
@@ -53,6 +70,7 @@ function kindsOfValue(value: unknown): { readonly depth: number; readonly kinds:
   return { depth, kinds: PRIMITIVES.filter((p) => level.some((x) => typeof x === p)) };
 }
 
+const DOMAINS: readonly AnyDomain[] = [FlagDomain, WordDomain];
 const NUMBERS = lit(listOf(3, 1, 2));
 const TEXTS = lit(listOf("b", "a", "c"));
 const FLAGS = lit(listOf(true, false));
@@ -97,6 +115,12 @@ describe("the kinds of the values in the check of sizes (LOOP.SIZE.OPS)", () => 
     fill: app("fill", lit(2), lit(true)),
     and: app("and", lit(true), lit(false)),
     or: app("or", lit(true), lit(false)),
+    "an op that returns a number": app("length", lit("ab")),
+    "an op that returns a text": app("initial", lit("ab")),
+    "an op that returns a boolean": app("blank", lit("ab")),
+    "an op that returns its domain": app("same", lit("ab")),
+    "an op that returns another domain": app("flag", lit("ab")),
+    "an op of the domain that another op returns": app("not", app("flag", lit("ab"))),
     "a name of a let": let_({ a: lit("a"), b: lit(1) }, v("b")),
     "the items of each": each(axes.list(TEXTS), v("it"), undefined, ["it"]),
     "the positions of each": each(axes.list(TEXTS), v("i"), undefined, ["it", "i"]),
@@ -105,11 +129,11 @@ describe("the kinds of the values in the check of sizes (LOOP.SIZE.OPS)", () => 
   };
 
   it.each(Object.entries(programs))("LOOP.SIZE.OPS: the check gives the kinds of the interpreter to %s", (_name, program) => {
-    const result = evaluate(program, { space: space.array([{ n: 1 }]), origin: "0", domains: [TextEq] });
+    const result = evaluate(program, { space: space.array([{ n: 1 }]), origin: "0", domains: [...DOMAINS, TextEq] });
     if (!result.ok) throw new Error(result.error.message);
     const { depth, kinds } = kindsOfValue(result.value);
     expect(kinds.length).toBeGreaterThan(0);
     const inner = Array.from({ length: depth }).reduce<Expr>((e) => app("first", e), program);
-    expect(kindsInCheck(inner)).toStrictEqual(kinds);
+    expect(kindsInCheck(inner, { domains: DOMAINS })).toStrictEqual(kinds);
   });
 });

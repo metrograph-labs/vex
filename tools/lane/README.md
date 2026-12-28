@@ -11,6 +11,7 @@ The lane runs Stryker on the four published packages: `@mark1russell7/vex` (`cor
 | `tools/lane/entries.ts` | The rules of the copies that the shared lane cannot know |
 | `tools/lane/parts.ts` | The check that the parts mutate each source file one time (`LANE.PARTS`) |
 | `tools/lane/golden.ts` | The check of the golden files of the copies (`LANE.GOLDEN`) |
+| `tools/lane/listed.ts` | The check that each test file of the lane has a test (`LANE.LISTED`) |
 | `tools/lane/compare.ts` | The compare of a full run with the last scores of the old lane (`LANE.COMPARE`) |
 
 ## The copies
@@ -48,6 +49,15 @@ The weekly run also writes two artifacts for a person to commit:
 - `mutation-test-counts` has the count of the tests of each part (`LANE.TESTS`). The first good run gives this file, and the compare starts after its commit.
 
 After a change of a disable, start `pnpm exec rigor-mutation disables --write` and examine the diff.
+
+### The workflow changes that wait
+
+`notes/mutation-weekly.workflow.patch` changes three workflows. A person with the right to change workflows starts `git apply notes/mutation-weekly.workflow.patch` and deletes the patch in the same commit. The patch does these steps:
+
+- It moves the last pins of the template to the commit that the other workflows use.
+- It states 41 jobs and 2800 job minutes for the weekly run of 38 parts.
+- It starts `compare.ts` after each full weekly run (`LANE.COMPARE`).
+- It starts `listed.ts` in the check that each test file loads (`LANE.LISTED`).
 
 ## Static mutants
 

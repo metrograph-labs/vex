@@ -1,8 +1,8 @@
 diff --git a/.github/workflows/lane-dry-run.yml b/.github/workflows/lane-dry-run.yml
-index fe5b1125..76061cf4 100644
+index fe5b1125..eb8d7873 100644
 --- a/.github/workflows/lane-dry-run.yml
 +++ b/.github/workflows/lane-dry-run.yml
-@@ -33,7 +33,7 @@ jobs:
+@@ -33,15 +33,18 @@ jobs:
            node-version: 26
            cache: pnpm
        - run: node scripts/workflow-gate.ts
@@ -11,7 +11,10 @@ index fe5b1125..76061cf4 100644
        # The check of the relative paths also makes the copies of the lane.
        - run: pnpm exec rigor-mutation load-check
        - run: pnpm exec vitest list --no-static-parse > "$RUNNER_TEMP/tests.txt"
-@@ -41,7 +41,7 @@ jobs:
+         working-directory: tools/lane
++      # A file with no test gives no fault in the step before (LANE.LISTED).
++      - run: node listed.ts "$RUNNER_TEMP/tests.txt"
++        working-directory: tools/lane
  
    dry-run:
      needs: load
@@ -21,7 +24,7 @@ index fe5b1125..76061cf4 100644
        contents: read
      with:
 diff --git a/.github/workflows/mutation-weekly.yml b/.github/workflows/mutation-weekly.yml
-index d9308b99..195f0c41 100644
+index d9308b99..14ba8b55 100644
 --- a/.github/workflows/mutation-weekly.yml
 +++ b/.github/workflows/mutation-weekly.yml
 @@ -21,14 +21,14 @@ concurrency:
@@ -43,7 +46,7 @@ index d9308b99..195f0c41 100644
      permissions:
        contents: read
      with:
-@@ -58,7 +58,7 @@ jobs:
+@@ -58,13 +58,17 @@ jobs:
            node-version: 26
            cache: pnpm
        - run: node scripts/workflow-gate.ts
@@ -52,6 +55,16 @@ index d9308b99..195f0c41 100644
        - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
          with:
            pattern: mutation-*
+           path: reports/parts
++      # A lower score than the last score of the old lane, or a part with no report, fails this step (LANE.COMPARE).
++      - run: node tools/lane/compare.ts reports/parts
++        if: ${{ !cancelled() }}
+       # The new cost maps are an artifact. A person commits them after a large change of a file or of its tests.
+       - name: The cost maps of this run
++        if: ${{ !cancelled() }}
+         env:
+           RUN: ${{ github.run_id }}
+         run: pnpm exec rigor-mutation costs "$RUN" --reports reports/parts
 diff --git a/.github/workflows/nightly.yml b/.github/workflows/nightly.yml
 index 95c6dd70..3a73ef01 100644
 --- a/.github/workflows/nightly.yml
