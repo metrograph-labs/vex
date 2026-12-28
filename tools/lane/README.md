@@ -25,6 +25,7 @@ Each package of the lane has its own Vitest config, for example `vitest.core.con
 - a setup file of a package that the lane does not load (V-091)
 - a setup file of the lane that reaches a mutated file, or a test file that no package starts (`LANE.FILES`)
 - a test that the rule of the two copies cannot classify (`LANE.PLAIN`)
+- a package of `mutation.json` whose copies are not the copies of the first package
 
 ## The runs
 
@@ -92,3 +93,16 @@ Before this date the lane had its own scripts in `tools/mutation`. The parts, th
 - A part that reaches its stop of 140 minutes is a no read, and the gate fails. The old lane gave the score of the other parts one time.
 - The count of the parts is a fixed number in `mutation.json`. The old lane calculated it from the measured minutes of the last runs.
 - The limits of the static runs fail the weekly run. In the old lane they failed the dry run.
+
+### The last scores of the old lane
+
+The first full run of the shared lane must give each package a score that is not lower than these scores. They come from the [last run of the old lane](https://github.com/metrograph-labs/vex/actions/runs/51950526009) on 2026-12-26. That run failed, because each score is under the gate of 95 %.
+
+| Package | Score | Mutants found |
+|---|---|---|
+| `core` | 91.41 % | 9,689 of 10,599 |
+| `domains` | 92.60 % | 3,003 of 3,243 |
+| `testkit` | 92.50 % | 1,271 of 1,374 |
+| `compiler` | 91.29 % | 13,930 of 15,259 |
+
+Four parts reached the stop of 140 minutes: `core.kernel.1`, `core.base.2`, `compiler.rest.5` and `compiler.rest.8`. Thus the scores of `core` and `compiler` do not include all the mutants of these parts.
