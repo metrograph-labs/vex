@@ -16,7 +16,7 @@
  * nodes with the same expression share the function.
  *
  * The printer takes a part of the language. It takes an array space, a tree space or a graph space of records, and
- * the fields and the variables of the schema. It also takes a space of named records (COMPILE.MODULE.RECORD), and the
+ * the fields and the variables of the schema. It also takes a space of named records (COMPILE.MODULE.NAMED), and the
  * schema can name the fields that a record can be without (COMPILE.MODULE.OPTIONAL). It takes the axes `all`,
  * `others` and `window`. A tree space also has the move `parent` and the axes of a tree (COMPILE.MODULE.TREE).
  * A graph space has the axes of a graph (COMPILE.MODULE.GRAPH). A list is an array of pairs of a key and a value. The list ops, `reduce`, list literals and
@@ -69,7 +69,7 @@ export interface ModuleOptions {
    * is the position of the parent of its record, or -1 for a root. A `graph` takes the edges as the third argument
    * (COMPILE.MODULE.GRAPH). Each entry is an array of the positions of the ends of the edges from its record, in order.
    * A `record` takes an object of records by key, and the key of a record is its key in the object. The run gives an
-   * object with the value of each key (COMPILE.MODULE.RECORD).
+   * object with the value of each key (COMPILE.MODULE.NAMED).
    */
   readonly space?: "array" | "tree" | "graph" | "record";
   /**
@@ -2368,7 +2368,7 @@ class Printer {
   readonly treeParts = new Set<TreePart>();
   /** True for a graph space, and true when the program reads the predecessors of a graph (COMPILE.MODULE.GRAPH). */
   readonly #graph: boolean;
-  /** True for a space of named records (COMPILE.MODULE.RECORD). It has no offsets and no tree. */
+  /** True for a space of named records (COMPILE.MODULE.NAMED). It has no offsets and no tree. */
   readonly #record: boolean;
   /** The fields that a record can be without (COMPILE.MODULE.OPTIONAL). */
   readonly #optional: ReadonlySet<string>;
@@ -2378,6 +2378,8 @@ class Printer {
   into = false;
   /** True when the code reads the keys of the run (COMPILE.MODULE.KEYS). */
   runKeys = false;
+  /** True when the code finds a record by its key, so the start of the run makes the map of the keys. */
+  keyMap = false;
   /** True when a helper of the code shows the key of an item, so each list keeps its pairs (COMPILE.MODULE.FUSE.VALUES). */
   readsPairs = false;
   /** The columns of a sheet, for a module of a sheet (COMPILE.MODULE.SHEET). */
@@ -3159,6 +3161,7 @@ class Printer {
     this.#keys.read = true;
     if (!this.#keys.keyed) return undefined;
     this.runKeys = true;
+    this.keyMap = true;
     return `${this.use("KP")}(KM, ${key})`;
   }
 
@@ -3905,7 +3908,9 @@ class Printer {
       const head = forHead(q, parts);
       // The pair of a keyed print holds the key of its record, and the loop reads the position of that record.
       const read = `${a}[${q}]${KEY_AT}`;
-      const key = [`const ${j} = ${this.#pairKey(j, texts) === j ? read : `KM.get(${read})`};`];
+      const keyed = this.#pairKey(j, texts) !== j;
+      if (keyed) this.keyMap = true;
+      const key = [`const ${j} = ${keyed ? `KM.get(${read})` : read};`];
       // The loop over a clean list has no test of the sentinel (COMPILE.MODULE.FUSE.CLEAN).
       const clean = this.#clean(list.v.list);
       const check = clean ? [] : [`if (${a}[${q}]${AT} === E) ${this.use("F")}();`];
@@ -5618,8 +5623,8 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
     ...(direct || holds.length + varChecks.length === 0 ? [] : [`  if (${[...holds, ...varChecks].join(" || ")}) C("the variables do not keep the schema");`]),
     ...(tree ? ["  const P = PT(parents, n);", ...parts.map((x) => `  ${TREE_PARTS[x][1]}`)] : []),
     ...(graph ? ["  const GO = GR(edges, n);", ...(p.into ? ["  const GN = GI(GO, n);"] : [])] : []),
-    // The keys of an object are different texts, so the map of a space of named records needs no check.
-    ...(p.runKeys ? [record ? "  const KM = new Map(keys.map((k, i) => [k, i]));" : "  const KM = KC(keys, n);"] : []),
+    // The keys of an object are different texts, so a space of named records has the map only when the code reads it. KC also checks the keys of an array.
+    ...(record ? (p.keyMap ? ["  const KM = new Map(keys.map((k, i) => [k, i]));"] : []) : p.runKeys ? ["  const KM = KC(keys, n);"] : []),
     ...[...p.vars].filter(([v]) => !isListVar(v)).map(([v, code]) => `  const ${code} = vars[${JSON.stringify(v)}];`),
   ];
   // The copy of a function of a domain has no mark of the printer, and it keeps each character.
@@ -5713,7 +5718,7 @@ function copiesOf(program: object, exprs: readonly Expr[], starts: EmptyStarts, 
 
 /**
  * This function prints a module. A run with the option `keys` or with a space of named records has keys. For such a run,
- * it prints again with the keys when the first print reads a key (COMPILE.MODULE.KEYS, COMPILE.MODULE.RECORD). Thus a
+ * it prints again with the keys when the first print reads a key (COMPILE.MODULE.KEYS, COMPILE.MODULE.NAMED). Thus a
  * program that reads no key keeps its text.
  */
 function keyedPrint(options: ModuleOptions, print: (keys: KeyPrint) => Emitted): Emitted {
@@ -5739,7 +5744,7 @@ function stackSafe(print: () => Emitted): Emitted {
  * This function prints a program as a standalone ES module. The module exports `VexContractError`, `VEX_ERROR` and a
  * function that takes the records and the variables and gives the value at each key. A module of a tree space takes
  * the parents too. A module of named records takes an object of records by key, and it gives an object with the value of
- * each key (COMPILE.MODULE.RECORD). The function is pure, so a build can use it. The program can be an expression or a document
+ * each key (COMPILE.MODULE.NAMED). The function is pure, so a build can use it. The program can be an expression or a document
  * (DOC.ENTRY).
  *
  * This function is a tool of a build. A print of one module of ireko takes 16 to 172 ms on a CI runner, at 0.833 to

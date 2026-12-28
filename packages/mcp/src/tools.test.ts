@@ -211,7 +211,7 @@ describe("the tools", () => {
     expect(graph.source).toContain("export function run(records, vars, edges) {");
   });
 
-  it("COMPILE.MODULE.RECORD COMPILE.MODULE.OPTIONAL: vex_module takes named records and optional fields, and gives the types", () => {
+  it("COMPILE.MODULE.NAMED COMPILE.MODULE.OPTIONAL: vex_module takes named records and optional fields, and gives the types", () => {
     const program = app("gt", { tag: "ref", path: ["hours"], at: [{ t: "key", key: "power.grid" }] }, lit(24));
     const schema = { fields: { hours: "number" }, optional: ["hours"] } as const;
     const m = moduleOf({ program, schema, space: "record" }) as { readonly ok: boolean; readonly source: string; readonly types: string };

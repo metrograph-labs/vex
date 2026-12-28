@@ -2242,7 +2242,7 @@ The order of the keys is the order of the records. `Object.entries` puts a key t
 
 The test `module-keys.test.ts` compares each form with the interpreter over a space with the same keys (P17). It also pins the text of the programs that read no key.
 
-#### Named records (COMPILE.MODULE.RECORD)
+#### Named records (COMPILE.MODULE.NAMED)
 
 A host can hold its records in an object, for example the state of each part of a system by its name. A condition on such a state reads a record with `key("power.grid")`. The option `keys` takes the names in a second array, so the host changed its object before each run. With `space: "record"`, the run takes the object.
 

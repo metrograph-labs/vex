@@ -1,5 +1,5 @@
 /**
- * A standalone module over named records (COMPILE.MODULE.RECORD), and the fields that a record can be without
+ * A standalone module over named records (COMPILE.MODULE.NAMED), and the fields that a record can be without
  * (COMPILE.MODULE.OPTIONAL). The interpreter over `space.record` is the reference. The seeds of the random programs and
  * of the random records come from `@mark1russell7/rigor-generators`, so each failure names a seed that replays it.
  */
@@ -89,8 +89,8 @@ function expectSame(e: Expr, records: Records = RECORDS): void {
   }
 }
 
-describe("COMPILE.MODULE.RECORD: a module over named records", () => {
-  it("COMPILE.MODULE.RECORD: a run takes an object of records by key, and gives an object with the value of each key", () => {
+describe("COMPILE.MODULE.NAMED: a module over named records", () => {
+  it("COMPILE.MODULE.NAMED: a run takes an object of records by key, and gives an object with the value of each key", () => {
     const m = make(sourceOf(ref("n")));
     expect(m.run(RECORDS, {})).toStrictEqual({ "7": 3, "power.grid": 1, water: 2 });
     expect(Object.keys(m.run(RECORDS, {}))).toStrictEqual(["7", "power.grid", "water"]);
@@ -99,7 +99,7 @@ describe("COMPILE.MODULE.RECORD: a module over named records", () => {
     expect(make(sourceOf(LONG_STOP)).run(RECORDS, {})).toStrictEqual({ "7": true, "power.grid": true, water: true });
   });
 
-  it("COMPILE.MODULE.RECORD: the move key reads the record of the name, and a name with no record gives the error", () => {
+  it("COMPILE.MODULE.NAMED: the move key reads the record of the name, and a name with no record gives the error", () => {
     expectSame(LONG_STOP);
     expectSame(ref("n", [key("water")]));
     expectSame(ref("n", [key("0")]));
@@ -111,7 +111,7 @@ describe("COMPILE.MODULE.RECORD: a module over named records", () => {
     expectSame(LONG_STOP, { "power.grid": RECORDS["power.grid"] });
   });
 
-  it("COMPILE.MODULE.RECORD: the move other reads the second record of a pair, and the axis other is in no module", () => {
+  it("COMPILE.MODULE.NAMED: the move other reads the second record of a pair, and the axis other is in no module", () => {
     const pair = { a: { n: 1, id: "b" }, b: { n: 2, id: "a", hours: 4 } };
     expectSame(ref("n", [other]), pair);
     expectSame(ref("hours", [other]), pair);
@@ -119,7 +119,7 @@ describe("COMPILE.MODULE.RECORD: a module over named records", () => {
     expect(reasonOf(op("sum", each(axes.other, ref("n"))))).toBe('the axis "other"');
   });
 
-  it("COMPILE.MODULE.RECORD: a list has the names of its records, and get and without compare them", () => {
+  it("COMPILE.MODULE.NAMED: a list has the names of its records, and get and without compare them", () => {
     expectSame(each(axes.all, ref("n")));
     expectSame(each(axes.others, ref("n")));
     expectSame(each(axes.reverse(axes.all), ref("n")));
@@ -132,13 +132,37 @@ describe("COMPILE.MODULE.RECORD: a module over named records", () => {
     expect(make(sourceOf(each(axes.all, ref("n")))).run(RECORDS, {})["water"]).toMatchObject({ items: [{ key: "7" }, { key: "power.grid" }, { key: "water" }] });
   });
 
-  it("COMPILE.MODULE.RECORD: a program that reads no name prints no map of the names", () => {
+  it("COMPILE.MODULE.NAMED: a plain list has the names of its records for get, without, axes.list and the move key", () => {
+    const records: Records = { "power.grid": { n: 1, id: "water" }, water: { n: 2, id: "power.grid" }, "7": { n: 3, id: "missing" } };
+    const all = each(axes.all, ref("n"));
+    const programs: readonly Expr[] = [
+      op("get", all, lit("water")),
+      ifError(op("get", all, lit("1")), lit(-1)),
+      op("sum", op("without", all, each(axes.where(axes.all, op("gt", ref("n"), lit(1))), ref("n")))),
+      op("get", each(axes.list(op("sortBy", all)), ref("id")), lit("water")),
+      ifError(ref("n", [key(ref("id"))]), lit(-1)),
+    ];
+    for (const e of programs) {
+      for (const form of FORMS) {
+        const m = make(sourceOf(e, { ...OPTIONS, faults: "throw", lists: "plain", ...form }));
+        expect(m.run(records, {})).toStrictEqual(expected(e, records, m.VEX_ERROR));
+      }
+    }
+    expect(expected(op("get", all, lit("water")), records, "error")).toStrictEqual({ "7": 2, "power.grid": 2, water: 2 });
+    expect(make(sourceOf(all, { ...OPTIONS, lists: "plain" })).run(records, {})["water"]).toStrictEqual([3, 1, 2]);
+  });
+
+  it("COMPILE.MODULE.NAMED: a program that reads no name prints no map of the names", () => {
     expect(sourceOf(op("sum", each(axes.all, ref("n"))))).not.toContain("KM");
+    // The pairs of this list hold the names, and no code finds a record by its name.
+    expect(sourceOf(each(axes.all, ref("n")))).toContain("keys[");
+    expect(sourceOf(each(axes.all, ref("n")))).not.toContain("KM");
+    expect(sourceOf(each(axes.list(op("sortBy", each(axes.all, ref("n")))), ref("id")))).toContain("const KM = new Map(");
     expect(sourceOf(ref("n", [key("water")]))).toContain("const KM = new Map(");
     expect(sourceOf(ref("n", [key("water")]))).not.toContain("function KC");
   });
 
-  it("COMPILE.MODULE.RECORD: a name of the prototype of an object is a name as each other name", () => {
+  it("COMPILE.MODULE.NAMED: a name of the prototype of an object is a name as each other name", () => {
     const records = JSON.parse('{"__proto__":{"n":1,"id":"constructor"},"constructor":{"n":2,"id":"__proto__"}}') as Records;
     expectSame(ref("n"), records);
     expectSame(ref("n", [key(ref("id"))]), records);
@@ -146,7 +170,7 @@ describe("COMPILE.MODULE.RECORD: a module over named records", () => {
     expect(Object.keys(make(sourceOf(ref("n"))).run(records, {}))).toStrictEqual(["__proto__", "constructor"]);
   });
 
-  it("COMPILE.MODULE.RECORD: a space of named records has no offsets and no tree", () => {
+  it("COMPILE.MODULE.NAMED: a space of named records has no offsets and no tree", () => {
     expectSame(ref("n", [offset(1)]));
     expectSame(ifError(ref("n", [offset(0)]), lit(-1)));
     expect(reasonOf(op("sum", each(axes.window(-1, 1), ref("n"))))).toBe('the axis "window" in a space of named records');
@@ -155,7 +179,7 @@ describe("COMPILE.MODULE.RECORD: a module over named records", () => {
     }
   });
 
-  it("COMPILE.MODULE.RECORD: an input that is not an object of records is against the contract", () => {
+  it("COMPILE.MODULE.NAMED: an input that is not an object of records is against the contract", () => {
     const m = make(sourceOf(ref("n")));
     for (const bad of [undefined, null, "abc", [{ n: 1, id: "a" }]]) {
       expect(() => m.run(bad, {})).toThrow(m.VexContractError);
@@ -166,7 +190,7 @@ describe("COMPILE.MODULE.RECORD: a module over named records", () => {
     expect(() => m.run({}, null)).toThrow("the variables do not keep the schema");
   });
 
-  it("COMPILE.MODULE.RECORD: the space has a reason with the options that it does not take", () => {
+  it("COMPILE.MODULE.NAMED: the space has a reason with the options that it does not take", () => {
     expect(reasonOf(ref("n"), { ...OPTIONS, space: "records" as never })).toBe('the space "records" is not "array", "tree", "graph" or "record"');
     expect(reasonOf(ref("n"), { ...OPTIONS, keys: true })).toBe('the option "keys" with the space "record", whose keys are the names of the records');
     expect(reasonOf(ref("n"), { ...OPTIONS, keys: false })).toBe("");
@@ -174,7 +198,7 @@ describe("COMPILE.MODULE.RECORD: a module over named records", () => {
     expect(emitSheetModule(new Map([["c", ref("n")]]), OPTIONS)).toStrictEqual({ ok: false, reason: 'the space "record" in a module of a sheet' });
   });
 
-  it.each(["keys", "records", "R", "KM", "out"])("COMPILE.MODULE.RECORD: a run with the name %s hides no name of the code", (name) => {
+  it.each(["keys", "records", "R", "KM", "out"])("COMPILE.MODULE.NAMED: a run with the name %s hides no name of the code", (name) => {
     const e = ref("n", [key(ref("id"))]);
     const m = make(sourceOf(e, { ...OPTIONS, name }).replace(/^export \{ (\S+) as \S+ \};$/m, "const named = $1;"), "named");
     expect(m.run(RECORDS, {})).toStrictEqual(expected(e, RECORDS, m.VEX_ERROR));
