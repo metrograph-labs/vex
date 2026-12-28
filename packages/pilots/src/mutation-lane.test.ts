@@ -320,22 +320,23 @@ describe("the lane file and its workflows", () => {
   });
 });
 
+/** This function writes a report of Stryker for a part, with a count of mutants for each status. */
+const report = (folder: string, part: string, counts: Readonly<Record<string, number>>): void => {
+  const mutants = Object.entries(counts).flatMap(([status, count]) => Array.from({ length: count }, () => ({ status, mutatorName: "BooleanLiteral", location: { start: { line: 1 } } })));
+  write(folder, `mutation-${part}/mutation.json`, JSON.stringify({ files: { "work/a.ts": { mutants } } }));
+};
+
 describe("the compare with the last scores of the old lane", () => {
-  /** This function writes a report of Stryker for a part, with a count of mutants for each status. */
-  const report = (folder: string, part: string, counts: Readonly<Record<string, number>>): void => {
-    const mutants = Object.entries(counts).flatMap(([status, count]) => Array.from({ length: count }, () => ({ status, mutatorName: "BooleanLiteral", location: { start: { line: 1 } } })));
-    write(folder, `mutation-${part}/mutation.json`, JSON.stringify({ files: { "work/a.ts": { mutants } } }));
-  };
   const lane = parseLane({ packages: { core: { dir: "tools/lane", mutate: ["work/core/*.ts"], cuts: { base: { files: ["work/core/*.ts"], count: 2 } } } } });
 
   it("LANE.COMPARE: a package is better, equal or lower by the sum of its parts, and a clock time-out is a mutant that lives", () => {
     const folder = temporary();
     report(folder, "core.base.1", { Killed: 6, Survived: 1, CompileError: 5 });
     report(folder, "core.base.2", { Killed: 2, Timeout: 1 });
-    const read = (detected: number, valid: number): string[] => compareRun(lane, folder, { core: { detected, valid } }).map((c) => c.text);
-    expect(read(79, 100)).toEqual(["core: better, 80.00 % (8 of 10 mutants) against 79.00 % (79 of 100 mutants). 2 mutants live."]);
-    expect(read(4, 5)).toEqual(["core: equal, 80.00 % (8 of 10 mutants) against 80.00 % (4 of 5 mutants). 2 mutants live."]);
-    expect(read(80_001, 100_000)).toEqual(["core: lower, 80.00 % (8 of 10 mutants) against 80.00 % (80001 of 100000 mutants). 2 mutants live."]);
+    const against = (detected: number, valid: number): string[] => compareRun(lane, folder, { core: { detected, valid } }).map((c) => c.text);
+    expect(against(79, 100)).toEqual(["core: better, 80.00 % (8 of 10 mutants) against 79.00 % (79 of 100 mutants). 2 mutants live."]);
+    expect(against(4, 5)).toEqual(["core: equal, 80.00 % (8 of 10 mutants) against 80.00 % (4 of 5 mutants). 2 mutants live."]);
+    expect(against(80_001, 100_000)).toEqual(["core: lower, 80.00 % (8 of 10 mutants) against 80.00 % (80001 of 100000 mutants). 2 mutants live."]);
   });
 
   it("LANE.COMPARE: a part with no report, and a part that found no mutant, give no read", () => {

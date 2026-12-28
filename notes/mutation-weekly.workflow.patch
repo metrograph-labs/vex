@@ -1,0 +1,67 @@
+diff --git a/.github/workflows/lane-dry-run.yml b/.github/workflows/lane-dry-run.yml
+index fe5b1125..76061cf4 100644
+--- a/.github/workflows/lane-dry-run.yml
++++ b/.github/workflows/lane-dry-run.yml
+@@ -33,7 +33,7 @@ jobs:
+           node-version: 26
+           cache: pnpm
+       - run: node scripts/workflow-gate.ts
+-      - uses: mark1russell7/template/.github/actions/pnpm-install@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
++      - uses: mark1russell7/template/.github/actions/pnpm-install@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+       # The check of the relative paths also makes the copies of the lane.
+       - run: pnpm exec rigor-mutation load-check
+       - run: pnpm exec vitest list --no-static-parse > "$RUNNER_TEMP/tests.txt"
+@@ -41,7 +41,7 @@ jobs:
+ 
+   dry-run:
+     needs: load
+-    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
++    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+     permissions:
+       contents: read
+     with:
+diff --git a/.github/workflows/mutation-weekly.yml b/.github/workflows/mutation-weekly.yml
+index d9308b99..195f0c41 100644
+--- a/.github/workflows/mutation-weekly.yml
++++ b/.github/workflows/mutation-weekly.yml
+@@ -21,14 +21,14 @@ concurrency:
+   cancel-in-progress: false
+ 
+ env:
+-  # The plan, one runner for each of the 37 parts, the gate and the costs.
+-  STATED_JOBS: 40
+-  STATED_JOB_MINUTES: 2700
++  # The plan, one runner for each of the 38 parts, the gate and the costs.
++  STATED_JOBS: 41
++  STATED_JOB_MINUTES: 2800
+   STATED_REASON: one runner for each part of the four published packages, at most 3 at one time
+ 
+ jobs:
+   mutation:
+-    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
++    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+     permissions:
+       contents: read
+     with:
+@@ -58,7 +58,7 @@ jobs:
+           node-version: 26
+           cache: pnpm
+       - run: node scripts/workflow-gate.ts
+-      - uses: mark1russell7/template/.github/actions/pnpm-install@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
++      - uses: mark1russell7/template/.github/actions/pnpm-install@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+         with:
+           pattern: mutation-*
+diff --git a/.github/workflows/nightly.yml b/.github/workflows/nightly.yml
+index 95c6dd70..3a73ef01 100644
+--- a/.github/workflows/nightly.yml
++++ b/.github/workflows/nightly.yml
+@@ -93,7 +93,7 @@ jobs:
+     needs: lane-changes
+     # An empty list of files mutates each file, so a night with no change starts no lane.
+     if: ${{ !cancelled() && needs.lane-changes.outputs.changed != '' }}
+-    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
++    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+     permissions:
+       contents: read
+     with:
