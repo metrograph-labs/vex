@@ -94,6 +94,7 @@ The folder `packages/sheet-app/src/component/` has the sheet as a component for 
 - `mountSheet(element, { props, rows, emit, theme })` draws the sheet and gives `update` and `destroy`. The call `update(rows)` keeps the elements of the page and writes only the cells that are different.
 - `sheetText(props, rows)` gives the sheet as lines of text, for a search or for a reader that sees no picture. It needs no DOM.
 - The package `@mark1russell7/vex-sheet` in `packages/sheet/` holds the two built files, `sheet.js` and `sheet.css`. `pnpm --filter @mark1russell7/vex-sheet build` makes them. The host serves them below `/shared/vex/` and loads the styles.
+- A browser test packs that package, installs the tarball, and mounts a sheet from the installed files. It is `packages/site/e2e/sheet-packed.spec.ts`.
 - The entry `./procedures` of the package gives the text of a sheet as the procedure `vex.sheet.text`.
 
 The prop `columns` gives the columns. Without it, each field of the rows is a column.

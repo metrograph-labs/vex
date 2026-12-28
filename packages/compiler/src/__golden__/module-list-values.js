@@ -31,10 +31,17 @@ function SB(l, s) {
   for (const [, v] of o) if (typeof v !== t || (t !== "number" && t !== "string") || v !== v) F();
   return o.slice().sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
 }
-function SBC(l) {
-  const t = l.length > 0 ? typeof l[0][1] : "number";
-  for (const [, v] of l) if (typeof v !== t || (t !== "number" && t !== "string") || v !== v) F();
-  return l.slice().sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+function SBI(l) {
+  const n = l.length, t = n > 0 ? typeof l[0][1] : "number";
+  for (let i = 0; i < n; i++) { const v = l[i][1]; if (typeof v !== t || (t !== "number" && t !== "string") || v !== v) F(); }
+  if (n > 64) l.sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+  else for (let i = 1; i < n; i++) {
+    const x = l[i], v = x[1];
+    let j = i - 1;
+    for (; j >= 0 && l[j][1] > v; j--) l[j + 1] = l[j];
+    l[j + 1] = x;
+  }
+  return l;
 }
 function T(f) { try { return f(); } catch { return E; } }
 function TKC(l, n) { return Number.isSafeInteger(n) && n >= 0 ? l.slice(0, n) : F(); }
@@ -48,268 +55,268 @@ export function run(records, vars) {
     if (typeof r !== "object" || r === null || typeof r["n"] !== "number" || typeof r["w"] !== "number" || typeof r["s"] !== "string" || typeof r["b"] !== "boolean") C(`the record ${i} does not keep the schema`);
   }
   if (typeof vars !== "object" || vars === null || typeof vars["a"] !== "number" || typeof vars["t"] !== "string") C("the variables do not keep the schema");
-  let c3;
+  let c4;
   try {
-    const L1 = [];
-    for (let j0 = 0; j0 < n; j0++) {
-      L1.push([j0, R[j0]["n"]]);
+    const o0 = [];
+    for (let j1 = 0; j1 < n; j1++) {
+      o0.push([j1, R[j1]["n"]]);
     }
-    c3 = SBC(L1);
+    c4 = SBI(o0);
   } catch {
-    c3 = E;
+    c4 = E;
   }
-  const L11 = [];
-  for (let j10 = 0; j10 < n; j10++) {
-    let x12;
+  const L12 = [];
+  for (let j11 = 0; j11 < n; j11++) {
+    let x13;
     try {
-      x12 = k_number((1) / (R[j10]["w"]));
+      x13 = k_number((1) / (R[j11]["w"]));
     } catch {
-      x12 = E;
+      x13 = E;
     }
-    L11.push([j10, x12]);
+    L12.push([j11, x13]);
   }
-  let c49;
+  let c51;
   try {
-    const L47 = [];
-    for (let j46 = 0; j46 < n; j46++) {
-      L47.push([j46, R[j46]["s"]]);
+    const o47 = [];
+    for (let j48 = 0; j48 < n; j48++) {
+      o47.push([j48, R[j48]["s"]]);
     }
-    c49 = SBC(L47);
+    c51 = SBI(o47);
   } catch {
-    c49 = E;
+    c51 = E;
   }
-  let c62;
+  let c65;
   try {
-    const L60 = [];
-    for (let j59 = 0; j59 < n; j59++) {
-      L60.push([j59, R[j59]["b"]]);
+    const o61 = [];
+    for (let j62 = 0; j62 < n; j62++) {
+      o61.push([j62, R[j62]["b"]]);
     }
-    c62 = SBC(L60);
+    c65 = SBI(o61);
   } catch {
-    c62 = E;
+    c65 = E;
   }
-  const c80 = T(() => TKC(G(c3), 2));
-  const fn90 = (o89) => R[o89]["n"];
-  const L100 = [];
-  for (let q99 = 0; q99 < L11.length; q99++) {
-    const j97 = L11[q99][0];
-    let x101;
+  const c83 = T(() => TKC(G(c4), 2));
+  const fn93 = (o92) => R[o92]["n"];
+  const L103 = [];
+  for (let q102 = 0; q102 < L12.length; q102++) {
+    const j100 = L12[q102][0];
+    let x104;
     try {
-      if (L11[q99][1] === E) F();
-      x101 = R[j97]["n"];
+      if (L12[q102][1] === E) F();
+      x104 = R[j100]["n"];
     } catch {
-      x101 = E;
+      x104 = E;
     }
-    L100.push([j97, x101]);
+    L103.push([j100, x104]);
   }
-  const L104 = [];
-  for (let j103 = 0; j103 < n; j103++) {
-    if (!R[j103]["b"]) continue;
-    L104.push([j103, R[j103]["n"]]);
+  const L107 = [];
+  for (let j106 = 0; j106 < n; j106++) {
+    if (!R[j106]["b"]) continue;
+    L107.push([j106, R[j106]["n"]]);
   }
-  let c118;
-  try {
-    const A15 = G(c3);
-    let a17, n18 = 0;
-    for (let q16 = 0; q16 < A15.length; q16++) {
-      const j14 = A15[q16][0];
-      const x19 = R[j14]["w"];
-      if (n18++ === 0) a17 = x19;
-    }
-    c118 = (n18 === 0 ? F() : a17);
-  } catch {
-    c118 = E;
-  }
-  let c119;
-  try {
-    const A21 = G(c3);
-    let a23, n24 = 0;
-    for (let q22 = A21.length - 1; q22 >= 0; q22--) {
-      const j20 = A21[q22][0];
-      const x25 = R[j20]["w"];
-      if (n24++ === 0) a23 = x25;
-    }
-    c119 = (n24 === 0 ? F() : a23);
-  } catch {
-    c119 = E;
-  }
-  const c120 = L(() => {
-    let l26 = 0;
-    const A28 = G(c3);
-    for (let q29 = 0; q29 < A28.length; q29++) {
-      const j27 = A28[q29][0];
-      l26 = k_number((k_number((l26) * (10))) + (R[j27]["n"]));
-    }
-    return l26;
-  });
   let c121;
   try {
-    const A32 = G(c3);
-    let n35 = 0;
-    for (let q33 = 0; q33 < A32.length; q33++) {
-      const j31 = A32[q33][0];
-      if (!((R[j31]["w"]) > (0))) continue;
-      const x36 = R[j31]["n"];
-      n35++;
+    const A16 = G(c4);
+    let a18, n19 = 0;
+    for (let q17 = 0; q17 < A16.length; q17++) {
+      const j15 = A16[q17][0];
+      const x20 = R[j15]["w"];
+      if (n19++ === 0) a18 = x20;
     }
-    c121 = n35;
+    c121 = (n19 === 0 ? F() : a18);
   } catch {
     c121 = E;
   }
   let c122;
   try {
-    let a43, n44 = 0;
-    for (const [, x45] of TKC(G(c3), 2)) {
-      a43 = n44++ === 0 ? x45 : Math.max(a43, x45);
+    const A22 = G(c4);
+    let a24, n25 = 0;
+    for (let q23 = A22.length - 1; q23 >= 0; q23--) {
+      const j21 = A22[q23][0];
+      const x26 = R[j21]["w"];
+      if (n25++ === 0) a24 = x26;
     }
-    c122 = (n44 === 0 ? F() : a43);
+    c122 = (n25 === 0 ? F() : a24);
   } catch {
     c122 = E;
   }
-  const c123 = T(() => NTC(G(c3), 1));
-  const c124 = T(() => FSC(G(c49)));
-  const c125 = T(() => SB(L11, false).length);
-  let t50;
-  try {
-    t50 = SB(L11, true).length;
-  } catch {
-    t50 = -1;
-  }
-  const c126 = t50;
-  let t51;
-  try {
-    t51 = NT(L11, 0, true);
-  } catch {
-    t51 = -1;
-  }
-  const c127 = t51;
-  const c128 = L(() => {
-    let t57;
-    try {
-      let l52 = 0;
-      for (let q55 = 0; q55 < L11.length; q55++) {
-        if (L11[q55][1] === E) F();
-        l52 = k_number((l52) + (1));
-      }
-      t57 = l52;
-    } catch {
-      t57 = -1;
+  const c123 = L(() => {
+    let l27 = 0;
+    const A29 = G(c4);
+    for (let q30 = 0; q30 < A29.length; q30++) {
+      const j28 = A29[q30][0];
+      l27 = k_number((k_number((l27) * (10))) + (R[j28]["n"]));
     }
-    return t57;
+    return l27;
   });
-  let t58;
+  let c124;
   try {
-    t58 = TKC(G(c3), -1).length;
+    const A33 = G(c4);
+    let n36 = 0;
+    for (let q34 = 0; q34 < A33.length; q34++) {
+      const j32 = A33[q34][0];
+      if (!((R[j32]["w"]) > (0))) continue;
+      const x37 = R[j32]["n"];
+      n36++;
+    }
+    c124 = n36;
   } catch {
-    t58 = -1;
+    c124 = E;
   }
-  const c129 = t58;
-  let t63;
+  let c125;
   try {
-    t63 = G(c62).length;
+    let a44, n45 = 0;
+    for (const [, x46] of TKC(G(c4), 2)) {
+      a44 = n45++ === 0 ? x46 : Math.max(a44, x46);
+    }
+    c125 = (n45 === 0 ? F() : a44);
   } catch {
-    t63 = -1;
+    c125 = E;
   }
-  const c130 = t63;
-  let t64;
+  const c126 = T(() => NTC(G(c4), 1));
+  const c127 = T(() => FSC(G(c51)));
+  const c128 = T(() => SB(L12, false).length);
+  let t52;
   try {
-    t64 = TKC(G(c3), null).length;
+    t52 = SB(L12, true).length;
   } catch {
-    t64 = -1;
+    t52 = -1;
   }
-  const c131 = t64;
-  let t65;
+  const c129 = t52;
+  let t53;
   try {
-    t65 = NTC(G(c3), null);
+    t53 = NT(L12, 0, true);
   } catch {
-    t65 = -1;
+    t53 = -1;
   }
-  const c132 = t65;
+  const c130 = t53;
+  const c131 = L(() => {
+    let t59;
+    try {
+      let l54 = 0;
+      for (let q57 = 0; q57 < L12.length; q57++) {
+        if (L12[q57][1] === E) F();
+        l54 = k_number((l54) + (1));
+      }
+      t59 = l54;
+    } catch {
+      t59 = -1;
+    }
+    return t59;
+  });
+  let t60;
+  try {
+    t60 = TKC(G(c4), -1).length;
+  } catch {
+    t60 = -1;
+  }
+  const c132 = t60;
   let t66;
   try {
-    t66 = CT(L11, true);
+    t66 = G(c65).length;
   } catch {
     t66 = -1;
   }
   const c133 = t66;
-  let c134;
+  let t67;
   try {
-    const A81 = G(c80);
-    let n84 = 0;
-    for (let q82 = 0; q82 < A81.length; q82++) {
-      const j79 = A81[q82][0];
-      const x85 = R[j79]["n"];
-      n84++;
-    }
-    c134 = n84;
+    t67 = TKC(G(c4), null).length;
   } catch {
-    c134 = E;
+    t67 = -1;
   }
-  const c135 = T(() => k_number((n) + (1)));
-  const c136 = T(() => CT(L100, false));
+  const c134 = t67;
+  let t68;
+  try {
+    t68 = NTC(G(c4), null);
+  } catch {
+    t68 = -1;
+  }
+  const c135 = t68;
+  let t69;
+  try {
+    t69 = CT(L12, true);
+  } catch {
+    t69 = -1;
+  }
+  const c136 = t69;
   let c137;
   try {
-    let a107 = 0;
-    for (const [, x109] of L104) {
-      a107 += x109;
+    const A84 = G(c83);
+    let n87 = 0;
+    for (let q85 = 0; q85 < A84.length; q85++) {
+      const j82 = A84[q85][0];
+      const x88 = R[j82]["n"];
+      n87++;
     }
-    c137 = k_number(a107);
+    c137 = n87;
   } catch {
     c137 = E;
+  }
+  const c138 = T(() => k_number((n) + (1)));
+  const c139 = T(() => CT(L103, false));
+  let c140;
+  try {
+    let a110 = 0;
+    for (const [, x112] of L107) {
+      a110 += x112;
+    }
+    c140 = k_number(a110);
+  } catch {
+    c140 = E;
   }
   const out = new Array(n);
   for (let o = 0; o < n; o++) {
     try {
-      const h6 = Math.min(n, o + Math.min(1, n) + 1);
-      const L7 = [];
-      for (let j4 = Math.max(0, o + Math.max(-1, -n)); j4 < h6; j4++) {
-        L7.push([j4, R[j4]["w"]]);
+      const h7 = Math.min(n, o + Math.min(1, n) + 1);
+      const L8 = [];
+      for (let j5 = Math.max(0, o + Math.max(-1, -n)); j5 < h7; j5++) {
+        L8.push([j5, R[j5]["w"]]);
       }
-      let a37 = 0;
-      for (const [, x39] of L7) {
-        a37 += x39;
+      let a38 = 0;
+      for (const [, x40] of L8) {
+        a38 += x40;
       }
-      let a40 = 0, n41 = 0;
-      for (const [, x42] of L7) {
-        a40 += x42; n41++;
+      let a41 = 0, n42 = 0;
+      for (const [, x43] of L8) {
+        a41 += x43; n42++;
       }
-      const h69 = Math.min(n, o + Math.min(0, n) + 1);
-      let n71 = 0;
-      for (let j67 = Math.max(0, o + Math.max(-1, -n)); j67 < h69; j67++) {
-        const x72 = R[j67]["n"];
-        n71++;
+      const h72 = Math.min(n, o + Math.min(0, n) + 1);
+      let n74 = 0;
+      for (let j70 = Math.max(0, o + Math.max(-1, -n)); j70 < h72; j70++) {
+        const x75 = R[j70]["n"];
+        n74++;
       }
-      const h75 = Math.min(n, o + Math.min(1, n) + 1);
-      let n77 = 0;
-      for (let j73 = Math.max(0, o + Math.max(0, -n)); j73 < h75; j73++) {
-        const x78 = R[j73]["n"];
-        n77++;
+      const h78 = Math.min(n, o + Math.min(1, n) + 1);
+      let n80 = 0;
+      for (let j76 = Math.max(0, o + Math.max(0, -n)); j76 < h78; j76++) {
+        const x81 = R[j76]["n"];
+        n80++;
       }
-      const L91 = [];
-      for (let j87 = 0; j87 < n; j87++) {
-        let x92;
+      const L94 = [];
+      for (let j90 = 0; j90 < n; j90++) {
+        let x95;
         try {
-          x92 = k_number((R[j87]["n"]) + (fn90(o)));
+          x95 = k_number((R[j90]["n"]) + (fn93(o)));
         } catch {
-          x92 = E;
+          x95 = E;
         }
-        L91.push([j87, x92]);
+        L94.push([j90, x95]);
       }
-      let a94 = 0;
-      for (const [, x96] of L91) {
-        if (x96 === E) continue;
-        a94 += x96;
+      let a97 = 0;
+      for (const [, x99] of L94) {
+        if (x99 === E) continue;
+        a97 += x99;
       }
-      const L112 = [];
-      for (let j110 = 0; j110 < n; j110++) {
-        if (j110 === o) continue;
-        L112.push([j110, R[j110]["n"]]);
+      const L115 = [];
+      for (let j113 = 0; j113 < n; j113++) {
+        if (j113 === o) continue;
+        L115.push([j113, R[j113]["n"]]);
       }
-      let a115 = 0;
-      for (const [, x117] of L112) {
-        a115 += x117;
+      let a118 = 0;
+      for (const [, x120] of L115) {
+        a118 += x120;
       }
-      out[o] = ({ "firstW": G(c118), "lastW": G(c119), "digits": G(c120()), "tested": G(c121), "sum": k_number(a37), "mean": (n41 === 0 ? F() : k_number(a40 / n41)), "top": G(c122), "second": G(c123), "texts": G(c124), "lenient": G(c125), "strict": c126, "nth": c127, "errorItem": G(c128()), "badCount": c129, "badKind": c130, "noCount": c131, "noPosition": c132, "strictCount": c133, "counted": TKC(G(c3), n71).length, "positioned": NTC(G(c3), n77), "listCount": G(c134), "records": G(c135), "perKey": k_number(a94), "withErrors": G(c136), "safeTest": G(c137), "others": k_number(a115) });
+      out[o] = ({ "firstW": G(c121), "lastW": G(c122), "digits": G(c123()), "tested": G(c124), "sum": k_number(a38), "mean": (n42 === 0 ? F() : k_number(a41 / n42)), "top": G(c125), "second": G(c126), "texts": G(c127), "lenient": G(c128), "strict": c129, "nth": c130, "errorItem": G(c131()), "badCount": c132, "badKind": c133, "noCount": c134, "noPosition": c135, "strictCount": c136, "counted": TKC(G(c4), n74).length, "positioned": NTC(G(c4), n80), "listCount": G(c137), "records": G(c138), "perKey": k_number(a97), "withErrors": G(c139), "safeTest": G(c140), "others": k_number(a118) });
     } catch {
       out[o] = VEX_ERROR;
     }
