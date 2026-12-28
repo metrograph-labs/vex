@@ -35,13 +35,29 @@ const STEPS: readonly ((e: Expr, level: number) => Expr)[] = [
   (e, level) => let_({ [`x${String(level)}`]: e }, app("multiply", v(`x${String(level)}`), ref("n"))),
 ];
 
-/** This function gives a program from its steps, with a nesting of at least `target`, and at most `MOST_LOOPS` loops from `loops`. */
+/** This function puts a loop around the program. */
+const loopOf = (e: Expr): Expr => app("sum", each(axes.all, app("add", e, n)));
+
+/** A program with more levels than the other parts of each step. So the levels of a step above it are the levels that the step adds. */
+const BASE = app("add", app("add", n, n), n);
+const riseOf = (e: Expr): number => nestingOf(e) - nestingOf(BASE);
+/** The levels that each step adds, and the levels that a loop adds. */
+const RISES: readonly number[] = STEPS.map((step) => riseOf(step(BASE, 0)));
+const LOOP_RISE = riseOf(loopOf(BASE));
+
+/**
+ * This function gives a program from its steps, with a nesting of at least `target`, and at most `MOST_LOOPS` loops from
+ * `loops`. It keeps the count of the levels, because a walk of the whole program at each step costs too much.
+ */
 function nearLimit(steps: readonly number[], loops: readonly number[], target: number): Expr {
   let e: Expr = n;
-  steps.forEach((step, level) => {
-    if (nestingOf(e) >= target) return;
-    e = loops.includes(level) ? app("sum", each(axes.all, app("add", e, n))) : (STEPS.at(step)?.(e, level) ?? e);
-  });
+  let levels = 1;
+  for (const [level, step] of steps.entries()) {
+    if (levels >= target) break;
+    const loop = loops.includes(level);
+    e = loop ? loopOf(e) : (STEPS.at(step) as (typeof STEPS)[number])(e, level);
+    levels = levels === 1 ? nestingOf(e) : levels + (loop ? LOOP_RISE : (RISES.at(step) as number));
+  }
   return e;
 }
 

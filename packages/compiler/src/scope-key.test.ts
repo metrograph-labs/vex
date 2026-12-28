@@ -318,6 +318,22 @@ describe("V-078 KEY: a key holds the meaning of each read", () => {
     }
   });
 
+  it("V-104 KEY: the plain key of a chain of bindings adds each name to its set one time", () => {
+    const added = vi.spyOn(Set.prototype, "add");
+    const namesOf = (levels: number): number => {
+      let e: Expr = ref("n");
+      for (let i = 0; i < levels; i++) e = let_({ [`x${String(i)}`]: ref("n") }, add(e, v(`x${String(i)}`)));
+      added.mockClear();
+      plainKey(e, NOTHING);
+      return added.mock.calls.length;
+    };
+    try {
+      expect([namesOf(50), namesOf(200)]).toStrictEqual([50, 200]);
+    } finally {
+      added.mockRestore();
+    }
+  });
+
   it("KEY: the gate reads each table apart", () => {
     const watch = keyWatch();
     watch.probe(X, SCOPE, "a", new KeyTable());

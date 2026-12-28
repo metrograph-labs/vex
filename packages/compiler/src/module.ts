@@ -16,7 +16,7 @@
  * nodes with the same expression share the function.
  *
  * The printer takes a part of the language. It takes an array space, a tree space or a graph space of records, and
- * the fields and the variables of the schema. It also takes a space of named records (COMPILE.MODULE.RECORD), and the
+ * the fields and the variables of the schema. It also takes a space of named records (COMPILE.MODULE.NAMED), and the
  * schema can name the fields that a record can be without (COMPILE.MODULE.OPTIONAL). It takes the axes `all`,
  * `others` and `window`. A tree space also has the move `parent` and the axes of a tree (COMPILE.MODULE.TREE).
  * A graph space has the axes of a graph (COMPILE.MODULE.GRAPH). A list is an array of pairs of a key and a value. The list ops, `reduce`, list literals and
@@ -69,7 +69,7 @@ export interface ModuleOptions {
    * is the position of the parent of its record, or -1 for a root. A `graph` takes the edges as the third argument
    * (COMPILE.MODULE.GRAPH). Each entry is an array of the positions of the ends of the edges from its record, in order.
    * A `record` takes an object of records by key, and the key of a record is its key in the object. The run gives an
-   * object with the value of each key (COMPILE.MODULE.RECORD).
+   * object with the value of each key (COMPILE.MODULE.NAMED).
    */
   readonly space?: "array" | "tree" | "graph" | "record";
   /**
@@ -2100,6 +2100,27 @@ function namesOf(e: Expr, out = new Set<string>()): Set<string> {
  */
 const COLUMN_WORK = 10;
 
+/** The facts of a part of a program that decide if it can be a column (`#columnar`). They do not depend on the place. */
+interface PartFacts {
+  /** The names that the part reads, also the names that it binds itself. */
+  readonly names: ReadonlySet<string>;
+  /** The names of the functions that the part calls. */
+  readonly calls: ReadonlySet<string>;
+  /** True when the part has a node of the memo with keys in it. */
+  readonly keyed: boolean;
+}
+
+/**
+ * This function gives the names of all the sets. A set that has each name is the result, so a chain of parts shares one
+ * set. The names of the smaller sets come first, because the read of a new binding is there, and it ends the search of
+ * `#columnar`.
+ */
+function joinedNames(sets: readonly ReadonlySet<string>[]): ReadonlySet<string> {
+  const most = sets.reduce((a, b) => (b.size > a.size ? b : a));
+  const fresh = sets.flatMap((names) => (names === most ? [] : [...names].filter((x) => !most.has(x))));
+  return fresh.length === 0 ? most : new Set([...fresh, ...most]);
+}
+
 /** The parts of the head of a loop over targets: the first value, the condition and the step. */
 interface ForParts {
   readonly init: string;
@@ -2368,7 +2389,7 @@ class Printer {
   readonly treeParts = new Set<TreePart>();
   /** True for a graph space, and true when the program reads the predecessors of a graph (COMPILE.MODULE.GRAPH). */
   readonly #graph: boolean;
-  /** True for a space of named records (COMPILE.MODULE.RECORD). It has no offsets and no tree. */
+  /** True for a space of named records (COMPILE.MODULE.NAMED). It has no offsets and no tree. */
   readonly #record: boolean;
   /** The fields that a record can be without (COMPILE.MODULE.OPTIONAL). */
   readonly #optional: ReadonlySet<string>;
@@ -2378,6 +2399,8 @@ class Printer {
   into = false;
   /** True when the code reads the keys of the run (COMPILE.MODULE.KEYS). */
   runKeys = false;
+  /** True when the code finds a record by its key, so the start of the run makes the map of the keys. */
+  keyMap = false;
   /** True when a helper of the code shows the key of an item, so each list keeps its pairs (COMPILE.MODULE.FUSE.VALUES). */
   readsPairs = false;
   /** The columns of a sheet, for a module of a sheet (COMPILE.MODULE.SHEET). */
@@ -2449,6 +2472,8 @@ class Printer {
   readonly #fnWork = new Map<number, number>();
   /** The expressions whose code is a constant of the run. Each entry is the original of a copy, so a second place of a shared list has the fact too. */
   readonly #constant = new WeakSet<Expr>();
+  /** The facts of each part that `#columnar` read. */
+  readonly #factsOfPart = new WeakMap<Expr, PartFacts>();
   /** The expressions at a place that takes a list: a binding, the head of a list op and the list of an axis. */
   readonly #wantList = new WeakSet<Expr>();
   /** The facts of the list of each function of the memo whose value is a list. */
@@ -2880,12 +2905,16 @@ class Printer {
     const scope = this.#callScope(c, ctx);
     if (c.v.deps.size !== 1 && scope === undefined) return false;
     // A node of the memo with keys keeps its costly part for each value of its keys already.
-    if (this.#keyed(e)) return false;
+    const { names, calls, keyed } = this.#partFacts(e);
+    if (keyed) return false;
     const visible = (name: string): boolean => {
       const bound = ctx.env.get(name);
       return (bound?.deps.size ?? 0) === 0 || (scope?.names.has((bound as Name).code) ?? false);
     };
-    return [...namesOf(e)].every(visible) && !this.#callsLocal(e, ctx);
+    // A function that is at the place of its binding, not at the start of a run, has no code outside the loop.
+    for (const name of names) if (!visible(name)) return false;
+    for (const name of calls) if (ctx.fns.get(name)?.local === true) return false;
+    return true;
   }
 
   /**
@@ -2902,27 +2931,35 @@ class Printer {
     return scope !== undefined && scope.repeats && ctx.level > scope.focus && c.v.deps.has(scope.param) ? scope : undefined;
   }
 
-  /** This method tells if an expression calls a function that is at the place of its binding, not at the start of a run. */
-  #callsLocal(e: Expr, ctx: Ctx): boolean {
-    // Stryker disable next-line ConditionalExpression: a node that is not a call has no field fn, so the map gives undefined
-    if (e.tag === "call" && ctx.fns.get(e.fn)?.local === true) return true;
-    return children(e).some((x) => this.#callsLocal(x, ctx));
-  }
-
-  /** This method tells if an expression has a node of the memo with keys in it. */
-  #keyed(e: Expr): boolean {
-    return (this.#memo.get(e)?.length ?? 0) > 0 || children(e).some((x) => this.#keyed(x));
+  /** This method gives the facts of a part, from the facts of its parts. It walks each node one time, because the parts around it ask for the same facts (COMPILE.MODULE.COST). */
+  #partFacts(e: Expr): PartFacts {
+    const known = this.#factsOfPart.get(e);
+    if (known !== undefined) return known;
+    const parts = children(e).map((x) => this.#partFacts(x));
+    const facts = {
+      names: joinedNames([new Set(e.tag === "var" ? [e.name] : []), ...parts.map((x) => x.names)]),
+      calls: joinedNames([new Set(e.tag === "call" ? [e.fn] : []), ...parts.map((x) => x.calls)]),
+      keyed: (this.#memo.get(e)?.length ?? 0) > 0 || parts.some((x) => x.keyed),
+    };
+    this.#factsOfPart.set(e, facts);
+    return facts;
   }
 
   /**
    * This method gives the work of an expression: a node of the memo and a constant of the run are one read each. A call
-   * adds the work of the body of its function, because the body evaluates at each call.
+   * adds the work of the body of its function, because the body evaluates at each call. The walk stops at `most`, because
+   * each caller only compares the work with `COLUMN_WORK`. So a chain of parts costs no walk of the chain at each part.
    */
-  #work(e: Expr, fns: ReadonlyMap<string, BoundFn>): number {
+  #work(e: Expr, fns: ReadonlyMap<string, BoundFn>, most = COLUMN_WORK): number {
     if (this.#memo.has(e) || this.#constant.has(originalOf(e))) return 1;
     // Stryker disable next-line ConditionalExpression: a node that is not a call has no field fn, so the map gives undefined
     const body = e.tag === "call" ? this.#bodyWork(fns.get(e.fn)) : 0;
-    return children(e).reduce((sum, x) => sum + this.#work(x, fns), 1 + body);
+    let sum = 1 + body;
+    for (const x of children(e)) {
+      if (sum >= most) break;
+      sum += this.#work(x, fns, most - sum);
+    }
+    return sum;
   }
 
   /**
@@ -3159,6 +3196,7 @@ class Printer {
     this.#keys.read = true;
     if (!this.#keys.keyed) return undefined;
     this.runKeys = true;
+    this.keyMap = true;
     return `${this.use("KP")}(KM, ${key})`;
   }
 
@@ -3905,7 +3943,9 @@ class Printer {
       const head = forHead(q, parts);
       // The pair of a keyed print holds the key of its record, and the loop reads the position of that record.
       const read = `${a}[${q}]${KEY_AT}`;
-      const key = [`const ${j} = ${this.#pairKey(j, texts) === j ? read : `KM.get(${read})`};`];
+      const keyed = this.#pairKey(j, texts) !== j;
+      if (keyed) this.keyMap = true;
+      const key = [`const ${j} = ${keyed ? `KM.get(${read})` : read};`];
       // The loop over a clean list has no test of the sentinel (COMPILE.MODULE.FUSE.CLEAN).
       const clean = this.#clean(list.v.list);
       const check = clean ? [] : [`if (${a}[${q}]${AT} === E) ${this.use("F")}();`];
@@ -5618,8 +5658,8 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
     ...(direct || holds.length + varChecks.length === 0 ? [] : [`  if (${[...holds, ...varChecks].join(" || ")}) C("the variables do not keep the schema");`]),
     ...(tree ? ["  const P = PT(parents, n);", ...parts.map((x) => `  ${TREE_PARTS[x][1]}`)] : []),
     ...(graph ? ["  const GO = GR(edges, n);", ...(p.into ? ["  const GN = GI(GO, n);"] : [])] : []),
-    // The keys of an object are different texts, so the map of a space of named records needs no check.
-    ...(p.runKeys ? [record ? "  const KM = new Map(keys.map((k, i) => [k, i]));" : "  const KM = KC(keys, n);"] : []),
+    // The keys of an object are different texts, so a space of named records has the map only when the code reads it. KC also checks the keys of an array.
+    ...(record ? (p.keyMap ? ["  const KM = new Map(keys.map((k, i) => [k, i]));"] : []) : p.runKeys ? ["  const KM = KC(keys, n);"] : []),
     ...[...p.vars].filter(([v]) => !isListVar(v)).map(([v, code]) => `  const ${code} = vars[${JSON.stringify(v)}];`),
   ];
   // The copy of a function of a domain has no mark of the printer, and it keeps each character.
@@ -5713,7 +5753,7 @@ function copiesOf(program: object, exprs: readonly Expr[], starts: EmptyStarts, 
 
 /**
  * This function prints a module. A run with the option `keys` or with a space of named records has keys. For such a run,
- * it prints again with the keys when the first print reads a key (COMPILE.MODULE.KEYS, COMPILE.MODULE.RECORD). Thus a
+ * it prints again with the keys when the first print reads a key (COMPILE.MODULE.KEYS, COMPILE.MODULE.NAMED). Thus a
  * program that reads no key keeps its text.
  */
 function keyedPrint(options: ModuleOptions, print: (keys: KeyPrint) => Emitted): Emitted {
@@ -5739,7 +5779,7 @@ function stackSafe(print: () => Emitted): Emitted {
  * This function prints a program as a standalone ES module. The module exports `VexContractError`, `VEX_ERROR` and a
  * function that takes the records and the variables and gives the value at each key. A module of a tree space takes
  * the parents too. A module of named records takes an object of records by key, and it gives an object with the value of
- * each key (COMPILE.MODULE.RECORD). The function is pure, so a build can use it. The program can be an expression or a document
+ * each key (COMPILE.MODULE.NAMED). The function is pure, so a build can use it. The program can be an expression or a document
  * (DOC.ENTRY).
  *
  * This function is a tool of a build. A print of one module of ireko takes 16 to 172 ms on a CI runner, at 0.833 to

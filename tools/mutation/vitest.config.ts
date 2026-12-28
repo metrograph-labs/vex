@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { GOLDEN_FILE, goldenFaults } from "./golden.ts";
 import { ENTRIES_FILE, type LaneEntry, printsModule, SETUP_FILES, setupPath } from "./layout.ts";
 
 const work = (p: string): string => fileURLToPath(new URL(`./work/${p}`, import.meta.url));
@@ -9,6 +10,13 @@ const pilots = fileURLToPath(new URL("./pilots/src/", import.meta.url)).replaceA
 // Each entry of the export map of each package in work/, as a path in work/ (prepare.mjs writes the file, V-102).
 const listed = JSON.parse(readFileSync(new URL(`./${ENTRIES_FILE}`, import.meta.url), "utf8")) as LaneEntry[];
 const entries = new Map(listed.map((e) => [e.specifier, e.file]));
+
+// Stryker loads this file in its copy, so this check reads the golden files that the tests read (LANE.GOLDEN).
+const golden = JSON.parse(readFileSync(new URL(`./${GOLDEN_FILE}`, import.meta.url), "utf8")) as Record<string, string>;
+const goldenRed = goldenFaults(fileURLToPath(new URL("./", import.meta.url)), golden);
+if (goldenRed.length > 0) {
+  throw new Error(`These golden files of the lane do not have the bytes of the repository. A changed file can be an entry of \`mutate\`, which Stryker prints again. For an old copy, start prepare.mjs (LANE.GOLDEN):\n${goldenRed.join("\n")}`);
+}
 
 // The tests of the four packages in work/, run by the Vitest of the repository. The alias makes "vitest" one copy, and the
 // plugin gives each entry of the four packages (for example "@mark1russell7/vex/query") as the copy that Stryker mutates.
