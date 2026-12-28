@@ -64,7 +64,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "^7.0.0",
+    "@mark1russell7/cue": "^8.0.0",
     "@mark1russell7/rigor-generators": "^0.2.10",
     "@mark1russell7/text": "^0.0.52",
     "@mark1russell7/vex-domains": "workspace:*",
