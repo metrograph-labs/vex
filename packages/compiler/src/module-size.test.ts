@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { NODE_SCHEMA, NODE_SHAPE, SHAPE_DOMAINS } from "../../pilots/src/ireko-shapes.ts";
 import { propertyTimeout } from "../../testkit/src/fc-timeout.ts";
 import { emitModule, emitSheetModule, type Emitted, type ModuleOptions } from "./module.ts";
+import type * as Module from "./module.ts";
 import { aliases, codeOf, copies, deadConstants, deadKeys, heldOnce, inlineOps, keepsLength, literals, liveDecls, onceCells, onceColumns, stores, tidy, tidyLines, type Tidied } from "./module-tidy.ts";
 
 interface Span {
@@ -770,6 +771,11 @@ const numbers = (count: number): readonly number[] => Array.from({ length: count
 const unread = (count: number): readonly string[] => numbers(count).flatMap((i) => [...oneReturn(`col${String(i)}`, "f(j1)"), `  use(x${String(i)});`]);
 /** Columns with one read, each in its loop. */
 const readOnce = (count: number): readonly string[] => numbers(count).flatMap((i) => [...oneReturn(`col${String(i)}`, "f(j1)"), ...overTargets(`    use(G(col${String(i)}(j2)));`)]);
+/** Columns that stay, because a second loop is around each read. After them come columns with one read, and each of them goes. */
+const stayAndGo = (count: number): readonly string[] => [
+  ...numbers(count).flatMap((i) => [...oneReturn(`col${String(i)}`, "f(j1)"), "  for (let o = 0; o < n; o++) {", ...overTargets(`    use(G(col${String(i)}(j2)));`).map((x) => `  ${x}`), "  }"]),
+  ...numbers(count).flatMap((i) => [...oneReturn(`col${String(count + i)}`, "g(j1)"), ...overTargets(`    use(G(col${String(count + i)}(j2)));`)]),
+];
 /** The names of constants, with a comma between them. */
 const constants = (from: readonly number[]): string => from.map((k) => `c${String(k)}`).join(", ");
 
@@ -777,6 +783,30 @@ const constants = (from: readonly number[]): string => from.map((k) => `c${Strin
 const eachRule = (lines: readonly string[]): readonly string[] => [deadKeys, aliases, deadConstants, onceCells, onceColumns, literals, stores, heldOnce, copies, deadConstants].reduce((out, rule) => rule(out), lines);
 /** This function gives a block with a head, the lines of its body and an end. */
 const blockOf = (head: string, body: readonly string[], end = "}"): readonly string[] => [head, ...body.map((x) => `  ${x}`), end];
+
+/** Names of columns where one name is the start of another name. A read of the longer name is not a read of the shorter name. */
+const COLUMNS = ["col1", "col12", "col123", "col2", "col21"];
+/**
+ * This function gives the lines of a column and the lines after the columns that read it. The column reads the column
+ * `from` at `target`, if there is one. A read at `j2` has a place only after the column goes to a loop over `j2`. The use is a read that a column with statements can go to, a read that only a value can go
+ * to, a read in a second loop, or no read.
+ */
+const columnOf = (name: string, from: string | undefined, long: boolean, target: "j1" | "j2", use: "keep" | "value" | "loop" | "none"): readonly [readonly string[], readonly string[]] => {
+  const value = from === undefined ? "f(j1)" : `G(${from}(${target}))`;
+  const lines = long ? [`  const ${name} = Q((j1) => {`, `    const b1 = ${value};`, "    return b1;", "  });"] : oneReturn(name, value);
+  const loop = overTargets(use === "value" ? `    use(h(G(${name}(j2))));` : `    x1 = G(${name}(j2));`);
+  if (use === "none") return [lines, []];
+  return [lines, use === "loop" ? ["  for (let o = 0; o < n; o++) {", ...loop.map((x) => `  ${x}`), "  }"] : loop];
+};
+/** The lines of a run with columns. A column reads only a column before it in `names`, so no column reads itself. The declarations have each order. */
+const columnRuns = fc.shuffledSubarray(COLUMNS, { minLength: 1 }).chain((names) =>
+  fc
+    .tuple(
+      fc.tuple(...names.map((name, i) => fc.tuple(fc.nat(i), fc.boolean(), fc.constantFrom("j1", "j1", "j2"), fc.constantFrom("keep", "value", "loop", "none", "none")).map(([k, long, target, use]) => columnOf(name, k === i ? undefined : names[k], long, target, use)))),
+      fc.shuffledSubarray([...names.keys()], { minLength: names.length }),
+    )
+    .map(([columns, order]) => [...order.flatMap((i) => columns[i]?.[0] ?? []), ...columns.flatMap(([, use]) => use)]),
+);
 
 describe("COMPILE.MODULE.COST: the work of the last pass", () => {
   it("COMPILE.MODULE.COST: the searches of a removal grow with the count of the constants, and not with its square", () => {
@@ -829,6 +859,40 @@ describe("COMPILE.MODULE.COST: the work of the last pass", () => {
     expect(onceCells(cells(80))).toStrictEqual(numbers(80).map(() => "  use(G(f(x)));"));
     // A column that stays at first goes after a later change, because its read gets a place.
     expect(onceColumns([...oneReturn("col1", "f(j1)"), ...oneReturn("col2", "G(col1(j1))"), "  for (const o of K) {", "    use(G(col2(j1)));", "  }", ...oneReturn("col3", "g(j1)"), ...overTargets("    use(G(col3(j2)));")])).toStrictEqual([...oneReturn("col2", "G(f(j1))"), "  for (const o of K) {", "    use(G(col2(j1)));", "  }", ...overTargets("    use(G(g(j2)));")]);
+  });
+
+  it("V-104 COMPILE.MODULE.COST: a column that stays costs no new search after each column that goes", () => {
+    const steps = (count: number): number => executionsOf(() => onceColumns(stayAndGo(count))).length + callsOf("indexOf", () => onceColumns(stayAndGo(count)));
+    const small = steps(20);
+    expect(small).toBeGreaterThan(0);
+    expect(steps(80)).toBeLessThanOrEqual(small * 5);
+    const lines = stayAndGo(80);
+    expect(onceColumns(lines)).toStrictEqual([...lines.slice(0, 80 * 8), ...numbers(80).flatMap(() => overTargets("    use(G(g(j2)));"))]);
+  });
+
+  it("V-104 COMPILE.MODULE.COST: a print walks each part of a deep loop a fixed number of times", async () => {
+    // The setup of the tests puts the gate of the keys around each print, and that gate walks the program too. So this test takes the module itself.
+    const actual = await vi.importActual<typeof Module>("./module.ts");
+    /** This function gives the count of each read of the form of a node in a print of a chain of bindings in a loop. */
+    const readsOf = (levels: number): number => {
+      let reads = 0;
+      const seen = (e: Expr): Expr =>
+        new Proxy(e, {
+          get(target, key, receiver): unknown {
+            if (key === "tag") reads++;
+            return Reflect.get(target, key, receiver) as unknown;
+          },
+        });
+      let e = seen(ref("n"));
+      for (const i of numbers(levels)) {
+        const name = `x${String(i)}`;
+        e = seen(let_({ [name]: seen(ref("n")) }, seen(op("add", e, seen(v(name))))));
+      }
+      expect(actual.emitModule(seen(op("sum", seen(each(axes.all, e)))), { domains: [NumDomain], schema: { fields: { n: "number" } } }).ok).toBe(true);
+      return reads;
+    };
+    // Two times the levels give two times the reads. A walk of all the parts below each part gives four times the reads.
+    expect(readsOf(160) / readsOf(80)).toBeLessThan(2.2);
   });
 
   it("COMPILE.MODULE.COST: a run with no statement of a rule starts no rule", () => {
@@ -894,6 +958,32 @@ describe("COMPILE.MODULE.COST: the work of the last pass", () => {
     expect(codeOf("const x1 = 'a' + `b` + /c/;")).toBe("const x1 =     + ` ` +    ;");
     // An escaped quote does not end a text.
     expect(codeOf(String.raw`f("a\"b", c)`)).toBe("f(      , c)");
+  });
+
+  it("V-104 COMPILE.MODULE.COST: after the rule of the columns, no column is left that the rule can print at its read", () => {
+    let changed = 0;
+    let kept = 0;
+    fc.assert(fc.property(columnRuns, (lines) => {
+      const out = onceColumns(lines);
+      expect(onceColumns(out)).toBe(out);
+      if (out !== lines) changed++;
+      if (out.some((x) => x.includes(" = Q("))) kept++;
+    }), { numRuns: 1000 });
+    expect(changed).toBeGreaterThan(300);
+    expect(kept).toBeGreaterThan(300);
+  });
+
+  it("V-104 COMPILE.MODULE.COST: a column that stays goes later, when a move takes its fault away", () => {
+    // The read of col1 is at j2, and it gets a loop over j2 when col2 goes.
+    expect(onceColumns([...oneReturn("col1", "f(j1)"), ...oneReturn("col2", "G(col1(j2))"), ...overTargets("    use(G(col2(j2)));")])).toStrictEqual(overTargets("    use(G(G(f(j2))));"));
+    // The column col2 in the body of col1 binds j1 again. When col2 goes, no line of the body binds j1.
+    const around = ["  const col1 = Q((j1) => {", ...oneReturn("col2", "f(j1)", "    "), "    return G(col2(j1));", "  });"];
+    expect(onceColumns([...around, ...overTargets("    use(G(col1(j2)));")])).toStrictEqual(overTargets("    use(G(G(f(j2))));"));
+  });
+
+  it("V-104 COMPILE.MODULE.SIZE.COLUMN: the read of a column is not the read of a column with a longer name", () => {
+    const longer = [...oneReturn("col12", "g(j1)"), "  use(col12);"];
+    expect(onceColumns([...oneReturn("col1", "f(j1)"), ...longer, ...overTargets("    use(G(col1(j2)));")])).toStrictEqual([...longer, ...overTargets("    use(G(f(j2)));")]);
   });
 
   const text = fc.constantFrom('"a"', '""', '"x: {"', '"f(c1)"', "c1", "G(c1)", " + ", "[", "]", "(", ")", " ", ";", "1");

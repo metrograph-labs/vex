@@ -73,6 +73,9 @@ const IMPORT = /(?:\bfrom|\bimport\(?)\s*["'](\.{1,2}\/[^"']+)["']/gu;
 
 const isTest = (path: string): boolean => path.endsWith(".test.ts");
 
+/** This function tells if a path names a golden file: a file in a folder `__golden__`, which holds the expected text of a test. */
+export const isGolden = (path: string): boolean => /(?:^|\/)__golden__\//u.test(path);
+
 /** A comment at the start of a line, and an import or an export of a type. Neither of them loads a file. */
 const NOT_LOADED = /^\s*\/\*[\s\S]*?\*\/|^\s*\/\/.*$|^\s*(?:import|export)\s+type\b[^;]*;/gmu;
 
@@ -122,6 +125,7 @@ export function printsModule(file: string): boolean {
 const COMPUTED_IMPORTS: Readonly<Record<string, string>> = {
   "module.test.ts": "a module that the test prints to a temporary folder",
   "module-run-name.test.ts": "a module that the test prints to a temporary folder",
+  "module-types.test.ts": "a module that the test prints",
   "program-fixed.test.ts": "a module that the test prints to a temporary folder",
   "slope.test.ts": "a module that the test prints to a temporary folder",
 };
@@ -480,11 +484,11 @@ export function packageOfPart(part: string): string {
   return part.split(".")[0] ?? part;
 }
 
-/** This function gives the source files of a package that the lane mutates, as paths of its package folder. */
+/** This function gives the source files of a package that the lane mutates, as paths of its package folder. No golden file is one of them (LANE.GOLDEN). */
 function sourceFiles(root: string, name: string): string[] {
   return readdirSync(join(root, "packages", name, "src"), { recursive: true, encoding: "utf8" })
     .map((file) => file.replaceAll("\\", "/"))
-    .filter((file) => file.endsWith(".ts") && !isTest(file) && file !== "index.ts" && !NOT_MUTATED.has(`${name}/${file}`))
+    .filter((file) => file.endsWith(".ts") && !isTest(file) && !isGolden(file) && file !== "index.ts" && !NOT_MUTATED.has(`${name}/${file}`))
     .toSorted();
 }
 

@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 /** The smoke tests of the site run against the built site, at the base path of GitHub Pages. */
 export default defineConfig({
   testDir: "./e2e",
+  // The setup packs and installs the sheet package for the test of its tarball.
+  globalSetup: "./e2e/sheet-packed.setup.ts",
   fullyParallel: true,
   reporter: process.env["CI"] === undefined ? "list" : [["list"], ["github"]],
   use: { baseURL: "http://127.0.0.1:4330/vex/" },

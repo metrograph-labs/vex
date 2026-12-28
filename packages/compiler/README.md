@@ -84,21 +84,22 @@ The source has no name and no literal of the program. It reads each one from a l
 | `installTier2(options)` | Tier 2 for each program of the core. It gives a function that puts the earlier compiler back. |
 | `generate(expr, options)` | The loop IR and the source of a program for the options, or the reason that it has none |
 | `load(generated)` | The function of tier 2. It gives the value, or `FALLBACK`. |
-| `emitModule(expr, options)` | The source of a standalone ES module of a program over an array or a tree, or the reason that it has none |
+| `emitModule(expr, options)` | The source of a standalone ES module of a program over an array, a tree, a graph or named records, or the reason that it has none |
+| `emitModuleTypes(options)` | The declaration file (`.d.ts`) of the module that `emitModule` prints with the same options |
 | `emitSheetModule(columns, options)` | The source of a standalone ES module of the formula columns of a sheet, with the results of `SheetRun` |
 
 `tiered`, `generate` and `emitModule` take an expression or a document of coeval, as `toDocument` of `@mark1russell7/vex` gives it.
 
 ### The options of a module
 
-`emitModule` and `emitSheetModule` come from the entry `@mark1russell7/vex-compiler/module`. This entry loads a parser, and the root entry does not. They take these options:
+`emitModule`, `emitModuleTypes` and `emitSheetModule` come from the entry `@mark1russell7/vex-compiler/module`. This entry loads a parser, and the root entry does not. They take these options:
 
 | Option | What it does |
 |---|---|
-| `schema` | The kinds of the fields of the records and of the variables. A field can have a `ListKind`. |
+| `schema` | The kinds of the fields of the records and of the variables. A field can have a `ListKind`. The list `optional` names the fields that a record can be without. |
 | `domains` | The domains of the ops of the program |
 | `name` | The name of the function of the module. The default is `run`. |
-| `space` | `"array"`, `"tree"` or `"graph"`. The default is `"array"`. |
+| `space` | `"array"`, `"tree"`, `"graph"` or `"record"`. The default is `"array"`. A module of a sheet does not take `"record"`. |
 | `fuse` | `false` prints the code without the fusion of the list ops. The default is `true`. |
 | `faults` | `throw` lets a fault of the printed code leave the run. An exception of a function of a domain stays an error of Vex. The default is `value`, which gives an error of Vex for each exception. |
 | `lists` | `"envelope"` gives each list of the input and of the result as a `vex.list`. `"plain"` gives plain arrays of the values, with `VEX_ERROR` for an error item. The default is `"envelope"`. |
@@ -109,7 +110,11 @@ The source has no name and no literal of the program. It reads each one from a l
 
 With `fuse`, a value that does not depend on the key is one `vex.list` at each key, and this object is frozen. Each other `vex.list` of a result is not frozen.
 
-With `lists: "plain"`, the key of an item of the input is the text of its position, and the result has no keys. A list in a record or in an argument of an op stays a `vex.list`. The module prints no types, so the host declares `T[]` for a list of `T`.
+With `lists: "plain"`, the key of an item of the input is the text of its position, and the result has no keys. A list in a record or in an argument of an op stays a `vex.list`.
+
+With `space: "record"`, the run takes an object of records by key, and it gives an object with the value of each key. The move `key` finds a record by its name. Such a space has no offset and no axis `window`.
+
+A read of an absent optional field gives the error of Vex, as in the interpreter. An absent field has no value, `undefined` or `null`. A value of another kind throws a `VexContractError`. In the types of `emitModuleTypes`, an optional field has a `?`.
 
 With `keys: true`, the last argument of the run is an array with one different text for each record. `get`, `without`, each `vex.list` and the move `key` use these texts. A program that reads no key of a record keeps its text, so the option costs no bytes there. In an array space, a program that reads a key has no offset and no axis `window`.
 

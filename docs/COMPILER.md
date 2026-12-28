@@ -384,6 +384,10 @@ A row can move with no change of the printer. The process imports the source of 
 
 The last pass (COMPILE.MODULE.SIZE) also has a cost in the first print of a process, because the first run of each function costs a compilation. So one walk of the lines first finds the kinds of statement of the run (`tidyLines` in `module-tidy.ts`). A rule starts only when the lines have its kind of statement. The run of `place` has no such statement, so its print starts no rule.
 
+**A print of a deep program (V-104).** A print near the limit of the nesting walked its lines and its parts again at each level. Two walks were the cause. The rule of the columns searched all the text again for each column that stays, after each column that goes. At 499 levels that was 13,219 reads of a column for 216 columns that go. The check of a column in the printer walked all the parts below each part of the program.
+
+After the repair, one walk counts the reads of all the columns. A column that stays gets a new check only when a move can change its answer. The printer keeps the facts of each part, and the count of the work stops at the limit `COLUMN_WORK`. The gates count steps, not time, so they give one result on each machine. They are in `module-size.test.ts`, and each gate has two sizes of one program. Each binding still copies the names around it, and no gate counts that copy.
+
 A read has no power if the worst second pair of its A/A arm is over the cap `AA_CAP`. Such a read prints `UNDECIDED`. It is not a pass, and it does not count. The gate takes another read, up to 3 reads, and it fails if no read decides.
 
 The target of each module is a median ratio of 1.10 or less, with a second pair of 1.20 or less. The limits come from the reads in `packages/pilots/bench/module-cost-reads.json`: 14 jobs of CI on 6 CPU models, from 2026-12-18 to 2026-12-22. The limit of a module from its reads is the worst read plus the spread of the reads, rounded up. A module with a limit of 1.10 or less from its reads has the target as its limit. Each other module has its own line, with a cap of 1.25. A line holds the cost of today.
@@ -619,7 +623,7 @@ A module of a sheet still evaluates each cell in each run. A change of a formula
 
 ### 7.6 Fusion of list ops
 
-This section is the design of the roadmap item COMPILE-FUSE (`REVIEW.md` §11). Steps 1 to 10 are done, but the bench result of step 9 is open. They are the option `fuse` (COMPILE.MODULE.FUSE.OFF), the facts of the lists (COMPILE.MODULE.FUSE.FACTS) and the clean form (COMPILE.MODULE.FUSE.CLEAN). The fourth step fuses `flat` over `each` (COMPILE.MODULE.FUSE, COMPILE.MODULE.FUSE.ITEM). The fifth step fuses the chains of `append`, and `sortBy` sorts a fresh array in place (COMPILE.MODULE.FUSE). The sixth step lets `AO` take a fresh first list (COMPILE.MODULE.FUSE.ADOPT). The seventh step gives one frozen `vex.list` for each run (COMPILE.MODULE.FUSE.OUT). The eighth step gives a small sort in place an insertion sort (COMPILE.MODULE.FUSE.SORT). The tenth step removes the keys that no code reads (COMPILE.MODULE.FUSE.VALUES).
+This section is the design of the roadmap item COMPILE-FUSE (`REVIEW.md` §11). Steps 1 to 11 are done, but the bench result of step 9 is open. They are the option `fuse` (COMPILE.MODULE.FUSE.OFF), the facts of the lists (COMPILE.MODULE.FUSE.FACTS) and the clean form (COMPILE.MODULE.FUSE.CLEAN). The fourth step fuses `flat` over `each` (COMPILE.MODULE.FUSE, COMPILE.MODULE.FUSE.ITEM). The fifth step fuses the chains of `append`, and `sortBy` sorts a fresh array in place (COMPILE.MODULE.FUSE). The sixth step lets `AO` take a fresh first list (COMPILE.MODULE.FUSE.ADOPT). The seventh step gives one frozen `vex.list` for each run (COMPILE.MODULE.FUSE.OUT). The eighth step gives a small sort in place an insertion sort (COMPILE.MODULE.FUSE.SORT). The tenth step removes the keys that no code reads (COMPILE.MODULE.FUSE.VALUES). The eleventh step fuses the maps, so a chain of filter, map, `append` and `sortBy` is one loop (COMPILE.MODULE.FUSE.PIPE).
 
 The test `spec-coverage.test.ts` fails for each ID of `spec/README.md` without a test. Thus an ID stayed in this section until its test existed. Then it moved to the spec.
 
@@ -862,12 +866,13 @@ Each step is one pull request. P17 and the golden files check each step, and the
 2. Add the facts `clean`, `fresh` and the count of the reads of each list node (COMPILE.MODULE.FUSE.FACTS). Do not change the printed code. Done.
 3. Print the clean form (COMPILE.MODULE.FUSE.CLEAN). Remove `V`, the test of the sentinel and `VW` where the facts hold. Done.
 4. Fuse `each` with `flat`, also the filter form and `fill(1, v)` in a body (COMPILE.MODULE.FUSE, COMPILE.MODULE.FUSE.ITEM). Done.
-5. Fuse the chains of `append`, and make `sortBy` a sink. Done. A chain fuses only when a part pushes its items, because a copy loop costs more than `concat`. In a sheet with a search, a chain that reads a cell keeps its arrays. The interpreter reads each cell of an append also after an error, and the fused chain stops at the first error.
+5. Fuse the chains of `append`, and make `sortBy` a sink. Done. A chain fuses only when a part pushes its items, because a copy loop costs more than `concat`. An `each` next to an array also keeps `concat`, but not in a `sortBy`, because the sort then needs no second array. In a sheet with a search, a chain that reads a cell keeps its arrays. The interpreter reads each cell of an append also after an error, and the fused chain stops at the first error.
 6. Make `AO` take a fresh list, and the last append after a loop push in place (COMPILE.MODULE.FUSE.ADOPT). Done. A literal is not fresh, so a loop that starts with the empty literal keeps its first copy. That copy has no items, so its cost is small. Then an append of `fill(1, x)` into the array pushes its item directly, with no `FI` and no `AOC`.
 7. Make one frozen envelope for each run (COMPILE.MODULE.FUSE.OUT), in a MINOR version (§7.6, the open questions). Done. Only a list that one object serves to more than one key is frozen, with its array of items and its nested lists. The helpers `LS` and `LSC` print this form. Each other list of a result is not frozen, as in version 0.17.2. These lists are a value that reads a key, a column of lists of a sheet and each list of a module of `fuse` false. Thus the option `fuse` changes the frozen state of a list that reads no key, and it changes no value. With `fuse` false, each key keeps its own envelope, so a bench can compare the two forms. A plain array stays one array for each key, and it is not frozen. The decision covers only the `vex.list`, and a host can change an array. A column of a sheet keeps one list for each cell, so no two keys share a list, and the list is not frozen. A list in an argument or in a field stays frozen (`LV`, `LVC`), as in version 0.17.2 (COMPILE.MODULE.LIST.ARG, COMPILE.MODULE.LIST.FIELD). The array keeps that object, so more than one key can read it.
 8. Make the sort in place cheap for small lists (COMPILE.MODULE.FUSE.SORT). Done. A list of 64 items or fewer gets an insertion sort, with the results of the interpreter. This step has no bench result, so it claims no speed gain.
 9. Run P17 with `fuse` on and off, and the mutation lane of the compiler in CI. Then make the release with its bench result. The random properties of each space use the two forms of `fuse`. The mutation lane and the releases have the fusion. The bench result against the hand code is open.
 10. Remove the keys of the lists when no code reads a key (COMPILE.MODULE.FUSE.VALUES). Done. The modules `tree` and `avoid` of ireko are smaller by 2 %. Their speed needs the bench of ireko in CI, so this step claims no speed gain.
+11. Fuse `each` over the axis `list` as a stage (COMPILE.MODULE.FUSE.PIPE). Done. The loop of a list goes into the loop of the `each` that reads it. The items of an `each` go into the output of `append` or into the buffer of `sortBy`. An `each` over the list of an `append` or of a `sortBy` keeps a loop of its own. An append can have more than one loop, and a sorted buffer is an array. A list of a reversed axis, of a `fold`, of a name, of the memo and of a column keeps its array. A constant of the run keeps its array when its reader reads the key, because each key makes the list again without it. A chain that is a constant in full is one loop. So does each list of a sheet with a search. The property P17 of `module-fuse-pipe.test.ts` compares random chains with the interpreter, with `fuse` on and off. This step has no bench result, so it claims no speed gain.
 
 These golden files change. The files in `packages/core/src/__golden__` do not change, because they are the IR and the traces of tier 1:
 
@@ -881,6 +886,7 @@ These golden files change. The files in `packages/core/src/__golden__` do not ch
 | 7 | `module-fuse.js`, the one golden file of a module whose value is a list. The two hashes of the modules of `fuse` false in the tests change only by the text of `LO`. |
 | 8 | `module-fuse.js` and `module-plain.js`, only by the text of `SKI`. No other golden file prints `SBI` or `SKI`. The two hashes of the modules of `fuse` false do not change. |
 | 10 | `module-plain.js` and `module-tree.js` have no keys. The files of the modules that give a `vex.list` keep their pairs. |
+| 11 | `module-list-build.js`, `module-list-loops.js` and `module-list-values.js`. The two hashes of the modules of `fuse` false do not change. |
 
 #### Open questions
 
@@ -1194,7 +1200,7 @@ The owner made these decisions on 2026-10-16:
 | C3 ireko | The kinds (§3.2) and `returns` on the ops of the built-in domains, then the inline forms (§7.1), `grid` as a Vex program, standalone modules in the build of ireko, then the closed form of `radial` and the audits | The golden files of ireko do not change, and its benchmarks hold |
 | C4 Iteration | `fold`, `iterate`, domain kernels, then `tree` and `layers` of ireko | Each construct passes each stage, and the layouts of ireko do not change |
 | C5 Later | Cell reads in the generated code (§7.4), other back ends, recalculation (§7.5) | A decision of the owner |
-| C6 Fusion (planned) | The fusion of list ops in modules (§7.6): one loop for a chain, lists without error items, one envelope for each run | P17 passes with the option `fuse` on and off, and the module of the shapes of ireko is at 1.4 times the hand code or less |
+| C6 Fusion | The fusion of list ops in modules (§7.6): one loop for a chain, lists without error items, one envelope for each run | P17 passes with the option `fuse` on and off (`P17 COMPILE.MODULE.FUSE.PIPE` in `module-fuse-pipe.test.ts`), and the module of the shapes of ireko is at 1.4 times the hand code or less. The part of P17 is done. The part of the 1.4 is open, because no bench proves it |
 
 A separate item: the mutation score of the test kit was 95.47 %, near the gate of 95 %. Tests for its survivors gave it 99.5 % (2026-10-15). Note of 2026-11-05: this score counts a time-out of the clock as a stopped mutant. A re-read follows the lane PR.
 
@@ -1361,7 +1367,7 @@ The source of tier 2 has approximately seven lines for each node: the checks of 
 - A node of the memo with a loop of its own is one function of its keys. Two nodes with the same expression share the function.
 - A node whose key is only in one test of a list op keeps its items. One pass gives the items, and each lookup uses them. With the test `===`, the lookup is a map of the groups. With `<` and values that do not decrease, the lookup is a binary search on the prefixes.
 
-The printer takes a part of the language. It takes an array space, a tree space or a graph space. It takes the fields and the variables of the schema, and the axes `all`, `others` and `window`. A tree space also has the move `parent` and the axes of a tree ("Tree spaces" below). A graph space has the axes of a graph ("Graph spaces and reduce" below). Each op site must have a static op, and another construct gives a reason.
+The printer takes a part of the language. It takes an array space, a tree space, a graph space or a space of named records. It takes the fields and the variables of the schema, and the axes `all`, `others` and `window`. A tree space also has the move `parent` and the axes of a tree ("Tree spaces" below). A graph space has the axes of a graph ("Graph spaces and reduce" below). Each op site must have a static op, and another construct gives a reason.
 
 A property compares random programs with the interpreter, and the grid pilot compares the module with the code of ireko. The golden files `__golden__/module-*.js` keep the text of some modules, so a change of the text shows in review.
 
@@ -2203,7 +2209,7 @@ The CPU profile of the module of `NODE_SHAPE` in ireko had 12 % in `LOC` and 6 %
 - An error item of the result is `VEX_ERROR` itself, at its place in the array. An error of the value at a key is `VEX_ERROR` too. A value of the program is not `VEX_ERROR`, and a list is an array. Thus the host can tell each error from a value. The module does not change an error into a value.
 - A list in a record and a list in an argument of an op stay a frozen `vex.list` (COMPILE.MODULE.LIST.FIELD, COMPILE.MODULE.LIST.ARG). The interpreter gives them so, and the ops of the domains read them so.
 - The helper `LP` gives the result, and `LPC` is its clean form (COMPILE.MODULE.FUSE.CLEAN). The helper `LCP` gives a column of lists of a sheet.
-- The module prints no types. The host declares them: `T[]` for a list of `T`, and `T | typeof VEX_ERROR` for an item that can be an error.
+- The function `emitModuleTypes` gives the types of the input (COMPILE.MODULE.TYPES). The host declares the types of the result: `T[]` for a list of `T`, and `T | typeof VEX_ERROR` for an item that can be an error.
 
 In the module of `NODE_SHAPE`, `LA` reads the two lists of the input in the place of `LI`. `LPC` gives the result in the place of the one envelope of the run (COMPILE.MODULE.FUSE.OUT). The value at each key is `[rows, columns]`, two arrays of bands. No code of the plain module reads a key, so its lists hold no keys (COMPILE.MODULE.FUSE.VALUES). The plain module has 8599 bytes. The golden file `module-plain.js` keeps its text.
 
@@ -2239,6 +2245,35 @@ In a module, the key of a record is the text of its position. A host keys its no
 The order of the keys is the order of the records. `Object.entries` puts a key that is a whole number first. Thus a test with such keys needs a space that keeps its order.
 
 The test `module-keys.test.ts` compares each form with the interpreter over a space with the same keys (P17). It also pins the text of the programs that read no key.
+
+#### Named records (COMPILE.MODULE.NAMED)
+
+A host can hold its records in an object, for example the state of each part of a system by its name. A condition on such a state reads a record with `key("power.grid")`. The option `keys` takes the names in a second array, so the host changed its object before each run. With `space: "record"`, the run takes the object.
+
+- The run reads the keys and the records of the object one time each. The order is the order of `space.record`, so a key that is a whole number comes first.
+- The names are the keys of the space. Thus the printer has the two steps of the option `keys`. A program that reads no key makes no map of the keys. The keys of an object are different texts, so the run does not check them.
+- The result is an object with the value of each key. Its keys are own properties, for example a key `__proto__`.
+- A space of named records has no offsets, so an offset gives an error at each key. The axis `window` gives a reason.
+- A module of a sheet and the option `dispatch` at `run` do not take this space, and they give a reason.
+
+#### Fields that a record can be without (COMPILE.MODULE.OPTIONAL)
+
+The interpreter gives `#N/A` where a program reads an absent field. The check of a module refused the whole run for one such record. Thus a host gave each field a value, and a false value is not an absent one. The list `optional` of the schema names the fields that a record can be without:
+
+```ts
+emitModule(program, { domains, schema: { fields: { stopped: "boolean", hours: "number" }, optional: ["hours"] }, space: "record" });
+```
+
+- The check of a record accepts an absent optional field: no value, `undefined` or `null`. The interpreter reads each of these as an absent field. A value of another kind is against the schema, as before.
+- The helper `OF` reads an optional field. It calls `F` for an absent value, so the read is code that can throw. Thus `ifError`, the loops and the constants of the run keep the errors of the interpreter.
+- A field that the list does not name keeps its code, so a module without the list keeps its text.
+- Tier 2 has the error of an absent field for each field, so it does not read the list.
+
+#### The types of a module (COMPILE.MODULE.TYPES)
+
+`emitModuleTypes(options)` gives the text of a declaration file for the module of the same options. A build writes the two files side by side. The type of a record has a `?` at each optional field, so the type check of the host says which field can be absent. The function reads only the options. Thus the value at a key has the type `unknown`, and a value of a domain has the type `unknown` too.
+
+The test `module-record.test.ts` compares random programs over random records with the interpreter (P17). Each optional field is present in some records and absent in others. The seeds come from `@mark1russell7/rigor-generators`. The test `module-types.test.ts` loads a module with its golden types, so the type check of the tests fails when the types are wrong.
 
 #### The domain of an op in the run (COMPILE.MODULE.DISPATCH)
 

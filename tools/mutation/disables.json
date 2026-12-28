@@ -97,10 +97,6 @@
   },
   {
     "file": "packages/compiler/src/module.ts",
-    "comment": "// Stryker disable next-line ConditionalExpression: a node that is not a call has no field fn, so the map gives undefined"
-  },
-  {
-    "file": "packages/compiler/src/module.ts",
     "comment": "// Stryker disable next-line ConditionalExpression: with no locals the scan below finds no read, so this return only saves the scan"
   },
   {
@@ -158,6 +154,10 @@
   {
     "file": "packages/compiler/src/module.ts",
     "comment": "// Stryker disable next-line ConditionalExpression: atMostOne gives no fused loop in the body of a filter in place"
+  },
+  {
+    "file": "packages/compiler/src/module.ts",
+    "comment": "// Stryker disable next-line ConditionalExpression: atMostOne gives no each in the body of a filter in place"
   },
   {
     "file": "packages/compiler/src/module.ts",

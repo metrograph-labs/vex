@@ -46,6 +46,7 @@ type ModuleOptions: build/module-entry.d.ts#ModuleOptions
 type ModuleSchema: build/module-entry.d.ts#ModuleSchema
 type SheetModuleOptions: build/module-entry.d.ts#SheetModuleOptions
 emitModule: build/module-entry.d.ts#emitModule
+emitModuleTypes: build/module-entry.d.ts#emitModuleTypes
 emitSheetModule: build/module-entry.d.ts#emitSheetModule
 functionText: build/module-entry.d.ts#functionText
 
@@ -61,6 +62,7 @@ export interface ListKind {
 export interface Schema {
   readonly fields?: Readonly<Record<string, Kind | ListKind>>;
   readonly vars?: Readonly<Record<string, Kind | ListKind>>;
+  readonly optional?: readonly string[];
 }
 
 ### build/index.d.ts#DEFAULT_AFTER
@@ -414,7 +416,7 @@ interface ModuleOptions {
   readonly schema: Schema;
   readonly dispatch?: "print";
   readonly name?: string;
-  readonly space?: "array" | "tree" | "graph";
+  readonly space?: "array" | "tree" | "graph" | "record";
   readonly maxStep?: VexStep;
   readonly fuse?: boolean;
   readonly lists?: "envelope" | "plain";
@@ -427,6 +429,7 @@ interface ModuleOptions {
 interface ModuleSchema {
   readonly fields?: Readonly<Record<string, Kind | ListKind | "any">>;
   readonly vars?: Readonly<Record<string, Kind | ListKind | "any">>;
+  readonly optional?: readonly string[];
 }
 
 ### build/module-entry.d.ts#SheetModuleOptions
@@ -438,6 +441,9 @@ interface SheetModuleOptions extends ModuleOptions {
 
 ### build/module-entry.d.ts#emitModule
 export declare function emitModule(source: Expr | Envelope, options: ModuleOptions | DispatchModuleOptions): Emitted;
+
+### build/module-entry.d.ts#emitModuleTypes
+export declare function emitModuleTypes(options: ModuleOptions | DispatchModuleOptions): Emitted;
 
 ### build/module-entry.d.ts#emitSheetModule
 export declare function emitSheetModule(columns: ReadonlyMap<string, Expr>, options: SheetModuleOptions): Emitted;
