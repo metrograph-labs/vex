@@ -161,6 +161,10 @@
   },
   {
     "file": "packages/compiler/src/module.ts",
+    "comment": "// Stryker disable next-line ConditionalExpression: atMostOne gives no each in the body of a filter in place"
+  },
+  {
+    "file": "packages/compiler/src/module.ts",
     "comment": "// Stryker disable next-line UpdateOperator: a level of a loop is a name, so a count down gives other names, and the same code"
   },
   {
