@@ -948,15 +948,23 @@ class DispatchPrinter {
 }
 
 /**
+ * This function gives the reason why no module with the option `dispatch` at `run` has the other options, or `undefined`.
+ * `emitModuleTypes` uses it too, so the types of a module and the module refuse the same options.
+ */
+export function dispatchReason(options: DispatchModuleOptions): string | undefined {
+  if (options.space !== undefined && options.space !== "array") return `the space "${options.space}" with the option "dispatch" at "run"`;
+  if (options.lists === "plain") return 'the option "lists" at "plain" with the option "dispatch" at "run"';
+  if (options.keys === true) return 'the option "keys" with the option "dispatch" at "run"';
+  return undefined;
+}
+
+/**
  * This function gives the source of the module of a program with the option `dispatch` at `run`. The program passed the
  * checks of the interpreter, and each place of it has its own object. A part of the program or an option that such a
  * module does not have throws a `NotStandalone` with the reason.
  */
 export function printDispatched(expr: Expr, options: DispatchModuleOptions, name: string): string {
-  if (options.space !== undefined && options.space !== "array") throw new NotStandalone(`the space "${options.space}" with the option "dispatch" at "run"`);
-  if (options.lists === "plain") throw new NotStandalone('the option "lists" at "plain" with the option "dispatch" at "run"');
-  if (options.keys === true) throw new NotStandalone('the option "keys" with the option "dispatch" at "run"');
-  const bad = nameReason(name);
+  const bad = dispatchReason(options) ?? nameReason(name);
   if (bad !== undefined) throw new NotStandalone(bad);
   const p = new DispatchPrinter(expr, options);
   const value = p.expr(expr, { env: new Map(), focus: new Focus("o", true) });

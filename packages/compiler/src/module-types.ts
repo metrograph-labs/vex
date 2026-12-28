@@ -3,8 +3,9 @@
  * that `emitModule` prints. The types come only from the options, so this file does not read the program. The text says
  * which field a record can be without (COMPILE.MODULE.OPTIONAL).
  */
-import type { Kind, ListKind } from "./facts.ts";
+import { kindOfDomain, primitiveOf, type Kind, type ListKind } from "./facts.ts";
 import { ERROR_NOTE, nameReason } from "./module-copy.ts";
+import { dispatchReason } from "./module-dispatch.ts";
 import { type DispatchModuleOptions, type Emitted, type ModuleOptions, runOf } from "./module.ts";
 
 /** The type of a list of the input in the form `envelope`: a `vex.list` with items that keep the check of a run. */
@@ -20,6 +21,21 @@ const LIST_TYPE = [
 function typeOf(kind: Kind | ListKind | "any", plain: boolean): string {
   if (typeof kind === "object") return plain ? `readonly (${typeOf(kind.list, plain)} | typeof VEX_ERROR)[]` : `ModuleList<${typeOf(kind.list, plain)}>`;
   return kind === "number" || kind === "string" || kind === "boolean" ? kind : "unknown";
+}
+
+/** This function gives the kind of the values in the lists of a kind, at each depth. */
+const innerKind = (kind: Kind | ListKind | "any"): Kind | "any" => (typeof kind === "object" ? innerKind(kind.list) : kind);
+
+/**
+ * This function gives the reason why the check of the input has no code: a kind that no domain has. A module with the
+ * option `input` at `trust` has no such check, so it takes each kind.
+ */
+function kindReason({ schema, domains = [], input }: ModuleOptions | DispatchModuleOptions): string | undefined {
+  if (input === "trust") return undefined;
+  const known: ReadonlySet<string> = new Set(domains.map(kindOfDomain));
+  const kinds = [...Object.values(schema.fields ?? {}), ...Object.values(schema.vars ?? {})].map(innerKind);
+  const open = kinds.find((k) => k !== "any" && primitiveOf(k) === undefined && !known.has(k));
+  return open === undefined ? undefined : `the schema has the kind ${open}, and no domain has it`;
 }
 
 /** This function gives the name of a property: a JavaScript name as it is, and each other text in quotes. */
@@ -45,7 +61,7 @@ function interfaceOf(note: string, name: string, kinds: Readonly<Record<string, 
 export function emitModuleTypes(options: ModuleOptions | DispatchModuleOptions): Emitted {
   const run = runOf(options);
   if ("reason" in run) return { ok: false, reason: run.reason };
-  const bad = nameReason(run.name);
+  const bad = (options.dispatch === "run" ? dispatchReason(options) : undefined) ?? nameReason(run.name) ?? kindReason(options);
   if (bad !== undefined) return { ok: false, reason: bad };
   const fields: Readonly<Record<string, Kind | ListKind | "any">> = options.schema.fields ?? {};
   const vars: Readonly<Record<string, Kind | ListKind | "any">> = options.schema.vars ?? {};

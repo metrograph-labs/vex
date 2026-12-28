@@ -4,7 +4,7 @@
  * is optional. The run of the golden module shows that it takes each record that the types take.
  */
 import { app, key, ref, v } from "@mark1russell7/vex";
-import { BoolDomain, NumDomain } from "@mark1russell7/vex-domains";
+import { BoolDomain, NumDomain, XYDomain } from "@mark1russell7/vex-domains";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { type ModuleRecord, type ModuleVars, run, VEX_ERROR, VexContractError } from "./__golden__/module-record.js";
 import { type DispatchModuleOptions, emitModule, type ModuleOptions } from "./module.ts";
@@ -64,11 +64,12 @@ describe("COMPILE.MODULE.TYPES: the declaration file of a module", () => {
   });
 
   it("COMPILE.MODULE.TYPES: a list has the type of its form, and a kind without a type of its own is unknown", () => {
-    const schema = { fields: { tags: { list: "number" }, deep: { list: { list: "string" } }, size: "domain:Size" }, optional: ["tags", "size"] } as const;
-    const envelope = typesOf({ schema });
+    const schema = { fields: { tags: { list: "number" }, deep: { list: { list: "string" } }, size: "domain:XY" }, optional: ["tags", "size"] } as const;
+    const domains = [XYDomain];
+    const envelope = typesOf({ domains, schema });
     expect(envelope).toContain("export interface ModuleList<T> {");
     expect(envelope).toContain("  readonly tags?: ModuleList<number> | null | undefined;\n  readonly deep: ModuleList<ModuleList<string>>;\n  readonly size?: unknown;\n");
-    const plain = typesOf({ schema, lists: "plain" });
+    const plain = typesOf({ domains, schema, lists: "plain" });
     expect(plain).not.toContain("ModuleList");
     expect(plain).toContain("  readonly tags?: readonly (number | typeof VEX_ERROR)[] | null | undefined;\n  readonly deep: readonly (readonly (string | typeof VEX_ERROR)[] | typeof VEX_ERROR)[];\n");
     expect(typesOf({ schema: { vars: { list: { list: "number" } } } })).toContain("  readonly list: ModuleList<number>;");
@@ -84,6 +85,22 @@ describe("COMPILE.MODULE.TYPES: the declaration file of a module", () => {
     for (const bad of [{ schema, space: "grid" as never }, { schema, name: "a b" }, { schema, name: "VEX_ERROR" }, { schema, name: "class" }, { schema, space: "record", keys: true }, { schema: { ...schema, optional: ["m"] } }] satisfies readonly ModuleOptions[]) {
       const m = emitModule(ref("n"), bad);
       expect(reasonOf(bad)).toBe(m.ok ? "a reason" : m.reason);
+    }
+    // These options are good without the dispatch at the run, so only the check of the dispatch gives their reason.
+    for (const other of [{ space: "record" }, { space: "tree" }, { space: "graph" }, { lists: "plain" }, { keys: true }, { space: "record", name: "class" }] satisfies readonly Partial<ModuleOptions>[]) {
+      const bad: DispatchModuleOptions = { schema, ...other, dispatch: "run" };
+      const m = emitModule(ref("n"), bad);
+      expect(m.ok).toBe(false);
+      expect(reasonOf(bad)).toBe(m.ok ? "a reason" : m.reason);
+    }
+    // A kind that no domain has: in a field, in a list and in a variable, with each way to find a domain.
+    for (const open of [{ fields: { n: "number", size: "domain:XY" } }, { fields: { n: "number", sizes: { list: "domain:XY" } } }, { fields: { n: "number" }, vars: { size: "domain:XY" } }] satisfies readonly ModuleOptions["schema"][]) {
+      for (const rest of [{}, { dispatch: "run" }, { input: "trust" }] satisfies readonly Partial<ModuleOptions | DispatchModuleOptions>[]) {
+        const bad = { domains: [NumDomain], schema: open, ...rest } as ModuleOptions | DispatchModuleOptions;
+        const m = emitModule(ref("n"), bad);
+        expect(reasonOf(bad)).toBe(m.ok ? "" : m.reason);
+        expect(reasonOf({ ...bad, domains: [NumDomain, XYDomain] })).toBe("");
+      }
     }
   });
 });

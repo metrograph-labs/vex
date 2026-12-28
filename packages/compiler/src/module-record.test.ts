@@ -317,11 +317,13 @@ describe("COMPILE.MODULE.OPTIONAL: a field that a record can be without", () => 
     expect(sourceOf(ref("n"), { ...OPTIONS, input: "trust" })).toBe(sourceOf(ref("n"), { ...required, input: "trust" }));
   });
 
-  it("COMPILE.MODULE.OPTIONAL: tier 2 gives the results of the interpreter with the list", () => {
+  it("COMPILE.MODULE.OPTIONAL: tier 2 does not read the list, and gives the results of the interpreter with it and without it", () => {
     const s = space.record(RECORDS);
     for (const e of [ref("hours"), ifError(ref("hours"), lit(-1)), LONG_STOP, op("sum", HOURS)]) {
-      const program = tiered(e, { domains: DOMAINS, schema: SCHEMA });
-      for (const at of s.keys) expect(program.run({ space: s, origin: at })).toEqual(evaluate(e, { space: s, origin: at, domains: DOMAINS }));
+      for (const schema of [SCHEMA, { fields: SCHEMA.fields }]) {
+        const program = tiered(e, { domains: DOMAINS, schema });
+        for (const at of s.keys) expect(program.run({ space: s, origin: at })).toEqual(evaluate(e, { space: s, origin: at, domains: DOMAINS }));
+      }
     }
   });
 });
