@@ -278,6 +278,34 @@ interface Pushed {
   readonly deps: ReadonlySet<number>;
   readonly safe: boolean;
   readonly list: ListInfo | undefined;
+  readonly one?: One | undefined;
+}
+
+/**
+ * The one item of a list with at most one item, for a loop that takes the item with no list (COMPILE.MODULE.FUSE.PIPE).
+ * The statements `s` go on with the next target when the list has no item. The item has the key 0 of `fill`.
+ */
+interface One {
+  readonly s: readonly string[];
+  readonly value: string;
+}
+
+/**
+ * The loop of a list that another loop can take in (COMPILE.MODULE.FUSE.PIPE). The other loop has the head and the
+ * statements of this loop, then its own statements for the item. So the list has no array and no loop of its own.
+ */
+interface Pipe {
+  /** The statements before the loop, and the head of the loop. */
+  readonly s: readonly string[];
+  readonly head: string;
+  /** The statements at the start of each target. A target with no item goes on with the next target. */
+  readonly pre: readonly string[];
+  /** The statements before the value of the item. When they fail, or the value fails, the item is an error item. */
+  readonly check: readonly string[];
+  readonly value: string;
+  /** The position of the key of the item, and the key in its pair. */
+  readonly key: string;
+  readonly pair: string;
 }
 
 /**
@@ -297,11 +325,14 @@ interface Range {
  * gives its statements. With `settle`, a part that is a constant of the run evaluates once, before the loop over the keys.
  */
 interface Part {
-  readonly s: (settle: boolean) => readonly string[];
+  readonly s: (settle: boolean) => { readonly s: readonly string[]; readonly one?: One };
   readonly deps: ReadonlySet<number>;
   readonly safe: boolean;
   readonly list: ListInfo | undefined;
 }
+
+/** This function gives the one item of a branch after the statements `s`, and undefined when the branch has no one item. */
+const guarded = (s: readonly string[], one: One | undefined): One | undefined => (one === undefined ? undefined : { s: [...s, ...one.s], value: one.value });
 
 /** The tags of the nodes that can read at the focus. Only a node with one of them can be a column of the run. */
 const FOCUS_TAGS: ReadonlySet<string> = new Set(["ref", "ext", "call", "each", "fold"]);
@@ -1973,6 +2004,14 @@ function atMostOne(e: Expr, own: boolean): boolean {
   return own && e.op === "fill" && (count === 0 || count === 1);
 }
 
+/**
+ * This function tells if an each gives its list again (COMPILE.MODULE.EACH.SAME). The check of the document refuses two
+ * names `as` that are the same name, so the body reads the value of the item.
+ */
+function givesItsList(e: ExprOf<"each">): boolean {
+  return e.axis.t === "list" && (e.at ?? []).length === 0 && e.body.tag === "var" && e.body.name === e.as?.[0];
+}
+
 /** The list ops whose value is a number or an item of the list, so the value cannot hold the array of the list. */
 const READ_OPS: ReadonlySet<string> = new Set(["count", "nth", "first"]);
 
@@ -2419,6 +2458,8 @@ class Printer {
    * that reads the loop changes that statement, and then the loop pushes into the output of the chain.
    */
   readonly #outputs = new WeakMap<Code, number>();
+  /** The loop of each list that another loop can take in (COMPILE.MODULE.FUSE.PIPE). */
+  readonly #pipes = new WeakMap<Code, () => Pipe>();
 
   constructor(expr: Expr, options: ModuleOptions, keys: KeyPrint, starts: EmptyStarts, sheet?: SheetInfo) {
     this.#keys = keys;
@@ -3777,11 +3818,14 @@ class Printer {
    * This method gives the loop over the targets of an axis: the statements before it, its bounds and the key that it
    * skips. `start` has the levels of the address, and `inner` is the position at a target. The axes all, others,
    * window and list have a loop. In a tree space, the axes of a tree have a loop too. With `as`, a loop over the axis
-   * list binds the value and the index of each item after its check (COMPILE.MODULE.LIST.ITEM).
+   * list binds the value and the index of each item after its check (COMPILE.MODULE.LIST.ITEM). With `takesPipe`, the loop
+   * over a list with a pipe is the loop of that list (COMPILE.MODULE.FUSE.PIPE). Then the loop has no array and no `parts`.
    */
-  #targetLoop(axis: Axis, at: readonly Move[], ctx: Ctx, as?: ItemNames): {
+  #targetLoop(axis: Axis, at: readonly Move[], ctx: Ctx, as?: ItemNames, takesPipe = false): {
     readonly s: string[];
     readonly j: string;
+    /** The statements of a pipe at the start of each target, before the key (COMPILE.MODULE.FUSE.PIPE). */
+    readonly pre?: readonly string[];
     /** The head of the loop, and the statements at the start of each item before the try and inside it. */
     readonly head: string;
     /** The parts of the head. An early exit (COMPILE.MODULE.EXIT) goes on from the next target with them. */
@@ -3829,6 +3873,12 @@ class Printer {
       const list = this.#hoist(this.#listOf(base.list, ctx), hasLoop(base.list));
       // A key of a literal or of fill is not the position of a record. Such a focus is a key of a list of the code only.
       const texts = (list.v.list as ListInfo).texts === true;
+      const pipe = takesPipe && !reverse && as !== undefined ? this.#pipes.get(list)?.() : undefined;
+      if (pipe !== undefined) {
+        // The count is only for the reverse order, which takes no pipe.
+        const named = this.#itemNames(as as ItemNames, list.v.list as ListInfo, pipe.value, () => "0", false);
+        return { s: [...pipe.s, ...named.s], j, head: pipe.head, parts: forParts(j, "0", "0", false), pre: pipe.pre, key: [`const ${j} = ${pipe.key};`], check: [...pipe.check, ...named.check], checkSafe: this.#clean(list.v.list), skip: undefined, fixed: false, start: list.v.deps, startSafe: list.v.safe, tests, inner, texts, items: named.items, item: named.level };
+      }
       const a = this.fresh("A");
       const q = this.fresh("q");
       const parts = forParts(q, "0", `${a}.length`, reverse);
@@ -3989,7 +4039,7 @@ class Printer {
   #list(op: string, target: ExprOf<"each">, rest: readonly Expr[], ctx: Ctx): Code {
     const { strict, step } = this.#foldOptions(op, rest);
     const at = target.at ?? [];
-    const { s, j, head, key, check, checkSafe, skip, fixed, start, startSafe, tests, inner, texts, items, item: own } = this.#targetLoop(target.axis, at, ctx, target.as);
+    const { s, j, pre = [], head, key, check, checkSafe, skip, fixed, start, startSafe, tests, inner, texts, items, item: own } = this.#targetLoop(target.axis, at, ctx, target.as, true);
     const { level } = inner;
     // Inside the loop, a constant of the run evaluates once, before the loop over the keys of the run. The tests do not
     // see the names of the items, and the body sees them (AXIS.LIST.SCOPE).
@@ -4012,7 +4062,7 @@ class Printer {
     if ([body, ...testCodes].some((x) => x.v.deps.has(CELLS)) && (strict || stepThrows(op, body.v.kind))) {
       const list = this.fresh("L");
       const x = this.fresh("x");
-      const all = [...key, ...(skip === undefined ? [] : [`if (${j} === ${skip}) continue;`]), `let ${x};`, "try {", ...ind(item), `  ${x} = ${body.v.code};`, "} catch {", `  ${x} = E;`, "}", `${list}.push(${x});`];
+      const all = [...pre, ...key, ...(skip === undefined ? [] : [`if (${j} === ${skip}) continue;`]), `let ${x};`, "try {", ...ind(item), `  ${x} = ${body.v.code};`, "} catch {", `  ${x} = E;`, "}", `${list}.push(${x});`];
       const reduce = [`for (const ${v} of ${list}) {`, `  if (${v} === E) ${strict ? `${this.use("F")}();` : "continue;"}`, `  ${r.step}`, "}"];
       return { s: [...s, `const ${list} = [];`, head, ...ind(all), "}", ...reduce], v: { code: r.result, kind: r.kind, safe: false, deps } };
     }
@@ -4020,6 +4070,7 @@ class Printer {
     const packed = fixed && tests.length === 0 && testsOf(target.axis).base.t === "all" ? this.#packed(op, step, strict, target, inner, body, r) : undefined;
     if (packed !== undefined) return { s: [...s, ...packed], v: { code: r.result, kind: r.kind, safe: false, deps } };
     const loop = [
+      ...pre,
       ...key,
       ...(skip === undefined ? [] : [`if (${j} === ${skip}) continue;`]),
       ...(safeItem
@@ -4213,7 +4264,7 @@ class Printer {
     const alias = this.#sameList(e, ctx);
     if (alias !== undefined) return alias;
     const at = e.at ?? [];
-    const { s, j, head, key, check, checkSafe, skip, start, startSafe, tests, inner, texts, items, item: own } = this.#targetLoop(e.axis, at, ctx, e.as);
+    const { s, j, pre = [], head, key, check, checkSafe, skip, start, startSafe, tests, inner, texts, items, item: own } = this.#targetLoop(e.axis, at, ctx, e.as, true);
     const testCodes = tests.map((t) => this.#hoist(this.expr(t, inner), hasLoop(t)));
     // The value of an item can be a list, for flat (LIST.FLAT). The facts of the list tell it.
     if (this.#wantList.has(e)) this.#wantList.add(e.body);
@@ -4226,14 +4277,31 @@ class Printer {
     const pair = this.#pairKey(j, texts);
     const item = [...check, ...testCodes.flatMap((t) => [...t.s, `if (!${this.#boolean(t.v)}) continue;`]), ...body.s];
     const safeItem = checkSafe && body.v.safe && testCodes.every((t) => this.#safeBoolean(t.v));
+    const lead = [...pre, ...key, ...(skip === undefined ? [] : [`if (${j} === ${skip}) continue;`])];
     const loop = [
-      ...key,
-      ...(skip === undefined ? [] : [`if (${j} === ${skip}) continue;`]),
+      ...lead,
       ...(safeItem ? [...item, `${list}.push(${itemPair(pair, body.v.code)});`] : [`let ${v};`, "try {", ...ind(item), `  ${v} = ${body.v.code};`, "} catch {", `  ${v} = E;`, "}", `${list}.push(${itemPair(pair, v)});`]),
     ];
     // Only the catch of an item puts the sentinel into the list, so a safe item gives a clean list.
     const facts: ListInfo = { item: body.v.kind, inner: heldList(body.v.list), texts, clean: safeItem };
-    return { s: [...s, `const ${list} = [];`, head, ...ind(loop), "}"], v: { code: list, kind: undefined, safe: startSafe, deps, list: facts } };
+    const c: Code = { s: [...s, `const ${list} = [];`, head, ...ind(loop), "}"], v: { code: list, kind: undefined, safe: startSafe, deps, list: facts } };
+    this.#pipe(c, () => ({ s, head, pre: lead, check: item, value: body.v.code, key: j, pair }));
+    return c;
+  }
+
+  /**
+   * This method keeps the loop of the list `c`, so the one reader of the list can take the loop in
+   * (COMPILE.MODULE.FUSE.PIPE). A node of the memo, a constant of the run and a column give the code of a name, not `c`. So
+   * these lists keep their arrays. A sheet with a search has no pipe. There the interpreter evaluates each item of the
+   * list before its reader, and the search must see the reads in that order.
+   */
+  #pipe(c: Code, pipe: () => Pipe): void {
+    if (this.#pipesOn()) this.#pipes.set(c, pipe);
+  }
+
+  /** This method tells if a reader can take the loop of an each in: with `fuse`, and not in a sheet with a search. */
+  #pipesOn(): boolean {
+    return this.#fuse && (this.#sheet === undefined || this.#sheet.direct);
   }
 
   /**
@@ -4246,9 +4314,9 @@ class Printer {
    * copies it, and `sortBy` sorts a copy.
    */
   #sameList(e: ExprOf<"each">, ctx: Ctx): Code | undefined {
-    // The check of the document refuses two names `as` that are the same name, so the body reads the value of the item.
-    if (!this.#fuse || e.axis.t !== "list" || (e.at ?? []).length > 0 || e.body.tag !== "var" || e.body.name !== e.as?.[0]) return undefined;
-    const list = this.#hoist(this.#listOf(e.axis.list, ctx), hasLoop(e.axis.list));
+    if (!this.#fuse || !givesItsList(e)) return undefined;
+    const source = (e.axis as { readonly list: Expr }).list;
+    const list = this.#hoist(this.#listOf(source, ctx), hasLoop(source));
     const info = list.v.list as ListInfo;
     // A search cannot know the items of a name that starts empty, as for each other read of the items (#itemNames).
     if (this.#starts.seek && info.empty === true) throw new NotStandalone("a search reads the items of an empty list");
@@ -4290,7 +4358,7 @@ class Printer {
    * length. Each other list gets a new output. This output is not fresh, because the loop can hold it.
    */
   #flatEach(e: ExprOf<"each">, strict: boolean, ctx: Ctx, owner?: Owner): Code {
-    const { s, j, head, key, check, checkSafe, skip, start, startSafe, tests, inner, texts, items, item: own, array } = this.#targetLoop(e.axis, e.at ?? [], ctx, e.as);
+    const { s, j, pre = [], head, key, check, checkSafe, skip, start, startSafe, tests, inner, texts, items, item: own, array } = this.#targetLoop(e.axis, e.at ?? [], ctx, e.as, true);
     const testCodes = tests.map((t) => this.#hoist(this.expr(t, inner), hasLoop(t)));
     const o = this.fresh("o");
     // The axis of a filter is the axis list of the name of the owner, so the loop goes over an array.
@@ -4306,13 +4374,14 @@ class Printer {
     const parts = [body.deps, ...testCodes.map((x) => x.v.deps)];
     this.#readsNoTarget(texts, inner.level, parts);
     const deps = new Set([...start, ...parts.flatMap((d) => [...d])].filter((d) => d !== inner.level && d !== own));
-    const item = [...testCodes.flatMap((t) => [...t.s, `if (!${this.#boolean(t.v)}) continue;`]), ...body.s];
+    const testLines = testCodes.flatMap((t) => [...t.s, `if (!${this.#boolean(t.v)}) continue;`]);
+    const item = [...testLines, ...body.s];
     const safeItem = checkSafe && body.safe && testCodes.every((t) => this.#safeBoolean(t.v));
     // The output keeps the key of each item of the body. Thus the loop needs the key of its target only for a read at
     // the target, or for the target that the axis skips.
     const at = new RegExp(String.raw`\b${j}\b`);
     const skips = skip === undefined ? [] : [`if (${j} === ${skip}) continue;`];
-    const lead = [...([...skips, ...item].some((x) => at.test(x)) ? key : []), ...skips];
+    const lead = [...pre, ...([...skips, ...item].some((x) => at.test(x)) ? key : []), ...skips];
     const flag = strict && !safeItem && parts.some((d) => d.has(CELLS)) ? this.fresh("f") : undefined;
     let loop: string[];
     // With `strict`, the error of an item is the error of the chain, and the code around the loop catches it.
@@ -4334,6 +4403,17 @@ class Printer {
     // A fused loop around a filter in place cannot push into its output, because the output can be the array w.
     // Stryker disable next-line ConditionalExpression: a filter in place is a branch of a step, and no fused loop pushes it
     if (place === undefined) this.#outputs.set(c, s.length);
+    // An item that fails gives no item, and with `strict` it is the error of the list, as in the loop above.
+    if (place === undefined && flag === undefined && body.one !== undefined) {
+      const { one } = body;
+      const found = [...check, ...testLines, ...one.s];
+      // Only a loop that takes this loop in needs the name of the item.
+      this.#pipe(c, () => {
+        const h = this.fresh("h");
+        const value = safeItem || strict ? [...found, `const ${h} = ${one.value};`] : [`let ${h};`, "try {", ...ind(found), `  ${h} = ${one.value};`, "} catch {", "  continue;", "}"];
+        return { s, head, pre: [...lead, ...value], check: [], value: h, key: "0", pair: "0" };
+      });
+    }
     return c;
   }
 
@@ -4384,12 +4464,14 @@ class Printer {
 
   /**
    * This method tells if a part of an append pushes its items with no array of its own (COMPILE.MODULE.FUSE). These
-   * parts are `fill(1, v)`, `flat` over an each that fuses, and an append or an `if` with such a part. An append of two
+   * parts are `fill(1, v)`, an each, `flat` over an each that fuses, and an append or an `if` with such a part. An append of two
    * arrays keeps `concat`, because a loop that copies the items costs more. A `flat` and an append print their own
    * loops, so they need no test of a stage.
    */
   #pushes(e: Expr, ctx: Ctx): boolean {
-    if (e.tag !== "app" || this.#memo.has(e) || ctx.keys.has(e) || this.#constant.has(originalOf(e))) return false;
+    if ((e.tag !== "app" && e.tag !== "each") || this.#memo.has(e) || ctx.keys.has(e) || this.#constant.has(originalOf(e))) return false;
+    // The code reads the array of an each that can be a column of the run, so the each has no loop to push from.
+    if (e.tag === "each") return this.#pipesOn() && !givesItsList(e) && (ctx.level < 2 || this.#work(e, ctx.fns) < COLUMN_WORK || !readsFocus(e));
     const [head, ...rest] = e.args;
     if (e.op === "flat") return head?.tag === "each" && this.#fusedStrict(head, rest, ctx) !== undefined;
     if (e.op === "append") return this.#link(e, ctx) !== undefined && e.args.slice(0, 2).some((x) => this.#pushes(x, ctx));
@@ -4409,6 +4491,13 @@ class Printer {
     const c: Code = { s: [`const ${o} = [];`, ...parts.s], v: { code: o, kind: undefined, safe: parts.safe, deps: parts.deps, list: { ...(parts.list as ListInfo), clean: true, fresh: true } } };
     this.#outputs.set(c, 0);
     return c;
+  }
+
+  /** This method prints an each as an output array with only its items with a value, for `sortBy` (COMPILE.MODULE.FUSE.PIPE). */
+  #eachChain(e: ExprOf<"each">, strict: boolean, ctx: Ctx): Code {
+    const o = this.fresh("o");
+    const part = this.#pushPart(e, ctx, o, strict);
+    return { s: [`const ${o} = [];`, ...part.s(part.deps.size > 0).s], v: { code: o, kind: undefined, safe: part.safe, deps: part.deps, list: { ...(part.list as ListInfo), clean: true, fresh: true } } };
   }
 
   /**
@@ -4432,7 +4521,7 @@ class Printer {
     const deps = new Set(parts.flatMap((x) => [...x.deps]));
     const now = settle ?? deps.size > 0;
     const list = parts.map((x) => x.list as ListInfo).reduce((a, b) => joinLists(a, b, "append"));
-    return { s: parts.flatMap((x) => x.s(now)), deps, safe: parts.every((x) => x.safe), list };
+    return { s: parts.flatMap((x) => x.s(now).s), deps, safe: parts.every((x) => x.safe), list };
   }
 
   /**
@@ -4458,10 +4547,13 @@ class Printer {
       const no = this.#push(b, ctx, o, strict);
       // A branch that pushes nothing prints no block.
       const s = [...cond.s, `if (${this.#boolean(cond.v)}) {`, ...ind(yes.s), ...(no.s.length === 0 ? [] : ["} else {", ...ind(no.s)]), "}"];
-      return { s, deps: new Set([...cond.v.deps, ...yes.deps, ...no.deps]), safe: this.#safeBoolean(cond.v) && yes.safe && no.safe, list: branchLists("if", yes.list, no.list) };
+      const test = this.#boolean(cond.v);
+      // One branch with no statement gives no item, so the item is the item of the other branch.
+      const one = no.s.length === 0 ? guarded([...cond.s, `if (!${test}) continue;`], yes.one) : yes.s.length === 0 ? guarded([...cond.s, `if (${test}) continue;`], no.one) : undefined;
+      return { s, deps: new Set([...cond.v.deps, ...yes.deps, ...no.deps]), safe: this.#safeBoolean(cond.v) && yes.safe && no.safe, list: branchLists("if", yes.list, no.list), one };
     }
     const part = this.#pushPart(e, ctx, o, strict);
-    return { ...part, s: part.s(true) };
+    return { ...part, ...part.s(true) };
   }
 
   /**
@@ -4483,9 +4575,9 @@ class Printer {
       this.#wantList.add(x);
       const raw = this.expr(x, ctx);
       const list: ListInfo = { item: raw.v.kind, inner: heldList(raw.v.list), texts: true };
-      const s = (settle: boolean): readonly string[] => {
+      const s = (settle: boolean): { readonly s: readonly string[]; readonly one: One } => {
         const value = settle ? this.#hoist(raw, hasLoop(x)) : raw;
-        return [...value.s, this.#put(o, itemPair("0", value.v.code), value.v)];
+        return { s: [...value.s, this.#put(o, itemPair("0", value.v.code), value.v)], one: { s: value.s, value: value.v.code } };
       };
       return { s, deps: raw.v.deps, safe: raw.v.safe, list };
     }
@@ -4493,25 +4585,40 @@ class Printer {
       const empty = this.#listLiteral(e.value);
       // A literal is a constant of the module, as at each other place, so its facts tell that each run reads it.
       this.#note(e, empty, true);
-      return { s: () => [], deps: NO_DEPS, safe: true, list: empty.v.list };
+      return { s: () => ({ s: [] }), deps: NO_DEPS, safe: true, list: empty.v.list };
     }
     const raw = this.#listOf(e, ctx);
     // A `fill` that gives no items pushes nothing (COMPILE.MODULE.SIZE.FILL).
-    if (raw.v.code === "[]") return { s: () => [], deps: raw.v.deps, safe: true, list: raw.v.list };
+    if (raw.v.code === "[]") return { s: () => ({ s: [] }), deps: raw.v.deps, safe: true, list: raw.v.list };
     const clean = this.#clean(raw.v.list);
-    const s = (settle: boolean): readonly string[] => {
+    const s = (settle: boolean): { readonly s: readonly string[] } => {
       const c = settle ? this.#hoist(raw, hasLoop(e)) : raw;
       // The output of a fused loop has only items with values, so the loop can push into `o` in place of its own output.
       // A filter in place puts each item at its position, so it keeps the output of the part (COMPILE.MODULE.APPEND.KEEP).
       const at = this.#outputs.get(c);
       // Stryker disable next-line ConditionalExpression: atMostOne gives no fused loop in the body of a filter in place
-      if (at !== undefined && !this.#sinks.has(o)) return c.s.map((x, i) => (i === at ? `const ${c.v.code} = ${o};` : x));
+      if (at !== undefined && !this.#sinks.has(o)) return { s: c.s.map((x, i) => (i === at ? `const ${c.v.code} = ${o};` : x)) };
+      // Stryker disable next-line ConditionalExpression: atMostOne gives no each in the body of a filter in place
+      const pipe = this.#sinks.has(o) ? undefined : this.#pipes.get(c)?.();
+      if (pipe !== undefined) return { s: this.#pushPipe(pipe, o, clean, strict) };
       const z = this.fresh("z");
       const put = this.#put(o, `${z}[i]`);
       const each = clean ? put : strict ? `{ if (${z}[i]${AT} === E) ${this.use("F")}(); ${put} }` : `if (${z}[i]${AT} !== E) ${put}`;
-      return [...c.s, `const ${z} = ${c.v.code};`, `for (let i = 0; i < ${z}.length; i++) ${each}`];
+      return { s: [...c.s, `const ${z} = ${c.v.code};`, `for (let i = 0; i < ${z}.length; i++) ${each}`] };
     };
     return { s, deps: raw.v.deps, safe: raw.v.safe && (clean || !strict), list: raw.v.list };
+  }
+
+  /**
+   * This method prints the loop of an each that puts its items into the output `o` (COMPILE.MODULE.FUSE.PIPE). The value of
+   * an item comes before the put, so an item that fails puts nothing. With `strict`, it is the error of the reader.
+   */
+  #pushPipe(pipe: Pipe, o: string, clean: boolean, strict: boolean): readonly string[] {
+    const x = clean || strict ? "" : this.fresh("x");
+    const loop = clean || strict
+      ? [...pipe.check, this.#put(o, itemPair(pipe.pair, pipe.value))]
+      : [`let ${x};`, "try {", ...ind([...pipe.check, `${x} = ${pipe.value};`]), "} catch {", "  continue;", "}", this.#put(o, itemPair(pipe.pair, x))];
+    return [...pipe.s, pipe.head, ...ind([...pipe.pre, ...loop]), "}"];
   }
 
   /**
@@ -4532,11 +4639,12 @@ class Printer {
    * error item is not in the new list, and with strict it is the error of the op.
    */
   #order(op: "sortBy" | "take" | "drop", head: Expr, rest: readonly Expr[], ctx: Ctx): Code {
-    const list = this.#listOf(head, ctx);
     // A missing count is the literal null, which is not a whole number, so take and drop give their error.
     const exprs = [head, ...(op === "sortBy" ? [] : [rest[0] ?? lit(null)])];
     const options = rest.slice(exprs.length - 1);
     const strict = this.#strict(op, options, op === "sortBy" ? ["strict", "by"] : ["strict"]);
+    // The loop of an each puts its items with a value into the sort buffer itself (COMPILE.MODULE.FUSE.PIPE).
+    const list = op === "sortBy" && head.tag === "each" && this.#pushes(head, ctx) ? this.#eachChain(head, strict, ctx) : this.#listOf(head, ctx);
     const by = op === "sortBy" ? this.#sortValue(options, list.v.list as ListInfo) : undefined;
     const raw = [list, ...exprs.slice(1).map((x) => this.expr(x, ctx))];
     const deps = depsOf(...raw);

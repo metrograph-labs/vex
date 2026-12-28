@@ -87,327 +87,323 @@ export function run(records, vars) {
   const o94 = [];
   for (let j93 = 0; j93 < n; j93++) {
     const h97 = Math.min(n, j93 + Math.min(0, n) + 1);
-    const L98 = [];
     for (let j95 = Math.max(0, j93 + Math.max(-1, -n)); j95 < h97; j95++) {
-      L98.push([j95, R[j95]["n"]]);
+      o94.push([j95, R[j95]["n"]]);
     }
-    for (let i = 0; i < L98.length; i++) o94.push(L98[i]);
   }
-  const o106 = [];
-  for (let j105 = 0; j105 < n; j105++) {
-    const h109 = Math.min(n, j105 + Math.min(1, n) + 1);
-    const L110 = [];
-    for (let j107 = Math.max(0, j105 + Math.max(0, -n)); j107 < h109; j107++) {
-      L110.push([j107, R[j107]["n"]]);
+  const o105 = [];
+  for (let j104 = 0; j104 < n; j104++) {
+    const h108 = Math.min(n, j104 + Math.min(1, n) + 1);
+    for (let j106 = Math.max(0, j104 + Math.max(0, -n)); j106 < h108; j106++) {
+      o105.push([j106, R[j106]["n"]]);
     }
-    for (let i = 0; i < L110.length; i++) o106.push(L110[i]);
   }
-  const o116 = [];
-  for (let j115 = 0; j115 < n; j115++) {
-    for (let i = 0; i < L17.length; i++) if (L17[i][1] !== E) o116.push(L17[i]);
+  const o114 = [];
+  for (let j113 = 0; j113 < n; j113++) {
+    for (let i = 0; i < L17.length; i++) if (L17[i][1] !== E) o114.push(L17[i]);
   }
-  let c160;
+  let c158;
   try {
-    const L158 = [];
-    for (let j152 = 0; j152 < n; j152++) {
-      const h155 = Math.min(n, j152 + Math.min(1, n) + 1);
-      const L156 = [];
-      for (let j153 = Math.max(0, j152 + Math.max(0, -n)); j153 < h155; j153++) {
-        L156.push([j153, R[j153]["n"]]);
+    const L156 = [];
+    for (let j150 = 0; j150 < n; j150++) {
+      const h153 = Math.min(n, j150 + Math.min(1, n) + 1);
+      const L154 = [];
+      for (let j151 = Math.max(0, j150 + Math.max(0, -n)); j151 < h153; j151++) {
+        L154.push([j151, R[j151]["n"]]);
       }
-      L158.push([j152, L156]);
+      L156.push([j150, L154]);
     }
-    c160 = FSC(L158);
+    c158 = FSC(L156);
   } catch {
-    c160 = E;
+    c158 = E;
   }
-  const L170 = [];
-  for (let j164 = 0; j164 < n; j164++) {
-    const h167 = Math.min(n, j164 + Math.min(1, n) + 1);
-    const L168 = [];
-    for (let j165 = Math.max(0, j164 + Math.max(0, -n)); j165 < h167; j165++) {
-      L168.push([j165, R[j165]["n"]]);
+  const L168 = [];
+  for (let j162 = 0; j162 < n; j162++) {
+    const h165 = Math.min(n, j162 + Math.min(1, n) + 1);
+    const L166 = [];
+    for (let j163 = Math.max(0, j162 + Math.max(0, -n)); j163 < h165; j163++) {
+      L166.push([j163, R[j163]["n"]]);
     }
-    L170.push([j164, L168]);
+    L168.push([j162, L166]);
   }
-  const c172 = L170.length;
-  let c181;
+  const c170 = L168.length;
+  let c179;
   try {
-    const L179 = [];
-    for (let j173 = 0; j173 < n; j173++) {
-      const h176 = Math.min(n, j173 + Math.min(1, n) + 1);
-      const L177 = [];
-      for (let j174 = Math.max(0, j173 + Math.max(0, -n)); j174 < h176; j174++) {
-        L177.push([j174, R[j174]["n"]]);
+    const L177 = [];
+    for (let j171 = 0; j171 < n; j171++) {
+      const h174 = Math.min(n, j171 + Math.min(1, n) + 1);
+      const L175 = [];
+      for (let j172 = Math.max(0, j171 + Math.max(0, -n)); j172 < h174; j172++) {
+        L175.push([j172, R[j172]["n"]]);
       }
-      L179.push([j173, L177]);
+      L177.push([j171, L175]);
     }
-    c181 = NTC(L179, 1);
+    c179 = NTC(L177, 1);
   } catch {
-    c181 = E;
+    c179 = E;
   }
-  const L188 = [];
-  for (let j182 = 0; j182 < n; j182++) {
-    const h185 = Math.min(n, j182 + Math.min(0, n) + 1);
-    const L186 = [];
-    for (let j183 = Math.max(0, j182 + Math.max(-1, -n)); j183 < h185; j183++) {
-      L186.push([j183, R[j183]["w"]]);
+  const L186 = [];
+  for (let j180 = 0; j180 < n; j180++) {
+    const h183 = Math.min(n, j180 + Math.min(0, n) + 1);
+    const L184 = [];
+    for (let j181 = Math.max(0, j180 + Math.max(-1, -n)); j181 < h183; j181++) {
+      L184.push([j181, R[j181]["w"]]);
     }
-    L188.push([j182, L186]);
+    L186.push([j180, L184]);
   }
-  let c200;
+  let c198;
   try {
-    let a197 = 0;
-    for (let j196 = 0; j196 < n; j196++) {
-      let x199;
+    let a195 = 0;
+    for (let j194 = 0; j194 < n; j194++) {
+      let x197;
       try {
-        x199 = k_number((R[j196]["n"]) + (0));
+        x197 = k_number((R[j194]["n"]) + (0));
       } catch {
         continue;
       }
-      a197 += x199;
+      a195 += x197;
     }
-    c200 = k_number(a197);
+    c198 = k_number(a195);
   } catch {
-    c200 = E;
+    c198 = E;
   }
-  let c205;
+  let c203;
   try {
-    let a202 = 0;
-    for (let j201 = 0; j201 < n; j201++) {
-      let x204;
+    let a200 = 0;
+    for (let j199 = 0; j199 < n; j199++) {
+      let x202;
       try {
-        x204 = k_number((1) / (R[j201]["w"]));
+        x202 = k_number((1) / (R[j199]["w"]));
       } catch {
         F();
       }
-      a202 += x204;
+      a200 += x202;
     }
-    c205 = k_number(a202);
+    c203 = k_number(a200);
   } catch {
-    c205 = E;
+    c203 = E;
   }
-  const c208 = T(() => k_number((1) + (2)));
-  let n210 = 0;
-  for (let j207 = 0; j207 < n; j207++) {
-    let x211;
+  const c206 = T(() => k_number((1) + (2)));
+  let n208 = 0;
+  for (let j205 = 0; j205 < n; j205++) {
+    let x209;
     try {
-      if (!R[j207]["b"]) continue;
-      x211 = G(c208);
+      if (!R[j205]["b"]) continue;
+      x209 = G(c206);
     } catch {
       continue;
     }
-    n210++;
+    n208++;
   }
-  const c212 = n210;
-  const L217 = [];
-  for (let j216 = 0; j216 < n; j216++) {
-    let x218;
+  const c210 = n208;
+  const L215 = [];
+  for (let j214 = 0; j214 < n; j214++) {
+    let x216;
     try {
-      x218 = k_number((R[j216]["n"]) + (1));
+      x216 = k_number((R[j214]["n"]) + (1));
     } catch {
-      x218 = E;
+      x216 = E;
     }
-    L217.push([j216, x218]);
+    L215.push([j214, x216]);
   }
-  const c221 = T(() => GT([["a", 1], ["b", 2], ["a", 3]], "a", false));
+  const c219 = T(() => GT([["a", 1], ["b", 2], ["a", 3]], "a", false));
   let t5;
   try {
     t5 = GT([["a", 1], ["b", 2], ["a", 3]], "z", false);
   } catch {
     t5 = -1;
   }
-  const c222 = t5;
+  const c220 = t5;
   let t9;
   try {
     t9 = GT(L1, 1, false);
   } catch {
     t9 = -1;
   }
-  const c223 = t9;
-  const c224 = T(() => GT([["a", 1], ["b", E], ["c", 4]], "c", false));
+  const c221 = t9;
+  const c222 = T(() => GT([["a", 1], ["b", E], ["c", 4]], "c", false));
   let t10;
   try {
     t10 = GT([["a", 1], ["b", E], ["c", 4]], "c", true);
   } catch {
     t10 = -1;
   }
-  const c225 = t10;
+  const c223 = t10;
   let t11;
   try {
     t11 = GT([["a", 1], ["b", E], ["c", 4]], "b", false);
   } catch {
     t11 = -1;
   }
-  const c226 = t11;
+  const c224 = t11;
   let t15;
   try {
     t15 = GT(L1, null, false);
   } catch {
     t15 = -1;
   }
-  const c227 = t15;
+  const c225 = t15;
   let t20;
   try {
     t20 = GT(L17, v0, false);
   } catch {
     t20 = -1;
   }
-  const c228 = t20;
-  let c229;
+  const c226 = t20;
+  let c227;
   try {
     let a24 = 0;
     for (const [, x26] of DRC(L1, 1)) {
       a24 += x26;
     }
-    c229 = k_number(a24);
+    c227 = k_number(a24);
   } catch {
-    c229 = E;
+    c227 = E;
   }
-  const c230 = T(() => DRC(L1, 10).length);
+  const c228 = T(() => DRC(L1, 10).length);
   let t33;
   try {
     t33 = DRC(L1, -1).length;
   } catch {
     t33 = -1;
   }
-  const c231 = t33;
+  const c229 = t33;
   let t37;
   try {
     t37 = DRC(L1, null).length;
   } catch {
     t37 = -1;
   }
-  const c232 = t37;
+  const c230 = t37;
   let t41;
   try {
     t41 = DR(L17, 0, true).length;
   } catch {
     t41 = -1;
   }
-  const c233 = t41;
+  const c231 = t41;
   let t45;
   try {
     t45 = GT(DRC(L1, 1), "0", false);
   } catch {
     t45 = -1;
   }
-  const c234 = t45;
-  let c235;
+  const c232 = t45;
+  let c233;
   try {
     let a49 = 0;
     for (const [, x51] of L1.concat([["a", 1], ["b", 2], ["a", 3]])) {
       a49 += x51;
     }
-    c235 = k_number(a49);
+    c233 = k_number(a49);
   } catch {
-    c235 = E;
+    c233 = E;
   }
-  const c236 = T(() => GT([["a", 1], ["b", 2], ["a", 3]].concat(L1), "1", false));
+  const c234 = T(() => GT([["a", 1], ["b", 2], ["a", 3]].concat(L1), "1", false));
   let t61;
   try {
     t61 = AP(L1, L17, true).length;
   } catch {
     t61 = -1;
   }
-  const c237 = t61;
-  const c238 = T(() => AP(L17, [["a", 1], ["b", E], ["c", 4]], false).length);
-  const c239 = T(() => [].concat(L1.concat([])).length);
-  let c240;
+  const c235 = t61;
+  const c236 = T(() => AP(L17, [["a", 1], ["b", E], ["c", 4]], false).length);
+  const c237 = T(() => [].concat(L1.concat([])).length);
+  let c238;
   try {
     let a74 = 0;
     for (const [, x76] of WOC(L1, TKC(L1, 2))) {
       a74 += x76;
     }
-    c240 = k_number(a74);
+    c238 = k_number(a74);
   } catch {
-    c240 = E;
+    c238 = E;
   }
-  const c241 = T(() => WOC([["a", 1], ["b", 2], ["a", 3]].concat(L1), [["a", 1], ["b", 2], ["a", 3]]).length);
-  const c242 = T(() => WO(L1, L17, false).length);
+  const c239 = T(() => WOC([["a", 1], ["b", 2], ["a", 3]].concat(L1), [["a", 1], ["b", 2], ["a", 3]]).length);
+  const c240 = T(() => WO(L1, L17, false).length);
   let t92;
   try {
     t92 = WO(L1, L17, true).length;
   } catch {
     t92 = -1;
   }
-  const c243 = t92;
-  let c244;
+  const c241 = t92;
+  let c242;
   try {
-    let a102 = 0;
-    for (const [, x104] of o94) {
-      a102 += x104;
+    let a101 = 0;
+    for (const [, x103] of o94) {
+      a101 += x103;
     }
-    c244 = k_number(a102);
+    c242 = k_number(a101);
   } catch {
-    c244 = E;
+    c242 = E;
   }
-  let t114;
+  let t112;
   try {
-    t114 = GT(o106, "2", false);
+    t112 = GT(o105, "2", false);
   } catch {
-    t114 = -1;
+    t112 = -1;
   }
-  const c245 = t114;
-  const c246 = o116.length;
-  const c247 = o116.length;
-  const c248 = T(() => FLC([]).length);
-  const c249 = T(() => IXC([["a", 1], ["b", 2], ["a", 3]], 2));
-  let t135;
+  const c243 = t112;
+  const c244 = o114.length;
+  const c245 = o114.length;
+  const c246 = T(() => FLC([]).length);
+  const c247 = T(() => IXC([["a", 1], ["b", 2], ["a", 3]], 2));
+  let t133;
   try {
-    t135 = IXC(L1, 99);
+    t133 = IXC(L1, 99);
   } catch {
-    t135 = -1;
+    t133 = -1;
   }
-  const c250 = t135;
-  let t139;
+  const c248 = t133;
+  let t137;
   try {
-    t139 = IXC(L1, null);
+    t137 = IXC(L1, null);
   } catch {
-    t139 = -1;
+    t137 = -1;
   }
-  const c251 = t139;
-  let t143;
+  const c249 = t137;
+  let t141;
   try {
-    t143 = IXC(L1, null);
+    t141 = IXC(L1, null);
   } catch {
-    t143 = -1;
+    t141 = -1;
   }
-  const c252 = t143;
-  let t147;
+  const c250 = t141;
+  let t145;
   try {
-    t147 = IX(L17, 1, true);
+    t145 = IX(L17, 1, true);
   } catch {
-    t147 = -1;
+    t145 = -1;
   }
-  const c253 = t147;
-  let t151;
+  const c251 = t145;
+  let t149;
   try {
-    t151 = IX(L17, 1, false);
+    t149 = IX(L17, 1, false);
   } catch {
-    t151 = -1;
+    t149 = -1;
   }
-  const c254 = t151;
-  let c255;
+  const c252 = t149;
+  let c253;
   try {
-    let a161 = 0;
-    for (const [, x163] of G(c160)) {
-      a161 += x163;
+    let a159 = 0;
+    for (const [, x161] of G(c158)) {
+      a159 += x161;
     }
-    c255 = k_number(a161);
+    c253 = k_number(a159);
   } catch {
-    c255 = E;
+    c253 = E;
   }
-  const c256 = T(() => G(c181).length);
-  const c257 = T(() => FSC(SBC([["a", 1], ["b", 2], ["a", 3]])));
-  let t206;
+  const c254 = T(() => G(c179).length);
+  const c255 = T(() => FSC(SBC([["a", 1], ["b", 2], ["a", 3]])));
+  let t204;
   try {
-    t206 = G(c205);
+    t204 = G(c203);
   } catch {
-    t206 = -1;
+    t204 = -1;
   }
-  const c258 = t206;
-  const c259 = T(() => NTC(SBC(L1), 0));
+  const c256 = t204;
+  const c257 = T(() => NTC(SBC(L1), 0));
   const out = new Array(n);
   for (let o = 0; o < n; o++) {
     try {
@@ -417,35 +413,35 @@ export function run(records, vars) {
       } catch {
         t4 = -1;
       }
-      let t131;
+      let t129;
       try {
-        t131 = IXC(L1, R[o]["n"]);
+        t129 = IXC(L1, R[o]["n"]);
       } catch {
-        t131 = -1;
+        t129 = -1;
       }
-      let t195;
+      let t193;
       try {
-        let b191;
+        let b189;
         try {
-          b191 = GT(L188, R[o]["id"], false);
+          b189 = GT(L186, R[o]["id"], false);
         } catch {
-          b191 = E;
+          b189 = E;
         }
-        let a192 = 0;
-        for (const [, x194] of G(b191)) {
-          a192 += x194;
+        let a190 = 0;
+        for (const [, x192] of G(b189)) {
+          a190 += x192;
         }
-        t195 = k_number(a192);
+        t193 = k_number(a190);
       } catch {
-        t195 = -1;
+        t193 = -1;
       }
-      let t220;
+      let t218;
       try {
-        t220 = GT(L217, R[o]["id"], false);
+        t218 = GT(L215, R[o]["id"], false);
       } catch {
-        t220 = -1;
+        t218 = -1;
       }
-      out[o] = ({ "own": t4, "first": G(c221), "missing": c222, "notText": c223, "lenient": G(c224), "strictGet": c225, "errorKey": c226, "noKey": c227, "byVar": c228, "dropped": G(c229), "dropAll": G(c230), "dropBad": c231, "dropNone": c232, "dropStrict": c233, "dropKey": c234, "appended": G(c235), "appendFirst": G(c236), "appendStrict": c237, "appendLenient": G(c238), "appendEmpty": G(c239), "without": G(c240), "withoutLit": G(c241), "withoutLenient": G(c242), "withoutStrict": c243, "flat": G(c244), "flatKey": c245, "flatErrors": c246, "flatStrict": c247, "flatEmpty": G(c248), "index": t131, "indexLit": G(c249), "indexMissing": c250, "indexBad": c251, "indexNone": c252, "indexStrict": c253, "indexLenient": c254, "nestedFirst": G(c255), "nestedCount": c172, "nestedNth": G(c256), "nestedGet": t195, "sortedLit": G(c257), "sheet": G(c200), "sheetStrict": c258, "sheetNested": c212, "nthLet": G(c259), "getLet": t220 });
+      out[o] = ({ "own": t4, "first": G(c219), "missing": c220, "notText": c221, "lenient": G(c222), "strictGet": c223, "errorKey": c224, "noKey": c225, "byVar": c226, "dropped": G(c227), "dropAll": G(c228), "dropBad": c229, "dropNone": c230, "dropStrict": c231, "dropKey": c232, "appended": G(c233), "appendFirst": G(c234), "appendStrict": c235, "appendLenient": G(c236), "appendEmpty": G(c237), "without": G(c238), "withoutLit": G(c239), "withoutLenient": G(c240), "withoutStrict": c241, "flat": G(c242), "flatKey": c243, "flatErrors": c244, "flatStrict": c245, "flatEmpty": G(c246), "index": t129, "indexLit": G(c247), "indexMissing": c248, "indexBad": c249, "indexNone": c250, "indexStrict": c251, "indexLenient": c252, "nestedFirst": G(c253), "nestedCount": c170, "nestedNth": G(c254), "nestedGet": t193, "sortedLit": G(c255), "sheet": G(c198), "sheetStrict": c256, "sheetNested": c210, "nthLet": G(c257), "getLet": t218 });
     } catch {
       out[o] = VEX_ERROR;
     }

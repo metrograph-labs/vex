@@ -619,7 +619,7 @@ A module of a sheet still evaluates each cell in each run. A change of a formula
 
 ### 7.6 Fusion of list ops
 
-This section is the design of the roadmap item COMPILE-FUSE (`REVIEW.md` §11). Steps 1 to 10 are done, but the bench result of step 9 is open. They are the option `fuse` (COMPILE.MODULE.FUSE.OFF), the facts of the lists (COMPILE.MODULE.FUSE.FACTS) and the clean form (COMPILE.MODULE.FUSE.CLEAN). The fourth step fuses `flat` over `each` (COMPILE.MODULE.FUSE, COMPILE.MODULE.FUSE.ITEM). The fifth step fuses the chains of `append`, and `sortBy` sorts a fresh array in place (COMPILE.MODULE.FUSE). The sixth step lets `AO` take a fresh first list (COMPILE.MODULE.FUSE.ADOPT). The seventh step gives one frozen `vex.list` for each run (COMPILE.MODULE.FUSE.OUT). The eighth step gives a small sort in place an insertion sort (COMPILE.MODULE.FUSE.SORT). The tenth step removes the keys that no code reads (COMPILE.MODULE.FUSE.VALUES).
+This section is the design of the roadmap item COMPILE-FUSE (`REVIEW.md` §11). Steps 1 to 11 are done, but the bench result of step 9 is open. They are the option `fuse` (COMPILE.MODULE.FUSE.OFF), the facts of the lists (COMPILE.MODULE.FUSE.FACTS) and the clean form (COMPILE.MODULE.FUSE.CLEAN). The fourth step fuses `flat` over `each` (COMPILE.MODULE.FUSE, COMPILE.MODULE.FUSE.ITEM). The fifth step fuses the chains of `append`, and `sortBy` sorts a fresh array in place (COMPILE.MODULE.FUSE). The sixth step lets `AO` take a fresh first list (COMPILE.MODULE.FUSE.ADOPT). The seventh step gives one frozen `vex.list` for each run (COMPILE.MODULE.FUSE.OUT). The eighth step gives a small sort in place an insertion sort (COMPILE.MODULE.FUSE.SORT). The tenth step removes the keys that no code reads (COMPILE.MODULE.FUSE.VALUES). The eleventh step fuses the maps, so a chain of filter, map, `append` and `sortBy` is one loop (COMPILE.MODULE.FUSE.PIPE).
 
 The test `spec-coverage.test.ts` fails for each ID of `spec/README.md` without a test. Thus an ID stayed in this section until its test existed. Then it moved to the spec.
 
@@ -868,6 +868,7 @@ Each step is one pull request. P17 and the golden files check each step, and the
 8. Make the sort in place cheap for small lists (COMPILE.MODULE.FUSE.SORT). Done. A list of 64 items or fewer gets an insertion sort, with the results of the interpreter. This step has no bench result, so it claims no speed gain.
 9. Run P17 with `fuse` on and off, and the mutation lane of the compiler in CI. Then make the release with its bench result. The random properties of each space use the two forms of `fuse`. The mutation lane and the releases have the fusion. The bench result against the hand code is open.
 10. Remove the keys of the lists when no code reads a key (COMPILE.MODULE.FUSE.VALUES). Done. The modules `tree` and `avoid` of ireko are smaller by 2 %. Their speed needs the bench of ireko in CI, so this step claims no speed gain.
+11. Fuse `each` over the axis `list` as a stage (COMPILE.MODULE.FUSE.PIPE). Done. The loop of a list goes into the loop of the `each` that reads it. The items of an `each` go into the output of `append` or into the buffer of `sortBy`. An `each` over the list of an `append` or of a `sortBy` keeps a loop of its own. An append can have more than one loop, and a sorted buffer is an array. A list of a reversed axis, of a `fold`, of a name, of the memo, of a constant and of a column keeps its array. So does each list of a sheet with a search. The property P17 of `module-fuse-pipe.test.ts` compares random chains with the interpreter, with `fuse` on and off. This step has no bench result, so it claims no speed gain.
 
 These golden files change. The files in `packages/core/src/__golden__` do not change, because they are the IR and the traces of tier 1:
 
@@ -881,6 +882,7 @@ These golden files change. The files in `packages/core/src/__golden__` do not ch
 | 7 | `module-fuse.js`, the one golden file of a module whose value is a list. The two hashes of the modules of `fuse` false in the tests change only by the text of `LO`. |
 | 8 | `module-fuse.js` and `module-plain.js`, only by the text of `SKI`. No other golden file prints `SBI` or `SKI`. The two hashes of the modules of `fuse` false do not change. |
 | 10 | `module-plain.js` and `module-tree.js` have no keys. The files of the modules that give a `vex.list` keep their pairs. |
+| 11 | `module-list-build.js`, `module-list-loops.js` and `module-list-values.js`. The two hashes of the modules of `fuse` false do not change. |
 
 #### Open questions
 
@@ -1194,7 +1196,7 @@ The owner made these decisions on 2026-10-16:
 | C3 ireko | The kinds (§3.2) and `returns` on the ops of the built-in domains, then the inline forms (§7.1), `grid` as a Vex program, standalone modules in the build of ireko, then the closed form of `radial` and the audits | The golden files of ireko do not change, and its benchmarks hold |
 | C4 Iteration | `fold`, `iterate`, domain kernels, then `tree` and `layers` of ireko | Each construct passes each stage, and the layouts of ireko do not change |
 | C5 Later | Cell reads in the generated code (§7.4), other back ends, recalculation (§7.5) | A decision of the owner |
-| C6 Fusion (planned) | The fusion of list ops in modules (§7.6): one loop for a chain, lists without error items, one envelope for each run | P17 passes with the option `fuse` on and off, and the module of the shapes of ireko is at 1.4 times the hand code or less |
+| C6 Fusion | The fusion of list ops in modules (§7.6): one loop for a chain, lists without error items, one envelope for each run | P17 passes with the option `fuse` on and off (`P17 COMPILE.MODULE.FUSE.PIPE` in `module-fuse-pipe.test.ts`), and the module of the shapes of ireko is at 1.4 times the hand code or less |
 
 A separate item: the mutation score of the test kit was 95.47 %, near the gate of 95 %. Tests for its survivors gave it 99.5 % (2026-10-15). Note of 2026-11-05: this score counts a time-out of the clock as a stopped mutant. A re-read follows the lane PR.
 
