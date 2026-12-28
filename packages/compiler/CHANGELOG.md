@@ -1,5 +1,24 @@
 # @mark1russell7/vex-compiler
 
+## 0.24.3
+
+### Patch Changes
+
+- b270de6: A print of a deep program in a loop takes less time. It walks each part of the program a fixed number of times. One walk counts the reads of all the columns, and the printer keeps the facts of each part of the program. A module can also have a shorter text when the name of one column is the start of the name of another column. The rule finds the read of the right column in that module. The level is PATCH: the values and the public API stay the same.
+- b270de6: A module over named records makes the map of the names only when its code finds a record by its name. A program with a list of all records made that map before, and no code read it. The level is PATCH: the values and the public API stay the same.
+- @mark1russell7/vex@0.24.3
+
+## 0.24.2
+
+### Patch Changes
+
+- 5cbb7dc: A standalone module can run over named records. With `space: "record"`, the run of `emitModule` takes an object of records by key, and it gives an object with the value of each key. The new list `optional` of the schema names the fields that a record can be without. A read of an absent field gives the error of the interpreter.
+  
+  The new function `emitModuleTypes` gives the declaration file of a module, and an optional field has a `?` there. The tool `vex_module` takes the two inputs, and its result has the types. The level is PATCH: before 1.0.0, a backward-compatible feature raises PATCH.
+- 899d9d7: In a standalone module, a chain of filter, map, `append` and `sortBy` is one loop with one array. The steps of the chain make no list for the next step (COMPILE.MODULE.FUSE.PIPE). A list that reads no key keeps its array when the next step reads the key, so the run makes it one time. With `fuse: false`, the text of a module does not change.
+- Updated dependencies [b148030]
+  - @mark1russell7/vex@0.24.2
+
 ## 0.24.1
 
 ### Patch Changes

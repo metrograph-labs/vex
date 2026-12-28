@@ -419,11 +419,34 @@ function runsOnceAt(lines: readonly string[], at: number, target: string, declar
   return loopsOver(headAt(k), target) && runsOnce(lines, k, true);
 }
 
-/** This function gives the first line with the text `name` that is not the line `skip`. The caller knows that there is one. It is a loop, because a print starts it for each column. */
-function otherLine(lines: readonly string[], name: string, skip: number): number {
-  let k = 0;
-  while (k === skip || !(lines[k] as string).includes(name)) k++;
-  return k;
+/** The start of each name of a column. */
+const COLUMN = "col";
+
+/** This function gives the name of a column at each place of it in a line. */
+function columnsOf(line: string): readonly string[] {
+  const names: string[] = [];
+  for (let at = line.indexOf(COLUMN); at >= 0; at = line.indexOf(COLUMN, at)) {
+    const start = at;
+    while (inWord(line, at)) at++;
+    if (!inWord(line, start - 1)) names.push(line.slice(start, at));
+  }
+  return names;
+}
+
+/**
+ * This function gives the names of columns with two places in the lines: the declaration and one read. One walk reads all
+ * the names, because a search of the lines for each name costs too much (COMPILE.MODULE.COST).
+ */
+function readOnceIn(lines: readonly string[]): ReadonlySet<string> {
+  const counts = new Map<string, number>();
+  for (const line of lines) for (const name of columnsOf(line)) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return new Set([...counts].filter(([, count]) => count === 2).map(([name]) => name));
+}
+
+/** This function gives the line of the one read of a column with its declaration at the line `at`. Most reads come after the declaration, so the search starts there. */
+function siteOf(lines: readonly string[], name: string, at: number): number {
+  for (let k = at + 1; k < lines.length; k++) if (hasWord(lines[k] as string, name)) return k;
+  return lines.findIndex((line) => hasWord(line, name));
 }
 
 /** A statement that only stores or pushes the value of a read of a column: the text before the read, and the text after it. */
@@ -437,46 +460,67 @@ const COLUMN_SITE = (): RegExp => /^(\s*(?:(?:const )?\w+ = |\w+\.push\())G\(col
  */
 export function onceColumns(lines: readonly string[]): readonly string[] {
   let out = lines;
-  // One text of all the lines, for the count of each name. A walk of each line for each name costs too much (COMPILE.MODULE.COST).
-  let text = out.join("\n");
   const declared = declaredOf();
-  // The first column with one read since the last change.
-  let again = Infinity;
+  const columnAt = (k: number): Declared | undefined => {
+    const line = out[k] as string;
+    const column = line.includes(COLUMN_START) ? declared(line) : undefined;
+    return column?.kind === "column" ? column : undefined;
+  };
+  // A move does not change the count of another name, so one count is enough.
+  const once = readOnceIn(lines);
+  // The columns that stay. A change of its body can free a column of each set. A move of its read can free only a column of `byRead`.
+  const byBody = new Set<string>();
+  const byRead = new Set<string>();
   for (let i = 0; i < out.length; i++) {
-    const column = declared(out[i] as string);
-    if (column?.kind !== "column" || countIn(text, column.name) !== 2) continue;
-    again = Math.min(again, i);
+    const column = columnAt(i);
+    if (column === undefined || !once.has(column.name) || byBody.has(column.name) || byRead.has(column.name)) continue;
     const { indent, name, target: from } = column;
     const last = out.indexOf(`${indent}});`, i);
-    const site = otherLine(out, name, i);
+    const body = out.slice(i + 1, last);
+    const value = returned(body.at(-1) as string);
+    const site = siteOf(out, name, i);
     const line = out[site] as string;
+    const keep = body.length === 1 ? null : COLUMN_SITE().exec(line);
+    // A second `return` has no place at the read, and other statements go only before a statement that keeps the value. No line of the body can give the target another meaning.
+    if (value === undefined || (body.length > 1 && keep === null) || body.slice(0, -1).some((x) => wordAt(x, "return", 0) >= 0) || body.some(binderOf(from))) {
+      byBody.add(name);
+      continue;
+    }
+    byRead.add(name);
     // The text after the open bracket of the read. A target that is not a name is not the target of a block.
     const open = `G(${name}(`;
     const read = line.slice(line.indexOf(open) + open.length);
     const target = read.slice(0, read.indexOf("))"));
-    if (!runsOnceAt(out, site, target, declared)) continue;
-    const body = out.slice(i + 1, last);
-    const value = returned(body.at(-1) as string);
-    // A second `return` has no place at the read. No line of the body can give one of the two names another meaning.
-    if (value === undefined || body.slice(0, -1).some((x) => wordAt(x, "return", 0) >= 0) || body.some(binderOf(from)) || body.some(binderOf(target))) continue;
+    if (!runsOnceAt(out, site, target, declared) || body.some(binderOf(target))) continue;
     const at = (x: string): string => (from === target ? x : renamed(x, from, target));
     let printed: readonly string[];
-    if (body.length === 1) {
+    if (keep === null) {
       const inlined = withValue(line, `G(${name}(${target}))`, at(value));
       // The read is in a text, so the column stays.
       if (inlined === line) continue;
       printed = [inlined];
     } else {
-      const keep = COLUMN_SITE().exec(line);
-      if (keep === null) continue;
       const shift = " ".repeat(indentOf(line));
       printed = [...body.slice(0, -1).map((x) => shift + at(x).slice(indent.length + 2)), `${keep[1] as string}G(${at(value)})${keep[2] as string}`];
     }
+    byRead.delete(name);
+    // The columns that this move can free: a column with its read in the new lines, and a column around one of the two places.
+    const freed = new Set(printed.flatMap(columnsOf).filter((x) => byRead.has(x)));
+    for (const place of [i, site]) {
+      for (let k = openerOf(out, place); k >= 0; k = openerOf(out, k)) {
+        const around = columnAt(k)?.name;
+        if (around !== undefined && (byBody.has(around) || byRead.has(around))) freed.add(around);
+      }
+    }
+    for (const x of freed) {
+      byBody.delete(x);
+      byRead.delete(x);
+    }
     out = moved(out, i, last, site, printed);
-    text = out.join("\n");
-    // As in `onceCells`, only a column with one read can now have another answer.
-    i = Math.min(again, site) - 1;
-    again = Infinity;
+    // The walk goes on at the first line that can have another answer now.
+    let next = Math.min(i, site);
+    for (let k = next - 1; k >= 0 && freed.size > 0; k--) if (freed.delete(columnAt(k)?.name ?? "")) next = k;
+    i = next - 1;
   }
   return out;
 }

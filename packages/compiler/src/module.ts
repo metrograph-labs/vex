@@ -16,9 +16,10 @@
  * nodes with the same expression share the function.
  *
  * The printer takes a part of the language. It takes an array space, a tree space or a graph space of records, and
- * the fields and the variables of the schema. It takes the axes `all`, `others` and `window`. A tree space also has the
- * move `parent` and the axes of a tree (COMPILE.MODULE.TREE). A graph space has the axes of a graph
- * (COMPILE.MODULE.GRAPH). A list is an array of pairs of a key and a value. The list ops, `reduce`, list literals and
+ * the fields and the variables of the schema. It also takes a space of named records (COMPILE.MODULE.NAMED), and the
+ * schema can name the fields that a record can be without (COMPILE.MODULE.OPTIONAL). It takes the axes `all`,
+ * `others` and `window`. A tree space also has the move `parent` and the axes of a tree (COMPILE.MODULE.TREE).
+ * A graph space has the axes of a graph (COMPILE.MODULE.GRAPH). A list is an array of pairs of a key and a value. The list ops, `reduce`, list literals and
  * lists as names of loops are in a module (COMPILE.MODULE.LIST, COMPILE.MODULE.REDUCE). The value of a program can be a
  * list, and the run gives it as a `vex.list` (COMPILE.MODULE.LIST.RESULT). An op and a record get each list of an
  * argument or a field as a `vex.list` too (COMPILE.MODULE.LIST.ARG, COMPILE.MODULE.LIST.FIELD). The value of a call
@@ -67,8 +68,10 @@ export interface ModuleOptions {
    * has no parents. A `tree` takes the parents as the third argument of the run (COMPILE.MODULE.TREE). Each entry
    * is the position of the parent of its record, or -1 for a root. A `graph` takes the edges as the third argument
    * (COMPILE.MODULE.GRAPH). Each entry is an array of the positions of the ends of the edges from its record, in order.
+   * A `record` takes an object of records by key, and the key of a record is its key in the object. The run gives an
+   * object with the value of each key (COMPILE.MODULE.NAMED).
    */
-  readonly space?: "array" | "tree" | "graph";
+  readonly space?: "array" | "tree" | "graph" | "record";
   /**
    * The highest step of the language that the host accepts (STEP.MAX). The default is B. A program that needs a higher
    * step gives a reason that names its step.
@@ -122,6 +125,8 @@ export interface DispatchModuleOptions extends Omit<ModuleOptions, "dispatch" | 
 export interface ModuleSchema {
   readonly fields?: Readonly<Record<string, Kind | ListKind | "any">>;
   readonly vars?: Readonly<Record<string, Kind | ListKind | "any">>;
+  /** The names of the fields that a record can be without, as in `Schema` (COMPILE.MODULE.OPTIONAL). */
+  readonly optional?: readonly string[];
 }
 
 /** The options of a module of a sheet (COMPILE.MODULE.SHEET): the options of a module, and the parts of a sheet. */
@@ -558,7 +563,7 @@ interface Spec {
 }
 
 /** The name of a helper of the generated code. */
-type Helper = "F" | "C" | "T" | "L" | "Q" | "G" | "B" | "U" | "X" | "I" | "K" | "M" | "M1" | "S" | "V" | "SB" | "SK" | "TK" | "VW" | "NT" | "CT" | "FS" | "FI" | "FN" | "TN" | "LI" | "LA" | "LP" | "LS" | "KC" | "KP" | BuildHelper | TreeHelper | GraphHelper | SheetHelper | CleanHelper | "SBI" | "SKI" | "SKN" | "PF" | "QA" | "AI" | "AW" | "KS";
+type Helper = "F" | "C" | "T" | "L" | "Q" | "G" | "B" | "U" | "X" | "I" | "K" | "M" | "M1" | "S" | "V" | "SB" | "SK" | "TK" | "VW" | "NT" | "CT" | "FS" | "FI" | "FN" | "TN" | "LI" | "LA" | "LP" | "LS" | "KC" | "KP" | "OF" | BuildHelper | TreeHelper | GraphHelper | SheetHelper | CleanHelper | "SBI" | "SKI" | "SKN" | "PF" | "QA" | "AI" | "AW" | "KS";
 
 /**
  * The helpers of the clean form (COMPILE.MODULE.FUSE.CLEAN). Each one is the helper without the last letter `C`, for
@@ -888,6 +893,8 @@ function helperTexts2() {
     ].join("\n"),
     // The position of a key of a move. A value that is not a key of the space is an error of the move (NAV.KEY).
     KP: () => "function KP(m, k) { const i = m.get(k); return i === undefined ? F() : i; }",
+    // The value of a field that a record can be without (COMPILE.MODULE.OPTIONAL). An absent field is an error (REF.MISSING).
+    OF: () => "function OF(x) { return x === undefined || x === null ? F() : x; }",
   } satisfies HelperTexts;
 }
 
@@ -1461,7 +1468,7 @@ const NEEDS: Readonly<Record<Helper, readonly Helper[]>> = {
   PT: ["C"], GR: ["C"], UP: ["F"], SO: ["F"],
   CH: [], SG: [], PR: [], AN: [], BF: [],
   GI: [], RB: [],
-  KC: ["C"], KP: ["F"], SH: [], KO: [], DO: [], LO: [], LS: [], LC: ["LO"], LV: [], LCP: ["LP"],
+  KC: ["C"], KP: ["F"], OF: ["F"], SH: [], KO: [], DO: [], LO: [], LS: [], LC: ["LO"], LV: [], LCP: ["LP"],
   SBC: ["F"], SKC: ["F"], TKC: ["F"], DRC: ["F"], AOC: [], WOC: [], FLC: [], IXC: ["F"], NTC: ["F"], SNC: ["F"], FSC: ["F"], LOC: [], LSC: [], LVC: [], LPC: [],
   SBI: ["F"], SKI: ["F"], SKN: [], QA: [], AW: ["V"], AI: ["AW"], AWC: [], AIC: [], KS: [],
 };
@@ -2093,6 +2100,27 @@ function namesOf(e: Expr, out = new Set<string>()): Set<string> {
  */
 const COLUMN_WORK = 10;
 
+/** The facts of a part of a program that decide if it can be a column (`#columnar`). They do not depend on the place. */
+interface PartFacts {
+  /** The names that the part reads, also the names that it binds itself. */
+  readonly names: ReadonlySet<string>;
+  /** The names of the functions that the part calls. */
+  readonly calls: ReadonlySet<string>;
+  /** True when the part has a node of the memo with keys in it. */
+  readonly keyed: boolean;
+}
+
+/**
+ * This function gives the names of all the sets. A set that has each name is the result, so a chain of parts shares one
+ * set. The names of the smaller sets come first, because the read of a new binding is there, and it ends the search of
+ * `#columnar`.
+ */
+function joinedNames(sets: readonly ReadonlySet<string>[]): ReadonlySet<string> {
+  const most = sets.reduce((a, b) => (b.size > a.size ? b : a));
+  const fresh = sets.flatMap((names) => (names === most ? [] : [...names].filter((x) => !most.has(x))));
+  return fresh.length === 0 ? most : new Set([...fresh, ...most]);
+}
+
 /** The parts of the head of a loop over targets: the first value, the condition and the step. */
 interface ForParts {
   readonly init: string;
@@ -2361,12 +2389,18 @@ class Printer {
   readonly treeParts = new Set<TreePart>();
   /** True for a graph space, and true when the program reads the predecessors of a graph (COMPILE.MODULE.GRAPH). */
   readonly #graph: boolean;
+  /** True for a space of named records (COMPILE.MODULE.NAMED). It has no offsets and no tree. */
+  readonly #record: boolean;
+  /** The fields that a record can be without (COMPILE.MODULE.OPTIONAL). */
+  readonly #optional: ReadonlySet<string>;
   /** True when the caller promises the input (COMPILE.MODULE.INPUT). */
   readonly #trust: boolean;
   readonly #keys: KeyPrint;
   into = false;
   /** True when the code reads the keys of the run (COMPILE.MODULE.KEYS). */
   runKeys = false;
+  /** True when the code finds a record by its key, so the start of the run makes the map of the keys. */
+  keyMap = false;
   /** True when a helper of the code shows the key of an item, so each list keeps its pairs (COMPILE.MODULE.FUSE.VALUES). */
   readsPairs = false;
   /** The columns of a sheet, for a module of a sheet (COMPILE.MODULE.SHEET). */
@@ -2438,6 +2472,8 @@ class Printer {
   readonly #fnWork = new Map<number, number>();
   /** The expressions whose code is a constant of the run. Each entry is the original of a copy, so a second place of a shared list has the fact too. */
   readonly #constant = new WeakSet<Expr>();
+  /** The facts of each part that `#columnar` read. */
+  readonly #factsOfPart = new WeakMap<Expr, PartFacts>();
   /** The expressions at a place that takes a list: a binding, the head of a list op and the list of an axis. */
   readonly #wantList = new WeakSet<Expr>();
   /** The facts of the list of each function of the memo whose value is a list. */
@@ -2474,6 +2510,8 @@ class Printer {
     this.#memo = memoOf(expr);
     this.#tree = options.space === "tree";
     this.#graph = options.space === "graph";
+    this.#record = options.space === "record";
+    this.#optional = new Set(options.schema.optional);
     this.#trust = options.input === "trust";
     this.#sheet = sheet;
     this.#noting = recorder !== undefined;
@@ -2867,12 +2905,16 @@ class Printer {
     const scope = this.#callScope(c, ctx);
     if (c.v.deps.size !== 1 && scope === undefined) return false;
     // A node of the memo with keys keeps its costly part for each value of its keys already.
-    if (this.#keyed(e)) return false;
+    const { names, calls, keyed } = this.#partFacts(e);
+    if (keyed) return false;
     const visible = (name: string): boolean => {
       const bound = ctx.env.get(name);
       return (bound?.deps.size ?? 0) === 0 || (scope?.names.has((bound as Name).code) ?? false);
     };
-    return [...namesOf(e)].every(visible) && !this.#callsLocal(e, ctx);
+    // A function that is at the place of its binding, not at the start of a run, has no code outside the loop.
+    for (const name of names) if (!visible(name)) return false;
+    for (const name of calls) if (ctx.fns.get(name)?.local === true) return false;
+    return true;
   }
 
   /**
@@ -2889,27 +2931,35 @@ class Printer {
     return scope !== undefined && scope.repeats && ctx.level > scope.focus && c.v.deps.has(scope.param) ? scope : undefined;
   }
 
-  /** This method tells if an expression calls a function that is at the place of its binding, not at the start of a run. */
-  #callsLocal(e: Expr, ctx: Ctx): boolean {
-    // Stryker disable next-line ConditionalExpression: a node that is not a call has no field fn, so the map gives undefined
-    if (e.tag === "call" && ctx.fns.get(e.fn)?.local === true) return true;
-    return children(e).some((x) => this.#callsLocal(x, ctx));
-  }
-
-  /** This method tells if an expression has a node of the memo with keys in it. */
-  #keyed(e: Expr): boolean {
-    return (this.#memo.get(e)?.length ?? 0) > 0 || children(e).some((x) => this.#keyed(x));
+  /** This method gives the facts of a part, from the facts of its parts. It walks each node one time, because the parts around it ask for the same facts (COMPILE.MODULE.COST). */
+  #partFacts(e: Expr): PartFacts {
+    const known = this.#factsOfPart.get(e);
+    if (known !== undefined) return known;
+    const parts = children(e).map((x) => this.#partFacts(x));
+    const facts = {
+      names: joinedNames([new Set(e.tag === "var" ? [e.name] : []), ...parts.map((x) => x.names)]),
+      calls: joinedNames([new Set(e.tag === "call" ? [e.fn] : []), ...parts.map((x) => x.calls)]),
+      keyed: (this.#memo.get(e)?.length ?? 0) > 0 || parts.some((x) => x.keyed),
+    };
+    this.#factsOfPart.set(e, facts);
+    return facts;
   }
 
   /**
    * This method gives the work of an expression: a node of the memo and a constant of the run are one read each. A call
-   * adds the work of the body of its function, because the body evaluates at each call.
+   * adds the work of the body of its function, because the body evaluates at each call. The walk stops at `most`, because
+   * each caller only compares the work with `COLUMN_WORK`. So a chain of parts costs no walk of the chain at each part.
    */
-  #work(e: Expr, fns: ReadonlyMap<string, BoundFn>): number {
+  #work(e: Expr, fns: ReadonlyMap<string, BoundFn>, most = COLUMN_WORK): number {
     if (this.#memo.has(e) || this.#constant.has(originalOf(e))) return 1;
     // Stryker disable next-line ConditionalExpression: a node that is not a call has no field fn, so the map gives undefined
     const body = e.tag === "call" ? this.#bodyWork(fns.get(e.fn)) : 0;
-    return children(e).reduce((sum, x) => sum + this.#work(x, fns), 1 + body);
+    let sum = 1 + body;
+    for (const x of children(e)) {
+      if (sum >= most) break;
+      sum += this.#work(x, fns, most - sum);
+    }
+    return sum;
   }
 
   /**
@@ -3146,6 +3196,7 @@ class Printer {
     this.#keys.read = true;
     if (!this.#keys.keyed) return undefined;
     this.runKeys = true;
+    this.keyMap = true;
     return `${this.use("KP")}(KM, ${key})`;
   }
 
@@ -3182,8 +3233,8 @@ class Printer {
         // Stryker disable next-line ConditionalExpression,StringLiteral: see #address
         /* v8 ignore next -- @preserve */
         if (focus === undefined) throw new NotStandalone("a node of the memo reads its focus");
-        // A graph space has no offsets (NAV.OFFSET), so an offset fails at each key.
-        if (this.#graph || d === undefined || more.length > 0 || !Number.isInteger(d)) return `${F}()`;
+        // A graph space and a space of named records have no offsets (NAV.OFFSET), so an offset fails at each key.
+        if (this.#graph || this.#record || d === undefined || more.length > 0 || !Number.isInteger(d)) return `${F}()`;
         // In a tree space, an offset goes among the siblings (NAV.OFFSET.TREE).
         if (this.#tree) return `${this.use("SO")}(${this.#part("siblings", "GP")}, SI, ${focus}, ${d})`;
         this.#noOffset();
@@ -3210,16 +3261,18 @@ class Printer {
     if (field === undefined || more.length > 0 || !isFieldName(field) || kind === undefined) throw new NotStandalone(`a read of a field that is not in the schema: "${e.path.join(".")}"`);
     // The check of the run keeps the array of each list of the input (COMPILE.MODULE.LIST.INPUT).
     const input = typeof kind === "object" ? this.#input(field) : undefined;
-    // A move to the origin cannot fail, and the schema has the field in each record.
+    // A move to the origin cannot fail, and each record has the field, unless the schema names it as optional.
     const at = e.at ?? [];
-    const safe = at.every((m) => m.t === "origin");
+    const optional = this.#optional.has(field);
+    const safe = !optional && at.every((m) => m.t === "origin");
     const values = this.#addressValues(at, ctx);
     const deps = this.#addressDeps(at, ctx, values);
     // The interpreter evaluates the expressions of the address before its moves, and the first error stops them.
     const parts = this.#addressParts(at, values, deps);
     const address = this.#address(at, ctx, parts);
-    if (typeof kind === "object") return { s: stmtsOf(...parts), v: { code: `${input as string}[${address}]`, kind: undefined, safe, deps, list: this.#inputList(kind) } };
-    return { s: stmtsOf(...parts), v: { code: `R[${address}][${JSON.stringify(field)}]`, kind, safe, deps } };
+    const read = (code: string): string => (optional ? `${this.use("OF")}(${code})` : code);
+    if (typeof kind === "object") return { s: stmtsOf(...parts), v: { code: read(`${input as string}[${address}]`), kind: undefined, safe, deps, list: this.#inputList(kind) } };
+    return { s: stmtsOf(...parts), v: { code: read(`R[${address}][${JSON.stringify(field)}]`), kind, safe, deps } };
   }
 
   /** This method gives the name of the array of the lists of a field of the input. */
@@ -3890,7 +3943,9 @@ class Printer {
       const head = forHead(q, parts);
       // The pair of a keyed print holds the key of its record, and the loop reads the position of that record.
       const read = `${a}[${q}]${KEY_AT}`;
-      const key = [`const ${j} = ${this.#pairKey(j, texts) === j ? read : `KM.get(${read})`};`];
+      const keyed = this.#pairKey(j, texts) !== j;
+      if (keyed) this.keyMap = true;
+      const key = [`const ${j} = ${keyed ? `KM.get(${read})` : read};`];
       // The loop over a clean list has no test of the sentinel (COMPILE.MODULE.FUSE.CLEAN).
       const clean = this.#clean(list.v.list);
       const check = clean ? [] : [`if (${a}[${q}]${AT} === E) ${this.use("F")}();`];
@@ -3940,6 +3995,7 @@ class Printer {
       return { s: [...s, ...range.s], j, head: forHead(q, forParts(q, range.lo, range.hi, reverse)), parts: forParts(q, range.lo, range.hi, reverse), key: [`const ${j} = ${range.a}[${q}];`], check: [], checkSafe: true, skip: undefined, fixed: false, start, startSafe, tests, inner, texts: false, items: NO_NAMES, item: undefined };
     }
     if (this.#graph && base.t === "window") throw new NotStandalone('the axis "window" in a graph space');
+    if (this.#record && base.t === "window") throw new NotStandalone('the axis "window" in a space of named records');
     if (base.t === "others") skip = f;
     else if (base.t === "window") {
       this.#noOffset();
@@ -5456,11 +5512,11 @@ export function listFactsOf(emit: () => Emitted): { readonly emitted: Emitted; r
 }
 
 /** This function gives the name of the function of a module, and its space, or the reason that the options are not valid. */
-function runOf(options: ModuleOptions | DispatchModuleOptions): Run | { readonly reason: string } {
+export function runOf(options: ModuleOptions | DispatchModuleOptions): Run | { readonly reason: string } {
   const name = options.name ?? "run";
   if (!/^[A-Za-z_$][\w$]*$/.test(name)) return { reason: `the name "${name}" is not a JavaScript name` };
   const space = options.space ?? "array";
-  if (space !== "array" && space !== "tree" && space !== "graph") return { reason: `the space "${String(space)}" is not "array", "tree" or "graph"` };
+  if (space !== "array" && space !== "tree" && space !== "graph" && space !== "record") return { reason: `the space "${String(space)}" is not "array", "tree", "graph" or "record"` };
   // A value of fuse that is not a boolean is an error of the caller.
   const fuse: unknown = options.fuse ?? true;
   if (typeof fuse !== "boolean") return { reason: `the option "fuse" is ${String(fuse)}, not true or false` };
@@ -5468,6 +5524,7 @@ function runOf(options: ModuleOptions | DispatchModuleOptions): Run | { readonly
   if (lists !== "envelope" && lists !== "plain") return { reason: `the option "lists" is ${String(lists)}, not "envelope" or "plain"` };
   const keys: unknown = options.keys ?? false;
   if (typeof keys !== "boolean") return { reason: `the option "keys" is ${String(keys)}, not true or false` };
+  if (keys && space === "record") return { reason: 'the option "keys" with the space "record", whose keys are the names of the records' };
   const input: unknown = options.input ?? "check";
   if (input !== "check" && input !== "trust") return { reason: `the option "input" is ${String(input)}, not "check" or "trust"` };
   const dispatch: unknown = options.dispatch ?? "print";
@@ -5476,7 +5533,11 @@ function runOf(options: ModuleOptions | DispatchModuleOptions): Run | { readonly
   if (dispatch === "run" && input === "trust") return { reason: 'the option "input" at "trust" needs the option "dispatch" at "print"' };
   const open = Object.entries({ ...options.schema.fields, ...options.schema.vars }).find(([, k]) => k === "any");
   if (dispatch === "print" && open !== undefined) return { reason: `the schema gives "${open[0]}" the kind any, which needs the option "dispatch" at "run"` };
-  return { name, tree: space === "tree", graph: space === "graph", plain: lists === "plain" };
+  const optional: unknown = options.schema.optional ?? [];
+  if (!Array.isArray(optional)) return { reason: 'the list "optional" of the schema is not an array of names' };
+  const at = optional.findIndex((x) => typeof x !== "string" || !Object.hasOwn(options.schema.fields ?? {}, x));
+  if (at >= 0) return { reason: `the schema names the field "${String(optional[at])}" as optional, and it gives no kind for the field` };
+  return { name, tree: space === "tree", graph: space === "graph", record: space === "record", plain: lists === "plain" };
 }
 
 /** The function of a module: its name, its space, and true for the plain form of the lists (COMPILE.MODULE.LIST.PLAIN). */
@@ -5484,6 +5545,7 @@ interface Run {
   readonly name: string;
   readonly tree: boolean;
   readonly graph: boolean;
+  readonly record: boolean;
   readonly plain: boolean;
 }
 
@@ -5497,14 +5559,15 @@ function reasonOf(thrown: unknown): Emitted {
  * This function gives the code of the check of a field of a record `r` at the position `i`. The check of a list keeps
  * the array of the list when the program reads the field (COMPILE.MODULE.LIST.INPUT). With `plain`, the field holds a
  * plain list (COMPILE.MODULE.LIST.PLAIN). With `flat`, the helper has no argument for the depth. The code is true for a
- * field against the schema.
+ * field against the schema. An absent field that is `optional` keeps the schema (COMPILE.MODULE.OPTIONAL).
  */
-function fieldCheck(p: Printer, field: string, kind: Kind | ListKind, plain: boolean, flat: boolean): string {
+function fieldCheck(p: Printer, field: string, kind: Kind | ListKind, optional: boolean, plain: boolean, flat: boolean): string {
   const input = `r[${JSON.stringify(field)}]`;
-  if (typeof kind !== "object") return p.against(kind, input);
+  const present = (check: string): string => (optional ? `${input} !== undefined && ${input} !== null && ${check}` : check);
+  if (typeof kind !== "object") return present(p.against(kind, input));
   const read = listRead(p, input, kind, plain, flat);
   const keep = p.inputs.get(field);
-  return `${keep === undefined ? read : `(${keep}[i] = ${read})`} === undefined`;
+  return present(`${keep === undefined ? read : `(${keep}[i] = ${read})`} === undefined`);
 }
 
 /** This function gives the code that reads a list of the input with the helper of its form. With `flat`, the helper has no argument for the depth. */
@@ -5541,6 +5604,7 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   const { schema } = options;
   const fields = Object.entries(schema.fields ?? {});
   const vars = Object.entries(schema.vars ?? {});
+  const optional: ReadonlySet<string> = new Set(schema.optional);
   // With no other depth, the list helpers have no argument for the depth (COMPILE.MODULE.SIZE.FLAT).
   const flat = options.fuse !== false && !p.opList && [...fields, ...vars].every(([, k]) => typeof k !== "object" || depthOf(listOfKind(k)) === 0);
   // With `trust`, only a list that the code reads has a conversion, and the conversion keeps its check (COMPILE.MODULE.INPUT).
@@ -5548,12 +5612,12 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   let fieldChecks: readonly string[];
   let varChecks: readonly string[];
   try {
-    fieldChecks = fields.filter(([f]) => !trust || p.inputs.has(f)).map(([f, k]) => fieldCheck(p, f, k, run.plain, flat));
+    fieldChecks = fields.filter(([f]) => !trust || p.inputs.has(f)).map(([f, k]) => fieldCheck(p, f, k, optional.has(f), run.plain, flat));
     varChecks = vars.filter(([v, k]) => !trust || (typeof k === "object" && p.vars.has(v))).map(([v, k]) => varCheck(p, v, k, run.plain, flat));
   } catch (thrown) {
     return reasonOf(thrown);
   }
-  const { name, tree, graph } = run;
+  const { name, tree, graph, record } = run;
   const isListVar = (v: string): boolean => typeof options.schema.vars?.[v] === "object";
   // A tree checks its parents, and it computes the parts that the program reads. The siblings need the children. The
   // order reads only the parents (COMPILE.MODULE.TREE.ALLOC).
@@ -5564,31 +5628,38 @@ function printModule(p: Printer, options: ModuleOptions, run: Run, body: readonl
   // A graph checks its edges, and it computes the predecessors if the program reads them.
   if (graph) p.use("GR");
   if (p.into) p.use("GI");
-  if (p.runKeys) p.use("KC");
+  if (p.runKeys && !record) p.use("KC");
   [...p.helpers].toSorted().forEach(add);
   const bad = nameReason(name);
   if (bad !== undefined) return { ok: false, reason: bad };
   const helperText = (h: Helper): string => (h === "S" ? helperS(p.features) : flat && (h === "LI" || h === "LA") ? FLAT_LIST_HELPERS[h]() : HELPERS[h]());
-  const params = `(records, vars${tree ? ", parents" : graph ? ", edges" : ""}${p.runKeys ? ", keys" : ""}) {`;
+  const params = `(records, vars${tree ? ", parents" : graph ? ", edges" : ""}${p.runKeys && !record ? ", keys" : ""}) {`;
   const objects = trust ? [] : ['typeof r !== "object"', "r === null"];
   const holds = trust ? [] : ['typeof vars !== "object"', "vars === null"];
   /** The statements before the body. With `direct`, a list of a trusted input is the array of the caller. */
   const startOf = (direct: boolean): readonly string[] => [
-    ...(trust ? [] : ['  if (!Array.isArray(records)) C("the records are not an array");']),
-    "  const R = records;",
+    ...(record
+      ? [
+          ...(trust ? [] : ['  if (typeof records !== "object" || records === null || Array.isArray(records)) C("the records are not an object of records by key");']),
+          // The order of the keys is the order of `space.record` (SPACE.KEYS).
+          "  const keys = Object.keys(records);",
+          "  const R = Object.values(records);",
+        ]
+      : [...(trust ? [] : ['  if (!Array.isArray(records)) C("the records are not an array");']), "  const R = records;"]),
     "  const n = R.length;",
     ...[...p.inputs].map(([f, x]) => (direct ? `  const ${x} = R.map((r) => r[${JSON.stringify(f)}]);` : `  const ${x} = [];`)),
     ...(direct || objects.length + fieldChecks.length === 0 ? [] : [
       "  for (let i = 0; i < n; i++) {",
       "    const r = R[i];",
-      `    if (${[...objects, ...fieldChecks].join(" || ")}) C(\`the record \${i} does not keep the schema\`);`,
+      `    if (${[...objects, ...fieldChecks].join(" || ")}) C(\`the record ${record ? '"${keys[i]}"' : "${i}"} does not keep the schema\`);`,
       "  }",
     ]),
     ...[...p.vars].filter(([v]) => isListVar(v)).map(([v, code]) => (direct ? `  const ${code} = vars[${JSON.stringify(v)}];` : `  let ${code};`)),
     ...(direct || holds.length + varChecks.length === 0 ? [] : [`  if (${[...holds, ...varChecks].join(" || ")}) C("the variables do not keep the schema");`]),
     ...(tree ? ["  const P = PT(parents, n);", ...parts.map((x) => `  ${TREE_PARTS[x][1]}`)] : []),
     ...(graph ? ["  const GO = GR(edges, n);", ...(p.into ? ["  const GN = GI(GO, n);"] : [])] : []),
-    ...(p.runKeys ? ["  const KM = KC(keys, n);"] : []),
+    // The keys of an object are different texts, so a space of named records has the map only when the code reads it. KC also checks the keys of an array.
+    ...(record ? (p.keyMap ? ["  const KM = new Map(keys.map((k, i) => [k, i]));"] : []) : p.runKeys ? ["  const KM = KC(keys, n);"] : []),
     ...[...p.vars].filter(([v]) => !isListVar(v)).map(([v, code]) => `  const ${code} = vars[${JSON.stringify(v)}];`),
   ];
   // The copy of a function of a domain has no mark of the printer, and it keeps each character.
@@ -5681,14 +5752,16 @@ function copiesOf(program: object, exprs: readonly Expr[], starts: EmptyStarts, 
 }
 
 /**
- * This function prints a module. With the option `keys`, it prints again with the keys of the run when the first print
- * reads a key (COMPILE.MODULE.KEYS). Thus a program that reads no key keeps its text.
+ * This function prints a module. A run with the option `keys` or with a space of named records has keys. For such a run,
+ * it prints again with the keys when the first print reads a key (COMPILE.MODULE.KEYS, COMPILE.MODULE.NAMED). Thus a
+ * program that reads no key keeps its text.
  */
 function keyedPrint(options: ModuleOptions, print: (keys: KeyPrint) => Emitted): Emitted {
   const keys = { keyed: false, read: false };
+  const named = options.keys === true || options.space === "record";
   return stackSafe(() => {
     const first = print(keys);
-    return keys.read && options.keys === true ? print({ keyed: true, read: true }) : first;
+    return keys.read && named ? print({ keyed: true, read: true }) : first;
   });
 }
 
@@ -5705,7 +5778,8 @@ function stackSafe(print: () => Emitted): Emitted {
 /**
  * This function prints a program as a standalone ES module. The module exports `VexContractError`, `VEX_ERROR` and a
  * function that takes the records and the variables and gives the value at each key. A module of a tree space takes
- * the parents too. The function is pure, so a build can use it. The program can be an expression or a document
+ * the parents too. A module of named records takes an object of records by key, and it gives an object with the value of
+ * each key (COMPILE.MODULE.NAMED). The function is pure, so a build can use it. The program can be an expression or a document
  * (DOC.ENTRY).
  *
  * This function is a tool of a build. A print of one module of ireko takes 16 to 172 ms on a CI runner, at 0.833 to
@@ -5769,7 +5843,7 @@ function printProgram(source: Expr | Envelope, options: ModuleOptions, keys: Key
   }
   // A list gives a vex.list (COMPILE.MODULE.LIST.RESULT), or a plain array (COMPILE.MODULE.LIST.PLAIN).
   const result = value.v.list === undefined ? value.v.code : p.runList(value.v, run.plain);
-  const body = ["const out = new Array(n);", "for (let o = 0; o < n; o++) {", "  try {", ...ind(ind(value.s)), `    out[o] = ${result};`, "  } catch {", "    out[o] = VEX_ERROR;", "  }", "}", "return out;"];
+  const body = ["const out = new Array(n);", "for (let o = 0; o < n; o++) {", "  try {", ...ind(ind(value.s)), `    out[o] = ${result};`, "  } catch {", "    out[o] = VEX_ERROR;", "  }", "}", run.record ? "return Object.fromEntries(keys.map((k, i) => [k, out[i]]));" : "return out;"];
   return printModule(p, options, run, body);
 }
 
@@ -5824,6 +5898,7 @@ export function emitSheetModule(columns: ReadonlyMap<string, Expr>, options: She
 function printSheet(columns: ReadonlyMap<string, Expr>, options: SheetModuleOptions, keyPrint: KeyPrint, starts: EmptyStarts): Emitted {
   const run = runOf(options);
   if ("reason" in run) return { ok: false, reason: run.reason };
+  if (run.record) return { ok: false, reason: 'the space "record" in a module of a sheet' };
   if ((options.dispatch as unknown) === "run") return { ok: false, reason: 'the option "dispatch" at "run" in a module of a sheet' };
   const budget = options.budget ?? SHEET_BUDGET;
   if (!Number.isSafeInteger(budget) || budget < 0) return { ok: false, reason: `the budget ${String(budget)} is not a whole number of 0 or more` };

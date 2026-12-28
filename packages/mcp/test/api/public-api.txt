@@ -112,7 +112,7 @@ export declare function moduleOf(input: {
   readonly domains?: readonly string[] | undefined;
   readonly schema: Schema;
   readonly name?: string | undefined;
-  readonly space?: "array" | "tree" | "graph" | undefined;
+  readonly space?: "array" | "tree" | "graph" | "record" | undefined;
   readonly maxStep?: VexStep | undefined;
 }): unknown;
 

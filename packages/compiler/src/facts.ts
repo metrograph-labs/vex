@@ -54,6 +54,12 @@ export interface ListKind {
 export interface Schema {
   readonly fields?: Readonly<Record<string, Kind | ListKind>>;
   readonly vars?: Readonly<Record<string, Kind | ListKind>>;
+  /**
+   * The names of the fields that a record can be without (COMPILE.MODULE.OPTIONAL). Each one has its kind in `fields`. A
+   * module gives the error of Vex where the program reads an absent field. Tier 2 has that error for each field, so it
+   * does not read this list.
+   */
+  readonly optional?: readonly string[];
 }
 
 /** The options of a program: the domains, the free functions and the extension handlers, and the schema of the host. */

@@ -28,7 +28,7 @@ function lanePackages(root: string): Readonly<Record<string, LanePackage>> {
 }
 
 /** This function gives the copies of the lane. Each package of the lane has the same copies (`otherCopies`). */
-const copiesOf = (root: string): readonly Copy[] => Object.values(lanePackages(root))[0]?.copies ?? [];
+export const copiesOf = (root: string): readonly Copy[] => Object.values(lanePackages(root))[0]?.copies ?? [];
 
 /**
  * This function gives each package of the lane whose copies are not the copies of the first package. The lane file states the

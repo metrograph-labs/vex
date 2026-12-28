@@ -1,10 +1,17 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig, type ViteUserConfig } from "vitest/config";
 import { laneFileOf, laneRoot, laneTests, testsOf } from "./entries.ts";
+import { goldenFaults } from "./golden.ts";
 
 // Stryker runs this folder in a copy (.stryker-tmp/sandbox-*), so the paths come from the folder of this file.
 const folder = fileURLToPath(new URL(".", import.meta.url));
 const root = laneRoot();
+
+// Stryker loads this file in its copy, so this check reads the golden files that the tests read (LANE.GOLDEN).
+const golden = goldenFaults(root, folder);
+if (golden.length > 0) {
+  throw new Error(`These golden files of the lane do not have the bytes of the repository. A changed file can be an entry of \`mutate\`, which Stryker prints again. For an old copy, start \`rigor-mutation load-check\` (LANE.GOLDEN):\n${golden.join("\n")}`);
+}
 
 /**
  * This function gives the configuration of the tests of the lane, run by the Vitest of the repository. With the name of a

@@ -8,6 +8,7 @@
       "mutate": [
         "work/core/**/*.ts",
         "!work/core/**/*.test.ts",
+        "!work/*/__golden__/**",
         "!work/core/index.ts",
         "!work/core/test-support.ts"
       ],
@@ -102,6 +103,7 @@
       "mutate": [
         "work/domains/**/*.ts",
         "!work/domains/**/*.test.ts",
+        "!work/*/__golden__/**",
         "!work/domains/index.ts"
       ],
       "gate": 95,
@@ -180,6 +182,7 @@
       "mutate": [
         "work/testkit/**/*.ts",
         "!work/testkit/**/*.test.ts",
+        "!work/*/__golden__/**",
         "!work/testkit/index.ts",
         "!work/testkit/fc-setup.ts",
         "!work/testkit/repo-root.ts",
@@ -254,6 +257,7 @@
       "mutate": [
         "work/compiler/**/*.ts",
         "!work/compiler/**/*.test.ts",
+        "!work/*/__golden__/**",
         "!work/compiler/index.ts"
       ],
       "gate": 95,
@@ -274,6 +278,7 @@
       "computedImports": {
         "work/compiler/module.test.ts": "it imports a module that the test prints to a temporary folder",
         "work/compiler/module-run-name.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/compiler/module-types.test.ts": "it imports a module that the test prints",
         "work/compiler/program-fixed.test.ts": "it imports a module that the test prints to a temporary folder",
         "work/compiler/slope.test.ts": "it imports a module that the test prints to a temporary folder"
       },

@@ -144,7 +144,7 @@ describe("COMPILE.MODULE.GRAPH: a module of a graph space", () => {
     expect(reasonOf(op("count", each(axes.neighbors(4), n)))).toBe('the axis "neighbors"');
     // The axes of a graph give a reason in an array space.
     expect(reasonOf(op("count", each(axes.successors, n)), ARRAY)).toBe('the axis "successors"');
-    expect(reasonOf(n, { ...GRAPH, space: "grid" as "graph" })).toBe('the space "grid" is not "array", "tree" or "graph"');
+    expect(reasonOf(n, { ...GRAPH, space: "grid" as "graph" })).toBe('the space "grid" is not "array", "tree", "graph" or "record"');
   });
 
   it("COMPILE.MODULE.GRAPH: a module computes the predecessors and the search of reachable only for a program that reads them", async () => {

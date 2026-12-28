@@ -210,6 +210,19 @@ describe("the tools", () => {
     const graph = moduleOf({ program: app("count", successors), schema: { fields: { n: "number" } }, space: "graph" }) as { readonly ok: boolean; readonly source: string };
     expect(graph.source).toContain("export function run(records, vars, edges) {");
   });
+
+  it("COMPILE.MODULE.NAMED COMPILE.MODULE.OPTIONAL: vex_module takes named records and optional fields, and gives the types", () => {
+    const program = app("gt", { tag: "ref", path: ["hours"], at: [{ t: "key", key: "power.grid" }] }, lit(24));
+    const schema = { fields: { hours: "number" }, optional: ["hours"] } as const;
+    const m = moduleOf({ program, schema, space: "record" }) as { readonly ok: boolean; readonly source: string; readonly types: string };
+    expect(m.ok).toBe(true);
+    // oxlint-disable-next-line typescript/no-implied-eval -- the source comes from the printer, as in a build.
+    const { run, VEX_ERROR } = new Function(`${m.source.replaceAll(/^export /gm, "")}\nreturn { run, VEX_ERROR };`)() as { readonly run: (records: unknown, vars: unknown) => unknown; readonly VEX_ERROR: unknown };
+    expect(run({ "power.grid": { hours: 30 }, water: {} }, {})).toEqual({ "power.grid": true, water: true });
+    expect(run({ "power.grid": {} }, {})).toEqual({ "power.grid": VEX_ERROR });
+    expect(m.types).toContain("  readonly hours?: number | null | undefined;");
+    expect(moduleOf({ program, schema: { fields: {}, optional: ["hours"] }, space: "record" })).toEqual({ ok: false, reason: 'the schema names the field "hours" as optional, and it gives no kind for the field', compiler: WORKING_COPY });
+  });
 });
 
 /** This function gives a call of `vex_table` with no row, for the columns that the tool refuses. */
