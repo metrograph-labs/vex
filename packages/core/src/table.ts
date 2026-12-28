@@ -9,7 +9,7 @@
 import type { AnyDomain } from "./domain.ts";
 import type { ErrorCode, VexError } from "./errors.ts";
 import { evaluate, nestingError } from "./evaluate.ts";
-import { app, axes, each, ref, shapeError, type Expr, type ExprOf } from "./ir.ts";
+import { app, axes, each, lit, ref, shapeError, type Expr, type ExprOf } from "./ir.ts";
 import { isVexList } from "./list.ts";
 import { ISO_DATE, ISO_TIME, type FieldType, type FieldValue } from "./query.ts";
 import { cell, columnOrder, SheetRun } from "./sheet.ts";
@@ -43,6 +43,11 @@ export interface FormulaColumn {
   readonly program: Expr;
   /** A problem that the caller found in the formula. Each cell of the column then has the error `#VALUE!`. */
   readonly problem?: string | undefined;
+  /**
+   * The check of the caller for a value that fits `result` (TABLE.CELLS.CHECK), for example that a date is a day of the
+   * calendar. It gives the reason that a value is not good, or `undefined`. If it throws, only that cell has an error.
+   */
+  readonly check?: ((value: FieldValue) => string | undefined) | undefined;
 }
 
 /** A column of a table. Each column has its own name. */
@@ -145,11 +150,25 @@ export function cellProgramError(program: unknown): string | undefined {
 /** A program of a cell: `cellProgramError` gives no reason for it. */
 type CellProgram = ExprOf<"lit"> | ExprOf<"ref"> | ExprOf<"app">;
 
-/** This function gives a program of a cell with another node for each reference to a column. */
-function withColumns(program: Expr, column: (name: string) => Expr): Expr {
+/**
+ * This function gives the program of a cell with another node for each reference to a column (TABLE.COLUMNS). A
+ * caller can thus give a column a new name in each formula, or list the columns that a formula reads.
+ *
+ * - It throws a `TypeError` for a program that is not the program of a cell, with the reason of `cellProgramError`.
+ * - `column` gets the name of the column, one time for each reference, from left to right.
+ * - The result has new nodes with the fields of Vex only. Thus it does not keep other data of a program from JSON.
+ */
+export function withColumns(program: Expr, column: (name: string) => Expr): Expr {
+  const problem = cellProgramError(program);
+  if (problem !== undefined) throw new TypeError(problem);
+  return replaceColumns(program, column);
+}
+
+/** This function does the work of `withColumns` for a program that is good. */
+function replaceColumns(program: Expr, column: (name: string) => Expr): Expr {
   const node = program as CellProgram;
   if (node.tag === "ref") return column(node.path[0]!);
-  return node.tag === "lit" ? node : app(node.op, ...node.args.map((arg) => withColumns(arg, column)));
+  return node.tag === "lit" ? lit(node.value) : app(node.op, ...node.args.map((arg) => replaceColumns(arg, column)));
 }
 
 const isFormula = (column: TableColumn): column is FormulaColumn => column.type === "formula";
@@ -161,7 +180,7 @@ const problemOf = (column: FormulaColumn): string | undefined => column.problem 
 function programsOf(columns: readonly TableColumn[]): ReadonlyMap<string, Expr> {
   const formulas = columns.filter(isFormula);
   const names = new Set(formulas.map((column) => column.name));
-  return new Map(formulas.filter((column) => problemOf(column) === undefined).map((column) => [column.name, withColumns(column.program, (name) => (names.has(name) ? cell(name) : ref([name])))] as const));
+  return new Map(formulas.filter((column) => problemOf(column) === undefined).map((column) => [column.name, replaceColumns(column.program, (name) => (names.has(name) ? cell(name) : ref([name])))] as const));
 }
 
 /** This function tells if a value has the type of the result of its formula (TABLE.CELLS.TYPE). */
@@ -171,11 +190,22 @@ function fits(type: FieldType, value: unknown): value is FieldValue {
   return type === "text" || (type === "date" ? ISO_DATE : ISO_TIME).test(value);
 }
 
+/** This function gives the cell of a value that fits its type, after the check of the caller (TABLE.CELLS.CHECK). */
+function checked(column: FormulaColumn, value: FieldValue): TableCell {
+  try {
+    const reason = column.check?.(value);
+    return reason === undefined ? { value } : valueError(reason);
+  } catch (thrown) {
+    return { error: { code: "#CALC!", problem: `The check of the column failed${thrown instanceof Error ? `: ${thrown.message}` : "."}` } };
+  }
+}
+
 /**
  * This function gives the formula cells of each row (TABLE.CELLS). It evaluates each formula at each row, in one run of a
  * sheet, and it changes no row. A formula can read each column, also a column with a formula.
  *
  * - A formula with a problem has an error in each of its cells, and the other columns keep their cells.
+ * - The `check` of a column is only about its own cells. A formula that reads the column gets the value, and a total does not.
  * - After the time limit, each other cell has the error `#TIME!` (TABLE.TIME).
  * - For a row that a person edits, call the function with that row only.
  */
@@ -195,7 +225,8 @@ export function tableCells(columns: readonly TableColumn[], rows: readonly RowVa
         const result = run.cell(column.name, String(row));
         if (!result.ok) return { error: errorOf(result.error) };
         if (!hasValue(result.value)) return undefined;
-        return fits(column.result, result.value) ? { value: result.value } : valueError(`The value does not fit the type ${column.result} of the column.`);
+        if (!fits(column.result, result.value)) return valueError(`The value does not fit the type ${column.result} of the column.`);
+        return checked(column, result.value);
       },
     ];
   });
@@ -246,7 +277,7 @@ function partOfProgram(program: Expr, partOf: (column: string) => Part | undefin
   if (node.tag === "lit") return typeof node.value === "number" ? { kind: "constant", row: node } : undefined;
   if (node.tag === "ref") return partOf(node.path[0]!);
   const { op, args } = node;
-  const row = (): Expr => withColumns(node, at);
+  const row = (): Expr => replaceColumns(node, at);
   const partsOf = (some: readonly Expr[]): readonly Part[] | undefined => {
     const parts = some.map((arg) => partOfProgram(arg, partOf, at)).filter((part) => part !== undefined);
     return parts.length === some.length ? parts : undefined;

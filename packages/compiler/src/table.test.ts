@@ -3,7 +3,7 @@
  * from plain arithmetic, not from the entry.
  */
 import { app, each, axes, lit, ref, type AnyDomain, type Expr } from "@mark1russell7/vex";
-import { cellProgramError, hasValue, TABLE_TIME, tableCells, tableTotals, type FormulaColumn, type RowValues, type TableColumn, type TotalCell } from "@mark1russell7/vex/table";
+import { cellProgramError, hasValue, TABLE_TIME, tableCells, tableTotals, withColumns, type FormulaColumn, type RowValues, type TableColumn, type TotalCell } from "@mark1russell7/vex/table";
 import { BoolDomain, NumDomain, TextDomain } from "@mark1russell7/vex-domains";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -57,6 +57,80 @@ describe("the cells of a table", () => {
     expect(good.map(([type, value]) => typed(type, value))).toEqual(good.map(([, value]) => ({ value })));
     const bad = [["number", "1"], ["boolean", 0], ["text", 1], ["date", "24 December"], ["date", 1], ["time", "2026-12-24"]] as const;
     expect(bad.map(([type, value]) => typed(type, value))).toEqual(bad.map(([type]) => ({ error: { code: "#VALUE!", problem: `The value does not fit the type ${type} of the column.` } })));
+  });
+
+  it("TABLE.CELLS.CHECK: a reason of the check of the caller is an error of the cell only, and the check gets only values that fit the type", () => {
+    const asked: unknown[] = [];
+    const isDay = (value: unknown): string | undefined => {
+      asked.push(value);
+      return new Date(`${String(value)}T00:00:00Z`).toJSON().startsWith(String(value)) ? undefined : "The month has no such day.";
+    };
+    const columns = [{ name: "day", type: "text" as const }, { ...formula("due", $("day"), "date"), check: isDay }, formula("read", app("concat", $("due"), lit("!")), "text")];
+    const found = tableCells(columns, [{ day: "2026-12-28" }, { day: "2026-02-30" }, { day: "soon" }, {}], { domains });
+    expect(found.rows).toMatchObject([
+      { due: { value: "2026-12-28" }, read: { value: "2026-12-28!" } },
+      { due: { error: { code: "#VALUE!", problem: "The month has no such day." } }, read: { value: "2026-02-30!" } },
+      { due: { error: { code: "#VALUE!", problem: "The value does not fit the type date of the column." } }, read: { value: "soon!" } },
+      { due: { error: { code: "#N/A" } }, read: { error: { code: "#N/A" } } },
+    ]);
+    expect(found.errors).toBe(4);
+    expect(asked).toEqual(["2026-12-28", "2026-02-30"]);
+  });
+
+  it("TABLE.CELLS.CHECK: a check that throws gives an error in its cell only", () => {
+    const cases: readonly (readonly [unknown, string])[] = [[new Error("no calendar"), "The check of the column failed: no calendar"], [null, "The check of the column failed."]];
+    for (const [thrown, problem] of cases) {
+      const check = (value: unknown): undefined => {
+        if (value === 2) throw thrown;
+      };
+      const found = tableCells([number("a"), { ...formula("x", $("a")), check }], [{ a: 1 }, { a: 2 }, { a: 3 }], { domains });
+      expect(found).toEqual({ rows: [{ x: { value: 1 } }, { x: { error: { code: "#CALC!", problem } } }, { x: { value: 3 } }], errors: 1, late: 0 });
+    }
+  });
+
+  it("TABLE.CELLS.CHECK: a total leaves out each row with a cell that the check rejected, and it counts the row", () => {
+    const columns = [number("z"), { ...formula("x", app("multiply", $("z"), lit(2))), check: (value: unknown) => (Number(value) < 0 ? "The amount is negative." : undefined) }, formula("y", app("divide", $("x"), $("z"))), formula("more", app("add", $("x"), lit(1)))];
+    const values = [{ z: -1 }, { z: 3 }];
+    const { rows } = tableCells(columns, values, { domains });
+    expect(rows[0]).toEqual({ x: { error: { code: "#VALUE!", problem: "The amount is negative." } }, y: { value: 2 }, more: { value: -1 } });
+    const found = tableTotals(columns, values.map((row, i) => ({ values: row, formulas: rows[i] })), { domains });
+    expect(found).toMatchObject({ z: { value: 2 }, x: { kind: "sum", value: 6, skipped: 1 }, y: { kind: "rate", value: 2, skipped: 1 } });
+    // The total of an amount reads its own cells, and each of them has a value.
+    expect(found["more"]).toEqual({ kind: "sum", value: 6 });
+  });
+
+  it("TABLE.COLUMNS: gives each reference another node from left to right, and keeps only the fields of the nodes", () => {
+    const program = Object.freeze({ tag: "app", op: "add", note: "x", args: [{ tag: "ref", path: ["a"], note: "x" }, app("multiply", $("b"), { tag: "lit", value: 2, note: "x" } as unknown as Expr), $("a")] }) as unknown as Expr;
+    const read: string[] = [];
+    const renamed = withColumns(program, (name) => (read.push(name), $(name === "a" ? "c" : name)));
+    expect(read).toEqual(["a", "b", "a"]);
+    expect(renamed).toEqual(app("add", $("c"), app("multiply", $("b"), lit(2)), $("c")));
+    expect(JSON.stringify(renamed)).not.toContain("note");
+    expect(JSON.stringify(program)).toContain("note");
+  });
+
+  it("TABLE.COLUMNS: throws the reason for a program that is not the program of a cell", () => {
+    for (const bad of [ref(["a", "b"]), each(axes.all, $("a")), { tag: "none" } as unknown as Expr]) {
+      const reason = cellProgramError(bad)!;
+      expect(reason).toBeDefined();
+      expect(() => withColumns(app("add", $("a"), bad), $)).toThrow(TypeError);
+      expect(() => withColumns(bad, $)).toThrow(reason);
+    }
+  });
+
+  it("TABLE.COLUMNS: a new name of each column in the formula and in the rows gives the same cells", () => {
+    const leaf = fc.oneof(fc.constantFrom("a", "b").map($), fc.integer({ min: -9, max: 9 }).map((n) => lit(n)));
+    const { program } = fc.letrec<{ program: Expr }>((tie) => ({
+      program: fc.oneof({ depthSize: "small", withCrossShrink: true }, leaf, fc.tuple(fc.constantFrom("add", "subtract", "multiply", "divide", "min"), tie("program"), tie("program")).map(([op, one, two]) => app(op, one, two))),
+    }));
+    fc.assert(
+      fc.property(program, fc.integer(), fc.integer(), (one, a, b) => {
+        const other = withColumns(one, (name) => $(`${name}2`));
+        expect(cells([formula("x", other)], { a2: a, b2: b })).toEqual(cells([formula("x", one)], { a, b }));
+        expect(withColumns(other, (name) => $(name.slice(0, -1)))).toEqual(one);
+        expect(cellProgramError(other)).toBeUndefined();
+      }),
+    );
   });
 
   it("TABLE.CELLS.ERROR: gives the code of the cause, and one code for two parts with the same cause", () => {
