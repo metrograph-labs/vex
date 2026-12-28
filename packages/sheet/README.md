@@ -29,6 +29,8 @@ Copy `build/sheet.js` and `build/sheet.css` to a folder that your server serves.
 
 After an edit, the event `change` comes one time for each changed cell. The edited cell comes first, and its `cause` is `edit`. The cause of the other cells is `formula`. The calls `sheet.update(rows)` and `sheet.destroy()` change the rows and remove the sheet.
 
+After an install, the two files are in `node_modules/@mark1russell7/vex-sheet/build/`. A browser test of this repository installs the packed package and mounts the sheet above from these files.
+
 ## A column with a program
 
 A column can give its formula as text in `formula`, or as the program itself in `program`. A program is the JSON form of the IR of Vex. A store that keeps programs gives them with no change:
