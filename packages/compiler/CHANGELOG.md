@@ -1,5 +1,13 @@
 # @mark1russell7/vex-compiler
 
+## 0.24.3
+
+### Patch Changes
+
+- b270de6: A print of a deep program in a loop takes less time. It walks each part of the program a fixed number of times. One walk counts the reads of all the columns, and the printer keeps the facts of each part of the program. A module can also have a shorter text when the name of one column is the start of the name of another column. The rule finds the read of the right column in that module. The level is PATCH: the values and the public API stay the same.
+- b270de6: A module over named records makes the map of the names only when its code finds a record by its name. A program with a list of all records made that map before, and no code read it. The level is PATCH: the values and the public API stay the same.
+- @mark1russell7/vex@0.24.3
+
 ## 0.24.2
 
 ### Patch Changes

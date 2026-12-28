@@ -1,5 +1,12 @@
 # @vex/formula
 
+## 0.3.3
+
+### Patch Changes
+
+- @mark1russell7/vex@0.24.3
+  - @mark1russell7/vex-domains@0.24.3
+
 ## 0.3.2
 
 ### Patch Changes
