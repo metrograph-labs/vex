@@ -76,10 +76,10 @@ describe("COMPILE.SOURCE.DEPTH: the functions of the nodes", () => {
     expect(compare(let_({ f: fn(["x"], sum(sum(app("add", v("x"), n)))) }, app("add", call("f", own), call("f", m)))).errors).toBeGreaterThanOrEqual(0);
   });
 
-  it("COMPILE.SOURCE.DEPTH: each generated program gives the results of the interpreter in the two tiers", () => {
+  it("COMPILE.SOURCE.DEPTH: each generated program gives the results of the interpreter in the two tiers", async () => {
     let functions = 0;
     let errors = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(programs, (e) => {
         const g = generate(let_({ x: own }, e), OPTIONS);
         fc.pre(g.ok);

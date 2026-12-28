@@ -22,17 +22,17 @@ describe("the grid pilot", () => {
     expect(gridVex(items, { width: 400, height: 400 }, { gap: 10 })).toEqual(expected);
   });
 
-  it("the Vex program and the reference give the same rectangles for random items, bounds and configurations", () => {
-    fc.assert(
+  it("the Vex program and the reference give the same rectangles for random items, bounds and configurations", async () => {
+    await fc.assert(
       fc.property(fc.array(item, { maxLength: 12 }), bounds, config, (items, b, c) => {
         expect(gridVex(items, b, c)).toEqual(gridReference(items, b, c));
       }),
     );
   });
 
-  it("the rectangles of items with a positive size do not overlap", () => {
+  it("the rectangles of items with a positive size do not overlap", async () => {
     const positive = fc.record({ width: fc.integer({ min: 1, max: 300 }), height: fc.integer({ min: 1, max: 300 }) });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(positive, { maxLength: 10 }), bounds, config, (items, b, c) => {
         const rects = gridVex(items, b, c);
         rects.forEach((r, i) => rects.slice(i + 1).forEach((s) => expect(overlap(r, s)).toBe(false)));

@@ -128,10 +128,10 @@ describe("COMPILE.MODULE.LOOP.EMPTY: a loop name that starts with the empty list
     expect(module.run(structuredClone(RECORDS), {})).toStrictEqual({ sorted: expected });
   });
 
-  it("COMPILE.MODULE.LOOP.EMPTY: the module gives the interpreter's sorted values for each set of records (P17)", () => {
+  it("COMPILE.MODULE.LOOP.EMPTY: the module gives the interpreter's sorted values for each set of records (P17)", { timeout: propertyTimeout(60_000) }, async () => {
     const e = sorted(sweep(op("if", op("gt", n, lit(0)), grown, out)));
     const records = fc.array(fc.record({ n: fc.integer({ min: -9, max: 9 }) }), { maxLength: 5 });
-    fc.assert(fc.property(records, (rs) => expectSame(e, rs)), { timeout: propertyTimeout(60_000) });
+    await fc.assert(fc.property(records, (rs) => expectSame(e, rs)));
     expect(reasonOf(e)).toBe("");
   });
 

@@ -50,8 +50,8 @@ const table = fc.array(fc.array(field, { minLength: 1, maxLength: 4 }), { maxLen
 const full = (rows: readonly (readonly string[])[]): readonly (readonly string[])[] => rows.filter((r) => r.some((f) => f.trim() !== ""));
 
 describe("the CSV of the import and the export", () => {
-  it("reads the rows of each valid text as the earlier reader of the app did", () => {
-    fc.assert(
+  it("reads the rows of each valid text as the earlier reader of the app did", async () => {
+    await fc.assert(
       fc.property(table, fc.constantFrom("\r\n", "\n"), (rows, lineBreak) => {
         const text = stringifyCsv(rows, { lineBreak });
         expect(full(parseCsv(text))).toStrictEqual(full(earlierReader(text)));

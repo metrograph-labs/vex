@@ -16,8 +16,8 @@ const validate = new Ajv2020({ strict: false }).compile(schema as object);
 const json = (u: unknown): unknown => JSON.parse(JSON.stringify(u) ?? "null");
 
 describe("the JSON Schema of the IR (IR.JSON)", () => {
-  it("IR.JSON: the schema accepts each expression of the arbitraries", () => {
-    fc.assert(
+  it("IR.JSON: the schema accepts each expression of the arbitraries", async () => {
+    await fc.assert(
       fc.property(arbExpr({ ops: ["add", "length"], domainValue: fc.constant({ x: 1, y: 2 }) }), (e: Expr) => {
         const data = json(e);
         expect(validate(data)).toBe(isExpr(data));
@@ -49,7 +49,7 @@ describe("the JSON Schema of the IR (IR.JSON)", () => {
     for (const as of [[], ["x", "x"], ["x", "i", "j"], [1], "x"]) expect([validate({ ...loop, as }), isExpr({ ...loop, as })]).toEqual([false, false]);
   });
 
-  it("IR.JSON: the schema and isExpr agree on random JSON values and on broken expressions", () => {
+  it("IR.JSON: the schema and isExpr agree on random JSON values and on broken expressions", async () => {
     const broken = fc.oneof(
       fc.jsonValue(),
       fc.record({ tag: fc.constantFrom("lit", "ref", "app", "let", "var", "rec", "each", "ext", "fn", "call", "loop"), path: fc.jsonValue(), args: fc.jsonValue(), name: fc.jsonValue() }),
@@ -82,7 +82,7 @@ describe("the JSON Schema of the IR (IR.JSON)", () => {
       // A computed move: its expression is valid or broken.
       fc.record({ tag: fc.constant("ref"), path: fc.constant(["x"]), at: fc.array(fc.record({ t: fc.constantFrom("key", "index"), key: fc.constantFrom({ tag: "lit", value: "A" }, { tag: "nope" }, []), i: fc.constantFrom({ tag: "var", name: "n" }, { tag: "var" }, [1]) })) }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(broken, (u) => {
         const data = json(u);
         expect(validate(data)).toBe(isExpr(data));

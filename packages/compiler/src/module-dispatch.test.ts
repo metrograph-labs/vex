@@ -302,9 +302,9 @@ const program: fc.Arbitrary<Expr> = fc.letrec<{ e: Expr }>((tie) => {
 }).e.map((e) => let_({ p: x, q: n }, e));
 
 describe("COMPILE.MODULE.DISPATCH: random programs", () => {
-  it("COMPILE.MODULE.DISPATCH: a random program gives the values and the errors of the interpreter for random values", () => {
+  it("COMPILE.MODULE.DISPATCH: a random program gives the values and the errors of the interpreter for random values", async () => {
     const records = fc.array(fc.record({ x: value, n: fc.constantFrom(0, 1, 2, -1, 0.5, 3), s: fc.constantFrom("0", "1", "a", "") }), { minLength: 1, maxLength: 3 });
-    fc.assert(
+    await fc.assert(
       fc.property(program, records, fc.record({ a: value, b: value }), (e, rs, vars) => {
         const refused = reasonOf(e);
         if (refused === "") return expectSame(e, rs, vars);

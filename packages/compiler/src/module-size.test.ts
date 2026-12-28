@@ -939,9 +939,9 @@ describe("COMPILE.MODULE.COST: the work of the last pass", () => {
   }));
   const run = fc.array(block, { maxLength: 8 }).map((xs) => xs.flat().map((x) => `  ${x}`));
 
-  it("COMPILE.MODULE.COST: a rule that the pass leaves out changes no line", () => {
+  it("COMPILE.MODULE.COST: a rule that the pass leaves out changes no line", async () => {
     let changed = 0;
-    fc.assert(fc.property(run, (lines) => {
+    await fc.assert(fc.property(run, (lines) => {
       const out = tidyLines(lines);
       expect(out).toStrictEqual(eachRule(lines));
       if (out.length < lines.length) changed++;
@@ -960,10 +960,10 @@ describe("COMPILE.MODULE.COST: the work of the last pass", () => {
     expect(codeOf(String.raw`f("a\"b", c)`)).toBe("f(      , c)");
   });
 
-  it("V-104 COMPILE.MODULE.COST: after the rule of the columns, no column is left that the rule can print at its read", () => {
+  it("V-104 COMPILE.MODULE.COST: after the rule of the columns, no column is left that the rule can print at its read", async () => {
     let changed = 0;
     let kept = 0;
-    fc.assert(fc.property(columnRuns, (lines) => {
+    await fc.assert(fc.property(columnRuns, (lines) => {
       const out = onceColumns(lines);
       expect(onceColumns(out)).toBe(out);
       if (out !== lines) changed++;
@@ -987,9 +987,9 @@ describe("COMPILE.MODULE.COST: the work of the last pass", () => {
   });
 
   const text = fc.constantFrom('"a"', '""', '"x: {"', '"f(c1)"', "c1", "G(c1)", " + ", "[", "]", "(", ")", " ", ";", "1");
-  it("COMPILE.MODULE.COST: the code of a line with plain texts is the code that the tokens give", () => {
+  it("COMPILE.MODULE.COST: the code of a line with plain texts is the code that the tokens give", async () => {
     // The text `''` at the end makes the function read the tokens of the same line.
-    fc.assert(fc.property(fc.array(text, { maxLength: 12 }).map((xs) => xs.join(" ")), (line) => {
+    await fc.assert(fc.property(fc.array(text, { maxLength: 12 }).map((xs) => xs.join(" ")), (line) => {
       expect(`${codeOf(line)}  `).toBe(codeOf(`${line}''`));
     }));
   });
@@ -1003,11 +1003,11 @@ describe("COMPILE.MODULE.COST: the work of the last pass", () => {
     for (const lines of kept) expect(deadConstants(lines)).toStrictEqual(lines);
   });
 
-  it("COMPILE.MODULE.SIZE.DEAD: the lines that stay are the lines that a use reads, for each graph of constants", () => {
+  it("COMPILE.MODULE.SIZE.DEAD: the lines that stay are the lines that a use reads, for each graph of constants", async () => {
     const COUNT = 6;
     // A constant can read each constant after it.
     const reads = fc.array(fc.subarray([...numbers(COUNT)]), { minLength: COUNT, maxLength: COUNT });
-    fc.assert(fc.property(reads, fc.subarray([...numbers(COUNT)]), (graph, used) => {
+    await fc.assert(fc.property(reads, fc.subarray([...numbers(COUNT)]), (graph, used) => {
       const of = graph.map((to, i) => to.filter((k) => k > i));
       const live = new Set(used);
       for (const i of numbers(COUNT)) if (live.has(i)) for (const k of of[i] ?? []) live.add(k);
@@ -1175,8 +1175,8 @@ describe("COMPILE.MODULE.SIZE: the pass and P17", { timeout: propertyTimeout(60_
     (l: Expr) => rec({ s: lit("o1"), c: op("count", l) }),
   );
 
-  it("COMPILE.MODULE.SIZE P17: a random program with these forms gives the value of the interpreter at each key", () => {
-    fc.assert(
+  it("COMPILE.MODULE.SIZE P17: a random program with these forms gives the value of the interpreter at each key", async () => {
+    await fc.assert(
       fc.property(fc.oneof(part, chain), uses, (l, use) => {
         const e = use(l);
         const small = emitModule(e, OPTIONS);

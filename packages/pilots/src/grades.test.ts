@@ -35,8 +35,8 @@ describe("the grade book pilot", () => {
     }
   });
 
-  it("gives the same mean, rank and comparison with the builder, the formulas and the reference, for random classes", () => {
-    fc.assert(
+  it("gives the same mean, rank and comparison with the builder, the formulas and the reference, for random classes", async () => {
+    await fc.assert(
       fc.property(school, (classes2) => {
         const ref = gradeReference(classes2);
         const vexCells = gradeVex(classes2);

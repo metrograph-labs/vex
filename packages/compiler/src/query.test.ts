@@ -92,8 +92,8 @@ const view: fc.Arbitrary<RecordView> = fc.record(
 const rest = fc.array(fc.tuple(anyText, anyText).map(([key, value]) => `${encodeURIComponent(`r:${key}`)}=${encodeURIComponent(value)}`), { maxLength: 3 });
 
 describe("the link of a view, as a property", () => {
-  it("QUERY.LINK QUERY.LINK.READ: viewFromQuery of viewToQuery gives the view and the rest, for any names and values", () => {
-    fc.assert(
+  it("QUERY.LINK QUERY.LINK.READ: viewFromQuery of viewToQuery gives the view and the rest, for any names and values", async () => {
+    await fc.assert(
       fc.property(view, rest, (v, r) => {
         const query = viewToQuery(v, r, { domains: DOMAINS });
         // The writer encodes each sign of a value, so a raw + or # is never in the link.

@@ -109,7 +109,7 @@ for (const b of blocks) {
     ...(used.length > 0 ? [`import { ${used.join(", ")} } from "${preludePath}";`] : []),
     ...(types.length > 0 ? [`import type { ${types.join(", ")} } from "${preludePath}";`] : []),
     "",
-    `it(${JSON.stringify(`${rel}:${b.line}`)}, () => {`,
+    `it(${JSON.stringify(`${rel}:${b.line}`)}, async () => {`,
     ...code.map((l) => (l === "" ? "" : `  ${l}`)),
     `});`,
     "",

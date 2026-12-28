@@ -7,9 +7,9 @@ import { defaultRuns, publicRows, readRecord, RECORD_SCALE, RECORD_SEED } from "
 
 const UPDATE = "start `pnpm --filter @vex/pilots run share-record` to write the record again";
 
-describe("the record of the share of tier 2 (CORPUSGATE)", () => {
+describe("the record of the share of tier 2 (CORPUSGATE)", async () => {
   const record = readRecord();
-  const rows = publicRows();
+  const rows = await publicRows();
 
   it("keeps the inputs of the public rows", () => {
     expect([record.seed, record.scale]).toStrictEqual([RECORD_SEED, RECORD_SCALE]);
@@ -53,11 +53,11 @@ describe("COMPILE.DEFAULT: the runs of tier 2 on the default path", () => {
     },
   ];
 
-  it("counts a run in tier 1 before the load, and one program for each expression and its options", () => {
-    expect(defaultRuns(cases, 3)).toEqual({ runs: 11, tier2: 7 });
-    expect(defaultRuns(cases, 0)).toEqual({ runs: 11, tier2: 11 });
-    expect(defaultRuns(cases)).toEqual({ runs: 11, tier2: 0 });
-    expect(defaultRuns([])).toEqual({ runs: 0, tier2: 0 });
+  it("counts a run in tier 1 before the load, and one program for each expression and its options", async () => {
+    expect(await defaultRuns(cases, 3)).toEqual({ runs: 11, tier2: 7 });
+    expect(await defaultRuns(cases, 0)).toEqual({ runs: 11, tier2: 11 });
+    expect(await defaultRuns(cases)).toEqual({ runs: 11, tier2: 0 });
+    expect(await defaultRuns([])).toEqual({ runs: 0, tier2: 0 });
   });
 });
 
@@ -83,8 +83,8 @@ describe("the cases of a corpus", () => {
     ],
   };
 
-  it("runs each program at each origin, as the tool vex_evaluate does", () => {
-    const report = measureShare(corpusCases(corpus));
+  it("runs each program at each origin, as the tool vex_evaluate does", async () => {
+    const report = await measureShare(corpusCases(corpus));
     expect(report.skipped).toStrictEqual([]);
     expect(report.programs.map((p) => [p.name, p.tier, p.runs, p.values])).toStrictEqual([
       ["subtree-sum", 2, 3, 3],
@@ -94,8 +94,8 @@ describe("the cases of a corpus", () => {
     expect(report.totals.valueShare).toBe(1);
   });
 
-  it("puts a program that does not parse in the skipped programs", () => {
-    const report = measureShare(corpusCases({ source: "bad", programs: [{ name: "bad", why: "It does not parse.", program: { tag: "nope" } }] }));
+  it("puts a program that does not parse in the skipped programs", async () => {
+    const report = await measureShare(corpusCases({ source: "bad", programs: [{ name: "bad", why: "It does not parse.", program: { tag: "nope" } }] }));
     expect(report.skipped.map((s) => s.name)).toStrictEqual(["bad"]);
   });
 

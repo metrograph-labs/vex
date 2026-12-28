@@ -351,7 +351,7 @@ describe("COMPILE.MODULE.LIST.ITEM: the names of the items of a loop over the ax
     expect(loaded.run(structuredClone(MANY), VARS)).toStrictEqual(expected);
   });
 
-  it("COMPILE.MODULE.LIST.ITEM P17: random loops with the names give the values of the interpreter", () => {
+  it("COMPILE.MODULE.LIST.ITEM P17: random loops with the names give the values of the interpreter", async () => {
     const LISTS = [LIT, BAD, LEADING, NS, inv, xs, op("take", NS, lit(2)), each(axes.where(axes.all, b), w)];
     const TESTS: readonly (Expr | undefined)[] = [undefined, b, op("gt", a, lit(0)), op("gt", x, lit(0))];
     const bodies = fc.letrec<{ body: Expr }>((tie) => ({
@@ -371,7 +371,7 @@ describe("COMPILE.MODULE.LIST.ITEM: the names of the items of a loop over the ax
     });
     let modules = 0;
     let runs = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(loops, fc.constantFrom(RECORDS, MANY), (e, records) => {
         runs++;
         if (!emitModule(e, OPTIONS).ok) return;

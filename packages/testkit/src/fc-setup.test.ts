@@ -11,15 +11,21 @@ async function failWith(value: string): Promise<{ readonly calls: number; readon
   vi.resetModules();
   await import("./fc-setup.ts");
   let calls = 0;
-  const details = fc.check(
+  let shrinks = -1;
+  const keep = (): fc.PluginInstance<unknown> => ({
+    onAllRunsComplete: (details) => {
+      shrinks = details.numShrinks;
+    },
+  });
+  const run = fc.assert(
     fc.property(fc.integer({ min: 1000, max: 9000 }), () => {
       calls += 1;
       return false;
     }),
-    { seed: 7 },
+    { seed: 7, plugins: [keep] },
   );
-  expect(details.failed).toBe(true);
-  return { calls, shrinks: details.numShrinks };
+  await expect(run).rejects.toThrow("Property failed");
+  return { calls, shrinks };
 }
 
 describe("the stop at the first failure", () => {
@@ -38,10 +44,10 @@ describe("the stop at the first failure", () => {
 });
 
 describe("the global settings of fast-check", () => {
-  it("V-095: the setup clears the records of each spy before each run of a property", () => {
+  it("V-095: the setup clears the records of each spy before each run of a property", async () => {
     const spy = vi.fn<(n: number) => number>((n) => n);
     let runs = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(fc.nat(), (n) => {
         runs += 1;
         spy(n);
@@ -58,7 +64,7 @@ describe("the global settings of fast-check", () => {
     const spy = vi.fn<(n: number) => number>((n) => n);
     let runs = 0;
     await fc.assert(
-      fc.asyncProperty(fc.nat(), async (n) => {
+      fc.property(fc.nat(), async (n) => {
         runs += 1;
         spy(await Promise.resolve(n));
       }),

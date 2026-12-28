@@ -204,7 +204,7 @@ describe("COMPILE.MODULE.APPEND.LATE: a step after the step of the name reads th
 });
 
 describe("COMPILE.MODULE.APPEND.OTHER COMPILE.MODULE.APPEND.LATE P17: random steps and readers", () => {
-  it("COMPILE.MODULE.APPEND.OTHER COMPILE.MODULE.APPEND.LATE P17: random branches, lets and later readers give the values of the interpreter", () => {
+  it("COMPILE.MODULE.APPEND.OTHER COMPILE.MODULE.APPEND.LATE P17: random branches, lets and later readers give the values of the interpreter", async () => {
     const X = [one(n), one(op("divide", lit(1), w)), LIT, BAD, inv];
     const steps = fc.letrec<{ step: Expr }>((tie) => ({
       step: fc.oneof(
@@ -223,7 +223,7 @@ describe("COMPILE.MODULE.APPEND.OTHER COMPILE.MODULE.APPEND.LATE P17: random ste
     });
     let modules = 0;
     let runs = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(loops, fc.constantFrom(RECORDS, MANY), (e, records) => {
         runs++;
         if (!emitModule(e, OPTIONS).ok) return;

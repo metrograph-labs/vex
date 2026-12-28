@@ -370,12 +370,12 @@ const programs = (tree: boolean): fc.Arbitrary<Expr> => listOf({ axes: tree ? TR
 
 // In the nightly and the weekly runs, the time-out is the budget of a property plus a margin (`fc-timeout.ts`).
 describe("COMPILE.MODULE.SHEET.LIST P17: random sheets with lists", { timeout: propertyTimeout(60_000) }, () => {
-  it("P17 COMPILE.MODULE.SHEET.LIST: a module of a random sheet with lists over an array or a tree gives the results of SheetRun", () => {
-    fc.assert(fc.property(listSheet(false), rows, (columns, rs) => void checkListSheet(columns, rs, undefined)), { numRuns: 150 });
-    fc.assert(fc.property(listSheet(true), trees, (columns, [rs, parents]) => void checkListSheet(columns, rs, parents)), { numRuns: 150 });
+  it("P17 COMPILE.MODULE.SHEET.LIST: a module of a random sheet with lists over an array or a tree gives the results of SheetRun", async () => {
+    await fc.assert(fc.property(listSheet(false), rows, (columns, rs) => void checkListSheet(columns, rs, undefined)), { numRuns: 150 });
+    await fc.assert(fc.property(listSheet(true), trees, (columns, [rs, parents]) => void checkListSheet(columns, rs, parents)), { numRuns: 150 });
     // A fixed sample has many modules, with and without the search, and many lists with error items.
     for (const tree of [false, true]) {
-      const sample = fc.sample(fc.tuple(listSheet(tree), trees), { seed: 20261026, numRuns: 200 });
+      const sample = await fc.sample(fc.tuple(listSheet(tree), trees), { seed: 20261026, numRuns: 200 });
       const checked = sample.map(([columns, [rs, parents]]) => ({ ok: emitSheetModule(columns, { ...(tree ? TREE : NUM), kinds: LIST_KINDS }).ok, ...checkListSheet(columns, rs, tree ? parents : undefined) }));
       expect(checked.filter((x) => x.ok).length).toBeGreaterThan(150);
       expect(checked.filter((x) => x.ok && x.search).length).toBeGreaterThan(15);
@@ -384,11 +384,11 @@ describe("COMPILE.MODULE.SHEET.LIST P17: random sheets with lists", { timeout: p
     }
   });
 
-  it("P17 COMPILE.MODULE.LIST.RESULT: a module of a random program whose value is a list gives the values of the interpreter", () => {
-    fc.assert(fc.property(programs(false), rows, fc.boolean(), (e, rs, fuse) => {
+  it("P17 COMPILE.MODULE.LIST.RESULT: a module of a random program whose value is a list gives the values of the interpreter", async () => {
+    await fc.assert(fc.property(programs(false), rows, fc.boolean(), (e, rs, fuse) => {
       expectSame(e, rs, undefined, fuse);
     }), { numRuns: 150 });
-    fc.assert(fc.property(programs(true), trees, fc.boolean(), (e, [rs, parents], fuse) => {
+    await fc.assert(fc.property(programs(true), trees, fc.boolean(), (e, [rs, parents], fuse) => {
       expectSame(e, rs, parents, fuse);
     }), { numRuns: 150 });
   });

@@ -33,14 +33,14 @@ const OPS: readonly (readonly [string, ...Expr[]])[] = [
 ];
 
 describe("arrays as lists, as properties", () => {
-  it("LIST.ARRAY: each list op on an array gives its result on the list with the positions as keys", () => {
-    for (const a of fc.sample(items, SAMPLE)) {
+  it("LIST.ARRAY: each list op on an array gives its result on the list with the positions as keys", async () => {
+    for (const a of await fc.sample(items, SAMPLE)) {
       for (const [op, ...rest] of OPS) expect([op, a, run(app(op, lit(a), ...rest))]).toStrictEqual([op, a, run(app(op, listOf(a), ...rest))]);
     }
   });
 
-  it("LIST.ARRAY: an array of a name is the same list as an array of a literal", () => {
-    fc.assert(
+  it("LIST.ARRAY: an array of a name is the same list as an array of a literal", async () => {
+    await fc.assert(
       fc.property(numbers, fc.constantFrom(...OPS), (a, [op, ...rest]) => {
         expect(run(app(op, app("values", lit(a)), ...rest))).toStrictEqual(run(app(op, lit(a), ...rest)));
         expect(run(app(op, v("xs"), ...rest), { xs: a })).toStrictEqual(run(app(op, lit(a), ...rest)));
@@ -48,8 +48,8 @@ describe("arrays as lists, as properties", () => {
     );
   });
 
-  it("LIST.INDEXOF: nth of indexOf gives the value, and no item before that position has the value", () => {
-    fc.assert(
+  it("LIST.INDEXOF: nth of indexOf gives the value, and no item before that position has the value", async () => {
+    await fc.assert(
       fc.property(items, item, (a, x) => {
         const i = run(app("indexOf", lit(a), lit(x)));
         const found = a.indexOf(x);
@@ -59,8 +59,8 @@ describe("arrays as lists, as properties", () => {
     );
   });
 
-  it("LIST.FILL: fill(n, value) has n items, each with the value, and the keys of an array of n values", () => {
-    for (const [n, x] of fc.sample(fc.tuple(fc.integer({ min: 0, max: 50 }), item), SAMPLE)) {
+  it("LIST.FILL: fill(n, value) has n items, each with the value, and the keys of an array of n values", async () => {
+    for (const [n, x] of await fc.sample(fc.tuple(fc.integer({ min: 0, max: 50 }), item), SAMPLE)) {
       expect(run(app("count", app("fill", lit(n), lit(x))))).toStrictEqual({ ok: true, value: n });
       expect(run(app("values", app("fill", lit(n), lit(x))))).toStrictEqual({ ok: true, value: Array.from({ length: n }, () => x) });
       expect(run(app("keys", app("fill", lit(n), lit(x))))).toStrictEqual(run(app("keys", lit(Array.from({ length: n }, () => x)))));

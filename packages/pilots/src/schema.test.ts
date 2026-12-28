@@ -46,8 +46,8 @@ describe("the schema pilot", () => {
     expect(schemaReference(docs)).toEqual(expected);
   });
 
-  it("EXAMPLE.SCHEMA: gives the records of schemaReference for random JSON documents", () => {
-    fc.assert(
+  it("EXAMPLE.SCHEMA: gives the records of schemaReference for random JSON documents", async () => {
+    await fc.assert(
       fc.property(docsArb, (docs) => {
         expect(schemaOf(docs)).toEqual(schemaReference(docs));
       }),
@@ -55,8 +55,8 @@ describe("the schema pilot", () => {
     );
   });
 
-  it("JSON.LEAVES: leaves(d, 3) of JsonDomain gives the walk of schemaReference for random JSON documents", () => {
-    fc.assert(
+  it("JSON.LEAVES: leaves(d, 3) of JsonDomain gives the walk of schemaReference for random JSON documents", async () => {
+    await fc.assert(
       fc.property(docsArb, (docs) => {
         for (const d of docs.filter(isJsonObject)) {
           const notes = JsonDomain.ops.leaves.fn(d as JsonValue, 3).map((l) => [l.path, l.kind === "array" ? jsonKind(l.value) : l.kind, l.value] as const);

@@ -131,7 +131,7 @@ describe("the ops of a filter of records", () => {
     expect(values(app("ifError", app("startsWith", ref("none"), lit("2026-")), lit(false)), space.array(records))).toEqual(Array.from(records, () => false));
   });
 
-  it("P17 TEXT.STARTSWITH TEXT.SLICE COMPILE.MODULE.TEXT: random texts and positions give the value of plain code in each tier and in a module", () => {
+  it("P17 TEXT.STARTSWITH TEXT.SLICE COMPILE.MODULE.TEXT: random texts and positions give the value of plain code in each tier and in a module", async () => {
     const options: ModuleOptions = { domains: DOMAINS, schema: { fields: { a: "string", b: "string", from: "number", to: "number" } } };
     const starts = app("startsWith", ref("a"), ref("b"));
     const part = app("slice", ref("a"), ref("from"), ref("to"));
@@ -139,7 +139,7 @@ describe("the ops of a filter of records", () => {
     const text = fc.string({ unit: fc.constantFrom("a", "b", "-", "😀"), maxLength: 6 });
     const place = fc.oneof(fc.integer({ min: -8, max: 8 }), fc.double({ min: -8, max: 8, noNaN: true }));
     const record = fc.record({ a: text, b: fc.string({ unit: fc.constantFrom("a", "b"), maxLength: 2 }), from: place, to: place });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(record, { minLength: 1, maxLength: 6 }), (records) => {
         const wantStarts = records.map((r) => r.a.startsWith(r.b));
         const wantPart = records.map((r) => r.a.slice(r.from, r.to));

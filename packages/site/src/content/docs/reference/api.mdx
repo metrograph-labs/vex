@@ -255,8 +255,8 @@ Under `isolatedDeclarations`, give a domain an explicit type. `OpTable<D, Names,
 
 | Function | What it does |
 |---|---|
-| `checkLaws(domain, { arb, eq, numRuns })` | Tests each declared law with fast-check, and gives one result for each law |
-| `assertLaws(domain, options)` | Throws an error that lists each failed law |
+| `checkLaws(domain, { arb, eq, numRuns })` | Tests each declared law with fast-check, and gives a promise of one result for each law |
+| `assertLaws(domain, options)` | Rejects with an error that lists each failed law |
 | `arbSpace(value)`, `arbExpr(options)`, `arbOrigin(space)` | Arbitraries for random spaces and programs |
 | `referenceEvaluate(expr, options)` | A short reference interpreter, for differential tests |
 | `fromCore`, `fromReference` | Comparable forms of the two outcomes |
@@ -264,5 +264,5 @@ Under `isolatedDeclarations`, give a domain an explicit type. `OpTable<D, Names,
 A domain author checks the laws of a new domain in one line:
 
 ```ts
-expect(checkLaws(MoneyDomain, { arb: fc.integer().map((n) => new Money(n)) }).filter((r) => !r.ok)).toEqual([]);
+expect((await checkLaws(MoneyDomain, { arb: fc.integer().map((n) => new Money(n)) })).filter((r) => !r.ok)).toEqual([]);
 ```

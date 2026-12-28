@@ -580,8 +580,8 @@ describe("the ireko route pilot", () => {
     expect(Object.values(programs).map((p) => p.generated.tier)).toEqual([2, 2, 2, 2, 2, 2]);
   });
 
-  it("COMPILE.MODULE: the modules of the routers straight and orthogonal give the points of ireko with the same bits", () => {
-    fc.assert(
+  it("COMPILE.MODULE: the modules of the routers straight and orthogonal give the points of ireko with the same bits", async () => {
+    await fc.assert(
       fc.property(fc.array(routerEdge(0), { minLength: 1, maxLength: 8 }), (edges) => {
         const records = routerRecords(edges);
         expect(modules.straight(records, {})).toEqual(edges.map((e) => straight(e)));
@@ -590,8 +590,8 @@ describe("the ireko route pilot", () => {
     );
   });
 
-  it("COMPILE.MODULE: the routers straight and orthogonal give the points of ireko for boxes on a lattice, with equal places", () => {
-    fc.assert(
+  it("COMPILE.MODULE: the routers straight and orthogonal give the points of ireko for boxes on a lattice, with equal places", async () => {
+    await fc.assert(
       fc.property(fc.array(routerEdge(0, routeLattice), { minLength: 8, maxLength: 16 }), (edges) => {
         const records = routerRecords(edges);
         expect(modules.straight(records, {})).toEqual(edges.map((e) => straight(e)));
@@ -600,8 +600,8 @@ describe("the ireko route pilot", () => {
     );
   });
 
-  it("COMPILE.TIERED: the routers straight and orthogonal give the points of ireko in the interpreter and in tier 2", () => {
-    fc.assert(
+  it("COMPILE.TIERED: the routers straight and orthogonal give the points of ireko in the interpreter and in tier 2", async () => {
+    await fc.assert(
       fc.property(fc.array(routerEdge(0), { minLength: 1, maxLength: 4 }), (edges) => {
         const records = routerRecords(edges);
         const straightPoints = edges.map((e) => straight(e));
@@ -615,21 +615,21 @@ describe("the ireko route pilot", () => {
     );
   });
 
-  it("the function cleaned gives the function clean of ireko on each point, and it replaces -0", () => {
+  it("the function cleaned gives the function clean of ireko on each point, and it replaces -0", async () => {
     const tiny: RouterEdge = { source: r(-1e-10, -1e-10, 0, 0), target: r(-1e-10, 300, 0, 0) };
     expect(modules.cleaned(routerRecords([tiny]), {})).toEqual([cleanedRoute(orthogonal(tiny))]);
     expect(at(modules.cleaned(routerRecords([tiny]), {}), 0)).toEqual([{ x: 0, y: 0 }, { x: 0, y: 300 }]);
     const small: RouterEdge = { source: r(5e-9, 5e-9, 0, 0), target: r(5e-9, 300, 0, 0) };
     expect(at(modules.cleaned(routerRecords([small]), {}), 0)).toEqual([{ x: 5e-9, y: 5e-9 }, { x: 5e-9, y: 300 }]);
-    fc.assert(
+    await fc.assert(
       fc.property(routerEdge(0), (e) => {
         expect(modules.cleaned(routerRecords([e]), {})).toEqual([cleanedRoute(orthogonal(e))]);
       }),
     );
   });
 
-  it("the program of the direction gives the direction of the route pass of ireko in each tier", () => {
-    fc.assert(
+  it("the program of the direction gives the direction of the route pass of ireko in each tier", async () => {
+    await fc.assert(
       fc.property(fc.array(fc.oneof(directedEdge(), directedEdge(routeLattice)), { minLength: 1, maxLength: 8 }), (edges) => {
         const records = directionRecords(edges);
         const expected = edges.map((e) => directionOf(e));
@@ -654,8 +654,8 @@ describe("the ireko route pilot", () => {
     expect(edges.map((e) => directionOf(e))).toEqual(["down", "up", "right", "left"]);
   });
 
-  it("the program of the label gives the box of labelBoxOf of ireko in each tier", () => {
-    fc.assert(
+  it("the program of the label gives the box of labelBoxOf of ireko in each tier", async () => {
+    await fc.assert(
       fc.property(routeNodes(5), ({ nodes }) => {
         const records = nodeRecords(nodes);
         const expected = nodes.map((n) => labelBoxOf(n));
@@ -679,8 +679,8 @@ describe("the ireko route pilot", () => {
     expect(modules.label(nodeRecords(nodes), {})).toEqual([{ x: 4, y: 2, width: 1.52 * 13 + 8, height: 21 }]);
   });
 
-  it("COMPILE.MODULE: the module of the obstacles gives the obstacles of ireko with the same bits", () => {
-    fc.assert(
+  it("COMPILE.MODULE: the module of the obstacles gives the obstacles of ireko with the same bits", async () => {
+    await fc.assert(
       fc.property(routeNodes(50), ({ nodes, s, t }) => {
         const { space: records, vars } = obstaclesRun(nodes, s, t);
         expect(at(modules.obstacles(records.records, vars), 0)).toEqual(obstaclesOf(nodes, s, t));
@@ -688,8 +688,8 @@ describe("the ireko route pilot", () => {
     );
   });
 
-  it("COMPILE.TIERED: the program of the obstacles gives the obstacles of ireko in the interpreter and in tier 2", () => {
-    fc.assert(
+  it("COMPILE.TIERED: the program of the obstacles gives the obstacles of ireko in the interpreter and in tier 2", async () => {
+    await fc.assert(
       fc.property(routeNodes(8), ({ nodes, s, t }) => {
         const { space: records, vars } = obstaclesRun(nodes, s, t);
         const expected = obstaclesOf(nodes, s, t);
@@ -711,16 +711,16 @@ describe("the ireko route pilot", () => {
     expect(obstacles.at(-1)).toEqual(labelBoxOf(at(nodes, 0)));
   });
 
-  it("COMPILE.MODULE: the module of avoid gives the route of ireko with the same bits", () => {
-    fc.assert(
+  it("COMPILE.MODULE: the module of avoid gives the route of ireko with the same bits", async () => {
+    await fc.assert(
       fc.property(routerEdge(8), (edge) => {
         expect(avoidValue(modules.avoid, edge)).toEqual(avoid(edge));
       }),
     );
   });
 
-  it("COMPILE.MODULE: the module of avoid gives the route of ireko for boxes on a lattice, where the ties of the heap decide", () => {
-    fc.assert(
+  it("COMPILE.MODULE: the module of avoid gives the route of ireko for boxes on a lattice, where the ties of the heap decide", async () => {
+    await fc.assert(
       fc.property(routerEdge(10, routeLattice), (edge) => {
         expect(avoidValue(modules.avoid, edge)).toEqual(avoid(edge));
       }),
@@ -731,8 +731,8 @@ describe("the ireko route pilot", () => {
   it.each([
     ["any boxes", routerEdge(10)],
     ["boxes on a lattice", routerEdge(10, routeLattice)],
-  ])("DIGRAPH.ASTAR: the kernel op finds a route with the cost of the route of ireko for %s", (_, edges) => {
-    fc.assert(
+  ])("DIGRAPH.ASTAR: the kernel op finds a route with the cost of the route of ireko for %s", async (_, edges) => {
+    await fc.assert(
       fc.property(edges, (edge) => {
         const star = starSearch(edge);
         const arcs = star === undefined ? undefined : starArcs(star);
@@ -748,8 +748,8 @@ describe("the ireko route pilot", () => {
     );
   });
 
-  it("DIGRAPH.ASTAR.TIES: the kernel op gives another route of equal cost where the order of the heap of ireko decides", () => {
-    const edges = fc.sample(routerEdge(10, routeLattice), { numRuns: 300, seed: 7 });
+  it("DIGRAPH.ASTAR.TIES: the kernel op gives another route of equal cost where the order of the heap of ireko decides", async () => {
+    const edges = await fc.sample(routerEdge(10, routeLattice), { numRuns: 300, seed: 7 });
     const other = edges.filter((edge) => {
       const route = starRoute(edge);
       return route !== undefined && JSON.stringify(route) !== JSON.stringify(avoid(edge));
@@ -765,8 +765,8 @@ describe("the ireko route pilot", () => {
     expect(new Set(values.map((value) => JSON.stringify(value))).size).toBe(1);
   });
 
-  it("COMPILE.TIERED: the program of avoid gives the route of ireko in the interpreter and in tier 2", () => {
-    fc.assert(
+  it("COMPILE.TIERED: the program of avoid gives the route of ireko in the interpreter and in tier 2", async () => {
+    await fc.assert(
       fc.property(routerEdge(2), (edge) => {
         const { space: boxes, vars } = avoidRun(edge);
         const expected = avoid(edge);

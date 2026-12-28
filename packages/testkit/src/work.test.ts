@@ -25,9 +25,9 @@ function tiers(e: Expr, opts: EvalOptions): readonly Result<unknown>[] {
 const shown = (r: Result<unknown>): unknown => [fromCore(r), r.work];
 
 describe("the limit of the work", () => {
-  it("P23 WORK.AGREES: each tier spends the same work, and gives #WORK! exactly when the limit is below that work [WORK.AGREES]", () => {
+  it("P23 WORK.AGREES: each tier spends the same work, and gives #WORK! exactly when the limit is below that work [WORK.AGREES]", async () => {
     let limited = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(fc.oneof(anyProgram, numberProgram), fc.double({ min: 0, max: 1, noNaN: true }), ([s, e, k], share) => {
         const opts = { space: s, origin: k, domains: DOMAINS };
         const [free, ...others] = tiers(e, { ...opts, maxWork: Number.POSITIVE_INFINITY }) as [Result<unknown>, ...Result<unknown>[]];

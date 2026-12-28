@@ -22,8 +22,8 @@ describe("the palette pilot", () => {
     expect(report["black"]?.passing).toEqual(["white", "gray77", "gray76"]);
   });
 
-  it("gives the report of the reference for random palettes", () => {
-    fc.assert(
+  it("gives the report of the reference for random palettes", async () => {
+    await fc.assert(
       fc.property(palette, (p) => {
         const got = paletteVex(p);
         const want = paletteReference(p);
@@ -36,8 +36,8 @@ describe("the palette pilot", () => {
     );
   });
 
-  it("gives a symmetric contrast from 1 to 21, so a pair passes AA in both directions or in neither", () => {
-    fc.assert(
+  it("gives a symmetric contrast from 1 to 21, so a pair passes AA in both directions or in neither", async () => {
+    await fc.assert(
       fc.property(palette, (p) => {
         const got = paletteVex(p);
         for (const [a, ra] of Object.entries(got)) {

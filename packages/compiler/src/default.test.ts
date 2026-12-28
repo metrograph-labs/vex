@@ -64,13 +64,13 @@ describe("COMPILE.DEFAULT: tier 2 on the default path", () => {
     expect([p.tier, p.stats.fallbacks]).toEqual([2, 0]);
   });
 
-  it("COMPILE.DEFAULT: random programs give the results of tier 1 at each run, before and after the load", () => {
+  it("COMPILE.DEFAULT: random programs give the results of tier 1 at each run, before and after the load", async () => {
     const vec = fc.tuple(fc.integer({ min: -5, max: 5 }), fc.integer({ min: -5, max: 5 })).map(([x, y]) => new Vec2(x, y));
     const domains = [Vec2Domain, NumDomain, BoolDomain];
     const arb = fc.tuple(arbExpr({ domainValue: vec, ops: ["add", "divide", "gt", "not", "negate", "length"], maxDepth: 3 }), arbSpace(vec)).chain(([e, s]) => fc.tuple(fc.constant(e), fc.constant(s), fc.array(arbOrigin(s), { minLength: 1, maxLength: 5 })));
     let fast = 0;
     installTier2({ after: 1, onTier: (p) => (fast += p.tier === 2 ? 1 : 0) });
-    fc.assert(
+    await fc.assert(
       fc.property(arb, ([e, s, origins]) => {
         const slow = compileTier1(e, { domains });
         for (const origin of [...origins, ...origins]) expect(fromCore(evaluate(e, { space: s, origin, domains }))).toStrictEqual(fromCore(slow.run({ space: s, origin })));

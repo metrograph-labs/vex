@@ -72,80 +72,81 @@ export declare const DEFAULT_AFTER = 64;
 type DefaultTierOptions = Pick<TieredOptions, "after" | "onTier">;
 
 ### build/index.d.ts#ErrorSite
-type ErrorSite = {
+type ErrorSite =
+{
   readonly t: "key";
-} | {
+} |   {
   readonly t: "text";
   readonly text: ErrorText;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "call";
   readonly name: string;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "missing";
   readonly where: string;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "boolean";
   readonly op: string;
   readonly i: number;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "items";
   readonly op: string;
   readonly what: "numbers" | "booleans";
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "until";
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "limit";
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "fixLimit";
   readonly name: string;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "row";
   readonly name: string;
   readonly join: FixJoin;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "lastKey";
   readonly name: string;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "rows";
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "test";
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "listAxis";
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "op";
   readonly op: string;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "step";
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "ext";
   readonly kind: string;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "addr";
   readonly at: Addr;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "axis";
   readonly axis: Exclude<Axis, {
     readonly t: "where";
   }>;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "args";
   readonly what: string;
   readonly path: readonly number[];
@@ -206,9 +207,9 @@ type LExpr = {
   readonly v: boolean;
 } | {
   readonly t: "fallback";
-} | {
+} |   {
   readonly t: "none";
-} | {
+} |   {
   readonly t: "site";
   readonly i: number;
 } | {
@@ -222,40 +223,41 @@ type LExpr = {
   readonly t: "call";
   readonly fn: RuntimeFn;
   readonly args: readonly LExpr[];
-} | {
+} |   {
   readonly t: "op";
   readonly name: number;
   readonly args: readonly LExpr[];
   readonly kinds: readonly (PrimitiveKind | undefined)[];
-} | {
+} |   {
   readonly t: "memo";
   readonly id: number;
-} | {
+} |   {
   readonly t: "invoke";
   readonly id: number;
   readonly args: readonly LExpr[];
-} | {
+} |   {
   readonly t: "targets";
   readonly axis: number;
   readonly args: readonly [LExpr, LExpr, LExpr];
 };
 
 ### build/index.d.ts#LStmt
-type LStmt = {
+type LStmt =
+{
   readonly t: "let";
   readonly n: number;
   readonly value: LExpr;
-} | {
+} |   {
   readonly t: "set";
   readonly n: number;
   readonly value: LExpr;
-} | {
+} |   {
   readonly t: "check";
   readonly ok: LExpr;
   readonly reason: string;
   readonly fail: Fail;
   readonly error?: LExpr;
-} | {
+} |   {
   readonly t: "fail";
   readonly fail: Fail;
   readonly error?: LExpr;
@@ -264,7 +266,7 @@ type LStmt = {
   readonly cond: LExpr;
   readonly yes: readonly LStmt[];
   readonly no: readonly LStmt[];
-} | {
+} |   {
   readonly t: "loop";
   readonly label: number;
   readonly item: number;
@@ -272,20 +274,20 @@ type LStmt = {
   readonly array: number;
   readonly over: LExpr;
   readonly body: readonly LStmt[];
-} | {
+} |   {
   readonly t: "block";
   readonly label: number;
   readonly body: readonly LStmt[];
-} | {
+} |   {
   readonly t: "break";
   readonly label: number;
-} | {
+} |   {
   readonly t: "repeat";
   readonly label: number;
   readonly body: readonly LStmt[];
-} | {
+} |   {
   readonly t: "next";
-} | {
+} |   {
   readonly t: "push";
   readonly n: number;
   readonly value: LExpr;

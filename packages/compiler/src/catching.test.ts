@@ -236,8 +236,8 @@ describe("P17: each failing part in each context", () => {
     ["one identity", ONE],
     ["two identities", TWO],
     ["a schema", KINDS],
-  ] as const)("V-071 P17 COMPILE.FALLBACK: a tiered program gives the result of the interpreter, with %s", (_name, options) => {
-    fc.assert(
+  ] as const)("V-071 P17 COMPILE.FALLBACK: a tiered program gives the result of the interpreter, with %s", async (_name, options) => {
+    await fc.assert(
       fc.property(arbCatching, (e) => {
         expect(fallbacks(e, options, [S, TREE, MIXED, S])).toBeGreaterThanOrEqual(0);
       }),

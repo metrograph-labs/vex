@@ -125,8 +125,8 @@ describe("COMPILE.SOURCE.SIZE", () => {
     expect(lengthOf(make(80)) / lengthOf(make(20))).toBeLessThanOrEqual(4.4);
   });
 
-  it("V-089 COMPILE.SOURCE.SIZE: a line of the source has no indent, and the two forms differ only in that indent", () => {
-    fc.assert(
+  it("V-089 COMPILE.SOURCE.SIZE: a line of the source has no indent, and the two forms differ only in that indent", async () => {
+    await fc.assert(
       fc.property(blocks, (e) => {
         const g = generate(e, OPTIONS);
         fc.pre(g.ok);

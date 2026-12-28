@@ -242,8 +242,8 @@ describe("COMPILE.MODULE.FUSE.OUT P17: random values that read no key", () => {
   );
   const records = fc.array(fc.record({ n: fc.integer({ min: -2, max: 3 }), w: fc.constantFrom(0, 1, 2) }), { maxLength: 4 });
 
-  it("P17 COMPILE.MODULE.FUSE.OUT: the modules of fuse true and of fuse false give the values of the interpreter", () => {
-    fc.assert(
+  it("P17 COMPILE.MODULE.FUSE.OUT: the modules of fuse true and of fuse false give the values of the interpreter", async () => {
+    await fc.assert(
       fc.property(list, records, (e, rs) => {
         for (const { expected, got } of sides(e, rs)) expect(got).toStrictEqual(expected);
       }),
@@ -251,8 +251,8 @@ describe("COMPILE.MODULE.FUSE.OUT P17: random values that read no key", () => {
     );
   });
 
-  it("COMPILE.MODULE.FUSE.OUT COMPILE.MODULE.LIST.RESULT: a list that two keys get is frozen, and with fuse false no list is frozen", () => {
-    fc.assert(
+  it("COMPILE.MODULE.FUSE.OUT COMPILE.MODULE.LIST.RESULT: a list that two keys get is frozen, and with fuse false no list is frozen", async () => {
+    await fc.assert(
       fc.property(list, records, (e, rs) => {
         const values = moduleOf(e).run(rs, {}).filter((x) => isList(x));
         expect(values.filter((x) => values.indexOf(x) !== values.lastIndexOf(x)).every((x) => frozen(x))).toBe(true);

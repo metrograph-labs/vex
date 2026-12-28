@@ -283,10 +283,10 @@ const programs = fc.record({
 describe("V-070 P17 COMPILE.MODULE.RESULT: random bodies of an op", { timeout: propertyTimeout(60_000) }, () => {
   const leaves = { string: fc.constantFrom(`"x"`, "`t${a}`", "String(a)"), boolean: test_, "domain:Tag": fc.constantFrom("({ tag: a })", "({ tag: 1 })") };
 
-  it("V-070 P17 COMPILE.MODULE.RESULT: each module and tier 2 give the result of the interpreter for each body", () => {
-    fc.assert(
-      fc.property(programs, ({ kind, place, tag, seed }) => {
-        const [body] = fc.sample(bodies(leaves[kind]), { seed, numRuns: 1 });
+  it("V-070 P17 COMPILE.MODULE.RESULT: each module and tier 2 give the result of the interpreter for each body", async () => {
+    await fc.assert(
+      fc.property(programs, async ({ kind, place, tag, seed }) => {
+        const [body] = await fc.sample(bodies(leaves[kind]), { seed, numRuns: 1 });
         expectSame(place(op("probe", n)), domainsOf(`(a) => ${body}`, kind, tag));
       }),
       { numRuns: 150 },

@@ -372,10 +372,10 @@ describe("a data limit in a module of a sheet (ITERATE.LIMIT.DATA)", () => {
 });
 
 describe("COMPILE.MODULE.SHEET P17: random sheets", { timeout: propertyTimeout(60_000) }, () => {
-  it("P17 COMPILE.MODULE.SHEET: a module of a random sheet of the test kit gives the results of SheetRun, with each budget of the stack", () => {
-    fc.assert(fc.property(arbSheet, ({ formulas, own, rows: vs }) => void checkSheet(sheetColumnsOf(formulas), sheetCellsOf(own), vs.map((x) => ({ v: x })), undefined)));
+  it("P17 COMPILE.MODULE.SHEET: a module of a random sheet of the test kit gives the results of SheetRun, with each budget of the stack", async () => {
+    await fc.assert(fc.property(arbSheet, ({ formulas, own, rows: vs }) => void checkSheet(sheetColumnsOf(formulas), sheetCellsOf(own), vs.map((x) => ({ v: x })), undefined)));
     // A fixed sample has cycles in many sheets.
-    const sample = fc.sample(arbSheet, { seed: 20261024, numRuns: 200 });
+    const sample = await fc.sample(arbSheet, { seed: 20261024, numRuns: 200 });
     const cyclic = sample.filter(({ formulas, own, rows: vs }) => checkSheet(sheetColumnsOf(formulas), sheetCellsOf(own), vs.map((x) => ({ v: x })), undefined) > 0).length;
     expect(cyclic).toBeGreaterThan(40);
   });
@@ -391,12 +391,12 @@ describe("COMPILE.MODULE.SHEET P17: random sheets", { timeout: propertyTimeout(6
     expect(checkSheet(columns, cells, [{ v: 0 }, { v: 0 }, { v: 0 }], undefined)).toBeGreaterThan(0);
   });
 
-  it("P17 COMPILE.MODULE.SHEET: a module of a random sheet over an array or a tree gives the results of SheetRun, with each budget of the stack", () => {
-    fc.assert(fc.property(sheetOf(arrayFormula), rows, ({ columns, cells }, rs) => void checkSheet(columns, cells, rs, undefined)), { numRuns: 150 });
-    fc.assert(fc.property(sheetOf(treeFormula), trees, ({ columns, cells }, [rs, parents]) => void checkSheet(columns, cells, rs, parents)), { numRuns: 150 });
+  it("P17 COMPILE.MODULE.SHEET: a module of a random sheet over an array or a tree gives the results of SheetRun, with each budget of the stack", async () => {
+    await fc.assert(fc.property(sheetOf(arrayFormula), rows, ({ columns, cells }, rs) => void checkSheet(columns, cells, rs, undefined)), { numRuns: 150 });
+    await fc.assert(fc.property(sheetOf(treeFormula), trees, ({ columns, cells }, [rs, parents]) => void checkSheet(columns, cells, rs, parents)), { numRuns: 150 });
     // A fixed sample has cycles in many sheets, deep trees and parents after their children, so a change of the
     // generators that loses them fails at once.
-    const sample = fc.sample(fc.tuple(sheetOf(treeFormula), trees), { seed: 20261024, numRuns: 200 });
+    const sample = await fc.sample(fc.tuple(sheetOf(treeFormula), trees), { seed: 20261024, numRuns: 200 });
     const cyclic = sample.filter(([{ columns, cells }, [rs, parents]]) => checkSheet(columns, cells, rs, parents) > 0).length;
     expect(cyclic).toBeGreaterThan(40);
     expect(sample.filter(([, [, parents]]) => parents.some((_p, k) => depth(parents, k) >= 2)).length).toBeGreaterThan(40);
@@ -488,12 +488,12 @@ describe("COMPILE.MODULE.SHEET.DIRECT: a fill with no search", () => {
     }
   });
 
-  it("P17 COMPILE.MODULE.SHEET.DIRECT: a module of a random sheet with a direct fill gives the results of SheetRun", () => {
-    fc.assert(fc.property(directSheet(false), rows, (columns, rs) => void runDirect(columns, rs, undefined)), { numRuns: 150 });
-    fc.assert(fc.property(directSheet(true), trees, (columns, [rs, parents]) => void runDirect(columns, rs, parents)), { numRuns: 150 });
+  it("P17 COMPILE.MODULE.SHEET.DIRECT: a module of a random sheet with a direct fill gives the results of SheetRun", async () => {
+    await fc.assert(fc.property(directSheet(false), rows, (columns, rs) => void runDirect(columns, rs, undefined)), { numRuns: 150 });
+    await fc.assert(fc.property(directSheet(true), trees, (columns, [rs, parents]) => void runDirect(columns, rs, parents)), { numRuns: 150 });
     // A fixed sample has many sheets with a direct fill and many sheets with the search, over arrays and trees.
     for (const tree of [false, true]) {
-      const sample = fc.sample(fc.tuple(directSheet(tree), trees), { seed: 20261026, numRuns: 200 });
+      const sample = await fc.sample(fc.tuple(directSheet(tree), trees), { seed: 20261026, numRuns: 200 });
       const directs = sample.filter(([columns, [rs, parents]]) => runDirect(columns, rs, tree ? parents : undefined)).length;
       expect(directs).toBeGreaterThan(40);
       expect(directs).toBeLessThan(180);

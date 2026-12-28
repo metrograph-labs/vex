@@ -26,7 +26,7 @@ interface Compiled {
 }
 
 /** This function runs each case with a compiler of programs, and gives the record of each run. */
-function record(cases: readonly ShareCase[], make: (source: Expr, options: CompileOptions) => Compiled): RunRecord[] {
+async function record(cases: readonly ShareCase[], make: (source: Expr, options: CompileOptions) => Compiled): Promise<RunRecord[]> {
   const runs: RunRecord[] = [];
   const program = (name: string, source: Expr, options: CompileOptions = {}): Program => {
     const { program: p, fast } = make(source, options);
@@ -40,7 +40,7 @@ function record(cases: readonly ShareCase[], make: (source: Expr, options: Compi
     };
   };
   const meter: Meter = { program, compiler: (nameOf) => (expr, options) => program(nameOf(expr), expr, options) };
-  for (const c of cases) c.run(meter);
+  for (const c of cases) await c.run(meter);
   return runs;
 }
 
@@ -62,9 +62,9 @@ function quickly(source: Expr, options: CompileOptions): Compiled {
 }
 
 /** This function compares two whole runs of the cases, and gives the errors that tier 2 gave, by code. */
-function differential(cases: () => readonly ShareCase[]): Map<string, number> {
-  const slow = record(cases(), slowly);
-  const fast = record(cases(), quickly);
+async function differential(cases: () => readonly ShareCase[]): Promise<Map<string, number>> {
+  const slow = await record(cases(), slowly);
+  const fast = await record(cases(), quickly);
   expect(fast).toHaveLength(slow.length);
   const codes = new Map<string, number>();
   fast.forEach((run, i) => {
@@ -76,19 +76,19 @@ function differential(cases: () => readonly ShareCase[]): Map<string, number> {
 }
 
 describe("COMPILE.ERRORS P17: the real programs in tier 1 and in tier 2", () => {
-  it("P17 COMPILE.ERRORS: the pilots give the same results, and tier 2 gives the errors", () => {
-    const codes = differential(() => pilotCases({ seed: RECORD_SEED, scale: RECORD_SCALE }));
+  it("P17 COMPILE.ERRORS: the pilots give the same results, and tier 2 gives the errors", async () => {
+    const codes = await differential(() => pilotCases({ seed: RECORD_SEED, scale: RECORD_SCALE }));
     expect(codes.get("#ARGS") ?? 0).toBeGreaterThan(0);
     expect(codes.get("#N/A") ?? 0).toBeGreaterThan(0);
   });
 
-  it("P17 COMPILE.ERRORS: the example sheets give the same results, and tier 2 gives #CYCLE!", () => {
-    expect(differential(sheetCases).get("#CYCLE!") ?? 0).toBeGreaterThan(0);
+  it("P17 COMPILE.ERRORS: the example sheets give the same results, and tier 2 gives #CYCLE!", async () => {
+    expect((await differential(sheetCases)).get("#CYCLE!") ?? 0).toBeGreaterThan(0);
   });
 
-  it("P17 COMPILE.ERRORS: the corpora give the same results", () => {
+  it("P17 COMPILE.ERRORS: the corpora give the same results", async () => {
     const corpora = readCorpora();
-    for (const corpus of corpora) differential(() => corpusCases(corpus));
+    for (const corpus of corpora) await differential(() => corpusCases(corpus));
     expect(corpora.length).toBeGreaterThan(0);
   });
 });
