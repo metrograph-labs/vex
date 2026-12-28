@@ -1,12 +1,12 @@
 /**
  * The types of a standalone module (COMPILE.MODULE.TYPES). The golden module and its golden declaration file come from
- * the same options. This file imports the two, so the type check of the tests fails when the types do not say which field
- * is optional. The run of the golden module shows that it takes each record that the types take.
+ * the same options. This file loads the module with the golden types, so the type check of the tests fails when the types
+ * do not say which field is optional. The run of the module shows that it takes each record that the types take.
  */
 import { app, key, ref, v } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain, XYDomain } from "@mark1russell7/vex-domains";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { type ModuleRecord, type ModuleVars, run, VEX_ERROR, VexContractError } from "./__golden__/module-record.js";
+import type * as golden from "./__golden__/module-record.js";
 import { type DispatchModuleOptions, emitModule, type ModuleOptions } from "./module.ts";
 import { emitModuleTypes } from "./module-types.ts";
 
@@ -17,6 +17,16 @@ const OPTIONS: ModuleOptions = {
 };
 /** The condition of the golden module: the grid is off for more hours than a limit. */
 const PROGRAM = app("and", ref("stopped", [key("power.grid")]), app("gt", ref("hours", [key("power.grid")]), v("limit")));
+
+type ModuleRecord = golden.ModuleRecord;
+type ModuleVars = golden.ModuleVars;
+
+/** This function gives the text of the golden module. */
+function goldenSource(): string {
+  const m = emitModule(PROGRAM, { ...OPTIONS, faults: "value" });
+  if (!m.ok) throw new Error(m.reason);
+  return m.source;
+}
 
 /** This function gives the text of the types of options, and fails the test for options that have a reason. */
 function typesOf(options: ModuleOptions | DispatchModuleOptions): string {
@@ -33,13 +43,13 @@ function reasonOf(options: ModuleOptions | DispatchModuleOptions): string {
 
 describe("COMPILE.MODULE.TYPES: the declaration file of a module", () => {
   it("COMPILE.MODULE.TYPES: the golden module and its types come from the same options", async () => {
-    const m = emitModule(PROGRAM, { ...OPTIONS, faults: "value" });
-    if (!m.ok) throw new Error(m.reason);
-    await expect(m.source).toMatchFileSnapshot("./__golden__/module-record.js");
+    await expect(goldenSource()).toMatchFileSnapshot("./__golden__/module-record.js.txt");
     await expect(typesOf(OPTIONS)).toMatchFileSnapshot("./__golden__/module-record.d.ts");
   });
 
-  it("COMPILE.MODULE.TYPES: the type of a record says which field is optional, and the run takes each record of the type", () => {
+  it("COMPILE.MODULE.TYPES: the type of a record says which field is optional, and the run takes each record of the type", async () => {
+    const url = `data:text/javascript;base64,${Buffer.from(goldenSource()).toString("base64")}`;
+    const { run, VEX_ERROR, VexContractError } = (await import(/* @vite-ignore */ url)) as typeof golden;
     expectTypeOf<ModuleRecord>().toEqualTypeOf<{ readonly hours?: number | null | undefined; readonly stopped: boolean; readonly "zone of time"?: string | null | undefined }>();
     expectTypeOf<ModuleVars>().toEqualTypeOf<{ readonly limit: number }>();
     expectTypeOf(run).toEqualTypeOf<(records: Readonly<Record<string, ModuleRecord>>, vars: ModuleVars) => Record<string, unknown>>();

@@ -2267,7 +2267,7 @@ emitModule(program, { domains, schema: { fields: { stopped: "boolean", hours: "n
 
 `emitModuleTypes(options)` gives the text of a declaration file for the module of the same options. A build writes the two files side by side. The type of a record has a `?` at each optional field, so the type check of the host says which field can be absent. The function reads only the options. Thus the value at a key has the type `unknown`, and a value of a domain has the type `unknown` too.
 
-The test `module-record.test.ts` compares random programs over random records with the interpreter (P17). Each optional field is present in some records and absent in others. The seeds come from `@mark1russell7/rigor-generators`. The test `module-types.test.ts` imports a golden module with its golden types, so the type check of the tests fails when the types are wrong.
+The test `module-record.test.ts` compares random programs over random records with the interpreter (P17). Each optional field is present in some records and absent in others. The seeds come from `@mark1russell7/rigor-generators`. The test `module-types.test.ts` loads a module with its golden types, so the type check of the tests fails when the types are wrong.
 
 #### The domain of an op in the run (COMPILE.MODULE.DISPATCH)
 
