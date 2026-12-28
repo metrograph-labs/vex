@@ -9,6 +9,8 @@ The lane runs Stryker on the four published packages: `@mark1russell7/vex` (`cor
 | `mutation-disables.json` | Each disabled mutant, with its reason |
 | `tools/lane/` | The folder that Stryker starts, with the tests of the four packages in one place |
 | `tools/lane/entries.ts` | The rules of the copies that the shared lane cannot know |
+| `tools/lane/parts.ts` | The check that the parts mutate each source file one time (`LANE.PARTS`) |
+| `tools/lane/golden.ts` | The check of the golden files of the copies (`LANE.GOLDEN`) |
 
 ## The copies
 
@@ -26,6 +28,8 @@ Each package of the lane has its own Vitest config, for example `vitest.core.con
 - a setup file of the lane that reaches a mutated file, or a test file that no package starts (`LANE.FILES`)
 - a test that the rule of the two copies cannot classify (`LANE.PLAIN`)
 - a package of `mutation.json` whose copies are not the copies of the first package
+- a source file or a line in no part or in two parts (`LANE.PARTS`)
+- a golden file in a part, and a golden file that is missing or changed in the copy (`LANE.GOLDEN`)
 
 ## The runs
 
@@ -64,7 +68,15 @@ A standalone module copies the text of each op function of a domain. A mutated d
 | A test that reads the pilots and does not print a module | The test reads two copies of the domains. |
 | A file that is not a test, outside the domains and the pilots, that imports the domains | A test that prints a module then reads two copies. |
 
+## The golden files
+
+A test compares its output with a golden file: a file in a folder `__golden__`. Stryker prints each file that it mutates again, with other line breaks. So a golden file with a name such as `module-record.d.ts` must stay out of the mutated files. The glob `!work/*/__golden__/**` in `mutation.json` leaves out these files (`LANE.GOLDEN`).
+
+`vitest.config.ts` also compares each golden file of its folder with the file of the repository. Stryker loads this config in its own copy. A fault stops the part before its first test, and the error names each file as `missing` or `changed`.
+
 ## The files that the lane does not mutate
+
+`NOT_MUTATED` of `parts.ts` has this list. The check of the parts fails for a source file on the disk that is not in the list and in no part (`LANE.PARTS`).
 
 | File | Reason |
 |---|---|

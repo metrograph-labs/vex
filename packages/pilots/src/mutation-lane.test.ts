@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { laneEntries, laneFiles, laneTests, missingPackages, missingSetups, mutatedInSetups, NOT_STARTED, otherCopies, plainFaults, printsModule, testsOf, unresolvedImports } from "../../../tools/lane/entries.ts";
+import { goldenFaults, goldenFiles, isGolden } from "../../../tools/lane/golden.ts";
+import { coverFaults, laneParts, NOT_MUTATED } from "../../../tools/lane/parts.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -165,6 +167,72 @@ describe("the copies of the mutation lane", () => {
     write(folder, "work/core/alone.test.ts", 'import { it } from "vitest";\n');
     expect(laneTests(folder).filter((file) => !started.has(file))).toEqual(["work/core/alone.test.ts"]);
     expect(testsOf(ROOT, folder, "core")).not.toContain("work/core/alone.test.ts");
+  });
+});
+
+/** This function gives a small repository with one package, two source files, and the lane file with these globs of `mutate`. */
+const oneCore = (globs: readonly string[], files: Readonly<Record<string, string>>): string =>
+  repository({
+    "mutation.json": JSON.stringify({
+      packages: {
+        core: { dir: "tools/lane", mutate: ["work/core/**/*.ts", ...globs], cuts: { base: { files: ["work/core/*.ts"], count: 2 } }, copies: [{ from: "packages/core/src", to: "work/core" }] },
+      },
+    }),
+    "packages/core/src/a.ts": "export function a(): number {\n  return 1;\n}\n",
+    "packages/core/src/b.ts": "export function b(): number {\n  return 2;\n}\n",
+    ...files,
+  });
+
+describe("the parts of the mutation lane", () => {
+  it("LANE.PARTS: the 38 parts mutate each source file and each line of the four published packages one time", async () => {
+    const parts = await laneParts(ROOT);
+    expect(parts.length).toBe(38);
+    expect(coverFaults(ROOT, parts)).toEqual([]);
+    // Without its first part, the lane leaves files and lines out, so the check reads the parts.
+    expect(coverFaults(ROOT, parts.slice(1))).toContain("core: the lines 1-179 of work/core/kernel.ts are in no part");
+    // LANE.GOLDEN: a golden file with the name of a source is on the disk, and no part has it.
+    const golden = [...goldenFiles(ROOT).keys()];
+    const mutated = new Set(parts.flatMap((p) => p.mutate).map((entry) => entry.replace(/:\d+-\d+$/u, "")));
+    expect(golden).toContain("work/compiler/__golden__/module-record.d.ts");
+    expect(golden.filter((file) => mutated.has(file))).toEqual([]);
+  }, 60_000);
+
+  it("LANE.PARTS: a new file in no part is a fault, also when the lane file leaves it out", async () => {
+    const none = { "packages/core/src/deep/new.ts": "export const c = 3;\n" };
+    // The tool refuses a file of `mutate` that no part has. It says nothing of a file that `mutate` leaves out.
+    await expect(laneParts(oneCore([], none))).rejects.toThrow("the file work/core/deep/new.ts is in no part");
+    const root = oneCore(["!work/core/deep/**"], none);
+    const parts = await laneParts(root);
+    expect(parts.map((p) => p.name)).toEqual(["core.base.1", "core.base.2"]);
+    expect(coverFaults(root, parts, {})).toEqual(["core: the file work/core/deep/new.ts is in no part, so a full run does not mutate it"]);
+    expect(coverFaults(root, parts, { "work/core/deep/new.ts": "A reason." })).toEqual([]);
+  });
+
+  it("LANE.PARTS: a line in two parts, a golden file in a part, and a reason for no file are faults", async () => {
+    const root = oneCore(["!work/core/__golden__/**"], { "packages/core/src/__golden__/x.d.ts": "export declare const x: 1;\n" });
+    const parts = await laneParts(root);
+    expect(coverFaults(root, parts, {})).toEqual([]);
+    expect(coverFaults(root, [...parts, { name: "core.more", mutate: ["work/core/a.ts"] }], {})).toEqual(["core: the file work/core/a.ts is in more than one part: core-base-1, core-more"]);
+    expect(coverFaults(root, [...parts, { name: "core.more", mutate: ["work/core/__golden__/x.d.ts"] }], {})).toEqual(['core: the file work/core/__golden__/x.d.ts is in the part core-more, but not in "mutate"']);
+    expect(coverFaults(root, parts, { "work/core/gone.ts": "A reason." })).toEqual(["work/core/gone.ts: the list of the files that the lane does not mutate names it, and it does not exist"]);
+  });
+
+  // On 2026-12-28 the lane mutated `__golden__/module-record.d.ts` of the compiler, because its name ends with ".ts". Stryker
+  // printed the file again with other lines, and the first test run of compiler.rest.1 failed.
+  it("LANE.GOLDEN: the check names each golden file that is missing or changed in the copy", () => {
+    expect(Object.keys(NOT_MUTATED).filter(isGolden)).toEqual([]);
+    const names = ["a.d.ts", "b.js", "deep/c.txt"];
+    const folder = "packages/compiler/src/__golden__";
+    const root = repository(Object.fromEntries(names.map((name) => [`${folder}/${name}`, `${name}\n`])));
+    const files = [...goldenFiles(root).keys()].filter((file) => file.startsWith("work/"));
+    expect(files.toSorted()).toEqual(names.map((name) => `work/compiler/__golden__/${name}`));
+    const lane = temporary();
+    for (const copy of ["work/compiler", "compiler/src"]) for (const name of names) write(lane, `${copy}/__golden__/${name}`, `${name}\n`);
+    expect(goldenFaults(root, lane)).toEqual([]);
+    // Stryker leaves out the last line end of a file that it prints again.
+    write(lane, "work/compiler/__golden__/a.d.ts", "a.d.ts");
+    rmSync(join(lane, "work/compiler/__golden__/deep/c.txt"));
+    expect(goldenFaults(root, lane).toSorted()).toEqual(["work/compiler/__golden__/a.d.ts: changed", "work/compiler/__golden__/deep/c.txt: missing"]);
   });
 });
 
