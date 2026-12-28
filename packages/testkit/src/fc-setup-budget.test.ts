@@ -35,7 +35,7 @@ afterAll(() => {
 });
 
 describe.skipIf(weekly)("the time budget of a property", () => {
-  it("BUDGET.STOP: the budget stops a property that is too slow, and the record has the stop", async () => {
+  it("budget stop: the budget stops a property that is too slow, and the record has the stop", async () => {
     let runs = 0;
     const slow = fc.property(fc.nat(), async () => {
       runs += 1;
@@ -43,32 +43,32 @@ describe.skipIf(weekly)("the time budget of a property", () => {
     });
     await fc.assert(slow, { numRuns: 100_000 });
     expect(runs).toBeLessThan(100_000);
-    expect(recordsOf("BUDGET.STOP")).toMatchObject([{ interrupted: true, failed: false, budgetMs: 300 }]);
+    expect(recordsOf("budget stop")).toMatchObject([{ interrupted: true, failed: false, budgetMs: 300 }]);
   });
 
-  it("BUDGET.FAIL: a counterexample is a failure with its report, and the record has the failure", async () => {
+  it("budget fail: a counterexample is a failure with its report, and the record has the failure", async () => {
     await expect(fc.assert(fc.property(fc.nat(), () => false))).rejects.toThrow("Counterexample");
-    expect(recordsOf("BUDGET.FAIL")).toMatchObject([{ interrupted: false, failed: true }]);
+    expect(recordsOf("budget fail")).toMatchObject([{ interrupted: false, failed: true }]);
   });
 
-  it("BUDGET.ZERO: a property that stops before the end of its first run fails, and the record has the failure", async () => {
+  it("budget zero: a property that stops before the end of its first run fails, and the record has the failure", async () => {
     const stuck = fc.property(fc.nat(), async () => {
       await new Promise((resolve) => setTimeout(resolve, 2000));
     });
     await expect(fc.assert(stuck)).rejects.toThrow("interrupted");
-    expect(recordsOf("BUDGET.ZERO")).toMatchObject([{ runs: 0, interrupted: true, failed: true }]);
+    expect(recordsOf("budget zero")).toMatchObject([{ runs: 0, interrupted: true, failed: true }]);
   });
 
-  it("BUDGET.SHORT: a sample that the budget stops fails, because it has too few values", async () => {
+  it("budget short: a sample that the budget stops fails, because it has too few values", async () => {
     const slow = fc.property(fc.nat(), async () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
     await expect(fc.sample(slow, { numRuns: 100_000 })).rejects.toThrow("stopped a sample");
   });
 
-  it("BUDGET.SAMPLE: a sample is no property of a test, so only the property gets a record", async () => {
+  it("budget sample: a sample is no property of a test, so only the property gets a record", async () => {
     expect(await fc.sample(fc.nat(), { numRuns: 3 })).toHaveLength(3);
     await fc.assert(fc.property(fc.nat(), () => true));
-    expect(recordsOf("BUDGET.SAMPLE")).toHaveLength(1);
+    expect(recordsOf("budget sample")).toHaveLength(1);
   });
 });
