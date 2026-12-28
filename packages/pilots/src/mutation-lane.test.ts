@@ -2,8 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseLane } from "@mark1russell7/rigor-mutation";
 import { afterEach, describe, expect, it } from "vitest";
 import { laneEntries, laneFiles, laneTests, missingPackages, missingSetups, mutatedInSetups, NOT_STARTED, otherCopies, plainFaults, printsModule, testsOf, unresolvedImports } from "../../../tools/lane/entries.ts";
+import { compareFound, compareRun, LAST_SCORES } from "../../../tools/lane/compare.ts";
 import { goldenFaults, goldenFiles, isGolden } from "../../../tools/lane/golden.ts";
 import { coverFaults, laneParts, NOT_MUTATED } from "../../../tools/lane/parts.ts";
 
@@ -315,5 +317,41 @@ describe("the lane file and its workflows", () => {
 
   it("LANE.FIRST: the lane stops a property at its first failure", () => {
     expect(text("tools/lane/vitest.config.ts")).toContain('FC_END_ON_FAILURE: "1"');
+  });
+});
+
+describe("the compare with the last scores of the old lane", () => {
+  /** This function writes a report of Stryker for a part, with a count of mutants for each status. */
+  const report = (folder: string, part: string, counts: Readonly<Record<string, number>>): void => {
+    const mutants = Object.entries(counts).flatMap(([status, count]) => Array.from({ length: count }, () => ({ status, mutatorName: "BooleanLiteral", location: { start: { line: 1 } } })));
+    write(folder, `mutation-${part}/mutation.json`, JSON.stringify({ files: { "work/a.ts": { mutants } } }));
+  };
+  const lane = parseLane({ packages: { core: { dir: "tools/lane", mutate: ["work/core/*.ts"], cuts: { base: { files: ["work/core/*.ts"], count: 2 } } } } });
+
+  it("LANE.COMPARE: a package is better, equal or lower by the sum of its parts, and a clock time-out is a mutant that lives", () => {
+    const folder = temporary();
+    report(folder, "core.base.1", { Killed: 6, Survived: 1, CompileError: 5 });
+    report(folder, "core.base.2", { Killed: 2, Timeout: 1 });
+    const read = (detected: number, valid: number): string[] => compareRun(lane, folder, { core: { detected, valid } }).map((c) => c.text);
+    expect(read(79, 100)).toEqual(["core: better, 80.00 % (8 of 10 mutants) against 79.00 % (79 of 100 mutants). 2 mutants live."]);
+    expect(read(4, 5)).toEqual(["core: equal, 80.00 % (8 of 10 mutants) against 80.00 % (4 of 5 mutants). 2 mutants live."]);
+    expect(read(80_001, 100_000)).toEqual(["core: lower, 80.00 % (8 of 10 mutants) against 80.00 % (80001 of 100000 mutants). 2 mutants live."]);
+  });
+
+  it("LANE.COMPARE: a part with no report, and a part that found no mutant, give no read", () => {
+    const folder = temporary();
+    report(folder, "core.base.1", { Killed: 6 });
+    expect(compareRun(lane, folder, { core: { detected: 1, valid: 2 } })).toEqual([expect.objectContaining({ result: "no read", text: expect.stringContaining("no score of the parts core.base.2") as string })]);
+    report(folder, "core.base.2", { Survived: 3 });
+    expect(compareRun(lane, folder, { core: { detected: 1, valid: 2 } }).map((c) => c.result)).toEqual(["no read"]);
+  });
+
+  it("LANE.COMPARE: the last scores name each published package, and the README of the lane states them", () => {
+    const readme = text("tools/lane/README.md");
+    expect(Object.keys(LAST_SCORES)).toEqual(Object.keys(PUBLISHED));
+    for (const [name, { detected, valid }] of Object.entries(LAST_SCORES)) {
+      expect(readme).toContain(`| \`${name}\` | ${((100 * detected) / valid).toFixed(2)} % | ${detected.toLocaleString("en-US")} of ${valid.toLocaleString("en-US")} |`);
+    }
+    expect(compareFound({ detected: 1, valid: 2 }, { detected: 2, valid: 4 })).toBe("equal");
   });
 });

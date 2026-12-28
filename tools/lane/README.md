@@ -11,6 +11,7 @@ The lane runs Stryker on the four published packages: `@mark1russell7/vex` (`cor
 | `tools/lane/entries.ts` | The rules of the copies that the shared lane cannot know |
 | `tools/lane/parts.ts` | The check that the parts mutate each source file one time (`LANE.PARTS`) |
 | `tools/lane/golden.ts` | The check of the golden files of the copies (`LANE.GOLDEN`) |
+| `tools/lane/compare.ts` | The compare of a full run with the last scores of the old lane (`LANE.COMPARE`) |
 
 ## The copies
 
@@ -118,3 +119,10 @@ The first full run of the shared lane must give each package a score that is not
 | `compiler` | 91.29 % | 13,930 of 15,259 |
 
 Four parts reached the stop of 140 minutes: `core.kernel.1`, `core.base.2`, `compiler.rest.5` and `compiler.rest.8`. Thus the scores of `core` and `compiler` do not include all the mutants of these parts.
+
+To compare a full run with these scores, download its reports and give their folder to `compare.ts`. The exit code is 1 when a package is lower or has no read.
+
+```sh
+gh run download <run> --pattern "mutation-*" --dir reports/parts
+node tools/lane/compare.ts reports/parts
+```

@@ -581,6 +581,7 @@ These requirements apply to `@mark1russell7/vex-compiler`.
 - **[LANE.TESTS]** Each part prints its count of tests beside its score. In a full run, a fall of more than 20 % against the committed count of the part gives no read. The file `mutation-test-counts.json` holds the counts of the last good run that a person committed. With no such file, the run compares nothing.
 - **[LANE.FILES]** Each test file of a published package is a test of a package of the lane, or `tools/lane/entries.ts` states why it is not. A test file of a package that no part of a full run reads gives no read for that package. A setup file of the lane reaches no mutated file.
 - **[LANE.COST]** The committed cost maps give an estimate of the clock of each part, and an estimate over 85 minutes fails `pnpm lint`. A part of a full run stops itself 10 minutes under the limit of its job, so its artifact keeps its plan.
+- **[LANE.COMPARE]** `tools/lane/compare.ts` reads the reports of a full run. It tells for each package if its score is better, equal or lower than the last score of the old lane, with the counts of the mutants. A lower score or a no read gives the exit code 1.
 - **[LANE.FIRST]** The lane stops a property at its first failure and searches no smaller counterexample. A mutant dies at the first failure, so the search does not change the score.
 - **[LANE.STATIC]** A full run fails when a plan has more static runs in a file than the limit of the file. The limits are 600 in `module.ts`, 350 in `kernel.ts` and 200 in `list.ts`. A static run starts each test of the lane.
 
