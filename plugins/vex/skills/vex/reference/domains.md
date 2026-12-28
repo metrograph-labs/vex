@@ -44,7 +44,7 @@ extent._.width().at("0");          // => { tag: "some", value: 9 }
 rows.from("span")._.union(12).at("1"); // => { tag: "some", value: { lo: 2, hi: 12 } }
 
 const intervals = fc.tuple(fc.integer({ min: -50, max: 50 }), fc.integer({ min: 0, max: 50 })).map(([lo, w]) => ({ lo, hi: lo + w }));
-checkLaws(IntervalDomain, { arb: intervals }).every((r) => r.ok); // => true
+(await checkLaws(IntervalDomain, { arb: intervals })).every((r) => r.ok); // => true
 ```
 
 ## The checklist

@@ -40,7 +40,7 @@ const run = irekoRun("avoid") as ModuleRun;
 /** The module gives the same value at each box of an edge, so one item is the route. */
 const moduleRoute = (edge: RouterEdge): readonly unknown[] => run(avoidRecords(edge), avoidRun(edge).vars)[0] as readonly unknown[];
 
-const edges = fc.sample(routerEdge(34), { numRuns: EDGES, seed: SEED });
+const edges = await fc.sample(routerEdge(34), { numRuns: EDGES, seed: SEED });
 const inputs = edges.map((edge): RouteInput => ({ id: "e", kind: "extra", obstacles: [], ...edge }));
 const searches = edges.map((edge) => starSearch(edge)).filter((star) => star !== undefined);
 

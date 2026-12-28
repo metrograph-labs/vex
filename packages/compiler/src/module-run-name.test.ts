@@ -152,9 +152,9 @@ describe("COMPILE.MODULE.NAME: the name of the run hides nothing", () => {
     Reflect.deleteProperty(globalThis, "run$0");
   });
 
-  it("V-082 COMPILE.MODULE.NAME: no language global as the name of the run hides that global from an op", () => {
+  it("V-082 COMPILE.MODULE.NAME: no language global as the name of the run hides that global from an op", async () => {
     const named = tuple(constantFrom(...NAMES), constantFrom(...FAULTS), integer({ min: -9, max: 9 }));
-    check(
+    await check(
       property(named, ([name, faults, n]) => {
         const read = reader(name);
         const options = optionsOf(shown({ read }), name, faults);

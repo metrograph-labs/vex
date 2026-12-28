@@ -31,8 +31,8 @@ describe("the Vex view of a formula", () => {
     expect(toVexChain(last("x"))).toBe("root.start(null)");
   });
 
-  it("FORMULA.CHAIN: the Lab reader reads the chain of a formula, and the chain gives the same result at each row", () => {
-    fc.assert(
+  it("FORMULA.CHAIN: the Lab reader reads the chain of a formula, and the chain gives the same result at each row", async () => {
+    await fc.assert(
       fc.property(arbTable, arbAst(TABLE_COLUMNS), arbAst([...TABLE_COLUMNS, "f1"]), (t, ast1, ast2) => {
         const f1 = compileAst(ast1, VALUES);
         const f2 = compileAst(ast2, WITH_F1);

@@ -32,8 +32,8 @@ describe("the invoice pilot", () => {
     }
   });
 
-  it("gives the same checks with the builder, the formulas and the reference, for random invoices with bad fields", () => {
-    fc.assert(
+  it("gives the same checks with the builder, the formulas and the reference, for random invoices with bad fields", async () => {
+    await fc.assert(
       fc.property(invoices, (list) => {
         const ref = invoiceReference(list);
         const vexCells = invoiceVex(list);

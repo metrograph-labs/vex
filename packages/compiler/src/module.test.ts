@@ -1225,7 +1225,7 @@ describe("COMPILE.MODULE: the text of a module", () => {
     const m = make(source);
     expectSame(m, e, [{ w: 10, h: 20, i: 0 }, { w: 30, h: 5, i: 1 }, { w: 7, h: 7, i: 2 }], { gap: 12, cols: 2 }, options);
     const items = fc.array(fc.record({ w: fc.integer({ min: 0, max: 400 }), h: fc.double({ min: 0, max: 400, noNaN: true }) }), { maxLength: 12 });
-    fc.assert(
+    await fc.assert(
       fc.property(items, fc.integer({ min: 1, max: 5 }), fc.integer({ min: 0, max: 40 }), (rs, cols, gap) => {
         expectSame(m, e, rs.map((r, i) => ({ ...r, i })), { gap, cols }, options);
       }),
@@ -1847,7 +1847,7 @@ describe("COMPILE.MODULE: the text of the modules of a fixed set of random progr
   it("each module gives the value of the interpreter, and the golden file has the hash of the text of each module", async () => {
     // A change of the printer changes the text of some of these modules. Thus the file finds a change of a decision that
     // keeps the values, for example a constant that a module computes twice, or a column of the run that it does not make.
-    const programs = fc.sample(fc.oneof(program.num, program.bool, keyed, fc.tuple(keyed, keyed).map(([a, b]) => rec({ a, b }))), { seed: 20261016, numRuns: 60 });
+    const programs = await fc.sample(fc.oneof(program.num, program.bool, keyed, fc.tuple(keyed, keyed).map(([a, b]) => rec({ a, b }))), { seed: 20261016, numRuns: 60 });
     const lines = programs.map((e, i) => {
       expectSame(make(sourceOf(e)), e, MANY);
       const source = sourceOf(e, { ...OPTIONS, faults: "value" });
@@ -1859,9 +1859,9 @@ describe("COMPILE.MODULE: the text of the modules of a fixed set of random progr
 
 // Each property prints the program with the option `fuse` or without it (step 9 of docs/COMPILER.md §7.6).
 describe("COMPILE.MODULE: random programs", () => {
-  it("P17 COMPILE.MODULE: a node of the memo that keeps its items gives the value of the interpreter at each key", () => {
+  it("P17 COMPILE.MODULE: a node of the memo that keeps its items gives the value of the interpreter at each key", async () => {
     let cached = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(keyed, records, fc.boolean(), (e, rs, fuse) => {
         const source = sourceOf(e, { ...OPTIONS, fuse });
         if (source.includes("= S(n, ")) cached++;
@@ -1872,8 +1872,8 @@ describe("COMPILE.MODULE: random programs", () => {
     expect(cached).toBeGreaterThan(30);
   });
 
-  it("P17 COMPILE.MODULE: two nodes that keep their items share the helper, with the parts of each node", () => {
-    fc.assert(
+  it("P17 COMPILE.MODULE: two nodes that keep their items share the helper, with the parts of each node", async () => {
+    await fc.assert(
       fc.property(keyed, keyed, records, fc.boolean(), (a, b, rs, fuse) => {
         const e = rec({ a, b });
         expectSame(make(sourceOf(e, { ...OPTIONS, fuse })), e, rs, VARS);
@@ -1881,7 +1881,7 @@ describe("COMPILE.MODULE: random programs", () => {
     );
   });
 
-  it("P17 COMPILE.MODULE LIST.VALUE: a module with lists gives the value of the interpreter at each key", () => {
+  it("P17 COMPILE.MODULE LIST.VALUE: a module with lists gives the value of the interpreter at each key", async () => {
     // A list from an axis, sorted or not, and the first items of a list. Some lists have error items, texts or NaN.
     const base = fc.constantFrom(each(axes.all, n), each(axes.all, w), each(axes.all, ref("s")), each(axes.where(axes.all, ref("b")), w), each(axes.window(-1, 1), n), each(axes.all, op("divide", lit(1), w)), each(axes.reverse(axes.all), n));
     const list: fc.Arbitrary<Expr> = fc.oneof(
@@ -1898,14 +1898,14 @@ describe("COMPILE.MODULE: random programs", () => {
     ];
     const lists = fc.tuple(list, fc.constantFrom(...uses), fc.integer({ min: -1, max: 3 }), fc.boolean()).map(([l, use, i, strict]) => use(l, i, strict ? [lit({ strict: true })] : []));
     // The clean form and the form of fuse false give the same values (COMPILE.MODULE.FUSE.CLEAN).
-    fc.assert(
+    await fc.assert(
       fc.property(lists, records, fc.boolean(), (e, rs, fuse) => {
         expectSame(make(sourceOf(e, { ...OPTIONS, fuse })), e, rs, VARS);
       }),
     );
   });
 
-  it("P17 COMPILE.MODULE FN.CALL: a module with functions gives the value of the interpreter at each key", () => {
+  it("P17 COMPILE.MODULE FN.CALL: a module with functions gives the value of the interpreter at each key", async () => {
     // A function f with a body that reads the record at the call, and a function g that calls f. The forms call them at
     // the node, in a list op, in the step of a fold, under a name a of the call, and under a name of a loop that hides f.
     const forms: readonly ((arg: Expr, other: Expr) => Expr)[] = [
@@ -1919,7 +1919,7 @@ describe("COMPILE.MODULE: random programs", () => {
     const withFns = fc
       .tuple(program.num, program.num, program.num, fc.constantFrom("add", "subtract", "multiply", "max"), fc.constantFrom(...forms))
       .map(([body, arg, other, o, form]) => let_({ f: fn(["x"], op(o, v("x"), body)), k: other }, let_({ g: fn(["y"], call("f", op("add", v("y"), v("k")))) }, form(arg, other))));
-    fc.assert(
+    await fc.assert(
       fc.property(withFns, records, fc.integer({ min: -3, max: 3 }), (e, rs, a) => {
         expectSame(make(sourceOf(e)), e, rs, { a, t: "x" });
       }),
@@ -1973,20 +1973,20 @@ describe("COMPILE.MODULE: random programs", () => {
     });
   });
 
-  it("P17 COMPILE.MODULE: a loop in the step of a fold gives the value of the interpreter when its name hides the name of the fold", () => {
+  it("P17 COMPILE.MODULE: a loop in the step of a fold gives the value of the interpreter when its name hides the name of the fold", async () => {
     // The sum has no read of the fold, so the printer moves it out of the loop. Its inner fold hides the name s of the step.
     const hidden = fc.tuple(program.num, program.num, program.num).map(([first, test, seed]) => shadowed(hard(first), hard(test), seed));
-    fc.assert(
+    await fc.assert(
       fc.property(hidden, records, fc.integer({ min: -3, max: 3 }), (e, rs, a) => {
         expectSame(make(sourceOf(e)), e, rs, { a, t: "x" });
       }),
     );
   });
 
-  it("V-081 V-086 COMPILE.MODULE: a module of each combination of the modes has no read of a name without a declaration", () => {
+  it("V-081 V-086 COMPILE.MODULE: a module of each combination of the modes has no read of a name without a declaration", async () => {
     // The gate reads each function of the module, so each free name of a function needs a declaration or a known global.
     const modes = fc.record<Partial<ModuleOptions>>({ faults: fc.constantFrom("value", "throw"), fuse: fc.boolean(), keys: fc.boolean() });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.oneof(reused, program.num), modes, (e, mode) => {
         // The option keys refuses this one shape. Each other refusal fails the test.
         const m = emitModule(e, { ...OPTIONS, ...mode });
@@ -1995,14 +1995,14 @@ describe("COMPILE.MODULE: random programs", () => {
     );
   });
 
-  it("P17 COMPILE.MODULE: a module gives the value of the interpreter when each depth uses the names of the outer depths", () => {
-    fc.assert(
+  it("P17 COMPILE.MODULE: a module gives the value of the interpreter when each depth uses the names of the outer depths", async () => {
+    await fc.assert(
       fc.property(reused, fc.array(record, { minLength: 1, maxLength: 4 }), fc.integer({ min: -3, max: 3 }), (e, rs, a) => {
         expectSame(make(sourceOf(e)), e, rs, { a, t: "x" });
       }),
     );
     // A fixed sample holds each form that moves code out of its scope.
-    const sources = fc.sample(reused, { seed: 20261104, numRuns: 200 }).map((e) => sourceOf(e));
+    const sources = (await fc.sample(reused, { seed: 20261104, numRuns: 200 })).map((e) => sourceOf(e));
     const count = (form: RegExp): number => sources.filter((x) => form.test(x)).length;
     // A constant of the run, a column of the run, a node of the memo, a function at the start of the run, and a pack.
     expect(count(/\bconst c\d+ = /)).toBeGreaterThan(20);
@@ -2014,33 +2014,33 @@ describe("COMPILE.MODULE: random programs", () => {
     expect(count(/^ {2,}const col\d+ = Q\(/m)).toBeGreaterThan(5);
   });
 
-  it("V-080 P17 COMPILE.MODULE: one object at two places gives the value of the interpreter in a module and in tier 2", () => {
-    fc.assert(
+  it("V-080 P17 COMPILE.MODULE: one object at two places gives the value of the interpreter in a module and in tier 2", async () => {
+    await fc.assert(
       fc.property(fc.oneof(reused.map(interned), arbDoubling()), fc.array(record, { minLength: 1, maxLength: 4 }), fc.integer({ min: -3, max: 3 }), (e, rs, a) => {
         expectBothTiers(e, rs, { a, t: "x" });
       }),
     );
     // A fixed sample holds programs that share objects, and programs of tier 2.
-    const programs = fc.sample(reused.map(interned), { seed: 20261104, numRuns: 100 });
+    const programs = await fc.sample(reused.map(interned), { seed: 20261104, numRuns: 100 });
     expect(programs.filter((e) => unshared(e) !== e).length).toBeGreaterThan(90);
     expect(programs.filter((e) => tiered(e, OPTIONS).tier === 2).length).toBeGreaterThan(20);
   });
 
-  it("P17 COMPILE.MODULE.TREE: a module of a tree space gives the value of the interpreter at each key, or VEX_ERROR", () => {
-    fc.assert(
+  it("P17 COMPILE.MODULE.TREE: a module of a tree space gives the value of the interpreter at each key, or VEX_ERROR", async () => {
+    await fc.assert(
       fc.property(fc.oneof(treeProgram.num, treeProgram.bool), trees, fc.integer({ min: -3, max: 3 }), fc.boolean(), (e, [rs, parents], a, fuse) => {
         expectSameTree(make(sourceOf(e, { ...TREE, fuse })), e, rs, parents, { a, t: "x" });
       }),
     );
     // The random trees have depth: a fixed sample has trees with a key of depth 3 or more, and trees with two roots or more.
-    const sample = fc.sample(trees, { seed: 20261024, numRuns: 200 });
+    const sample = await fc.sample(trees, { seed: 20261024, numRuns: 200 });
     expect(sample.filter(([, p]) => p.some((_x, k) => depth(p, k) >= 3)).length).toBeGreaterThan(40);
     expect(sample.filter(([, p]) => p.filter((x) => x < 0).length >= 2).length).toBeGreaterThan(60);
     // Some parents come after their child in the key order.
     expect(sample.filter(([, p]) => p.some((x, k) => x > k)).length).toBeGreaterThan(60);
   });
 
-  it("P17 COMPILE.MODULE.TREE.ALLOC: a module gives the value of the interpreter in a tree of each shape, in each key order", () => {
+  it("P17 COMPILE.MODULE.TREE.ALLOC: a module gives the value of the interpreter in a tree of each shape, in each key order", async () => {
     // Each fold stops at false or at true. A name with no stop goes on, so the rest of the walk gives its value too.
     // A step can move to the origin, so the rest of the walk prints an alias of the origin a second time (V-073).
     const stops = fc.tuple(fc.constantFrom("and", "or"), treeProgram.bool, treeProgram.num, fc.constantFrom(axes.ancestors, axes.reverse(axes.ancestors)), fc.boolean()).map(([o, test, x, a, moved]) => {
@@ -2048,14 +2048,14 @@ describe("COMPILE.MODULE: random programs", () => {
       const value = moved ? op("sum", each(axes.children, x, [{ t: "origin" }])) : x;
       return fold(a, { y, s: lit(0) }, { y: op(o, v("y"), test), s: op("subtract", value, v("s")) }, op("if", v("y"), v("s"), lit(-1)));
     });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.oneof(treeProgram.num, treeProgram.bool, stops), shapedTrees, fc.integer({ min: -3, max: 3 }), fc.boolean(), (e, [rs, parents], a, fuse) => {
         expectSameTree(make(sourceOf(e, { ...TREE, fuse })), e, rs, parents, { a, t: "x" });
       }),
     );
     // Each shape occurs: a chain of all the keys, a key with all the other keys as its children, and a key order with a
     // parent after its child.
-    const sample = fc.sample(shapedTrees, { seed: 20261103, numRuns: 400 });
+    const sample = await fc.sample(shapedTrees, { seed: 20261103, numRuns: 400 });
     expect(sample.filter(([, p]) => p.length > 4 && Math.max(...p.map((_x, k) => depth(p, k))) === p.length - 1).length).toBeGreaterThan(20);
     expect(sample.filter(([, p]) => p.length > 4 && p.filter((x) => x < 0).length === 1 && new Set(p).size === 2).length).toBeGreaterThan(20);
     expect(sample.filter(([, p]) => p.some((x, k) => x > k)).length).toBeGreaterThan(100);
@@ -2088,21 +2088,21 @@ describe("COMPILE.MODULE: random programs", () => {
     }).not.toThrow();
   });
 
-  it("P17 COMPILE.MODULE.GRAPH COMPILE.MODULE.REDUCE: a module of a graph space gives the value of the interpreter at each key, or VEX_ERROR", () => {
-    fc.assert(
+  it("P17 COMPILE.MODULE.GRAPH COMPILE.MODULE.REDUCE: a module of a graph space gives the value of the interpreter at each key, or VEX_ERROR", async () => {
+    await fc.assert(
       fc.property(fc.oneof(graphProgram.num, graphProgram.bool), graphs, fc.integer({ min: -3, max: 3 }), fc.boolean(), (e, [rs, edges], a, fuse) => {
         expectSameGraph(make(sourceOf(e, { ...GRAPH, fuse })), e, rs, edges, { a, t: "x" });
       }),
     );
     // The random graphs have cycles, duplicate edges and edges to their own record.
-    const sample = fc.sample(graphs, { seed: 20261026, numRuns: 200 });
+    const sample = await fc.sample(graphs, { seed: 20261026, numRuns: 200 });
     expect(sample.filter(([, g]) => g.some((ends, i) => ends.includes(i))).length).toBeGreaterThan(40);
     expect(sample.filter(([, g]) => g.some((ends) => new Set(ends).size < ends.length)).length).toBeGreaterThan(40);
     expect(sample.filter(([, g]) => g.some((ends, i) => ends.some((j) => j !== i && (g[j] ?? []).includes(i)))).length).toBeGreaterThan(20);
   });
 
-  it("P17 COMPILE.MODULE: a module gives the value of the interpreter at each key, or VEX_ERROR", () => {
-    fc.assert(
+  it("P17 COMPILE.MODULE: a module gives the value of the interpreter at each key, or VEX_ERROR", async () => {
+    await fc.assert(
       fc.property(fc.oneof(program.num, program.bool), records, fc.integer({ min: -3, max: 3 }), fc.constantFrom("x", "y"), fc.boolean(), (e, rs, a, t, fuse) => {
         expectSame(make(sourceOf(e, { ...OPTIONS, fuse })), e, rs, { a, t });
       }),
@@ -2156,11 +2156,11 @@ describe("a data limit in a module (ITERATE.LIMIT.DATA)", () => {
     for (const e of [above, fits, item, caught]) expectSame(make(sourceOf(e)), e);
   });
 
-  it("P17 ITERATE.LIMIT.DATA COMPILE.MODULE: a module of a random program with a data limit gives the value of the interpreter", () => {
+  it("P17 ITERATE.LIMIT.DATA COMPILE.MODULE: a module of a random program with a data limit gives the value of the interpreter", async () => {
     const limited = fc
       .tuple(fc.constantFrom<Axis>(axes.all, axes.others, axes.window(-1, 0), axes.reverse(axes.all), axes.where(axes.all, ref("b")), axes.list(each(axes.all, n)), axes.list(each(axes.all, op("divide", lit(1), n)))), program.num, program.num)
       .map(([a, init, step]) => iterate(dataLimit(a), { s: init }, { s: op("add", v("s"), step) }, v("s")));
-    fc.assert(
+    await fc.assert(
       fc.property(limited, records, fc.integer({ min: -3, max: 3 }), fc.constantFrom("x", "y"), fc.boolean(), (e, rs, a, t, fuse) => {
         expectSame(make(sourceOf(e, { ...OPTIONS, fuse })), e, rs, { a, t });
       }),

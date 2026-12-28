@@ -21,8 +21,8 @@ describe("the polygon pilot", () => {
     expect(measureVex([v(0, 0), v(1, 1), v(2, 2)]).centroid).toBeUndefined();
   });
 
-  it("gives the measures of the reference for random polygons", () => {
-    fc.assert(
+  it("gives the measures of the reference for random polygons", async () => {
+    await fc.assert(
       fc.property(polygon, (ps) => {
         const got = measureVex(ps);
         const want = measureReference(ps);
@@ -32,8 +32,8 @@ describe("the polygon pilot", () => {
     );
   });
 
-  it("keeps the area, the perimeter and the centroid when the first vertex changes", () => {
-    fc.assert(
+  it("keeps the area, the perimeter and the centroid when the first vertex changes", async () => {
+    await fc.assert(
       fc.property(polygon, fc.nat(), (ps, n) => {
         const k = n % ps.length;
         const a = measureVex(ps);
@@ -45,8 +45,8 @@ describe("the polygon pilot", () => {
     );
   });
 
-  it("changes the sign of the area and keeps the perimeter when the order of the vertices reverses", () => {
-    fc.assert(
+  it("changes the sign of the area and keeps the perimeter when the order of the vertices reverses", async () => {
+    await fc.assert(
       fc.property(polygon, (ps) => {
         const a = measureVex(ps);
         const b = measureVex(ps.toReversed());

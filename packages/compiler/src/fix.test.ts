@@ -196,8 +196,8 @@ function spaces(g: FixGraph): readonly [Space, Space] {
 }
 
 describe("P17: random columns", () => {
-  it("FIX.MONOTONE COMPILE.FIX P17: tier 1, tier 2 and the reference tier give one result at each key of each generated column", () => {
-    fc.assert(
+  it("FIX.MONOTONE COMPILE.FIX P17: tier 1, tier 2 and the reference tier give one result at each key of each generated column", async () => {
+    await fc.assert(
       fc.property(arbFixExpr(), arbFixGraph, (e, g) => {
         expect(monotoneError(e, { domains: DOMAINS })).toBeUndefined();
         const [s] = spaces(g);
@@ -214,8 +214,8 @@ describe("P17: random columns", () => {
     );
   });
 
-  it("FIX.ORDER FIX.LIMIT P17: a generated column has the same result at each key for the reverse order of the rows", () => {
-    fc.assert(
+  it("FIX.ORDER FIX.LIMIT P17: a generated column has the same result at each key for the reverse order of the rows", async () => {
+    await fc.assert(
       fc.property(arbFixExpr(), arbFixGraph, (e, g) => {
         const [s, backward] = spaces(g);
         for (const at of s.keys) {
@@ -228,8 +228,8 @@ describe("P17: random columns", () => {
     );
   });
 
-  it("FIX.ROUNDS FIX.JOIN P17: a column is a fixed point: one more round of the step changes no row", () => {
-    fc.assert(
+  it("FIX.ROUNDS FIX.JOIN P17: a column is a fixed point: one more round of the step changes no row", async () => {
+    await fc.assert(
       fc.property(arbFixExpr().filter((e) => e.tag === "fix"), arbFixGraph, (column, g) => {
         const [s] = spaces(g);
         const again = fix(column.name, column.join, column, column.step);

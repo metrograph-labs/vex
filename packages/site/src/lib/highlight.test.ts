@@ -13,8 +13,8 @@ describe("the highlighter of the Lab", () => {
     expect(kinds(`(e) => e._.add(-1.5)`)).toBe("punct:( plain:e punct:) keyword:=> plain:e punct:. plain:_ punct:. op:add punct:(- number:1.5 punct:)");
   });
 
-  it("does not throw, and keeps each character, for each text", () => {
-    fc.assert(
+  it("does not throw, and keeps each character, for each text", async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: "binary" }), (src) => {
         expect(highlight(src).map((p) => p.text).join("")).toBe(src);
       }),

@@ -27,8 +27,8 @@ describe("the flock pilot", () => {
     expect(steerReference(birds, ONE)).toEqual(steerVex(birds, ONE));
   });
 
-  it("gives the steering of the reference for random flocks and tunings", () => {
-    fc.assert(
+  it("gives the steering of the reference for random flocks and tunings", async () => {
+    await fc.assert(
       fc.property(flock, options, (birds, o) => {
         const got = steerVex(birds, o);
         const want = steerReference(birds, o);

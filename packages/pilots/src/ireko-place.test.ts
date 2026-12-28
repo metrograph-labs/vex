@@ -40,16 +40,16 @@ describe("the ireko place pilot", () => {
       records.length,
     );
 
-  it("COMPILE.MODULE.SHEET COMPILE.MODULE.TREE: the module gives the place pass of ireko on random trees, with the same bits", () => {
-    fc.assert(
+  it("COMPILE.MODULE.SHEET COMPILE.MODULE.TREE: the module gives the place pass of ireko on random trees, with the same bits", async () => {
+    await fc.assert(
       fc.property(tree(60), ({ records, vars }) => {
         expect(run(records, vars)).toEqual(placeTree(records, vars));
       }),
     );
   });
 
-  it("COMPILE.MODULE.SHEET: the sheet gives the place pass of ireko in SheetRun, the interpreter of the module", () => {
-    fc.assert(
+  it("COMPILE.MODULE.SHEET: the sheet gives the place pass of ireko in SheetRun, the interpreter of the module", async () => {
+    await fc.assert(
       fc.property(tree(12), ({ records, vars }) => {
         const s = placeSpace(records);
         const sheet = new SheetRun(PLACE_COLUMNS, { space: s, domains: PLACE_DOMAINS, vars: { ...vars } });

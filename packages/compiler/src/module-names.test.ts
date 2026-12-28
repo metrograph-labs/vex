@@ -233,11 +233,11 @@ describe("the quick part of the check", () => {
     expect(() => nameFault("const a = ; b;", () => [])).toThrow("Unexpected token");
   });
 
-  it("COMPILE.MODULE.NAMES: the quick part finds each fault that the parser finds in a changed module", () => {
+  it("COMPILE.MODULE.NAMES: the quick part finds each fault that the parser finds in a changed module", async () => {
     const source = sourceOf(emitModule(app("plus", app("sum", each(axes.all, PROGRAM)), PROGRAM), OPTIONS));
     const names = [...source.matchAll(/\b[A-Za-z_]\w*\b/g)].map((x) => ({ at: x.index, name: x[0] }));
     const word = constantFrom(...names);
-    const faulty = sample(tuple(word, word), { numRuns: 400, seed: 1224 }).flatMap(([from, to]) => {
+    const faulty = (await sample(tuple(word, word), { numRuns: 400, seed: 1224 })).flatMap(([from, to]) => {
       const text = source.slice(0, from.at) + to.name + source.slice(from.at + from.name.length);
       try {
         return nameFaults(text).length > 0 ? [text] : [];

@@ -21,8 +21,8 @@ const options = (keys: readonly string[]): ModelOptions => ({
 });
 
 describe("the Lab reader against the builder (QUALITY-PLAN §4.2)", () => {
-  it("the text of a random chain gives the same program in the Lab reader as in the builder", () => {
-    fc.assert(
+  it("the text of a random chain gives the same program in the Lab reader as in the builder", async () => {
+    await fc.assert(
       fc.property(arbSpace(vec).chain((s) => fc.tuple(fc.constant(s), arbChain(options(s.keys)))), ([s, chain]) => {
         const root = vex(...DOMAINS).over(s);
         const text = chainText(chain);

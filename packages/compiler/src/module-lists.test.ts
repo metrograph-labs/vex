@@ -544,8 +544,8 @@ describe("COMPILE.MODULE.LIST P17: random programs with lists", { timeout: prope
   });
   const programs = fc.oneof({ arbitrary: fc.tuple(list, uses).map(([l, use]) => use(l)), weight: 2 }, { arbitrary: growing, weight: 1 });
 
-  it("P17 COMPILE.MODULE.LIST LOOP.LIST: a module with the list ops of design E gives the value of the interpreter at each key", () => {
-    fc.assert(
+  it("P17 COMPILE.MODULE.LIST LOOP.LIST: a module with the list ops of design E gives the value of the interpreter at each key", async () => {
+    await fc.assert(
       fc.property(programs, records, fc.constantFrom("0", "1", "a", "x"), fc.boolean(), (e, rs, k, fuse) => {
         const options = { ...LOOP_OPTIONS, fuse };
         // `setNth` on an empty list can start a list of text. Then the number of the step does not fit, and a module refuses the loop.

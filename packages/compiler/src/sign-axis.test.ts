@@ -140,10 +140,10 @@ describe("a standalone module", () => {
     }
   });
 
-  it("P17 XY.SIGN: the ops give the interpreter's result on random records", () => {
+  it("P17 XY.SIGN: the ops give the interpreter's result on random records", async () => {
     const part = fc.oneof(edge, fc.double());
     const records = fc.array(fc.tuple(part, part), { minLength: 1, maxLength: 8 }).map(plainOf);
-    fc.assert(
+    await fc.assert(
       fc.property(records, fc.constantFrom(...onVector(P, app("xy", lit(2), lit(3)))), (rs, e) => {
         const { got, expected } = moduleValues(e, rs);
         expect(got).toStrictEqual(expected);

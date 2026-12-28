@@ -119,7 +119,7 @@ export interface Meter {
 /** A group of real programs, and a function that runs them on the inputs of their tests with the compilers of a meter. */
 export interface ShareCase {
   readonly name: string;
-  readonly run: (meter: Meter) => void;
+  readonly run: (meter: Meter) => void | Promise<void>;
 }
 
 /** The counts of one program in a measurement. */
@@ -246,7 +246,7 @@ const share = (part: number, all: number): number => (all === 0 ? 0 : part / all
  * This function runs each case, and it gives the counts of each program and the totals. When a case throws, its
  * programs go to `skipped` with the error, and the totals do not count them.
  */
-export function measureShare(cases: readonly ShareCase[], options: ShareOptions = {}): ShareReport {
+export async function measureShare(cases: readonly ShareCase[], options: ShareOptions = {}): Promise<ShareReport> {
   const programs: ProgramShare[] = [];
   const skipped: SkippedProgram[] = [];
   const withSites = options.sites === true;
@@ -256,7 +256,7 @@ export function measureShare(cases: readonly ShareCase[], options: ShareOptions 
     const tallies = new Map<string, Tally>();
     const sites: SiteRun[] | undefined = withSites ? [] : undefined;
     try {
-      c.run(meterOf(tallies, sites));
+      await c.run(meterOf(tallies, sites));
     } catch (thrown) {
       const reason = thrown instanceof Error ? thrown.message : String(thrown);
       const names = tallies.size === 0 ? [c.name] : [...tallies.keys()];

@@ -146,9 +146,9 @@ describe("the text of a small function without the parser (COMPILE.MODULE.TEXT)"
     expect(smallText(raw)).toBeUndefined();
   });
 
-  it("COMPILE.MODULE.TEXT: a random function has the text of the tree, or it goes to the parser", () => {
+  it("COMPILE.MODULE.TEXT: a random function has the text of the tree, or it goes to the parser", async () => {
     let small = 0;
-    assert(
+    await assert(
       property(HEADS, constantFrom("=>", " => ", "\n=>\n"), oneof(CHAIN, FIELDS), (head, arrow, body) => {
         const raw = head + arrow + body;
         const text = isFunctionText(raw) ? smallText(raw) : undefined;

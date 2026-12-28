@@ -8,7 +8,7 @@ import { assertLaws, checkLaws, structuralEqual } from "./laws.ts";
 const small = fc.integer({ min: -20, max: 20 });
 
 /** This function gives the names of the checks of the op xy of NumDomain. */
-const xyChecks = (opts: Parameters<typeof checkLaws>[1]): readonly string[] => checkLaws(NumDomain, opts).map((r) => r.name).filter((n) => n.startsWith("Num.xy"));
+const xyChecks = async (opts: Parameters<typeof checkLaws>[1]): Promise<readonly string[]> => (await checkLaws(NumDomain, opts)).map((r) => r.name).filter((n) => n.startsWith("Num.xy"));
 
 type Pair = { readonly a: number; readonly b: number };
 const PAIR: fc.Arbitrary<Pair> = fc.tuple(small, small).map(([a, b]) => ({ a, b }));
@@ -29,65 +29,65 @@ const noProto = (u: unknown): u is Pair => typeof u === "object" && u !== null &
 const pairDomain = (fields: readonly string[], is: (u: unknown) => u is Pair) => defineDomain({ name: "Pair", fields, is, ops: {} });
 
 /** This function tells if the check of the fields of a domain holds for the values of `arb`. */
-const fieldsHold = (d: Parameters<typeof checkLaws>[0], arb: fc.Arbitrary<unknown>): boolean | undefined => checkLaws(d, { arb })[0]?.ok;
+const fieldsHold = async (d: Parameters<typeof checkLaws>[0], arb: fc.Arbitrary<unknown>): Promise<boolean | undefined> => (await checkLaws(d, { arb }))[0]?.ok;
 
 describe("P4 DOMAIN.LAWS: each declared law of each domain holds", () => {
-  it("Vec2", () => {
-    expect(checkLaws(Vec2Domain, { arb: fc.tuple(small, small).map(([x, y]) => new Vec2(x, y)) }).filter((r) => !r.ok)).toEqual([]);
+  it("Vec2", async () => {
+    expect((await checkLaws(Vec2Domain, { arb: fc.tuple(small, small).map(([x, y]) => new Vec2(x, y)) })).filter((r) => !r.ok)).toEqual([]);
   });
-  it("Insets", () => {
+  it("Insets", async () => {
     const arb = fc.tuple(small, small, small, small).map(([startX, startY, endX, endY]) => ({ startX, startY, endX, endY }));
-    const r = checkLaws(InsetsDomain, { arb, domains: [XYDomain, Vec2Domain] });
+    const r = await checkLaws(InsetsDomain, { arb, domains: [XYDomain, Vec2Domain] });
     expect(r.filter((x) => !x.ok)).toEqual([]);
     expect(r.map((x) => x.name)).toEqual(expect.arrayContaining(["Insets fields startX startY endX endY", "Insets.add commutative", "Insets.add associative", "Insets.add identity"]));
-    expect(checkLaws(XYDomain, { arb: fc.tuple(small, small).map(([x, y]) => ({ x, y })) }).filter((x) => !x.ok)).toEqual([]);
-    expect(checkLaws(NumDomain, { arb: small, domains: [InsetsDomain] }).filter((x) => !x.ok)).toEqual([]);
+    expect((await checkLaws(XYDomain, { arb: fc.tuple(small, small).map(([x, y]) => ({ x, y })) })).filter((x) => !x.ok)).toEqual([]);
+    expect((await checkLaws(NumDomain, { arb: small, domains: [InsetsDomain] })).filter((x) => !x.ok)).toEqual([]);
   });
-  it("Quantity", () => {
+  it("Quantity", async () => {
     const arb = fc.tuple(small, fc.constantFrom("mm", "cm", "m", "km")).map(([value, unit]) => ({ value, unit }));
-    const r = checkLaws(QuantityDomain, { arb });
+    const r = await checkLaws(QuantityDomain, { arb });
     expect(r.filter((x) => !x.ok)).toEqual([]);
     expect(r.map((x) => x.name)).toEqual(expect.arrayContaining(["Quantity fields value unit", "Quantity.lte returns boolean", "Quantity.add returns domain"]));
   });
-  it("Digraph", () => {
+  it("Digraph", async () => {
     const node = fc.integer({ min: 0, max: 3 });
     const arb = fc.array(fc.tuple(node, node), { maxLength: 6 }).map((arcs) => ({ nodes: 4, froms: arcs.map((a) => a[0]), tos: arcs.map((a) => a[1]) }));
-    const r = checkLaws(DigraphDomain, { arb });
+    const r = await checkLaws(DigraphDomain, { arb });
     expect(r.filter((x) => !x.ok)).toEqual([]);
     expect(r.map((x) => x.name)).toEqual(expect.arrayContaining(["Digraph.cost returns number", "Digraph.depthFirst returns list:number"]));
   });
-  it("NDVector", () => {
+  it("NDVector", async () => {
     const arb = fc.record({ x: small, y: small, z: small }, { requiredKeys: [] }).map((c) => new NDVector(c as Readonly<Record<string, number>>));
-    expect(checkLaws(NDVectorDomain, { arb }).filter((r) => !r.ok)).toEqual([]);
+    expect((await checkLaws(NDVectorDomain, { arb })).filter((r) => !r.ok)).toEqual([]);
   });
-  it("Color", () => {
+  it("Color", async () => {
     const arb = fc.tuple(small, small, small, fc.constantFrom(0, 0.5, 1)).map(([r, g, b, a]) => new Color(r, g, b, a));
-    expect(checkLaws(ColorDomain, { arb }).filter((r) => !r.ok)).toEqual([]);
+    expect((await checkLaws(ColorDomain, { arb })).filter((r) => !r.ok)).toEqual([]);
   });
-  it("Angle", () => {
-    expect(checkLaws(AngleDomain, { arb: small.map((r) => new Angle(r)) }).filter((r) => !r.ok)).toEqual([]);
+  it("Angle", async () => {
+    expect((await checkLaws(AngleDomain, { arb: small.map((r) => new Angle(r)) })).filter((r) => !r.ok)).toEqual([]);
   });
-  it("Date", () => {
-    expect(checkLaws(DateDomain, { arb: fc.integer({ min: -1000, max: 1000 }).map((n) => new LocalDate(n)) }).filter((r) => !r.ok)).toEqual([]);
+  it("Date", async () => {
+    expect((await checkLaws(DateDomain, { arb: fc.integer({ min: -1000, max: 1000 }).map((n) => new LocalDate(n)) })).filter((r) => !r.ok)).toEqual([]);
   });
-  it("XY", () => {
-    expect(checkLaws(XYDomain, { arb: fc.tuple(small, small).map(([x, y]) => ({ x, y })) }).filter((r) => !r.ok)).toEqual([]);
+  it("XY", async () => {
+    expect((await checkLaws(XYDomain, { arb: fc.tuple(small, small).map(([x, y]) => ({ x, y })) })).filter((r) => !r.ok)).toEqual([]);
   });
-  it("Json: kind gives a text, and field gives a value", () => {
+  it("Json: kind gives a text, and field gives a value", async () => {
     const arb = fc.oneof(fc.string({ maxLength: 4 }), small, fc.boolean(), fc.array(small, { maxLength: 3 }), fc.dictionary(fc.string({ maxLength: 2 }), small, { maxKeys: 3 }));
-    const results = checkLaws(JsonDomain, { arb, numRuns: 50 });
+    const results = await checkLaws(JsonDomain, { arb, numRuns: 50 });
     expect(results.map((r) => r.name)).toEqual(["Json.kind returns string", "Json.field returns any"]);
     expect(results.filter((r) => !r.ok)).toEqual([]);
   });
-  it("KIND.RETURNS: a result of the kind domain:Name is a value of the domain Name of the option domains", () => {
+  it("KIND.RETURNS: a result of the kind domain:Name is a value of the domain Name of the option domains", async () => {
     // With the domain XY, the checker checks the op xy of NumDomain. Without it, the checker cannot check that op.
-    expect(xyChecks({ arb: small, numRuns: 5, domains: [XYDomain] })).toEqual(["Num.xy returns domain:XY"]);
-    expect(xyChecks({ arb: small, numRuns: 5 })).toEqual([]);
+    expect(await xyChecks({ arb: small, numRuns: 5, domains: [XYDomain] })).toEqual(["Num.xy returns domain:XY"]);
+    expect(await xyChecks({ arb: small, numRuns: 5 })).toEqual([]);
     // A false claim fails: Vec2 is not the domain of the result of xy.
     const wrong = defineDomain({ name: "W", is: (u: unknown): u is number => typeof u === "number", ops: { pair: { fn: (a: number): unknown => ({ x: a, y: a }), params: [], returns: "domain:Vec2" } } });
-    expect(checkLaws(wrong, { arb: small, numRuns: 5, domains: [Vec2Domain] }).filter((r) => !r.ok).map((r) => r.name)).toEqual(["W.pair returns domain:Vec2"]);
+    expect((await checkLaws(wrong, { arb: small, numRuns: 5, domains: [Vec2Domain] })).filter((r) => !r.ok).map((r) => r.name)).toEqual(["W.pair returns domain:Vec2"]);
   });
-  it("KIND.RETURNS KIND.RETURNS.LIST: a result of a list kind is a list with items of that kind, and an error item does not count", () => {
+  it("KIND.RETURNS KIND.RETURNS.LIST: a result of a list kind is a list with items of that kind, and an error item does not count", async () => {
     const failed = vexList([{ key: "e", result: { ok: false, error: { code: "#N/A", kind: "not-finite", message: "no", path: [] } } }]);
     const Lists = defineDomain({
       name: "Lists",
@@ -99,12 +99,12 @@ describe("P4 DOMAIN.LAWS: each declared law of each domain holds", () => {
         array: { fn: (a: number): unknown => [a], params: [], returns: "list:number" },
       },
     });
-    expect(checkLaws(Lists, { arb: small, numRuns: 5 }).filter((r) => !r.ok).map((r) => r.name)).toEqual(["Lists.texts returns list:string", "Lists.array returns list:number"]);
+    expect((await checkLaws(Lists, { arb: small, numRuns: 5 })).filter((r) => !r.ok).map((r) => r.name)).toEqual(["Lists.texts returns list:string", "Lists.array returns list:number"]);
   });
-  it("Num and Bool", () => {
-    expect(checkLaws(NumDomain, { arb: small, domains: [XYDomain] }).filter((r) => !r.ok)).toEqual([]);
-    expect(checkLaws(BoolDomain, { arb: fc.boolean() }).filter((r) => !r.ok)).toEqual([]);
-    expect(checkLaws(TextDomain, { arb: fc.string({ maxLength: 6 }) }).filter((r) => !r.ok)).toEqual([]);
+  it("Num and Bool", async () => {
+    expect((await checkLaws(NumDomain, { arb: small, domains: [XYDomain] })).filter((r) => !r.ok)).toEqual([]);
+    expect((await checkLaws(BoolDomain, { arb: fc.boolean() })).filter((r) => !r.ok)).toEqual([]);
+    expect((await checkLaws(TextDomain, { arb: fc.string({ maxLength: 6 }) })).filter((r) => !r.ok)).toEqual([]);
   });
 });
 
@@ -137,33 +137,33 @@ describe("the law checker finds a false claim (V-016)", () => {
     expect(structuralEqual({ a: { b: [1, 2] } }, { a: { b: [1, 2] } })).toBe(true);
   });
 
-  it("KIND.FIELDS: a true declaration of the fields holds, in each order of the names", () => {
-    expect(checkLaws(pairDomain(["a", "b"], isPair), { arb: PAIR })).toEqual([{ name: "Pair fields a b", ok: true }]);
-    expect(checkLaws(pairDomain(["b", "a"], isPair), { arb: PAIR })).toEqual([{ name: "Pair fields b a", ok: true }]);
+  it("KIND.FIELDS: a true declaration of the fields holds, in each order of the names", async () => {
+    expect(await checkLaws(pairDomain(["a", "b"], isPair), { arb: PAIR })).toEqual([{ name: "Pair fields a b", ok: true }]);
+    expect(await checkLaws(pairDomain(["b", "a"], isPair), { arb: PAIR })).toEqual([{ name: "Pair fields b a", ok: true }]);
     const nullProto = PAIR.map((a) => Object.assign(Object.create(null) as object, a));
-    expect(fieldsHold(pairDomain(["a", "b"], noProto), nullProto)).toBe(true);
+    expect(await fieldsHold(pairDomain(["a", "b"], noProto), nullProto)).toBe(true);
   });
 
-  it("KIND.FIELDS: a declaration fails for other names, for fewer names, and for a value that is not a plain object", () => {
-    expect(fieldsHold(pairDomain(["a", "c"], isPair), PAIR)).toBe(false);
-    expect(fieldsHold(pairDomain(["a"], isPair), PAIR)).toBe(false);
-    expect(fieldsHold(pairDomain(["a", "b", "c"], isPair), PAIR)).toBe(false);
+  it("KIND.FIELDS: a declaration fails for other names, for fewer names, and for a value that is not a plain object", async () => {
+    expect(await fieldsHold(pairDomain(["a", "c"], isPair), PAIR)).toBe(false);
+    expect(await fieldsHold(pairDomain(["a"], isPair), PAIR)).toBe(false);
+    expect(await fieldsHold(pairDomain(["a", "b", "c"], isPair), PAIR)).toBe(false);
     class Box {
       readonly a = 1;
       readonly b = 2;
     }
-    expect(fieldsHold(pairDomain(["a", "b"], (u): u is Pair => u instanceof Box), fc.constant(new Box()))).toBe(false);
+    expect(await fieldsHold(pairDomain(["a", "b"], (u): u is Pair => u instanceof Box), fc.constant(new Box()))).toBe(false);
     // A primitive value is not a plain object, and neither is null.
-    expect(fieldsHold(pairDomain(["a", "b"], (u): u is Pair => u === 1), fc.constant(1))).toBe(false);
-    expect(fieldsHold(pairDomain(["a", "b"], (u): u is Pair => u === null), fc.constant(null))).toBe(false);
+    expect(await fieldsHold(pairDomain(["a", "b"], (u): u is Pair => u === 1), fc.constant(1))).toBe(false);
+    expect(await fieldsHold(pairDomain(["a", "b"], (u): u is Pair => u === null), fc.constant(null))).toBe(false);
   });
 
-  it("KIND.FIELDS: the check gives each domain the near misses of its values", () => {
-    expect(fieldsHold(pairDomain(["a", "b"], hasMore), PAIR)).toBe(false);
-    expect(fieldsHold(pairDomain(["a", "b"], hasInherited), PAIR)).toBe(false);
+  it("KIND.FIELDS: the check gives each domain the near misses of its values", async () => {
+    expect(await fieldsHold(pairDomain(["a", "b"], hasMore), PAIR)).toBe(false);
+    expect(await fieldsHold(pairDomain(["a", "b"], hasInherited), PAIR)).toBe(false);
   });
 
-  it("KIND.PRIMITIVE KIND.RETURNS: a false primitive type and a false kind of a result fail, and true ones hold", () => {
+  it("KIND.PRIMITIVE KIND.RETURNS: a false primitive type and a false kind of a result fail, and true ones hold", async () => {
     // The domain accepts only the integers, so it does not accept each number.
     const Ints = defineDomain({
       name: "Ints",
@@ -184,30 +184,30 @@ describe("the law checker finds a false claim (V-016)", () => {
         scale: { fn: (a: number, k: number): number => a * k, params: ["number"], returns: "number" },
       },
     });
-    const results = checkLaws(Ints, { arb: fc.integer({ min: -9, max: 9 }), numRuns: 100 });
+    const results = await checkLaws(Ints, { arb: fc.integer({ min: -9, max: 9 }), numRuns: 100 });
     expect(results.filter((r) => !r.ok).map((r) => r.name)).toEqual(["Ints primitive number", "Ints.half returns domain", "Ints.name returns number"]);
     expect(results.map((r) => r.name)).toEqual(expect.arrayContaining(["Ints.flag returns boolean", "Ints.plus returns domain", "Ints.scale returns number"]));
   });
 
-  it("a law of an op that the values do not have fails", () => {
+  it("a law of an op that the values do not have fails", async () => {
     const NoMethod = defineDomain({ name: "NoMethod", is: (u: unknown): u is number => typeof u === "number", ops: { join: { laws: ["commutative"] } } });
-    const [result] = checkLaws(NoMethod, { arb: fc.integer(), numRuns: 5 });
+    const [result] = await checkLaws(NoMethod, { arb: fc.integer(), numRuns: 5 });
     expect(result?.ok).toBe(false);
     expect(result?.message).toContain("Property failed");
   });
 
-  it("assertLaws throws an error that names each failed law", () => {
+  it("assertLaws throws an error that names each failed law", async () => {
     const Bad = defineDomain({
       name: "Bad",
       is: (u: unknown): u is number => typeof u === "number",
       ops: { minus: { fn: (a: number, b: number): number => a - b, laws: ["commutative"] } },
     });
-    expect(() => assertLaws(Bad, { arb: fc.integer({ min: -9, max: 9 }), numRuns: 50 })).toThrow(/minus commutative/);
-    expect(() => assertLaws(NumDomain, { arb: fc.integer({ min: -9, max: 9 }), numRuns: 20, domains: [XYDomain] })).not.toThrow();
+    await expect(() => assertLaws(Bad, { arb: fc.integer({ min: -9, max: 9 }), numRuns: 50 })).rejects.toThrow(/minus commutative/);
+    await assertLaws(NumDomain, { arb: fc.integer({ min: -9, max: 9 }), numRuns: 20, domains: [XYDomain] });
   });
 
-  it("commutative fails with a counterexample, and associative holds", () => {
-    const results = checkLaws(OldColorDomain, { arb: fc.tuple(small, fc.constantFrom(0, 1)).map(([r, a]) => new OldColor(r, a)) });
+  it("commutative fails with a counterexample, and associative holds", async () => {
+    const results = await checkLaws(OldColorDomain, { arb: fc.tuple(small, fc.constantFrom(0, 1)).map(([r, a]) => new OldColor(r, a)) });
     expect(results.find((r) => r.name === "OldColor.add commutative")?.ok).toBe(false);
     expect(results.find((r) => r.name === "OldColor.add associative")?.ok).toBe(true);
     expect(results.find((r) => !r.ok)?.message).toContain("Counterexample");

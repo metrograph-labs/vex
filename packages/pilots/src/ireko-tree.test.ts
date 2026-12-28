@@ -209,16 +209,16 @@ describe("the ireko tree pilot", () => {
   const generated = tiered(TREE_PROGRAM, { domains: TREE_DOMAINS });
   const tree = moduleOf();
 
-  it("COMPILE.MODULE: the module gives the layout of ireko with the same bits", () => {
-    fc.assert(
+  it("COMPILE.MODULE: the module gives the layout of ireko with the same bits", async () => {
+    await fc.assert(
       fc.property(input(10, 6), (i) => {
         expect(moduleRun(tree, i)).toEqual(treeArrange(i));
       }),
     );
   });
 
-  it("COMPILE.TIERED: the program gives the layout of ireko in the interpreter and in tier 2", () => {
-    fc.assert(
+  it("COMPILE.TIERED: the program gives the layout of ireko in the interpreter and in tier 2", async () => {
+    await fc.assert(
       fc.property(input(4, 3), (i) => {
         const expected = treeArrange(i);
         expect(arrangeWith((r) => interpreted.run(r), i)).toEqual(expected);
@@ -260,8 +260,8 @@ describe("the ireko tree pilot", () => {
     expect(source.match(/(?<!function )\bFI\((?!1, )/g)).toBeNull();
   });
 
-  it("COMPILE.MODULE: the merge of a long row gives the layout of ireko with the same bits", () => {
-    fc.assert(
+  it("COMPILE.MODULE: the merge of a long row gives the layout of ireko with the same bits", async () => {
+    await fc.assert(
       fc.property(treeLong, (i) => {
         expect(moduleRun(tree, i)).toEqual(treeArrange(i));
       }),
@@ -293,8 +293,8 @@ describe("the ireko tree pilot", () => {
     expect(arrangeWith((r) => generated.run(r), i)).toEqual(expected);
   });
 
-  it("COMPILE.MODULE: infinite numbers give the bits of ireko or an error at each child", () => {
-    fc.assert(
+  it("COMPILE.MODULE: infinite numbers give the bits of ireko or an error at each child", async () => {
+    await fc.assert(
       fc.property(treeWild, (i) => {
         const expected = treeArrange(i);
         const { space, vars } = treeRun(i);
@@ -303,8 +303,8 @@ describe("the ireko tree pilot", () => {
     );
   });
 
-  it("COMPILE.TIERED: infinite numbers give the bits of ireko or an error at each child", () => {
-    fc.assert(
+  it("COMPILE.TIERED: infinite numbers give the bits of ireko or an error at each child", async () => {
+    await fc.assert(
       fc.property(treeWild, (i) => {
         const expected = outcomeOf(treeArrange(i));
         const { space, vars } = treeRun(i);

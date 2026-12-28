@@ -81,13 +81,13 @@ describe("the memo", () => {
     expect(flat(memoNodes(e))).toStrictEqual(flat(plainMemoNodes(e)));
   });
 
-  it("V-087 COMPILE.MEMO: the generated programs reach the nodes of the memo", () => {
-    const found = fc.sample(programs, { seed: 87, numRuns: 1000 }).filter((e) => memoNodes(e).size > 0);
+  it("V-087 COMPILE.MEMO: the generated programs reach the nodes of the memo", async () => {
+    const found = (await fc.sample(programs, { seed: 87, numRuns: 1000 })).filter((e) => memoNodes(e).size > 0);
     expect(found.length).toBeGreaterThan(100);
   });
 
-  it("V-087 COMPILE.MEMO: over generated programs, the analysis gives the nodes and the keys of the reference, in one order", () => {
-    fc.assert(
+  it("V-087 COMPILE.MEMO: over generated programs, the analysis gives the nodes and the keys of the reference, in one order", async () => {
+    await fc.assert(
       fc.property(programs, fc.boolean(), (e, fused) => {
         const loops = fused ? isFusedOp : undefined;
         const got = flat(memoNodes(e, loops));

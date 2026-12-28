@@ -35,21 +35,24 @@ export interface LawProperty {
   /** The name, for example `Vec2.add commutative`. */
   readonly name: string;
   /** This function runs the property and gives the result. */
-  readonly check: (numRuns: number) => LawResult;
+  readonly check: (numRuns: number) => Promise<LawResult>;
 }
 
-function lawProperty<Ts extends [unknown, ...unknown[]]>(name: string, property: fc.IPropertyWithHooks<Ts>): LawProperty {
+function lawProperty<Ts extends [unknown, ...unknown[]]>(name: string, property: fc.Property<Ts>): LawProperty {
   return {
     name,
-    check: (numRuns: number): LawResult => {
-      // fast-check gives a report message only for a failed run. The report does not give the error that the
-      // property threw, so the message adds it: for example the name of an op that the values do not have.
-      const details = fc.check(property, { numRuns });
-      const message = fc.defaultReportMessage(details);
-      if (message === undefined) return { name, ok: true };
-      // A failed run has an error. A property can also throw a value that is not an Error, for example a text.
-      const cause = details.errorInstance instanceof Error ? details.errorInstance.message : String(details.errorInstance);
-      return { name, ok: false, message: `${message}\nCause: ${cause}` };
+    check: async (numRuns: number): Promise<LawResult> => {
+      try {
+        // A false law is a result here and not a failure of the test, so no global plugin sees this run. The default
+        // reporter stays: it throws the report of a failed run.
+        await fc.assert(property, { numRuns, noGlobalPlugins: true });
+        return { name, ok: true };
+      } catch (error) {
+        // The report does not give the error that the property threw, so the message adds it: for example the name of an
+        // op that the values do not have. A property can also throw a value that is not an Error, for example a text.
+        const { message, cause } = error as Error;
+        return { name, ok: false, message: `${message}\nCause: ${cause instanceof Error ? cause.message : String(cause)}` };
+      }
     },
   };
 }
@@ -193,12 +196,14 @@ export function lawProperties<D>(domain: AnyDomain, opts: LawOptions<D>): readon
 }
 
 /** This function checks each declared law of `domain`. It gives one result for each law, and does not throw. */
-export function checkLaws<D>(domain: AnyDomain, opts: LawOptions<D>): readonly LawResult[] {
-  return lawProperties(domain, opts).map((p) => p.check(opts.numRuns ?? 200));
+export async function checkLaws<D>(domain: AnyDomain, opts: LawOptions<D>): Promise<readonly LawResult[]> {
+  const out: LawResult[] = [];
+  for (const p of lawProperties(domain, opts)) out.push(await p.check(opts.numRuns ?? 200));
+  return out;
 }
 
 /** This function checks each declared law of `domain`, and throws an error that lists the failed laws. */
-export function assertLaws<D>(domain: AnyDomain, opts: LawOptions<D>): void {
-  const failed = checkLaws(domain, opts).filter((r) => !r.ok);
+export async function assertLaws<D>(domain: AnyDomain, opts: LawOptions<D>): Promise<void> {
+  const failed = (await checkLaws(domain, opts)).filter((r) => !r.ok);
   if (failed.length > 0) throw new Error(failed.map((r) => [r.name, r.message].join(": ")).join("\n\n"));
 }

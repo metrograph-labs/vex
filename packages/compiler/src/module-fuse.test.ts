@@ -1175,10 +1175,10 @@ describe("COMPILE.MODULE.FUSE.ADOPT P17: random loops that append to the list of
     return fold(axes.list(two), { acc: first }, { acc: step }, last, undefined, ["y"]);
   });
 
-  it("P17 COMPILE.MODULE.FUSE.ADOPT COMPILE.MODULE.APPEND.OWN: the modules of fuse true and of fuse false give the values of the interpreter", () => {
+  it("P17 COMPILE.MODULE.FUSE.ADOPT COMPILE.MODULE.APPEND.OWN: the modules of fuse true and of fuse false give the values of the interpreter", async () => {
     let modules = 0;
     let runs = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(loops, (e) => {
         runs++;
         if (!emitModule(e, OPTIONS).ok) return;
@@ -1217,7 +1217,7 @@ describe("COMPILE.MODULE.FUSE P17: random chains of flat over an each and of app
   });
   const records = fc.array(fc.record({ n: fc.integer({ min: -2, max: 3 }), w: fc.constantFrom(0, 1, -1, 2), b: fc.boolean(), xs: fc.array(fc.option(fc.integer({ min: -2, max: 3 }), { nil: undefined }), { maxLength: 3 }).map((x) => input(...x)) }, { noNullPrototype: true }), { maxLength: 5 });
 
-  it("P17 COMPILE.MODULE.FUSE COMPILE.MODULE.FUSE.ITEM: the modules of fuse true and of fuse false give the values of the interpreter", () => {
-    fc.assert(fc.property(chain, records, (e, rs) => expectSame(e, rs)), { numRuns: 300 });
+  it("P17 COMPILE.MODULE.FUSE COMPILE.MODULE.FUSE.ITEM: the modules of fuse true and of fuse false give the values of the interpreter", async () => {
+    await fc.assert(fc.property(chain, records, (e, rs) => expectSame(e, rs)), { numRuns: 300 });
   });
 });

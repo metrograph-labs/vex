@@ -76,8 +76,8 @@ describe("the ireko shapes pilot", () => {
       records.length,
     );
 
-  it("COMPILE.MODULE.SHEET.LIST COMPILE.MODULE.TREE COMPILE.MODULE.LIST.CALL: the module gives the shapes pass of ireko on random trees, with the same bits", () => {
-    fc.assert(
+  it("COMPILE.MODULE.SHEET.LIST COMPILE.MODULE.TREE COMPILE.MODULE.LIST.CALL: the module gives the shapes pass of ireko on random trees, with the same bits", async () => {
+    await fc.assert(
       fc.property(tree(12), bandLimit(5), (records, limit) => {
         expect(run(records, limit)).toStrictEqual(shapesTree(records, limit));
       }),
@@ -85,8 +85,8 @@ describe("the ireko shapes pilot", () => {
     );
   });
 
-  it("COMPILE.MODULE.SHEET.LIST: the sheet gives the shapes pass of ireko in SheetRun, the interpreter of the module", () => {
-    fc.assert(
+  it("COMPILE.MODULE.SHEET.LIST: the sheet gives the shapes pass of ireko in SheetRun, the interpreter of the module", async () => {
+    await fc.assert(
       fc.property(tree(6), bandLimit(4), (records, limit) => {
         expect(sheetShapes(records, limit)).toStrictEqual(shapesTree(records, limit));
       }),
@@ -205,8 +205,8 @@ describe("the ireko shapes pilot for one node", () => {
   if (!m.ok) throw new Error(m.reason);
   const run = loadModule(m.source, "nodeShape") as (records: unknown, vars: unknown) => readonly unknown[];
 
-  it("COMPILE.MODULE.LIST.INPUT: the module of one node reads the shapes of the children as input, and gives the join of ireko with the same bits", () => {
-    fc.assert(
+  it("COMPILE.MODULE.LIST.INPUT: the module of one node reads the shapes of the children as input, and gives the join of ireko with the same bits", async () => {
+    await fc.assert(
       fc.property(fc.array(child, { minLength: 1, maxLength: 6 }), extent, extent, bandLimit(4), (kids, w, h, limit) => {
         const values = run(kids.map(childRecord), { w, h, limit });
         expect(values).toHaveLength(kids.length);
@@ -334,9 +334,9 @@ describe("the ireko shapes pilot for one node with plain lists", () => {
 return { nodeShape, VEX_ERROR };`)() as { readonly nodeShape: (records: unknown, vars: unknown) => readonly unknown[]; readonly VEX_ERROR: unknown };
   const run = loaded.nodeShape;
 
-  it("COMPILE.MODULE.LIST.PLAIN: the module of one node reads the arrays of the bands, and gives the two arrays of the interpreter", () => {
+  it("COMPILE.MODULE.LIST.PLAIN: the module of one node reads the arrays of the bands, and gives the two arrays of the interpreter", async () => {
     expect(m.source).not.toContain("vex.list");
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(child, { minLength: 1, maxLength: 6 }), extent, extent, bandLimit(4), (kids, w, h, limit) => {
         const vars = { w, h, limit };
         const values = run(kids.map(plainRecord), vars);
@@ -351,7 +351,7 @@ return { nodeShape, VEX_ERROR };`)() as { readonly nodeShape: (records: unknown,
     );
   });
 
-  it("COMPILE.MODULE.INPUT: the module of a build trusts its input, and gives the two arrays of ireko with the same bits", () => {
+  it("COMPILE.MODULE.INPUT: the module of a build trusts its input, and gives the two arrays of ireko with the same bits", async () => {
     const committed = irekoRun("shape") as (records: unknown, vars: unknown) => readonly unknown[];
     const gives = (kids: readonly Child[], w: number, h: number, limit: number): void => {
       const { rows, columns } = reference(kids, w, h, limit);
@@ -361,7 +361,7 @@ return { nodeShape, VEX_ERROR };`)() as { readonly nodeShape: (records: unknown,
       expect(structuredClone(kids)).toStrictEqual(before);
     };
     for (const [kids, w, h] of NODE_INFINITE) gives(kids, w, h, MAX_BANDS);
-    fc.assert(fc.property(fc.array(child, { minLength: 1, maxLength: 6 }), extent, extent, bandLimit(4), gives), { numRuns: 60 });
+    await fc.assert(fc.property(fc.array(child, { minLength: 1, maxLength: 6 }), extent, extent, bandLimit(4), gives), { numRuns: 60 });
   });
 
   it("COMPILE.MODULE.LIST.PLAIN: an error item of a child is skipped as in the interpreter, and a list of the wrong shape is against the schema", () => {

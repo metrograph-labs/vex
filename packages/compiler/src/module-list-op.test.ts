@@ -105,9 +105,9 @@ describe("TEXT.CODEPOINTS: the op codePoints", () => {
     expect(tiersAgree(e, RECORDS)).toBe(true);
   });
 
-  it("TEXT.CODEPOINTS P17: on generated texts, the tiers give the value of the interpreter", () => {
+  it("TEXT.CODEPOINTS P17: on generated texts, the tiers give the value of the interpreter", async () => {
     const text = fc.string({ unit: fc.constantFrom("\ud83d", "\ude00", "😀", "a", " ", "⺀"), maxLength: 6 });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(text, { minLength: 1, maxLength: 3 }), (labels) => {
         const records = labels.map((label) => ({ label }));
         expect(tiersAgree(POINTS, records)).toBe(true);

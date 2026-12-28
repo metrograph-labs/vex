@@ -441,9 +441,9 @@ function agree(e: Expr, s: Space, k: string, tally: { values: number; fast: numb
 }
 
 describe("P17 COMPILE.LIST.VALUE: on programs with lists as values, a tiered program gives the result of the interpreter and of the kernel", () => {
-  it("P17 COMPILE.LIST.VALUE: each result agrees, also each error value, and tier 2 gives most results", () => {
+  it("P17 COMPILE.LIST.VALUE: each result agrees, also each error value, and tier 2 gives most results", async () => {
     const tally = { values: 0, fast: 0 };
-    fc.assert(
+    await fc.assert(
       fc.property(arbValue, fc.constantFrom(...S.keys), (e, k) => {
         agree(e, S, k, tally);
       }),

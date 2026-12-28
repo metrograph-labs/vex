@@ -110,13 +110,13 @@ export type Arg = {
 } | {
   readonly k: "var";
   readonly name: string;
-} | {
+} |   {
   readonly k: "rootLit";
   readonly value: number | boolean | string;
-} | {
+} |   {
   readonly k: "rootField";
   readonly path: string;
-} | {
+} |   {
   readonly k: "rec";
   readonly a: Arg;
   readonly b: Arg;
@@ -194,7 +194,7 @@ export interface LawOptions<D> {
 ### build/index.d.ts#LawProperty
 export interface LawProperty {
   readonly name: string;
-  readonly check: (numRuns: number) => LawResult;
+  readonly check: (numRuns: number) => Promise<LawResult>;
 }
 
 ### build/index.d.ts#LawResult
@@ -377,13 +377,13 @@ export declare const arbTreeInput: (domainValue: fc.Arbitrary<unknown>) => fc.Ar
 export declare const arbTwoTables: fc.Arbitrary<ArbTwoTables>;
 
 ### build/index.d.ts#assertLaws
-export declare function assertLaws<D>(domain: AnyDomain, opts: LawOptions<D>): void;
+export declare function assertLaws<D>(domain: AnyDomain, opts: LawOptions<D>): Promise<void>;
 
 ### build/index.d.ts#chainText
 export declare function chainText(c: BuilderChain): string;
 
 ### build/index.d.ts#checkLaws
-export declare function checkLaws<D>(domain: AnyDomain, opts: LawOptions<D>): readonly LawResult[];
+export declare function checkLaws<D>(domain: AnyDomain, opts: LawOptions<D>): Promise<readonly LawResult[]>;
 
 ### build/index.d.ts#doubling
 export declare function doubling(leaf: Expr, depth: number): Expr;

@@ -30,9 +30,9 @@ describe("EXAMPLE.SCHEMA: the schema roll-up as a module (COMPILE.MODULE.DISPATC
     for (const docs of [[], SCHEMA_EXAMPLE, SCHEMA_DEEP, SCHEMA_ODD_KEYS, schemaSample()]) expect(run([{}], { docs })).toEqual([schemaOf(docs)]);
   });
 
-  it("gives the records of schemaReference for random JSON documents", () => {
+  it("gives the records of schemaReference for random JSON documents", async () => {
     const run = load();
-    fc.assert(
+    await fc.assert(
       fc.property(schemaDocs, (docs) => {
         expect(run([{}], { docs })).toEqual([schemaReference(docs)]);
       }),

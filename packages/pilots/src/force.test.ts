@@ -30,8 +30,8 @@ describe("the force pilot", () => {
     expect((got["a"]?.x ?? 0) < (got["b"]?.x ?? 0) && (got["b"]?.x ?? 0) < (got["c"]?.x ?? 0)).toBe(true);
   });
 
-  it("gives the positions of the reference for random graphs and tunings, with the same bits", () => {
-    fc.assert(
+  it("gives the positions of the reference for random graphs and tunings, with the same bits", async () => {
+    await fc.assert(
       fc.property(graph, options, ({ nodes, edges }, o) => {
         expect(layoutVex(nodes, edges, o)).toEqual(layoutReference(nodes, edges, o));
       }),
@@ -61,8 +61,8 @@ const plain = (r: Record<string, Vec2>): XY[] => Object.values(r).map((p) => ({ 
 
 describe("the force pilot as a standalone module", () => {
 
-  it("COMPILE.MODULE.GRAPH COMPILE.MODULE.REDUCE: the module gives the positions of the reference, with the same bits", () => {
-    fc.assert(
+  it("COMPILE.MODULE.GRAPH COMPILE.MODULE.REDUCE: the module gives the positions of the reference, with the same bits", async () => {
+    await fc.assert(
       fc.property(graph, options, ({ nodes, edges }, o) => {
         const i = inputOf(nodes, edges);
         expect(moduleOf(o)(i.records, {}, i.ends)).toEqual(plain(layoutReference(i.nodes, i.edges, o)));

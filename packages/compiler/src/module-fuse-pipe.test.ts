@@ -250,10 +250,10 @@ const records = fc.array(
 );
 
 describe("P17: a chain of filter, map, append and sortBy gives the results of the interpreter", () => {
-  it("P17 COMPILE.MODULE.FUSE.PIPE COMPILE.MODULE.FUSE.OFF: a random chain gives equal results with fuse on and off, also for errors and for undefined", () => {
+  it("P17 COMPILE.MODULE.FUSE.PIPE COMPILE.MODULE.FUSE.OFF: a random chain gives equal results with fuse on and off, also for errors and for undefined", async () => {
     let modules = 0;
     let programs = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(chain, records, (e, rows) => {
         programs += 1;
         // The kinds of some programs are not known, for example of an empty list. Both forms then give one reason.
@@ -271,11 +271,11 @@ describe("P17: a chain of filter, map, append and sortBy gives the results of th
     expect(modules / programs).toBeGreaterThan(0.7);
   });
 
-  it("P17 COMPILE.MODULE.FUSE.PIPE: with plain arrays, a random chain gives the values of the interpreter with fuse on and off", () => {
+  it("P17 COMPILE.MODULE.FUSE.PIPE: with plain arrays, a random chain gives the values of the interpreter with fuse on and off", async () => {
     // A plain array holds no error item, so each item of the input has a value.
     const plain = fc.array(fc.tuple(number, number, fc.array(number, { maxLength: 6 })).map(([a, b, list]) => ({ n: a, w: b, xs: list })), { minLength: 1, maxLength: 4 });
     const read = fc.tuple(source, fc.array(step, { minLength: 1, maxLength: 5 })).map(([list, steps]) => op("ifError", op("sum", steps.reduce((l, f) => f(l), list), STRICT), lit(-9)));
-    fc.assert(
+    await fc.assert(
       fc.property(read, plain, (e, rows) => {
         if (!emitModule(bound(e), { ...OPTIONS, lists: "plain" }).ok) return;
         const s = space.array(rows);

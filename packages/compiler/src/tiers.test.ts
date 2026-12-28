@@ -142,9 +142,9 @@ function agree(e: Expr, s: Space, k: string, t: Readonly<Record<string, Space>>,
  * This function gives the share of the values that tier 2 gave, on a fixed sample of runs. The share is the same in each
  * test run, so a change of the generators that lowers it fails at once, on the change that causes it.
  */
-function shareOfTier2(runs: ReturnType<typeof runOf<Expr>>, numRuns = 200): number {
+async function shareOfTier2(runs: ReturnType<typeof runOf<Expr>>, numRuns = 200): Promise<number> {
   const count = { values: 0, fast: 0 };
-  for (const [s, e, k, t, v] of fc.sample(runs, { seed: 20261024, numRuns })) agree(e, s, k, t, v, count);
+  for (const [s, e, k, t, v] of await fc.sample(runs, { seed: 20261024, numRuns })) agree(e, s, k, t, v, count);
   return count.fast / count.values;
 }
 
@@ -159,21 +159,21 @@ function inTier2(e: Expr, s: Space, options: GenerateOptions, names?: Readonly<R
 
 describe("the tiers", () => {
   // In each property, a fallback gives the right result too. Thus the share of tier 2 shows a gap that the equality cannot show.
-  it("P17 COMPILE.TIERED EVAL.REFERENCE: on programs of the whole grammar, a tiered program gives the result of the interpreter and of the kernel", () => {
+  it("P17 COMPILE.TIERED EVAL.REFERENCE: on programs of the whole grammar, a tiered program gives the result of the interpreter and of the kernel", async () => {
     const runs = runOf(arbExpr(OPTS));
-    fc.assert(fc.property(runs, ([s, e, k, t, v]) => agree(e, s, k, t, v, { values: 0, fast: 0 })));
-    expect(shareOfTier2(runs)).toBeGreaterThan(0.5);
+    await fc.assert(fc.property(runs, ([s, e, k, t, v]) => agree(e, s, k, t, v, { values: 0, fast: 0 })));
+    expect(await shareOfTier2(runs)).toBeGreaterThan(0.5);
   });
 
-  it("P17 COMPILE.TIERED: on the programs of the builder, a tiered program gives the result of the interpreter", () => {
+  it("P17 COMPILE.TIERED: on the programs of the builder, a tiered program gives the result of the interpreter", async () => {
     const runs = arbSpace(vec).chain((s) => runOf(arbChain(CHAINS(s.keys)).map(modelChain)));
-    fc.assert(fc.property(runs, ([s, e, k, t, v]) => agree(e, s, k, t, v, { values: 0, fast: 0 })));
-    expect(shareOfTier2(runs)).toBeGreaterThan(0.5);
+    await fc.assert(fc.property(runs, ([s, e, k, t, v]) => agree(e, s, k, t, v, { values: 0, fast: 0 })));
+    expect(await shareOfTier2(runs)).toBeGreaterThan(0.5);
   });
 
-  it("P17 COMPILE.MEMO: one program at each key of each space, twice, gives the result of the interpreter at each key", () => {
+  it("P17 COMPILE.MEMO: one program at each key of each space, twice, gives the result of the interpreter at each key", async () => {
     const programs = fc.oneof(arbExpr(OPTS), arbListProgram, arbKeyedProgram, arbKeyedProgram.map((e): Expr => ({ tag: "app", op: "add", args: [{ tag: "ref", path: ["n"] }, e] })));
-    fc.assert(
+    await fc.assert(
       fc.property(programs, fc.array(arbSpace(vec), { minLength: 1, maxLength: 3 }), tables, (e, spaces, t) => {
         const options = { domains: DOMAINS, fns: FNS };
         const p = tiered(e, options);
@@ -184,18 +184,18 @@ describe("the tiers", () => {
     );
   });
 
-  it("P17 KIND.STATIC: with the domains of primitive types first and a schema, a tiered program gives the result of the interpreter", () => {
+  it("P17 KIND.STATIC: with the domains of primitive types first and a schema, a tiered program gives the result of the interpreter", async () => {
     // The records of the spaces often break the schema: then a run goes to tier 1.
     const options: GenerateOptions = { domains: [NumDomain, BoolDomain, TextDomain, Vec2Domain], fns: FNS, schema: { fields: { n: "number", b: "boolean", s: "string" }, vars: { a: "number", c: "boolean" } } };
     const count = { values: 0, fast: 0 };
     const runs = runOf(fc.oneof(arbExpr(OPTS), arbListProgram, arbKeyedProgram, arbNumeric, arbNumeric));
-    fc.assert(
+    await fc.assert(
       fc.property(runs, ([s, e, k, t, v]) => {
         agree(e, s, k, t, v, count, options);
       }),
     );
     // Some programs have static sites. A fixed sample gives the same count in each run, so a change of the generators fails at once.
-    const direct = fc.sample(runs, { seed: 20261024, numRuns: 200 }).filter(([, e]) => {
+    const direct = (await fc.sample(runs, { seed: 20261024, numRuns: 200 })).filter(([, e]) => {
       const g = generate(e, options);
       return g.ok && /= f\d+_\d+\(/.test(g.source);
     });
@@ -549,7 +549,7 @@ describe("the tiers", () => {
     expect(slow.run({ space: s, origin: "0" })).toMatchObject({ ok: false, error: { code: "#VALUE!" } });
   });
 
-  it("P17 VEC2.COMPOSE VEC2.SELECT: a program with the frame ops of Vec2 gives the result of the interpreter in tier 2", () => {
+  it("P17 VEC2.COMPOSE VEC2.SELECT: a program with the frame ops of Vec2 gives the result of the interpreter in tier 2", async () => {
     // The content size along the axis p: the sum of the sizes q along p, and their maximum across p.
     const programs: readonly Expr[] = [
       app("compose", ref("p"), app("along", total("add"), ref("p")), app("across", total("max"), ref("p"))),
@@ -558,15 +558,15 @@ describe("the tiers", () => {
     ];
     for (const e of programs) expect(tiered(e, { domains: DOMAINS, fns: FNS }).tier).toBe(2);
     const runs = runOf(fc.constantFrom(...programs));
-    fc.assert(fc.property(runs, ([s, e, k, t, v]) => agree(e, s, k, t, v, { values: 0, fast: 0 })));
-    expect(shareOfTier2(runs)).toBeGreaterThan(0.5);
+    await fc.assert(fc.property(runs, ([s, e, k, t, v]) => agree(e, s, k, t, v, { values: 0, fast: 0 })));
+    expect(await shareOfTier2(runs)).toBeGreaterThan(0.5);
   });
 
-  it("P17 COMPILE.TIERED: on list ops over an axis, a tiered program gives the result of the interpreter", () => {
+  it("P17 COMPILE.TIERED: on list ops over an axis, a tiered program gives the result of the interpreter", async () => {
     const runs = runOf(arbListProgram);
-    fc.assert(fc.property(runs, ([s, e, k, t, v]) => agree(e, s, k, t, v, { values: 0, fast: 0 })));
+    await fc.assert(fc.property(runs, ([s, e, k, t, v]) => agree(e, s, k, t, v, { values: 0, fast: 0 })));
     // Most list programs give no value. 200 runs give about 30 values, so one new arm of a generator moved the share by 0.13.
     // 2000 runs give about 300 values. The share is about 0.61, and the limit is about 4 standard errors under it.
-    expect(shareOfTier2(runs, 2000)).toBeGreaterThan(0.5);
+    expect(await shareOfTier2(runs, 2000)).toBeGreaterThan(0.5);
   });
 });

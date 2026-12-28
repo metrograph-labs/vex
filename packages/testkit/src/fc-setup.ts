@@ -30,7 +30,11 @@ const seed = Number(process.env["FC_SEED"] ?? Math.floor(Math.random() * 2 ** 31
 const numRuns = Number(process.env["FC_NUM_RUNS"] ?? 200);
 const limit = process.env["FC_TIME_LIMIT_MS"] === undefined ? undefined : Number(process.env["FC_TIME_LIMIT_MS"]);
 
-/** This function gives the reporter of a run with a time budget. It replaces the default one, so it throws for a failure as the default does. */
+/**
+ * This function gives the reporter of a run with a time budget. The default reporter runs after it and throws for a
+ * counterexample. A run with plugins of its own is no property of a test: `fc.sample` runs as a property with one such
+ * plugin. So this run gets no record and no need. But a sample that the budget stops has too few values, so it fails.
+ */
 function budgetReporter(budget: number): (details: fc.RunDetails<unknown>) => void {
   const file = process.env["FC_NEEDS_FILE"];
   const needs = file === undefined ? undefined : (JSON.parse(readFileSync(file, "utf8")) as Needs);
@@ -41,11 +45,16 @@ function budgetReporter(budget: number): (details: fc.RunDetails<unknown>) => vo
   const seen = new Map<string, number>();
   return (details) => {
     const test = `${process.env["npm_package_name"] ?? "?"} > ${expect.getState().currentTestName ?? "?"}`;
+    if ((details.runConfiguration.plugins ?? []).length > 0) {
+      if (details.interrupted) throw new Error(`The time budget of ${String(budget)} ms stopped a sample of "${test}" after ${String(details.numRuns)} values. Take fewer values, or give it more time.`);
+      return;
+    }
     const place = seen.get(test) ?? 0;
     seen.set(test, place + 1);
-    const record: RunRecord = { key: place === 0 ? test : `${test} #${String(place + 1)}`, runs: details.numRuns, target: numRuns, interrupted: details.interrupted, failed: details.failed, cpu, budgetMs: budget };
+    // A property that stops before its first run fails in fast-check, so its record has a failure too.
+    const record: RunRecord = { key: place === 0 ? test : `${test} #${String(place + 1)}`, runs: details.numRuns, target: numRuns, interrupted: details.interrupted, failed: details.failed || details.numRuns === 0, cpu, budgetMs: budget };
     if (out !== undefined) appendFileSync(out, `${JSON.stringify(record)}\n`);
-    if (details.failed) throw new Error(fc.defaultReportMessage(details), { cause: details.errorInstance });
+    if (details.failed) return;
     if (details.interrupted) printer.line(`fast-check: the time budget of ${String(budget)} ms stopped "${record.key}" after ${String(details.numRuns)} of ${String(numRuns)} runs`);
     const message = needs === undefined ? undefined : verdict(record, needs, recordOnly);
     if (message !== undefined) throw new Error(message);
@@ -56,7 +65,6 @@ fc.configureGlobal({
   seed,
   numRuns,
   endOnFailure: process.env["FC_END_ON_FAILURE"] === "1",
-  ...(limit === undefined ? {} : { interruptAfterTimeLimit: limit, markInterruptAsFailure: false, reporter: budgetReporter(limit) }),
 });
 // A spy keeps each call. This hook clears the records before each run, so the heap of a run does not grow with the count of runs (V-095).
 fc.installGlobalPlugin(
@@ -64,4 +72,9 @@ fc.installGlobalPlugin(
     vi.clearAllMocks();
   }),
 );
+if (limit !== undefined) {
+  const report = budgetReporter(limit);
+  fc.installGlobalPlugin(fc.interruptAfterTimeLimit(limit));
+  fc.installGlobalPlugin(() => ({ onAllRunsComplete: report }));
+}
 printer.line(`fast-check seed ${seed}, ${numRuns} runs${limit === undefined ? "" : `, at most ${String(limit)} ms for each property`} (set FC_SEED to repeat)`);

@@ -94,13 +94,13 @@ describe.each(SETS)("COMPILE.LIST.VALUE COMPILE.TIERED: the op get of a domain i
     expect(() => same(app("get", ref("m"), lit("0")), true, options, sp)).not.toThrow();
   });
 
-  it("a random vector, also with NaN and infinite parts, gives the result of tier 1", () => {
+  it("a random vector, also with NaN and infinite parts, gives the result of tier 1", async () => {
     const random = fc.property(fc.array(vector, { minLength: 1, maxLength: 4 }), keys, (rows, key) => {
       const sp = space.array(rows.map(rowOf));
       const at = app("get", ref("v"), lit(key));
       same(app("add", at, app("get", app("scale", ref("v"), lit(2)), lit(key))), true, options, sp);
       same(app("sum", each(axes.all, at)), true, options, sp);
     });
-    expect(() => fc.assert(random)).not.toThrow();
+    await expect(fc.assert(random)).resolves.toBeUndefined();
   });
 });

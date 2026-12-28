@@ -126,9 +126,9 @@ describe("the chart", () => {
     expect(isSheetDoc({ ...doc, chart: "line" })).toBe(false);
   });
 
-  it("gives round ticks that cover each range, with a bounded number of ticks", () => {
+  it("gives round ticks that cover each range, with a bounded number of ticks", async () => {
     const coord = edgy;
-    fc.assert(
+    await fc.assert(
       fc.property(coord, coord, fc.integer({ min: 1, max: 12 }), (a, b, count) => {
         const r = { min: Math.min(a, b), max: Math.max(a, b) };
         const axis = niceAxis(r, count);
@@ -153,10 +153,10 @@ describe("the chart", () => {
     expect(niceAxis({ min: 1e15, max: 1e15 + 0.125 }, 5).ticks.length).toBeLessThanOrEqual(13);
   });
 
-  it("gives a frame with one scale for paths, and a bounded number of ticks on each axis", () => {
+  it("gives a frame with one scale for paths, and a bounded number of ticks on each axis", async () => {
     const coord = edgy;
     const range = fc.tuple(coord, coord).map(([a, b]): [number, number] => [Math.min(a, b), Math.max(a, b)]);
-    fc.assert(
+    await fc.assert(
       fc.property(range, range, fc.boolean(), fc.integer({ min: 240, max: 1600 }), fc.integer({ min: 160, max: 260 }), (x, y, same, w, h) => {
         const f = frameOf(ofData(x, y, same), w, h);
         if (f === undefined) throw new Error("no frame");

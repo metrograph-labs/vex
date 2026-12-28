@@ -85,10 +85,10 @@ describe("the probe of the sites of the fallbacks (FALLBACKOPS)", () => {
     expect(probe?.run({ space: space.record({ A: { x: 1 }, B: { x: 2 } }), origin: "A" })).toStrictEqual({ value: 8 });
   });
 
-  it("gives the same counts with the probe, and a site for each fallback", () => {
+  it("gives the same counts with the probe, and a site for each fallback", async () => {
     const cases = pilotCases({ seed: 7, scale: 0.1 }).filter((c) => c.name === "loan" || c.name === "invoice");
-    const off = measureShare(cases);
-    const on = measureShare(cases, { sites: true });
+    const off = await measureShare(cases);
+    const on = await measureShare(cases, { sites: true });
     expect(off.totals.valueSites).toBeUndefined();
     expect({ ...on.totals, valueSites: undefined, errorSites: undefined }).toStrictEqual({ ...off.totals, valueSites: undefined, errorSites: undefined });
     const values = on.totals.fallbackReasons.find((r) => r.reason === "tier 1 gave a value")?.count ?? 0;

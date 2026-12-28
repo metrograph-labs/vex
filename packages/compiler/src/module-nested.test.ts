@@ -456,8 +456,8 @@ describe("P17 V-076: random lists of lists", () => {
   );
   const records = fc.array(fc.record({ a: fc.integer({ min: -2, max: 3 }), nest: nested }), { maxLength: 4 });
 
-  it("P17 V-076 COMPILE.MODULE.LIST.NESTED COMPILE.MODULE.LIST.VAR: a module over an item of a list of lists gives the value of the interpreter at each key", () => {
-    fc.assert(
+  it("P17 V-076 COMPILE.MODULE.LIST.NESTED COMPILE.MODULE.LIST.VAR: a module over an item of a list of lists gives the value of the interpreter at each key", async () => {
+    await fc.assert(
       fc.property(table, read, place, fc.constantFrom(...OVER), records, nested, (l, r, at, use, rs, vnest) => {
         expectSame(at(l, r, use), { z: 2, vnest }, WITH, rs);
       }),
