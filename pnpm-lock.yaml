@@ -264,7 +264,7 @@ importers:
         version: 8.0.0
       '@mark1russell7/rigor-bench':
         specifier: ^0.5.1
-        version: 0.5.7(esbuild@0.28.2)
+        version: 0.5.8(esbuild@0.28.2)
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.10
         version: 0.2.13
@@ -304,7 +304,7 @@ importers:
         version: 1.10.1
       '@mark1russell7/rigor-bench':
         specifier: ^0.5.1
-        version: 0.5.7(esbuild@0.28.2)
+        version: 0.5.8(esbuild@0.28.2)
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.11
         version: 0.2.51
@@ -488,7 +488,7 @@ importers:
         version: 8.0.0
       '@mark1russell7/rigor-bench':
         specifier: ^0.5.1
-        version: 0.5.7(esbuild@0.28.2)
+        version: 0.5.8(esbuild@0.28.2)
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.11
         version: 0.2.51
@@ -764,7 +764,7 @@ importers:
         version: 0.4.8(zod@4.6.7)
       '@mark1russell7/rigor-bench':
         specifier: ^0.5.1
-        version: 0.5.7(esbuild@0.28.2)
+        version: 0.5.8(esbuild@0.28.2)
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.10
         version: 0.2.13
@@ -1359,15 +1359,15 @@ packages:
   '@clack/core@0.5.0':
     resolution: {integrity: sha512-p3y0FIOwaYRUPRcMO7+dlmLh8PSRcrjuTndsiA0WAFbWES0mLZlrjVoBRZ9DzkPFJZG6KGkJmoEAY0ZcVWTkow==}
 
-  '@clack/core@1.6.0':
-    resolution: {integrity: sha512-4GZynIB2IIe431odxesswvWTCP6orvqd6e2b07b3VFWBQRqUqIHc/EPIZwFoKS692QBp+ooPuXKaJV8g4kXuYA==}
+  '@clack/core@1.6.1':
+    resolution: {integrity: sha512-/bJEvzXcgWuN0epIL1CEnGArWZFRa4wtLYKwI+yQzt/61sJUA6kpsF+Aj+bRIExVgmPBY5vC7ewMQGjMs+sKUg==}
     engines: {node: '>= 20.12.0'}
 
   '@clack/prompts@0.11.0':
     resolution: {integrity: sha512-pMN5FcrEw9hUkZA4f+zLlzivQSeQf5dRGJjSUbvVYDLvpKCdQx5OaknvKzgbtXOizhP+SJJJjqEbOe55uKKfAw==}
 
-  '@clack/prompts@1.9.0':
-    resolution: {integrity: sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ==}
+  '@clack/prompts@1.9.1':
+    resolution: {integrity: sha512-5eV7ldegYWfCsRp0N0Bb0UnK2N8hTZsxb9KfidjIGPHb1Q6boPAV2IIHtytHPltB3DFlmCJ/LtYT6iesjSiaGg==}
     engines: {node: '>= 20.12.0'}
 
   '@colors/colors@1.5.0':
@@ -1982,8 +1982,8 @@ packages:
     resolution: {integrity: sha512-Pb978ZnvlAxzcdWtRtqTGb7mZFCvlNrdKnpZqhxQ7gafzeNGf1JqYFuB4RWiLbJzRuFUWjEoAVG5f2TndCIlSg==}
     engines: {node: '>=22'}
 
-  '@mark1russell7/integer@0.1.3':
-    resolution: {integrity: sha512-KakhISvwK/Q5NG8t7W+4kcyvaGZlHLIbHUeE4FgSMaIhYiK7kr8xzdu3iZEekNf20HuNXnXYRJPUmGHf1JfyyQ==}
+  '@mark1russell7/integer@0.1.4':
+    resolution: {integrity: sha512-Z/trlH7R+OTOzufQJTlStXAu8zIHOouHIpEak1YVzERCdcLv5MjwQ6KIP+5AiUXYEMShstTGqsOBb7URNVHDIQ==}
     engines: {node: '>=22'}
 
   '@mark1russell7/optional@1.10.1':
@@ -2083,8 +2083,8 @@ packages:
       zod:
         optional: true
 
-  '@mark1russell7/quantity@0.6.1':
-    resolution: {integrity: sha512-PSLrZOqnYkO//xsvvFT4SgV+s9VQgM6I+UAqRF+Es/L0GDFC4kYnOEQjVgEtJmYt8/xygmizP9yHRAxPbEOMtA==}
+  '@mark1russell7/quantity@0.6.2':
+    resolution: {integrity: sha512-9haQFEfFst68abZIsJulIuTbknJp0hnfLNkPJGQaK2JbaqrSU4UxQySXTZnOjREjvlT/dnHgjE6niaLORz3S6g==}
     engines: {node: '>=22.19'}
     peerDependencies:
       zod: ^4.1.0
@@ -2092,12 +2092,12 @@ packages:
       zod:
         optional: true
 
-  '@mark1russell7/rational@0.1.7':
-    resolution: {integrity: sha512-gZi/dKLnrGs/kjP7uLLwq+RUq8rHMcQ+N6aBU581bwGPopWCYtoSrGVTdaunnfC4VkzbOiCXVOaSCBltoREfFQ==}
+  '@mark1russell7/rational@0.1.8':
+    resolution: {integrity: sha512-8WAZnyyGL7dKw6lrnUvS6JfZVi2DwAcmMvxodHeVNTxHYFM7LYVOjXx0dUwpCoiG5OIfaml5ePN6WbQ5kHFXXw==}
     engines: {node: '>=22'}
 
-  '@mark1russell7/rigor-bench@0.5.7':
-    resolution: {integrity: sha512-opwpmv0x7YqO5xT7S5hxBxcta8r6gq7wgkmGupcdOYB/Fz+L9k4Tp6IuP/3P1OL1yCVEtRYNKraU5G5BFo3flw==}
+  '@mark1russell7/rigor-bench@0.5.8':
+    resolution: {integrity: sha512-LQ962VHzPkHC5lqam9TRanCnJyVD51USGDTA5m6Qo8USjSagY4y22S3QmxlYHdD3IinYaNLUrO17j1S3P63dPQ==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -2249,10 +2249,6 @@ packages:
 
   '@mark1russell7/text@0.0.5':
     resolution: {integrity: sha512-Ql1eBET3PgEBL5DWZHZ20GRZmorkq6mWdnfj21cqXfLvZdikO+GlvSAfbv1ld7YCnEqxOa7eg6ESfl+jzPGe9w==}
-    engines: {node: '>=22.12'}
-
-  '@mark1russell7/text@0.0.51':
-    resolution: {integrity: sha512-++D+iVZhR4wkU7HT3na1UTWOXu67ClrngOQMOq1WIt914ZMqdYHb9JRye0W6bgKvM/qKCtT/fngf2+QdX8tq7A==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/text@0.0.52':
@@ -3392,6 +3388,14 @@ packages:
       '@astrojs/markdown-remark':
         optional: true
 
+  async-function@1.0.0:
+    resolution: {integrity: sha512-hsU18Ae8CDTR6Kgu9DYf0EbCr/a5iGL0rytQDobUcdpYOKokk8LEjVphnXkDkgpi0wYVsqrXuP0bZxJaTqdgoA==}
+    engines: {node: '>= 0.4'}
+
+  async-generator-function@1.0.0:
+    resolution: {integrity: sha512-+NAXNqgCrB95ya4Sr66i1CL2hqLVckAk7xwRYWdcm39/ELQ6YNn1aw5r0bdQtqNZgQpEWzc5yc/igXc7aL5SLA==}
+    engines: {node: '>= 0.4'}
+
   axe-core@4.14.1:
     resolution: {integrity: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==}
     engines: {node: '>=4'}
@@ -3526,8 +3530,8 @@ packages:
     resolution: {integrity: sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA==}
     engines: {node: '>=6'}
 
-  code-block-writer@13.0.3:
-    resolution: {integrity: sha512-Oofo0pq3IKnsFtuHqSF7TqBfr71aeyZDVJ0HpmqB7FBM2qEigL0iPONSCZSO9pE9dZTAxANe5XHG9Uy0YMv8cg==}
+  code-block-writer@13.1.1:
+    resolution: {integrity: sha512-mi5UgLr/JdWy68ABoe7GHyukgvEeLCV4RCHv1rOaJX1++EQU+EYOKp0cxUKL+/1cOuI89zeU86DCdW9DSaN63Q==}
 
   color-convert@2.0.1:
     resolution: {integrity: sha512-RRECPsj7iu/xb5oKYcsFHSppFNnsj/52OVTRKb4zP5onXwVF3zVmmToNcOfGC+CRDpfK/U584fMg38ZHCaElKQ==}
@@ -3892,6 +3896,10 @@ packages:
   function-bind@1.1.2:
     resolution: {integrity: sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA==}
 
+  generator-function@2.0.1:
+    resolution: {integrity: sha512-SFdFmIJi+ybC0vjlHN0ZGVGHc3lgE0DxPAT0djjVg+kjOnSqclqmj0KQ7ykTOLP6YxoqOvuAODGdcHJn+43q3g==}
+    engines: {node: '>= 0.4'}
+
   gensync@1.0.0-beta.2:
     resolution: {integrity: sha512-3hN7NaskYvMDLQY55gnW3NQ+mesEAepTqlg+VEbj7zzqEMBVNhzcGYYeqFo/TlYz6eQiFcp1HcsCZO+nGgS8zg==}
     engines: {node: '>=6.9.0'}
@@ -3900,8 +3908,8 @@ packages:
     resolution: {integrity: sha512-DyFP3BM/3YHTQOCUL/w0OZHR0lpKeGrxotcHWcqNEdnltqFwXVfhEBQ94eIo34AfQpo0rGki4cyIiftY06h2Fg==}
     engines: {node: 6.* || 8.* || >= 10.*}
 
-  get-intrinsic@1.3.0:
-    resolution: {integrity: sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ==}
+  get-intrinsic@1.3.1:
+    resolution: {integrity: sha512-fk1ZVEeOX9hVZ6QzoBNEC55+Ucqg4sTVwrVuigZhuRPESVFpMyXnd3sbXvPOwp7Y9riVyANiqhEuRF0G1aVSeQ==}
     engines: {node: '>= 0.4'}
 
   get-proto@1.0.1:
@@ -5977,7 +5985,7 @@ snapshots:
       '@changesets/should-skip-package': 1.0.1
       '@changesets/types': 7.1.0
       '@changesets/write': 1.1.1
-      '@clack/prompts': 1.9.0
+      '@clack/prompts': 1.9.1
       '@manypkg/get-packages': 3.1.0
       '@pnpm/deps.graph-sequencer': 1100.0.1
       cac: 7.1.1
@@ -6050,7 +6058,7 @@ snapshots:
       picocolors: 1.1.1
       sisteransi: 1.0.5
 
-  '@clack/core@1.6.0':
+  '@clack/core@1.6.1':
     dependencies:
       fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.4
@@ -6062,9 +6070,9 @@ snapshots:
       picocolors: 1.1.1
       sisteransi: 1.0.5
 
-  '@clack/prompts@1.9.0':
+  '@clack/prompts@1.9.1':
     dependencies:
-      '@clack/core': 1.6.0
+      '@clack/core': 1.6.1
       fast-string-width: 3.0.2
       fast-wrap-ansi: 0.2.4
       sisteransi: 2.0.1
@@ -6490,7 +6498,7 @@ snapshots:
 
   '@mark1russell7/algebra@0.9.24(zod@4.6.7)':
     dependencies:
-      '@mark1russell7/quantity': 0.6.1(zod@4.6.7)
+      '@mark1russell7/quantity': 0.6.2(zod@4.6.7)
       '@mark1russell7/rigor-statistics': 0.2.51
     optionalDependencies:
       zod: 4.6.7
@@ -6612,7 +6620,7 @@ snapshots:
 
   '@mark1russell7/files@0.0.4': {}
 
-  '@mark1russell7/integer@0.1.3': {}
+  '@mark1russell7/integer@0.1.4': {}
 
   '@mark1russell7/optional@1.10.1': {}
 
@@ -6637,32 +6645,32 @@ snapshots:
 
   '@mark1russell7/quantity@0.4.8(zod@4.6.7)':
     dependencies:
-      '@mark1russell7/rational': 0.1.7
+      '@mark1russell7/rational': 0.1.8
     optionalDependencies:
       zod: 4.6.7
 
   '@mark1russell7/quantity@0.5.4(zod@4.6.7)':
     dependencies:
-      '@mark1russell7/rational': 0.1.7
+      '@mark1russell7/rational': 0.1.8
     optionalDependencies:
       zod: 4.6.7
 
-  '@mark1russell7/quantity@0.6.1(zod@4.6.7)':
+  '@mark1russell7/quantity@0.6.2(zod@4.6.7)':
     dependencies:
-      '@mark1russell7/rational': 0.1.7
+      '@mark1russell7/rational': 0.1.8
     optionalDependencies:
       zod: 4.6.7
 
-  '@mark1russell7/rational@0.1.7':
+  '@mark1russell7/rational@0.1.8':
     dependencies:
-      '@mark1russell7/integer': 0.1.3
+      '@mark1russell7/integer': 0.1.4
 
-  '@mark1russell7/rigor-bench@0.5.7(esbuild@0.28.2)':
+  '@mark1russell7/rigor-bench@0.5.8(esbuild@0.28.2)':
     dependencies:
       '@mark1russell7/optional': 1.10.1
       '@mark1russell7/rigor-generators': 0.2.13
       '@mark1russell7/rigor-statistics': 0.2.51
-      '@mark1russell7/text': 0.0.51
+      '@mark1russell7/text': 0.0.52
     optionalDependencies:
       esbuild: 0.28.2
 
@@ -6701,7 +6709,7 @@ snapshots:
       '@mark1russell7/collections': 0.11.6(zod@4.6.7)
       '@mark1russell7/files': 0.0.3
       '@mark1russell7/quantity': 0.5.4(zod@4.6.7)
-      '@mark1russell7/rational': 0.1.7
+      '@mark1russell7/rational': 0.1.8
       '@mark1russell7/rigor-generators': 0.1.19
       '@mark1russell7/text': 0.0.6
     optionalDependencies:
@@ -6735,7 +6743,7 @@ snapshots:
 
   '@mark1russell7/template-cli@0.1.18':
     dependencies:
-      '@clack/prompts': 1.9.0
+      '@clack/prompts': 1.9.1
 
   '@mark1russell7/text@0.0.13': {}
 
@@ -6746,8 +6754,6 @@ snapshots:
   '@mark1russell7/text@0.0.48': {}
 
   '@mark1russell7/text@0.0.5': {}
-
-  '@mark1russell7/text@0.0.51': {}
 
   '@mark1russell7/text@0.0.52': {}
 
@@ -8200,7 +8206,7 @@ snapshots:
       '@astrojs/telemetry': 3.4.2
       '@astrojs/vite-plugin-astro': 0.1.8(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.16)(yaml@2.9.1))
       '@capsizecss/unpack': 4.0.1
-      '@clack/prompts': 1.9.0
+      '@clack/prompts': 1.9.1
       '@oslojs/encoding': 1.1.0
       am-i-vibing: 0.5.0
       aria-query: 5.3.2
@@ -8281,6 +8287,10 @@ snapshots:
       - uploadthing
       - yaml
 
+  async-function@1.0.0: {}
+
+  async-generator-function@1.0.0: {}
+
   axe-core@4.14.1: {}
 
   axobject-query@4.1.0: {}
@@ -8343,7 +8353,7 @@ snapshots:
   call-bound@1.0.4:
     dependencies:
       call-bind-apply-helpers: 1.0.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
 
   caniuse-lite@1.0.30001835: {}
 
@@ -8403,7 +8413,7 @@ snapshots:
 
   clsx@2.1.1: {}
 
-  code-block-writer@13.0.3: {}
+  code-block-writer@13.1.1: {}
 
   color-convert@2.0.1:
     dependencies:
@@ -8759,17 +8769,22 @@ snapshots:
 
   function-bind@1.1.2: {}
 
+  generator-function@2.0.1: {}
+
   gensync@1.0.0-beta.2: {}
 
   get-caller-file@2.0.5: {}
 
-  get-intrinsic@1.3.0:
+  get-intrinsic@1.3.1:
     dependencies:
+      async-function: 1.0.0
+      async-generator-function: 1.0.0
       call-bind-apply-helpers: 1.0.2
       es-define-property: 1.0.1
       es-errors: 1.3.0
       es-object-atoms: 1.1.2
       function-bind: 1.1.2
+      generator-function: 2.0.1
       get-proto: 1.0.1
       gopd: 1.2.0
       has-symbols: 1.1.0
@@ -9863,14 +9878,14 @@ snapshots:
     dependencies:
       call-bound: 1.0.4
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       object-inspect: 1.14.0
 
   side-channel-weakmap@1.0.2:
     dependencies:
       call-bound: 1.0.4
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       object-inspect: 1.14.0
       side-channel-map: 1.0.1
 
@@ -9990,7 +10005,7 @@ snapshots:
   ts-morph@24.0.0:
     dependencies:
       '@ts-morph/common': 0.25.0
-      code-block-writer: 13.0.3
+      code-block-writer: 13.1.1
 
   tsdown@0.23.13(@arethetypeswrong/core@0.18.5)(publint@0.3.25)(tsx@4.23.16)(typescript@7.1.2):
     dependencies:
