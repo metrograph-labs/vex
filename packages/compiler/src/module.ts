@@ -2110,11 +2110,15 @@ interface PartFacts {
   readonly keyed: boolean;
 }
 
-/** This function gives the names of all the sets. A set that has each name is the result, so a chain of parts shares one set. */
+/**
+ * This function gives the names of all the sets. A set that has each name is the result, so a chain of parts shares one
+ * set. The names of the smaller sets come first, because the read of a new binding is there, and it ends the search of
+ * `#columnar`.
+ */
 function joinedNames(sets: readonly ReadonlySet<string>[]): ReadonlySet<string> {
   const most = sets.reduce((a, b) => (b.size > a.size ? b : a));
   const fresh = sets.flatMap((names) => (names === most ? [] : [...names].filter((x) => !most.has(x))));
-  return fresh.length === 0 ? most : new Set([...most, ...fresh]);
+  return fresh.length === 0 ? most : new Set([...fresh, ...most]);
 }
 
 /** The parts of the head of a loop over targets: the first value, the condition and the step. */
@@ -2908,7 +2912,9 @@ class Printer {
       return (bound?.deps.size ?? 0) === 0 || (scope?.names.has((bound as Name).code) ?? false);
     };
     // A function that is at the place of its binding, not at the start of a run, has no code outside the loop.
-    return [...names].every(visible) && ![...calls].some((fn) => ctx.fns.get(fn)?.local === true);
+    for (const name of names) if (!visible(name)) return false;
+    for (const name of calls) if (ctx.fns.get(name)?.local === true) return false;
+    return true;
   }
 
   /**
