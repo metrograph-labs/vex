@@ -1,6 +1,7 @@
 /**
  * The tests of the time budget of `fc-setup.ts`. The setup adds global plugins, and fast-check cannot remove them, so
- * these tests have a file of their own.
+ * these tests have a file of their own. A run that has a time budget (the weekly) does not start them. Its own reporter
+ * applies the needs of the weekly to each property. It also writes the planned failure of these tests in the weekly record.
  */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -12,6 +13,8 @@ import type { RunRecord } from "./fc-budget.ts";
 const folder = mkdtempSync(join(tmpdir(), "fc-budget-"));
 const file = join(folder, "runs.jsonl");
 
+const weekly = process.env["FC_TIME_LIMIT_MS"] !== undefined;
+
 /** This function gives the records of the runs of one test. */
 function recordsOf(test: string): readonly RunRecord[] {
   const lines = readFileSync(file, "utf8").trim().split("\n");
@@ -19,6 +22,7 @@ function recordsOf(test: string): readonly RunRecord[] {
 }
 
 beforeAll(async () => {
+  if (weekly) return;
   vi.stubEnv("FC_TIME_LIMIT_MS", "300");
   vi.stubEnv("FC_RECORD_FILE", file);
   vi.resetModules();
@@ -30,7 +34,7 @@ afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-describe("the time budget of a property", () => {
+describe.skipIf(weekly)("the time budget of a property", () => {
   it("BUDGET.STOP: the budget stops a property that is too slow, and the record has the stop", async () => {
     let runs = 0;
     const slow = fc.property(fc.nat(), async () => {
@@ -45,6 +49,21 @@ describe("the time budget of a property", () => {
   it("BUDGET.FAIL: a counterexample is a failure with its report, and the record has the failure", async () => {
     await expect(fc.assert(fc.property(fc.nat(), () => false))).rejects.toThrow("Counterexample");
     expect(recordsOf("BUDGET.FAIL")).toMatchObject([{ interrupted: false, failed: true }]);
+  });
+
+  it("BUDGET.ZERO: a property that stops before the end of its first run fails, and the record has the failure", async () => {
+    const stuck = fc.property(fc.nat(), async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    });
+    await expect(fc.assert(stuck)).rejects.toThrow("interrupted");
+    expect(recordsOf("BUDGET.ZERO")).toMatchObject([{ runs: 0, interrupted: true, failed: true }]);
+  });
+
+  it("BUDGET.SHORT: a sample that the budget stops fails, because it has too few values", async () => {
+    const slow = fc.property(fc.nat(), async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    await expect(fc.sample(slow, { numRuns: 100_000 })).rejects.toThrow("stopped a sample");
   });
 
   it("BUDGET.SAMPLE: a sample is no property of a test, so only the property gets a record", async () => {

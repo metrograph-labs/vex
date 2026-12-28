@@ -3,11 +3,11 @@
  * declares. The second part is a hunt. The old `Color.add` claimed commutativity. But it kept the alpha of the
  * receiver. fast-check finds a counterexample, and the widget shows each step of the shrinking.
  */
-import { defineDomain, resolveOp, type OpTable } from "@mark1russell7/vex";
 import { Angle, AngleDomain, BoolDomain, Color, ColorDomain, NDVector, NDVectorDomain, NumDomain, Vec2, Vec2Domain } from "@mark1russell7/vex-domains";
-import { checkLaws, structuralEqual, type LawResult } from "@mark1russell7/vex-testkit";
+import { checkLaws, type LawResult } from "@mark1russell7/vex-testkit";
 import * as fc from "fast-check";
 import { useState, type ReactElement } from "react";
+import { hunt } from "../lib/law-hunt.ts";
 
 const small = fc.integer({ min: -20, max: 20 });
 
@@ -19,48 +19,6 @@ const SUITES = [
   { name: "Num", run: (): Promise<readonly LawResult[]> => checkLaws(NumDomain, { arb: small }) },
   { name: "Bool", run: (): Promise<readonly LawResult[]> => checkLaws(BoolDomain, { arb: fc.boolean() }) },
 ] as const;
-
-/** The old color: `add` keeps the alpha of the receiver. */
-class OldColor {
-  readonly r: number;
-  readonly a: number;
-  constructor(r: number, a: number) {
-    this.r = r;
-    this.a = a;
-  }
-  add(o: OldColor): OldColor {
-    return new OldColor(this.r + o.r, this.a);
-  }
-  toString(): string {
-    return `OldColor(r ${this.r}, a ${this.a})`;
-  }
-}
-
-const OldColorDomain = defineDomain<"OldColor", OldColor, OpTable<OldColor, "add">>({
-  name: "OldColor",
-  is: (u: unknown): u is OldColor => u instanceof OldColor,
-  ops: { add: { laws: ["commutative"] } },
-});
-
-/** This function adds two old colors with the op of the domain. */
-const add = (x: OldColor, y: OldColor): unknown => resolveOp(OldColorDomain, x, "add")?.call([y]);
-
-/** This function runs the commutativity property of the old color with shrinking, and gives each failure. */
-async function hunt(seed: number): Promise<readonly string[]> {
-  const arb = fc.tuple(fc.integer({ min: -50, max: 50 }), fc.constantFrom(0, 0.25, 0.5, 1)).map(([r, a]) => new OldColor(r, a));
-  const steps: string[] = [];
-  const keep: fc.Plugin<[OldColor, OldColor]> = () => ({
-    onAllRunsComplete: (details) => {
-      for (const [x, y] of details.failures) steps.push(`a = ${x.toString()}, b = ${y.toString()}`);
-    },
-  });
-  // The property is false. The steps are the result, so the default reporter, which throws, does not run.
-  await fc.assert(
-    fc.property(arb, arb, (x, y) => structuralEqual(add(x, y), add(y, x))),
-    { seed, noDefaultPlugins: true, plugins: [keep] },
-  );
-  return steps;
-}
 
 /** The results of the laws of one domain. */
 interface SuiteResult {

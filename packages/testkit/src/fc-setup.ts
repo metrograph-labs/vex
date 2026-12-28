@@ -33,7 +33,7 @@ const limit = process.env["FC_TIME_LIMIT_MS"] === undefined ? undefined : Number
 /**
  * This function gives the reporter of a run with a time budget. The default reporter runs after it and throws for a
  * counterexample. A run with plugins of its own is no property of a test: `fc.sample` runs as a property with one such
- * plugin. So this run gets no record and no need.
+ * plugin. So this run gets no record and no need. But a sample that the budget stops has too few values, so it fails.
  */
 function budgetReporter(budget: number): (details: fc.RunDetails<unknown>) => void {
   const file = process.env["FC_NEEDS_FILE"];
@@ -44,10 +44,14 @@ function budgetReporter(budget: number): (details: fc.RunDetails<unknown>) => vo
   // A test can have more than one property, so the key has the place of the property in its test.
   const seen = new Map<string, number>();
   return (details) => {
-    if ((details.runConfiguration.plugins ?? []).length > 0) return;
     const test = `${process.env["npm_package_name"] ?? "?"} > ${expect.getState().currentTestName ?? "?"}`;
+    if ((details.runConfiguration.plugins ?? []).length > 0) {
+      if (details.interrupted) throw new Error(`The time budget of ${String(budget)} ms stopped a sample of "${test}" after ${String(details.numRuns)} values. Take fewer values, or give it more time.`);
+      return;
+    }
     const place = seen.get(test) ?? 0;
     seen.set(test, place + 1);
+    // A property that stops before its first run fails in fast-check, so its record has a failure too.
     const record: RunRecord = { key: place === 0 ? test : `${test} #${String(place + 1)}`, runs: details.numRuns, target: numRuns, interrupted: details.interrupted, failed: details.failed || details.numRuns === 0, cpu, budgetMs: budget };
     if (out !== undefined) appendFileSync(out, `${JSON.stringify(record)}\n`);
     if (details.failed) return;

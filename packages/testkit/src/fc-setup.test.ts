@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 /** This function starts the setup again with a value of `FC_END_ON_FAILURE`, and it gives the calls of a property that fails. */
 async function failWith(value: string): Promise<{ readonly calls: number; readonly shrinks: number }> {
   vi.stubEnv("FC_END_ON_FAILURE", value);
+  // A global plugin stays, so a second setup with a time budget writes a second record of each later property in the weekly.
+  vi.stubEnv("FC_TIME_LIMIT_MS", undefined);
   vi.resetModules();
   await import("./fc-setup.ts");
   let calls = 0;
