@@ -89,12 +89,14 @@ describe("the cells of a table", () => {
   });
 
   it("TABLE.CELLS.CHECK: a total leaves out each row with a cell that the check rejected, and it counts the row", () => {
-    const columns = [number("z"), { ...formula("x", app("multiply", $("z"), lit(2))), check: (value: unknown) => (Number(value) < 0 ? "The amount is negative." : undefined) }, formula("y", app("divide", $("x"), $("z")))];
+    const columns = [number("z"), { ...formula("x", app("multiply", $("z"), lit(2))), check: (value: unknown) => (Number(value) < 0 ? "The amount is negative." : undefined) }, formula("y", app("divide", $("x"), $("z"))), formula("more", app("add", $("x"), lit(1)))];
     const values = [{ z: -1 }, { z: 3 }];
     const { rows } = tableCells(columns, values, { domains });
-    expect(rows[0]).toEqual({ x: { error: { code: "#VALUE!", problem: "The amount is negative." } }, y: { value: 2 } });
+    expect(rows[0]).toEqual({ x: { error: { code: "#VALUE!", problem: "The amount is negative." } }, y: { value: 2 }, more: { value: -1 } });
     const found = tableTotals(columns, values.map((row, i) => ({ values: row, formulas: rows[i] })), { domains });
     expect(found).toMatchObject({ z: { value: 2 }, x: { kind: "sum", value: 6, skipped: 1 }, y: { kind: "rate", value: 2, skipped: 1 } });
+    // The total of an amount reads its own cells, and each of them has a value.
+    expect(found["more"]).toEqual({ kind: "sum", value: 6 });
   });
 
   it("TABLE.COLUMNS: gives each reference another node from left to right, and keeps only the fields of the nodes", () => {
