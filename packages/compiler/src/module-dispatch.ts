@@ -640,7 +640,9 @@ class DispatchPrinter {
     const kind = fields[field] as Kind | ListKind | "any";
     const read = `${record}[${JSON.stringify(field)}]`;
     if (more.length > 0) return { s, code: more.reduce((x, f) => (isFieldName(f) ? `G(${x}, ${JSON.stringify(f)})` : "F()"), read), kind: undefined, atom: false, safe: false };
-    return kind === "any" ? { s, code: `N(${read})`, kind: undefined, atom: false, safe: false } : { s, code: read, kind: primitiveOf(kind), atom: false, safe };
+    // A record can be without a field of the kind any and without an optional field (COMPILE.MODULE.OPTIONAL).
+    if (kind === "any" || this.#options.schema.optional?.includes(field) === true) return { s, code: `N(${read})`, kind: kind === "any" ? undefined : primitiveOf(kind), atom: false, safe: false };
+    return { s, code: read, kind: primitiveOf(kind), atom: false, safe };
   }
 
   #let(e: ExprOf<"let">, at: Place): Piece {
@@ -959,7 +961,8 @@ export function printDispatched(expr: Expr, options: DispatchModuleOptions, name
   const p = new DispatchPrinter(expr, options);
   const value = p.expr(expr, { env: new Map(), focus: new Focus("o", true) });
   // A missing field of the kind any gives the error of Vex at its read, as in the interpreter (REF.MISSING).
-  const fields = Object.entries(options.schema.fields ?? {}).flatMap(([f, k]) => (k === "any" ? [] : [` || !(${p.accepts(k, `r[${JSON.stringify(f)}]`)})`])).join("");
+  const absent = (f: string): string => (options.schema.optional?.includes(f) === true ? `r[${JSON.stringify(f)}] === undefined || r[${JSON.stringify(f)}] === null || ` : "");
+  const fields = Object.entries(options.schema.fields ?? {}).flatMap(([f, k]) => (k === "any" ? [] : [` || !(${absent(f)}${p.accepts(k, `r[${JSON.stringify(f)}]`)})`])).join("");
   const vars = Object.entries(options.schema.vars ?? {}).map(([f, k]) => (k === "any" ? ` || vars[${JSON.stringify(f)}] === undefined` : ` || !(${p.accepts(k, `vars[${JSON.stringify(f)}]`)})`)).join("");
   const C = "const C = (m) => { throw new VexContractError(m); };";
   const run = [

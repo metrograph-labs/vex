@@ -5,3 +5,4 @@
  */
 export { functionText } from "./fn-text.ts";
 export { type DispatchModuleOptions, emitModule, emitSheetModule, type Emitted, type ListKind, type ModuleOptions, type ModuleSchema, type SheetModuleOptions } from "./module.ts";
+export { emitModuleTypes } from "./module-types.ts";
