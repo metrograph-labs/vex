@@ -384,6 +384,10 @@ A row can move with no change of the printer. The process imports the source of 
 
 The last pass (COMPILE.MODULE.SIZE) also has a cost in the first print of a process, because the first run of each function costs a compilation. So one walk of the lines first finds the kinds of statement of the run (`tidyLines` in `module-tidy.ts`). A rule starts only when the lines have its kind of statement. The run of `place` has no such statement, so its print starts no rule.
 
+**A print of a deep program (V-104).** The time of a print near the limit of the nesting grew with the square of the levels. Two walks were the cause. The rule of the columns searched all the text again for each column that stays, after each column that goes. At 499 levels that was 13,219 reads of a column for 216 columns that go. The check of a column in the printer walked all the parts below each part of the program.
+
+After the repair, one walk counts the reads of all the columns. A column that stays gets a new check only when a move can change its answer. The printer keeps the facts of each part, and the count of the work stops at the limit `COLUMN_WORK`. The gates count steps, not time, so they give one result on each machine. They are in `module-size.test.ts`, and each gate has two sizes of one program.
+
 A read has no power if the worst second pair of its A/A arm is over the cap `AA_CAP`. Such a read prints `UNDECIDED`. It is not a pass, and it does not count. The gate takes another read, up to 3 reads, and it fails if no read decides.
 
 The target of each module is a median ratio of 1.10 or less, with a second pair of 1.20 or less. The limits come from the reads in `packages/pilots/bench/module-cost-reads.json`: 14 jobs of CI on 6 CPU models, from 2026-12-18 to 2026-12-22. The limit of a module from its reads is the worst read plus the spread of the reads, rounded up. A module with a limit of 1.10 or less from its reads has the target as its limit. Each other module has its own line, with a cap of 1.25. A line holds the cost of today.

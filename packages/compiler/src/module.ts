@@ -2100,6 +2100,23 @@ function namesOf(e: Expr, out = new Set<string>()): Set<string> {
  */
 const COLUMN_WORK = 10;
 
+/** The facts of a part of a program that decide if it can be a column (`#columnar`). They do not depend on the place. */
+interface PartFacts {
+  /** The names that the part reads, also the names that it binds itself. */
+  readonly names: ReadonlySet<string>;
+  /** The names of the functions that the part calls. */
+  readonly calls: ReadonlySet<string>;
+  /** True when the part has a node of the memo with keys in it. */
+  readonly keyed: boolean;
+}
+
+/** This function gives the names of all the sets. A set that has each name is the result, so a chain of parts shares one set. */
+function joinedNames(sets: readonly ReadonlySet<string>[]): ReadonlySet<string> {
+  const most = sets.reduce((a, b) => (b.size > a.size ? b : a));
+  const fresh = sets.flatMap((names) => (names === most ? [] : [...names].filter((x) => !most.has(x))));
+  return fresh.length === 0 ? most : new Set([...most, ...fresh]);
+}
+
 /** The parts of the head of a loop over targets: the first value, the condition and the step. */
 interface ForParts {
   readonly init: string;
@@ -2451,6 +2468,8 @@ class Printer {
   readonly #fnWork = new Map<number, number>();
   /** The expressions whose code is a constant of the run. Each entry is the original of a copy, so a second place of a shared list has the fact too. */
   readonly #constant = new WeakSet<Expr>();
+  /** The facts of each part that `#columnar` read. */
+  readonly #factsOfPart = new WeakMap<Expr, PartFacts>();
   /** The expressions at a place that takes a list: a binding, the head of a list op and the list of an axis. */
   readonly #wantList = new WeakSet<Expr>();
   /** The facts of the list of each function of the memo whose value is a list. */
@@ -2882,12 +2901,14 @@ class Printer {
     const scope = this.#callScope(c, ctx);
     if (c.v.deps.size !== 1 && scope === undefined) return false;
     // A node of the memo with keys keeps its costly part for each value of its keys already.
-    if (this.#keyed(e)) return false;
+    const { names, calls, keyed } = this.#partFacts(e);
+    if (keyed) return false;
     const visible = (name: string): boolean => {
       const bound = ctx.env.get(name);
       return (bound?.deps.size ?? 0) === 0 || (scope?.names.has((bound as Name).code) ?? false);
     };
-    return [...namesOf(e)].every(visible) && !this.#callsLocal(e, ctx);
+    // A function that is at the place of its binding, not at the start of a run, has no code outside the loop.
+    return [...names].every(visible) && ![...calls].some((fn) => ctx.fns.get(fn)?.local === true);
   }
 
   /**
@@ -2904,27 +2925,35 @@ class Printer {
     return scope !== undefined && scope.repeats && ctx.level > scope.focus && c.v.deps.has(scope.param) ? scope : undefined;
   }
 
-  /** This method tells if an expression calls a function that is at the place of its binding, not at the start of a run. */
-  #callsLocal(e: Expr, ctx: Ctx): boolean {
-    // Stryker disable next-line ConditionalExpression: a node that is not a call has no field fn, so the map gives undefined
-    if (e.tag === "call" && ctx.fns.get(e.fn)?.local === true) return true;
-    return children(e).some((x) => this.#callsLocal(x, ctx));
-  }
-
-  /** This method tells if an expression has a node of the memo with keys in it. */
-  #keyed(e: Expr): boolean {
-    return (this.#memo.get(e)?.length ?? 0) > 0 || children(e).some((x) => this.#keyed(x));
+  /** This method gives the facts of a part, from the facts of its parts. It walks each node one time, because the parts around it ask for the same facts (COMPILE.MODULE.COST). */
+  #partFacts(e: Expr): PartFacts {
+    const known = this.#factsOfPart.get(e);
+    if (known !== undefined) return known;
+    const parts = children(e).map((x) => this.#partFacts(x));
+    const facts = {
+      names: joinedNames([new Set(e.tag === "var" ? [e.name] : []), ...parts.map((x) => x.names)]),
+      calls: joinedNames([new Set(e.tag === "call" ? [e.fn] : []), ...parts.map((x) => x.calls)]),
+      keyed: (this.#memo.get(e)?.length ?? 0) > 0 || parts.some((x) => x.keyed),
+    };
+    this.#factsOfPart.set(e, facts);
+    return facts;
   }
 
   /**
    * This method gives the work of an expression: a node of the memo and a constant of the run are one read each. A call
-   * adds the work of the body of its function, because the body evaluates at each call.
+   * adds the work of the body of its function, because the body evaluates at each call. The walk stops at `most`, because
+   * each caller only compares the work with `COLUMN_WORK`. So a chain of parts costs no walk of the chain at each part.
    */
-  #work(e: Expr, fns: ReadonlyMap<string, BoundFn>): number {
+  #work(e: Expr, fns: ReadonlyMap<string, BoundFn>, most = COLUMN_WORK): number {
     if (this.#memo.has(e) || this.#constant.has(originalOf(e))) return 1;
     // Stryker disable next-line ConditionalExpression: a node that is not a call has no field fn, so the map gives undefined
     const body = e.tag === "call" ? this.#bodyWork(fns.get(e.fn)) : 0;
-    return children(e).reduce((sum, x) => sum + this.#work(x, fns), 1 + body);
+    let sum = 1 + body;
+    for (const x of children(e)) {
+      if (sum >= most) break;
+      sum += this.#work(x, fns, most - sum);
+    }
+    return sum;
   }
 
   /**
