@@ -8,7 +8,7 @@ import { deps, domainOf, evaluate, explain, formatTrace, isDocument, isVexList, 
 import type { FieldType } from "@mark1russell7/vex/query";
 import { tableCells, tableTotals, type RowValues, type TableColumn } from "@mark1russell7/vex/table";
 import { generate, type Schema } from "@mark1russell7/vex-compiler";
-import { emitModule } from "@mark1russell7/vex-compiler/module";
+import { emitModule, emitModuleTypes, type ModuleOptions } from "@mark1russell7/vex-compiler/module";
 import { AngleDomain, BoolDomain, ColorDomain, DateDomain, DigraphDomain, InsetsDomain, JsonDomain, LiftedNDVectorDomain, NDVectorDomain, NumDomain, NumRecordDomain, TextDomain, Vec2Domain, XYDomain } from "@mark1russell7/vex-domains";
 import { QuantityDomain } from "@mark1russell7/vex-domains/quantity";
 
@@ -246,11 +246,18 @@ export function tableOf(input: { readonly columns: readonly TableColumnInput[]; 
   return { rows, errors, totals: tableTotals(columns, input.rows.map((values, i) => ({ values, formulas: rows[i] })), { domains }) };
 }
 
-/** This function gives the source of a standalone ES module of a program, or the reason that it has none. Each result names its compiler. */
-export function moduleOf(input: { readonly program: unknown; readonly domains?: readonly string[] | undefined; readonly schema: Schema; readonly name?: string | undefined; readonly space?: "array" | "tree" | "graph" | undefined; readonly maxStep?: VexStep | undefined }): unknown {
+/**
+ * This function gives the source of a standalone ES module of a program and the text of its types. For a program
+ * that has no module, it gives the reason. Each result names its compiler.
+ */
+export function moduleOf(input: { readonly program: unknown; readonly domains?: readonly string[] | undefined; readonly schema: Schema; readonly name?: string | undefined; readonly space?: "array" | "tree" | "graph" | "record" | undefined; readonly maxStep?: VexStep | undefined }): unknown {
   const domains = domainsOf(input.domains);
   const e = programOf(input.program, domains, input.maxStep);
-  const m = emitModule(e, { domains, schema: input.schema, ...(input.name === undefined ? {} : { name: input.name }), ...(input.space === undefined ? {} : { space: input.space }) });
+  const options: ModuleOptions = { domains, schema: input.schema, ...(input.name === undefined ? {} : { name: input.name }), ...(input.space === undefined ? {} : { space: input.space }) };
   const compiler = compilerVersion(COMPILER);
-  return m.ok ? { ok: true, source: m.source, compiler } : { ok: false, reason: m.reason, compiler };
+  // The types have a reason for a bad option, and the module has a reason for a bad program too.
+  const types = emitModuleTypes(options);
+  if (!types.ok) return { ok: false, reason: types.reason, compiler };
+  const m = emitModule(e, options);
+  return m.ok ? { ok: true, source: m.source, types: types.source, compiler } : { ok: false, reason: m.reason, compiler };
 }

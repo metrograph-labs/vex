@@ -118,19 +118,23 @@ export const vexModule: ProcedureModule = defineModule("vex", [
       program,
       domains,
       schema: z
-        .object({ fields: z.record(z.string(), z.string()).optional(), vars: z.record(z.string(), z.string()).optional() })
-        .describe('The kind of each field and variable: number, string, boolean, or domain:Name, for example {"fields":{"w":"number"}}'),
+        .object({
+          fields: z.record(z.string(), z.string()).optional(),
+          vars: z.record(z.string(), z.string()).optional(),
+          optional: z.array(z.string()).optional().describe("The names of the fields that a record can be without. A read of an absent field gives the error of Vex."),
+        })
+        .describe('The kind of each field and variable: number, string, boolean, or domain:Name, for example {"fields":{"w":"number","h":"number"},"optional":["h"]}'),
       name: z.string().optional().describe("The name of the exported function. The default is run."),
       space: z
-        .enum(["array", "tree", "graph"])
+        .enum(["array", "tree", "graph", "record"])
         .optional()
-        .describe("The space of the records. The default is array. The run of a tree takes the parents too: the position of the parent of each record, or -1 for a root. The run of a graph takes the edges too: for each record, the positions of the ends of its edges."),
+        .describe("The space of the records. The default is array. The run of a tree takes the parents too: the position of the parent of each record, or -1 for a root. The run of a graph takes the edges too: for each record, the positions of the ends of its edges. The run of a record takes an object of records by key, and it gives an object with the value of each key."),
       maxStep,
     }),
     output: json,
     metadata: {
       title: "Compile a Vex program into a standalone module",
-      description: "Gives the source of a standalone ES module of a program, without Vex at run time, or the reason that the program cannot be one. The schema gives the kind of each field and variable.",
+      description: "Gives the source of a standalone ES module of a program, without Vex at run time, and the types of the module as a declaration file, or the reason that the program cannot be one. The schema gives the kind of each field and variable.",
       effects: PURE,
     },
     // The kinds of the schema are texts here, and the compiler checks each kind.

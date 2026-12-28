@@ -11,7 +11,7 @@ The MCP server of [Vex](https://metrograph-labs.github.io/vex/). Its tools give 
 | `vex_evaluate` | The value or the error at each key of a space of records |
 | `vex_explain` | The step of the program, and the trace at one key: each node, with its focus, its reads and its result |
 | `vex_slope` | The program of the derivative of a program against its variables or fields, or the reason that a part has no slope |
-| `vex_module` | The source of a standalone ES module, or the reason that the program cannot be one. The field `compiler` gives the version of the compiler. A working copy adds `(working copy)`. |
+| `vex_module` | The source of a standalone ES module and the text of its types, or the reason that the program cannot be one. The records can have positions or names, and `optional` of the schema names the fields that a record can be without. The field `compiler` gives the version of the compiler. A working copy adds `(working copy)`. |
 | `vex_table` | The cell of each formula column of a table at each row, and the total of each column that has one. The total of a rate is the rate of the sums. |
 
 Each tool that takes a program also takes `maxStep`, the highest step that it accepts. The default is B. A program above it is not valid.
