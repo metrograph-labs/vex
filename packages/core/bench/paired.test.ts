@@ -1,6 +1,6 @@
 // The tests of the paired comparison of the speed gates. A fake clock gives exact times, so no test depends on the
 // speed of the machine.
-import { armOrder } from "@mark1russell7/rigor-bench";
+import { armOrder, orderSize } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
 import { batchMs, paired } from "./paired.ts";
 
@@ -28,6 +28,12 @@ describe("paired", () => {
     expect(r.rounds.orders).toEqual([0, 1, 2, 3, 4].map((round) => armOrder(["b", "a", "b~aa"], round)));
     expect(r.rounds.pairs["a"]).toHaveLength(5);
     expect(r.rounds.pairs["b~aa"]).toHaveLength(5);
+  });
+
+  it("gives each pair each order 8 times with the default count of rounds, so the order cannot move a ratio of a gate", () => {
+    const { a, b, now } = fake(2, 1);
+    const r = paired(a, b, { targetMs: 4, now });
+    for (const pair of [r.pairs, r.aa]) expect(orderSize(pair)).toMatchObject({ aFirst: 8, bFirst: 8, split: 0, size: 0 });
   });
 
   it("gives a span time equal to the time of its pair", () => {

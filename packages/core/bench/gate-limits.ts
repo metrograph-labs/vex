@@ -2,7 +2,7 @@
  * The limits of the speed gate of the core (`gate.ts`), and its read line. This module has no side effects, so a test can
  * read the limits.
  */
-import type { CaseAaStat, CaseLimit, CpuEntry } from "@mark1russell7/rigor-bench";
+import type { CaseAaStat, CaseLimit, CpuEntry, GateRecordCase } from "@mark1russell7/rigor-bench";
 
 /** The limits of one case of the core gate. */
 export interface CoreLimits {
@@ -110,6 +110,12 @@ export function noiseReason(c: CaseLimit | undefined, limits: CoreLimits): strin
   if (check.spread === undefined) return "the run has no A/A rounds";
   if (!check.noisy && !check.biased) return undefined;
   return `the A/A rounds are out of the noise cap ${String(limits.noiseCap)}: spread ${check.spread.toFixed(4)}, median ratio ${check.aaMedian?.toFixed(4) ?? "none"}`;
+}
+
+/** This function gives the row of one read for the record of the run. `ok` is the decision of the read: `undefined` when the read cannot decide. */
+export function coreRecordCase(name: CoreCase, ratio: number, limit: number, ok: boolean | undefined): GateRecordCase {
+  const outcome = ok === undefined ? "cannot decide" : ok ? "within" : "beyond";
+  return { case: name, outcome, value: ratio, limit, unit: "ratio" };
 }
 
 /** This function gives the read line of one read: `read ` and the read as JSON. */

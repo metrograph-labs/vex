@@ -14,6 +14,7 @@
  * process prints one read line of its case (gate-reads.ts). Only the decision lines start with `ok`, `FAIL` or `no read`.
  * A process that ends with another code, or that prints a read line that is not valid, is broken. Its case gets no read
  * of it, the other cases go on, and the gate fails at the end.
+ * With GATE_RECORD_DIR, a run of all the cases with no flag also writes its gate-run/1 record (gate-run.ts of the core).
  * Start: node packages/compiler/bench/gate-processes.ts
  *
  * Three optional settings help to find the cause of a spread (GATEGC):
@@ -22,12 +23,13 @@
  * - `GATE_NODE_FLAGS` holds flags of Node.js, separated by spaces. Each process starts with these flags before the script.
  * - With `GATE_GC=1`, each process prints the garbage collections of each arm (gc.ts). The script prints their medians.
  */
-import { processCaseLine, processVerdict, type CaseProcesses, type CpuEntry, type ProcessLimits, type ProcessRead } from "@mark1russell7/rigor-bench";
+import { processCaseLine, processVerdict, type CaseProcesses, type CpuEntry, type GateRecordCase, type ProcessLimits, type ProcessRead } from "@mark1russell7/rigor-bench";
 import { startProcess, type ChildExit } from "@mark1russell7/rigor-bench/fresh";
 import { fileURLToPath } from "node:url";
+import { saveGateRun } from "../../core/bench/gate-run.ts";
 import { envLine } from "../../core/bench/measure.ts";
 import { GC_ON, gcSummary, parseGc, type ArmGc } from "./gc.ts";
-import { parseReads, processRead } from "./gate-reads.ts";
+import { BROKEN_ROW, parseReads, processRead, processRecordCase } from "./gate-reads.ts";
 
 const k = Number(process.env["GATE_PROCESSES"] ?? "11");
 if (!Number.isInteger(k) || k < 1) throw new RangeError(`gate-processes: GATE_PROCESSES is "${String(process.env["GATE_PROCESSES"])}", not a whole number of 1 or more.`);
@@ -99,9 +101,11 @@ for (let round = 1; runs.some(needs); round++) {
 /** This function gives the start of a decision line for an outcome. */
 const head = (v: CaseProcesses): string => (v.outcome === "within" ? "ok  " : v.outcome === "beyond" ? "FAIL" : "no read");
 let decided = true;
+const rows: GateRecordCase[] = [];
 for (const [c, run] of runs.entries()) {
   if (!chosen(c)) continue;
   const v = verdictOf(run);
+  rows.push(processRecordCase(`c${String(c)}`, v));
   if (v === undefined) {
     decided = false;
     console.info(`no read c${String(c)}: none of its ${String(run.ids.length)} processes gave a read line`);
@@ -112,4 +116,6 @@ for (const [c, run] of runs.entries()) {
   if (GC_ON) for (const line of gcSummary(`c${String(c)} ${v.case}`, run.gc)) console.info(line);
 }
 if (broken) console.info("FAIL a process of the gate did not end normally, or gave a read line that is not valid");
+// A run of some cases, or with flags of Node.js, looks for a cause. It is not a run of the gate, so it keeps no record.
+if (only.length === 0 && flags.length === 0) saveGateRun({ gate: "compiler-speed", title: "Generated code against hand-written loops" }, broken ? [...rows, BROKEN_ROW] : rows);
 process.exit(broken || !decided ? 1 : 0);

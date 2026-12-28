@@ -1,10 +1,13 @@
-import type { CpuEntry, ProcessLimits } from "@mark1russell7/rigor-bench";
-import { cpuEntry, processVerdict } from "@mark1russell7/rigor-bench";
+import type { CaseProcesses, CpuEntry, ProcessLimits } from "@mark1russell7/rigor-bench";
+import { cpuEntry, gateRecordOutcome, processVerdict } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
-import { limitsText, parseReads, processRead, readLine, type GateRead } from "./gate-reads.ts";
+import { BROKEN_ROW, limitsText, parseReads, processRead, processRecordCase, readLine, type GateRead } from "./gate-reads.ts";
 
 const LIMITS: CpuEntry<ProcessLimits> = { model: "7763", value: { limit: 1.2, slow: 1.3, maxSlow: 2 } };
 const READ: GateRead = { case: "nearest", ratio: 1.1, aa: [0.98, 1.02], tier: 2, fallbacks: 0, limits: LIMITS };
+
+/** This function gives the verdict of one case over 3 processes with these ratios. */
+const verdictOf = (ratios: readonly number[]): CaseProcesses | undefined => processVerdict(ratios.map((ratio, i) => processRead(`p${String(i)}`, READ.case, LIMITS, { ...READ, ratio })), { k: 3, limits: LIMITS.value }).cases[0];
 
 describe("gate-reads", () => {
   it("gives back each read of the output of a process, at full precision", () => {
@@ -33,6 +36,19 @@ describe("gate-reads", () => {
       const parsed = parseReads(line);
       expect({ line, reads: parsed.reads, bad: parsed.bad }).toEqual({ line, reads: [], bad: [expect.stringMatching(reason)] });
     }
+  });
+
+  it("gives the row of a case for the record of the run, with the median and the outcome of the verdict", () => {
+    expect(processRecordCase("c0", verdictOf([1, 1.1, 1.15]))).toEqual({ case: "nearest", outcome: "within", value: 1.1, limit: 1.2, unit: "ratio" });
+    expect(processRecordCase("c0", verdictOf([1.3, 1.4, 1.5]))).toMatchObject({ case: "nearest", outcome: "beyond", value: 1.4 });
+    expect(processRecordCase("c0", verdictOf([1]))).toMatchObject({ case: "nearest", outcome: "cannot decide" });
+  });
+
+  it("gives a no read for a case with no verdict and for a run with a broken process", () => {
+    const within = { case: "nearest", outcome: "within" };
+    expect(processRecordCase("c4", undefined)).toEqual({ case: "c4", outcome: "cannot decide" });
+    expect(gateRecordOutcome([within, processRecordCase("c4", undefined)])).toBe("no read");
+    expect(gateRecordOutcome([within, BROKEN_ROW])).toBe("no read");
   });
 
   it("keeps a valid read line next to a line that is not valid", () => {

@@ -4,8 +4,9 @@
  */
 import { MAX_NESTING, nestingOf } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain, TextDomain } from "@mark1russell7/vex-domains";
+import { gateRecordOutcome, gateRows } from "@mark1russell7/rigor-bench";
 import { describe, expect, it, vi } from "vitest";
-import { BYTES_LIMIT, bytesFlipReadsRed, bytesUnread, exponent, exponentsOf, GROWTH_READS, GROWTH_SHAPES, loadExponentOf, READ_MARGIN, shapeVerdict, SOURCE_TIME_LIMIT, sourceVerdict, TIME_LIMIT, timeRead, timeText, worstRead, type GrowthRow, type GrowthShape } from "../test/growth.ts";
+import { BYTES_LIMIT, bytesFlipReadsRed, bytesUnread, exponent, exponentsOf, GROWTH_READS, GROWTH_SHAPES, loadExponentOf, READ_MARGIN, shapeRecordCases, shapeVerdict, SOURCE_TIME_LIMIT, sourceRecordCases, sourceVerdict, TIME_LIMIT, timeRead, timeText, worstRead, type GrowthRow, type GrowthShape } from "../test/growth.ts";
 import type * as Module from "./module.ts";
 import { emitModule } from "./module.ts";
 import { MAX_PLACES, placesOf } from "./unshared.ts";
@@ -59,6 +60,62 @@ describe("COMPILE.GROWTH", () => {
     expect(shapeVerdict(SHAPE, row(100, undefined, 1000), row(400, 40, 4000)).faults).toStrictEqual(["s has a size with no result"]);
     expect(shapeVerdict(SHAPE, row(100, 10, 1000), row(400, 40, undefined)).faults).toStrictEqual(["s has a size with no result"]);
     expect(exponentsOf(row(100, 10, undefined), row(400, 40, 4000))).toBeUndefined();
+  });
+});
+
+/** This function gives the outcome that a record must have for the faults and the no reads of a verdict. */
+const expected = (v: { readonly faults: readonly string[]; readonly unread: readonly string[] }, unread = false): string => (v.faults.length > 0 ? "block" : v.unread.length > 0 || unread ? "no read" : "pass");
+
+describe("COMPILE.GROWTH: the rows of the record", () => {
+  const times = [undefined, 10, 40, 160];
+  const sizes = [undefined, 1000, 4000, 4080, 4400, 16_000];
+
+  it("COMPILE.GROWTH: the record of a shape has the outcome of its verdict, for each mix of times and bytes", () => {
+    const seen = new Set<string>();
+    for (const ms of times) {
+      for (const bytes of sizes) {
+        const [small, large] = [row(100, 10, 1000), row(400, ms, bytes)];
+        const outcome = gateRecordOutcome(shapeRecordCases(SHAPE, small, large, 0));
+        expect(outcome, `${String(ms)} ms, ${String(bytes)} bytes`).toBe(expected(shapeVerdict(SHAPE, small, large)));
+        seen.add(outcome);
+      }
+    }
+    expect(seen).toEqual(new Set(["block", "pass"]));
+    expect(shapeRecordCases(SHAPE, row(100, 10, 1000), row(400, 40, 4000), 0).map((c) => [c.case, c.outcome])).toEqual([["s time", "within"], ["s bytes", "within"], ["s names", "within"]]);
+  });
+
+  it("COMPILE.GROWTH: an interval that holds the limit is a no read, and a fault of a name is a block", () => {
+    const [small, large] = [sampled(NOISY.placesSmall, NOISY.small, NOISY.placesSmall), sampled(NOISY.placesLarge, NOISY.large, NOISY.placesLarge)];
+    expect(shapeVerdict(SHAPE, small, large).unread).toHaveLength(1);
+    expect(gateRecordOutcome(shapeRecordCases(SHAPE, small, large, 0))).toBe("no read");
+    for (const names of [1, -1]) expect(gateRecordOutcome(shapeRecordCases(SHAPE, row(100, 10, 1000), row(400, 40, 4000), names))).toBe("block");
+  });
+
+  it("COMPILE.SOURCE.SIZE: the record of a source has the outcome of its verdict, and a time that is report only has no row", () => {
+    for (const shape of [SHAPE, HELD, LOAD_HELD]) {
+      for (const [ms, loadMs] of [[40, 40], [160, 40], [40, 160]] as const) {
+        for (const bytes of [4000, 4400, 16_000]) {
+          const [small, large] = [sourceRow(100, 10, 10, 1000), sourceRow(400, ms, loadMs, bytes)];
+          // A limit that does not find 5 % more bytes fails the gate. In the record, a catch that finds nothing is a no read.
+          expect(gateRecordOutcome(sourceRecordCases(shape, small, large))).toBe(expected(sourceVerdict(shape, small, large), !bytesFlipReadsRed(shape, small, large)));
+          const unsure = { ...large, sameBytes: false };
+          expect(gateRecordOutcome(sourceRecordCases(shape, small, unsure))).toBe(expected(sourceVerdict(shape, small, unsure), true));
+        }
+      }
+    }
+    expect(gateRecordOutcome(sourceRecordCases(LOAD_HELD, row(100, 10, 1000), row(400, 40, 4000)))).toBe("block");
+    expect(gateRecordOutcome(sourceRecordCases(SHAPE, row(100, 10, 1000), row(400, 40, undefined)))).toBe("block");
+    expect(sourceRecordCases(SHAPE, sourceRow(100, 10, 10, 1000), sourceRow(400, 160, 160, 4000)).map((c) => c.case)).toEqual(["s source bytes", "s source with 5 % more bytes"]);
+  });
+
+  it("COMPILE.SOURCE.SIZE: the row with more bytes is no row of the gate, and a limit that does not find it gives a no read", () => {
+    const [small, large] = [sourceRow(100, 10, 10, 1000), sourceRow(400, 40, 40, 4000)];
+    expect(bytesFlipReadsRed(SHAPE, small, large)).toBe(false);
+    expect(gateRecordOutcome(sourceRecordCases(SHAPE, small, large))).toBe("no read");
+    const tight: GrowthShape = { ...SHAPE, source: { bytes: 1.01 } };
+    expect(bytesFlipReadsRed(tight, small, large)).toBe(true);
+    expect(gateRecordOutcome(sourceRecordCases(tight, small, large))).toBe("pass");
+    expect(gateRows({ cases: sourceRecordCases(tight, small, large) }).map((c) => c.case)).toEqual(["s source bytes"]);
   });
 });
 

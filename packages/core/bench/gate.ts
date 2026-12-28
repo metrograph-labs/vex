@@ -12,18 +12,23 @@
  *
  * Each case also prints one read line as JSON, at full precision. It holds the ratio, the A/A statistics of `aaStats`,
  * the bound of `limitVerdict` and the limits. The limits and the noise caps come from these lines.
+ *
+ * With GATE_RECORD_DIR, the gate also writes its run as a gate-run/1 record (gate-run.ts). Its rows hold the last read of each case.
  * Start: node packages/core/bench/gate.ts
  */
-import { aaStats, cpuEntry, limitVerdict } from "@mark1russell7/rigor-bench";
+import { aaStats, cpuEntry, limitVerdict, type GateRecordCase } from "@mark1russell7/rigor-bench";
 import { benchEnv } from "@mark1russell7/rigor-bench/fresh";
 import { withFault } from "./fault.ts";
-import { BATCH_LIMIT, CORE_CASES, CORE_LIMITS, coreReadLine, decide, MOST_READS, noiseReason, type CoreCase, type CoreLimits } from "./gate-limits.ts";
+import { BATCH_LIMIT, CORE_CASES, CORE_LIMITS, coreReadLine, coreRecordCase, decide, MOST_READS, noiseReason, type CoreCase, type CoreLimits } from "./gate-limits.ts";
+import { saveGateRun } from "./gate-run.ts";
 import { envLine } from "./measure.ts";
 import { batchMs, paired } from "./paired.ts";
 import { LIFE, NEAREST } from "./programs.ts";
 
 const PROGRAMS = { nearest: NEAREST, life: LIFE } as const satisfies Record<CoreCase, unknown>;
 const { cpu } = benchEnv();
+/** The row of the last read of each case. A read that the gate reads again gives its place to the next read. */
+const rows = new Map<CoreCase, GateRecordCase>();
 
 /** This function reads one case one time, prints its lines, and gives its decision: undefined when the read is not quiet. */
 function readCase(name: CoreCase, last: boolean): boolean | undefined {
@@ -45,9 +50,11 @@ function readCase(name: CoreCase, last: boolean): boolean | undefined {
     `${head} ${program.title}: vex ${v.toFixed(1)} µs, loops ${h.toFixed(1)} µs, Vex/hand time ${ratio.toFixed(1)} (lower is better, limit ${String(limit)}, ${cap}, for ${limits.model}), A/A noise ${noise.p10.toFixed(3)} to ${noise.p90.toFixed(3)}, a record: ${record}${why}`,
   );
   console.info(coreReadLine({ case: name, ratio, aa: stat ?? null, bound: c?.bound ?? null, limits }));
+  rows.set(name, coreRecordCase(name, ratio, limit, ok));
   return ok;
 }
 
 console.info(envLine("process"));
 const decisions = CORE_CASES.map((name) => decide(MOST_READS, (last) => readCase(name, last)));
+saveGateRun({ gate: "core-speed", title: "Vex against hand-written loops" }, [...rows.values()]);
 process.exit(decisions.every((ok) => ok === true) ? 0 : 1);

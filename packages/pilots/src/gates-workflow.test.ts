@@ -42,6 +42,20 @@ describe("gates.yml", () => {
     expect(job("speed-gate-ok")).toContain("name: ${{ github.event.pull_request.draft && 'The gates wait for ready' || 'Speed gate OK' }}");
   });
 
+  it("keeps the gate-run/1 record of each job that runs a speed gate, also when the gate blocks", () => {
+    const jobs = [".github/workflows/speed-gate.yml", ".github/workflows/nightly.yml"].flatMap((path) => read(path).split(/^(?= {2}[\w-]+:\n)/mu)).filter((text) => /run (?:bench:gate|bench:growth|module-cost) /u.test(text));
+    expect(jobs).toHaveLength(3);
+    for (const text of jobs) {
+      const steps = text.split(/^ {6}(?=- )/mu);
+      const place = (mode: string): number => steps.findIndex((step) => step.includes("/actions/gate-record@") && step.includes(`mode: ${mode}\n`));
+      const benches = steps.flatMap((step, i) => (/run (?:bench:gate|bench:growth|module-cost) /u.test(step) ? [i] : []));
+      expect(place("start")).toBeGreaterThan(0);
+      expect(place("start")).toBeLessThan(Math.min(...benches));
+      expect(place("upload")).toBeGreaterThan(Math.max(...benches));
+      expect(steps[place("upload")]).toMatch(/^- if: always\(\)\n/u);
+    }
+  });
+
   it("holds the required check until each gate ends", () => {
     const needs = /needs: \[(.*)\]/u.exec(job("speed-gate-ok"))?.[1]?.split(", ") ?? [];
     expect(needs.toSorted()).toEqual(["changes", ...CALLED.map(({ id }) => id)].toSorted());

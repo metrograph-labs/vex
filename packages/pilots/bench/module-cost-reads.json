@@ -5,9 +5,14 @@
     "leftOut": {
       "why": "a second cut made straight cheaper again. These reads are after it, so they would only add the gain to the spread. The limit of 1.10 holds the reads before it, and these reads are lower",
       "straight": [{"run":"51479084234","read":[0.873,0.881]},{"run":"51499060632","read":[0.85,0.869]},{"run":"51509435961","read":[0.87,0.906]}],
-      "whyNames": "the name check of COMPILE.MODULE.NAMES made radial and place slower. The 5 reads of run 51570439251 are after that check and before the next cut of the text of an op. Each read is under 1.10, but the 5 reads alone give a limit of 1.13 to each module. The reads after the cut decide if the two modules need a line",
+      "whyNames": "the name check of COMPILE.MODULE.NAMES made radial and place slower. The 5 reads of run 51570439251 are after that check and before the next cut of the text of an op. Each read is under 1.10, but the 5 reads alone give a limit of 1.13 to each module. The 3 reads after the cut are in jobs, and they need no line",
       "radial": [{"job":"159387575000","read":[1.03,1.05]},{"job":"159387575038","read":[1.061,1.069]},{"job":"159387575107","read":[1.052,1.09]},{"job":"159387575094","read":[1.079,1.085]},{"job":"159387575011","read":[1.059,1.072]}],
-      "place": [{"job":"159387575000","read":[1.092,1.123]},{"job":"159387575038","read":[1.094,1.112]},{"job":"159387575107","read":[1.064,1.121]},{"job":"159387575094","read":[1.08,1.095]},{"job":"159387575011","read":[1.093,1.117]}]
+      "place": [{"job":"159387575000","read":[1.092,1.123]},{"job":"159387575038","read":[1.094,1.112]},{"job":"159387575107","read":[1.064,1.121]},{"job":"159387575094","read":[1.08,1.095]},{"job":"159387575011","read":[1.093,1.117]}],
+      "whyParser": "a print of these modules no longer starts a parser for the text of a small op. These 5 reads of run 51570439251 are before that cut. They gave measure a limit of 1.13 and label a limit of 1.11. The reads after the cut are in jobs",
+      "measure": [{"job":"159387575000","read":[1.08,1.102]},{"job":"159387575038","read":[1.039,1.055]},{"job":"159387575107","read":[1.073,1.077]},{"job":"159387575094","read":[1.079,1.111]},{"job":"159387575011","read":[1.07,1.075]}],
+      "label": [{"job":"159387575000","read":[1.049,1.061]},{"job":"159387575038","read":[1.076,1.08]},{"job":"159387575107","read":[1.062,1.07]},{"job":"159387575094","read":[1.042,1.064]},{"job":"159387575011","read":[1.061,1.072]}],
+      "whyGrid": "the same cut made grid cheaper. These reads are before it, and they gave grid a line of 1.05. The reads after the cut are in jobs",
+      "grid": [{"job":"158884882401","read":[0.995,1.011]},{"job":"158922033728","read":[0.983,1.007]},{"job":"159036472130","read":[0.994,1.006]},{"job":"159065667435","read":[0.992,0.997]}]
     },
     "jobs": [
       {"job":"157516991999","run":"51019818819","at":"2026-12-22T09:18:58Z","cpu":"AMD EPYC 9V74 80-Core Processor","node":"v26.15.0","rows":{"shape":[0.983,0.985]}},
@@ -16,21 +21,24 @@
       {"job":"158327994887","run":"51256423980","at":"2026-12-23T05:28:18Z","cpu":"AMD EPYC 9V74 80-Core Processor","node":"v26.15.0","rows":{"radial":[0.988,1.023],"straight":[1.019,1.05]}},
       {"job":"158413962955","run":"51282640458","at":"2026-12-23T08:06:09Z","cpu":"AMD EPYC 7763 64-Core Processor","node":"v26.15.0","rows":{"radial":[0.968,0.98],"straight":[1.004,1.028]}},
       {"job":"158593077586","run":"51335448622","at":"2026-12-23T12:45:09Z","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","node":"v26.15.0","rows":{"radial":[0.953,1.007],"straight":[1.006,1.011]}},
-      {"job":"158884882401","run":"51419669096","at":"2026-12-23T19:31:55Z","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","node":"v26.15.0","rows":{"grid":[0.995,1.011],"radial":[0.97,0.991],"shape":[0.895,0.91],"straight":[1.023,1.027]}},
+      {"job":"158884882401","run":"51419669096","at":"2026-12-23T19:31:55Z","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","node":"v26.15.0","rows":{"radial":[0.97,0.991],"shape":[0.895,0.91],"straight":[1.023,1.027]}},
       {"job":"158908963884","run":"51426702238","at":"2026-12-23T20:08:02Z","cpu":"AMD EPYC 9V74 80-Core Processor","node":"v26.15.0","rows":{"radial":[1.003,1.009],"straight":[0.997,1.011]}},
       {"job":"158914266919","run":"51428128719","at":"2026-12-23T20:15:10Z","cpu":"AMD EPYC 7763 64-Core Processor","node":"v26.15.0","rows":{"radial":[0.983,1.001],"straight":[0.995,1.041]}},
-      {"job":"158922033728","run":"51430489102","at":"2026-12-23T20:26:44Z","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","node":"v26.15.0","rows":{"grid":[0.983,1.007],"radial":[0.972,0.987],"shape":[0.91,0.931],"straight":[1.01,1.022]}},
-      {"job":"159036472130","run":"51464010122","at":"2026-12-23T23:31:04Z","cpu":"AMD EPYC 9V74 80-Core Processor","node":"v26.15.0","rows":{"grid":[0.994,1.006],"radial":[0.98,0.982],"shape":[0.916,0.931],"straight":[1.022,1.039]}},
-      {"job":"159065667435","run":"51472678856","at":"2026-12-24T00:25:02Z","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","node":"v26.15.0","rows":{"grid":[0.992,0.997],"radial":[0.968,0.988],"shape":[0.905,0.915],"straight":[0.994,1.001]}},
+      {"job":"158922033728","run":"51430489102","at":"2026-12-23T20:26:44Z","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","node":"v26.15.0","rows":{"radial":[0.972,0.987],"shape":[0.91,0.931],"straight":[1.01,1.022]}},
+      {"job":"159036472130","run":"51464010122","at":"2026-12-23T23:31:04Z","cpu":"AMD EPYC 9V74 80-Core Processor","node":"v26.15.0","rows":{"radial":[0.98,0.982],"shape":[0.916,0.931],"straight":[1.022,1.039]}},
+      {"job":"159065667435","run":"51472678856","at":"2026-12-24T00:25:02Z","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","node":"v26.15.0","rows":{"radial":[0.968,0.988],"shape":[0.905,0.915],"straight":[0.994,1.001]}},
       {"job":"159087084588","run":"51479084234","at":"2026-12-24T01:05:47Z","cpu":"AMD EPYC 9V45 96-Core Processor","node":"v26.15.0","rows":{"radial":[0.987,1.007]}},
       {"job":"159098330156","run":"51482472674","at":"2026-12-24T01:27:39Z","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","node":"v26.15.0","rows":{"radial":[0.995,1.006],"straight":[1.034,1.043]}},
       {"job":"159153126839","run":"51499060632","at":"2026-12-24T03:18:11Z","cpu":"AMD EPYC 9V45 96-Core Processor","node":"v26.15.0","rows":{"radial":[0.986,1.006]}},
       {"job":"159187206273","run":"51509435961","at":"2026-12-24T04:29:44Z","cpu":"AMD EPYC 7763 64-Core Processor","node":"v26.15.0","rows":{"radial":[0.991,1.017]}},
-      {"job":"159387575000","run":"51570439251","at":"2026-12-24T11:00:33Z","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","node":"v26.15.0","rows":{"measure":[1.08,1.102],"label":[1.049,1.061],"bounds":[1.018,1.059],"between":[0.994,0.996]}},
-      {"job":"159387575038","run":"51570439251","at":"2026-12-24T11:00:04Z","cpu":"Intel(R) Xeon(R) 6975P-C","node":"v26.15.0","rows":{"measure":[1.039,1.055],"label":[1.076,1.08],"bounds":[1.032,1.039],"between":[0.982,1]}},
-      {"job":"159387575107","run":"51570439251","at":"2026-12-24T10:59:34Z","cpu":"AMD EPYC 9V45 96-Core Processor","node":"v26.15.0","rows":{"measure":[1.073,1.077],"label":[1.062,1.07],"bounds":[1.027,1.037],"between":[0.96,1.013]}},
-      {"job":"159387575094","run":"51570439251","at":"2026-12-24T11:02:34Z","cpu":"AMD EPYC 9V74 80-Core Processor","node":"v26.15.0","rows":{"measure":[1.079,1.111],"label":[1.042,1.064],"bounds":[1.024,1.038],"between":[0.966,0.983]}},
-      {"job":"159387575011","run":"51570439251","at":"2026-12-24T11:02:58Z","cpu":"AMD EPYC 9V74 80-Core Processor","node":"v26.15.0","rows":{"measure":[1.07,1.075],"label":[1.061,1.072],"bounds":[1.016,1.022],"between":[0.98,1.019]}}
+      {"job":"159387575000","run":"51570439251","at":"2026-12-24T11:00:33Z","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","node":"v26.15.0","rows":{"bounds":[1.018,1.059],"between":[0.994,0.996]}},
+      {"job":"159387575038","run":"51570439251","at":"2026-12-24T11:00:04Z","cpu":"Intel(R) Xeon(R) 6975P-C","node":"v26.15.0","rows":{"bounds":[1.032,1.039],"between":[0.982,1]}},
+      {"job":"159387575107","run":"51570439251","at":"2026-12-24T10:59:34Z","cpu":"AMD EPYC 9V45 96-Core Processor","node":"v26.15.0","rows":{"bounds":[1.027,1.037],"between":[0.96,1.013]}},
+      {"job":"159387575094","run":"51570439251","at":"2026-12-24T11:02:34Z","cpu":"AMD EPYC 9V74 80-Core Processor","node":"v26.15.0","rows":{"bounds":[1.024,1.038],"between":[0.966,0.983]}},
+      {"job":"159387575011","run":"51570439251","at":"2026-12-24T11:02:58Z","cpu":"AMD EPYC 9V74 80-Core Processor","node":"v26.15.0","rows":{"bounds":[1.016,1.022],"between":[0.98,1.019]}},
+      {"job":"159798793903","run":"51693872380","at":"2026-12-25T00:29:54Z","cpu":"AMD EPYC 9V74 80-Core Processor","node":"v26.15.0","rows":{"grid":[0.834,0.859],"radial":[0.978,0.99],"place":[0.922,0.932],"measure":[0.946,0.962],"label":[1.029,1.04]}},
+      {"job":"159802154106","run":"51694864211","at":"2026-12-25T00:38:37Z","cpu":"AMD EPYC 7763 64-Core Processor","node":"v26.15.0","rows":{"grid":[0.858,0.878],"radial":[0.986,0.992],"place":[0.89,0.9],"measure":[0.951,0.969],"label":[1.023,1.04]}},
+      {"job":"159851923305","run":"51710057759","at":"2026-12-25T02:35:45Z","cpu":"Intel(R) Xeon(R) 6975P-C","node":"v26.15.0","rows":{"grid":[0.845,0.862],"radial":[0.975,0.985],"place":[0.89,0.896],"measure":[0.936,0.945],"label":[1.017,1.031]}}
     ]
   },
   "jobs": [
