@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { laneEntries, laneFiles, laneTests, missingPackages, missingSetups, mutatedInSetups, NOT_STARTED, plainFaults, printsModule, testsOf, unresolvedImports } from "../../../tools/lane/entries.ts";
+import { laneEntries, laneFiles, laneTests, missingPackages, missingSetups, mutatedInSetups, NOT_STARTED, otherCopies, plainFaults, printsModule, testsOf, unresolvedImports } from "../../../tools/lane/entries.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -73,6 +73,19 @@ describe("the copies of the mutation lane", () => {
   // kills survives. On 2026-11-03, three test files of the compiler did not load.
   it("V-072: each relative import of a file of the lane finds a file of the lane", () => {
     expect(unresolvedImports(ROOT)).toEqual([]);
+  });
+
+  // The lane file states the copies four times, and the rules of the lane read only the first list.
+  it("each package of the lane file states the same copies", () => {
+    expect(otherCopies(ROOT)).toEqual([]);
+  });
+
+  it("the check names a package whose copies differ from the copies of the first package", () => {
+    const lane = JSON.parse(text("mutation.json")) as { readonly packages: Record<string, { copies: { tests?: boolean }[] }> };
+    const copy = lane.packages["compiler"]?.copies[1];
+    if (copy === undefined) throw new Error("The compiler has no second copy.");
+    copy.tests = false;
+    expect(otherCopies(repository({ "mutation.json": JSON.stringify(lane) }))).toEqual(["compiler"]);
   });
 
   it("V-072: the check reads an import after the change of its path", () => {

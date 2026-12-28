@@ -1,10 +1,10 @@
 // The rules of Vex for the mutation lane. The lane file is `mutation.json`, and @mark1russell7/rigor-mutation makes the
 // copies, the parts, the scores and the gates from it. This file has only the rules of the copies that the shared lane
 // cannot know: the file of each entry of a package, and the test files that read the domains that Stryker does not mutate.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join, matchesGlob, posix, relative, resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { findUp } from "@mark1russell7/files";
+import { findFiles, findUp, matchesGlob } from "@mark1russell7/files";
 
 /** A folder of the repository that the lane copies, as `mutation.json` states it. Without `tests`, the copy keeps the test files. */
 interface Copy {
@@ -27,8 +27,17 @@ function lanePackages(root: string): Readonly<Record<string, LanePackage>> {
   return (JSON.parse(readFileSync(join(root, "mutation.json"), "utf8")) as { readonly packages: Readonly<Record<string, LanePackage>> }).packages;
 }
 
-/** This function gives the copies of the lane. Each package of the lane has the same copies. */
+/** This function gives the copies of the lane. Each package of the lane has the same copies (`otherCopies`). */
 const copiesOf = (root: string): readonly Copy[] => Object.values(lanePackages(root))[0]?.copies ?? [];
+
+/**
+ * This function gives each package of the lane whose copies are not the copies of the first package. The lane file states the
+ * copies one time for each package, and this file reads only the first list. The packages also write to the same folders.
+ */
+export function otherCopies(root: string): string[] {
+  const first = JSON.stringify(copiesOf(root));
+  return Object.entries(lanePackages(root)).flatMap(([name, pkg]) => (JSON.stringify(pkg.copies) === first ? [] : [name]));
+}
 
 /** This function gives the copies with the test files: the four published packages. */
 const testedCopies = (root: string): readonly Copy[] => copiesOf(root).filter((c) => c.tests !== false);
@@ -82,11 +91,7 @@ const isTest = (file: string): boolean => file.endsWith(".test.ts");
 
 /** This function gives each TypeScript file of a folder of the repository, as paths of that folder. */
 const filesOf = (root: string, folder: string): string[] =>
-  existsSync(join(root, folder))
-    ? readdirSync(join(root, folder), { recursive: true, encoding: "utf8" })
-        .map((f) => f.replaceAll("\\", "/"))
-        .filter((f) => f.endsWith(".ts"))
-    : [];
+  findFiles({ root: join(root, folder), include: ["**/*.ts"] }).map((f) => relative(join(root, folder), f).replaceAll("\\", "/"));
 
 /**
  * This function gives each import of a package by a file of a published package that the lane does not have, as
