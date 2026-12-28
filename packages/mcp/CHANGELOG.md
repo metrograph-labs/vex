@@ -1,5 +1,19 @@
 # @mark1russell7/vex-mcp
 
+## 0.19.13
+
+### Patch Changes
+
+- 5cbb7dc: A standalone module can run over named records. With `space: "record"`, the run of `emitModule` takes an object of records by key, and it gives an object with the value of each key. The new list `optional` of the schema names the fields that a record can be without. A read of an absent field gives the error of the interpreter.
+  
+  The new function `emitModuleTypes` gives the declaration file of a module, and an optional field has a `?` there. The tool `vex_module` takes the two inputs, and its result has the types. The level is PATCH: before 1.0.0, a backward-compatible feature raises PATCH.
+- Updated dependencies [5cbb7dc]
+- Updated dependencies [899d9d7]
+- Updated dependencies [b148030]
+  - @mark1russell7/vex-compiler@0.24.2
+  - @mark1russell7/vex@0.24.2
+  - @mark1russell7/vex-domains@0.24.2
+
 ## 0.19.12
 
 ### Patch Changes
