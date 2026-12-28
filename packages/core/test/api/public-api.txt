@@ -325,6 +325,7 @@ cellProgramError: build/table.d.ts#cellProgramError
 hasValue: build/table.d.ts#hasValue
 tableCells: build/table.d.ts#tableCells
 tableTotals: build/table.d.ts#tableTotals
+withColumns: build/table.d.ts#withColumns
 
 ## Declarations
 
@@ -1871,6 +1872,7 @@ export interface FormulaColumn {
   readonly result: FieldType;
   readonly program: Expr;
   readonly problem?: string | undefined;
+  readonly check?: ((value: FieldValue) => string | undefined) | undefined;
 }
 
 ### build/table.d.ts#RowValues
@@ -1950,3 +1952,6 @@ export declare function tableCells(columns: readonly TableColumn[], rows: readon
 
 ### build/table.d.ts#tableTotals
 export declare function tableTotals(columns: readonly TableColumn[], rows: readonly TableRow[], options: TableOptions): Readonly<Record<string, TotalCell>>;
+
+### build/table.d.ts#withColumns
+export declare function withColumns(program: Expr, column: (name: string) => Expr): Expr;
