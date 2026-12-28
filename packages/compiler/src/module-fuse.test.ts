@@ -114,10 +114,15 @@ describe("COMPILE.MODULE.FUSE.OFF: the option fuse", () => {
 });
 
 describe("COMPILE.MODULE.FUSE.FACTS: the facts clean and fresh of each list", () => {
-  it("COMPILE.MODULE.FUSE.FACTS LIST.BUILD: the value of append, flat, without, sortBy, take and drop is clean and not fresh", () => {
+  it("COMPILE.MODULE.FUSE.FACTS LIST.BUILD: the value of append, flat, without, take and drop is clean and not fresh, and a sort of an each is fresh", () => {
     const flat = op("flat", each(axes.window(0, 1), op("fill", lit(1), ref("w"))));
-    const lists = [op("append", inv, inv), op("without", inv, inv), op("sortBy", inv), op("take", inv, lit(2)), op("drop", inv, lit(1)), op("sortBy", inv, lit({ by: "negate" }))];
+    const lists = [op("append", xs, xs), op("without", inv, inv), op("sortBy", xs), op("take", inv, lit(2)), op("drop", inv, lit(1)), op("sortBy", xs, lit({ by: "negate" }))];
     for (const list of lists) expect(short(op("count", list), list)).toStrictEqual({ clean: true, fresh: false, reads: 1 });
+    // An each pushes into the output of an append and into the buffer of a sort, so the list is fresh (COMPILE.MODULE.FUSE.PIPE).
+    for (const list of [op("append", inv, inv), op("sortBy", inv), op("sortBy", inv, lit({ by: "negate" }))]) {
+      expect(short(op("count", list), list)).toStrictEqual({ clean: true, fresh: true, reads: 1 });
+      expect(short(op("count", list), list, { ...OPTIONS, fuse: false })).toStrictEqual({ clean: true, fresh: false, reads: 1 });
+    }
     // With fuse, flat over an each is one loop with its own output, so it is fresh (COMPILE.MODULE.FUSE).
     expect(short(op("count", flat), flat, { ...OPTIONS, fuse: false })).toStrictEqual({ clean: true, fresh: false, reads: 1 });
     expect(short(op("count", flat), flat)).toStrictEqual({ clean: true, fresh: true, reads: 1 });
@@ -857,16 +862,14 @@ describe("COMPILE.MODULE.FUSE.ADOPT: an append takes a fresh first list as its o
   });
 
   it("COMPILE.MODULE.FUSE.ADOPT: a first list that another part holds, or that can hold error items, keeps the first copy", () => {
-    // A name, a constant of the run, a node of the memo, a column of the run and the value of a call are held by other
+    // A name, a constant of the run, a column of the run and the value of a call are held by other
     // parts. A list of the input and an each that can throw can hold error items.
-    const sorted = op("sortBy", each(axes.where(axes.all, op("eq", n, v("k"))), ref("w")));
     const heavy = op("max", op("abs", op("subtract", ref("w"), op("divide", n, lit(2)))), op("abs", op("add", ref("w"), op("multiply", n, lit(3)))));
     const column = op("fill", lit(2), heavy);
     const inColumn = let_({ k: one }, op("sum", each(axes.window(-1, 1), op("count", thrice(column, op("append", acc, v("k")))))));
     const held: Record<string, Expr> = {
       twice: let_({ x: one }, thrice(v("x"), op("append", acc, one), rec({ acc, x: v("x") }))),
       constant: let_({ x: op("fill", lit(2), lit(1)) }, thrice(v("x"), op("append", acc, one), rec({ acc, x: v("x") }))),
-      memo: let_({ k: n }, thrice(sorted, op("append", acc, one), op("sum", acc))),
       column: inColumn,
       call: let_({ f: fn(["m"], op("fill", lit(2), v("m"))) }, thrice(call("f", n), op("append", acc, one))),
       input: thrice(xs, op("append", acc, one)),

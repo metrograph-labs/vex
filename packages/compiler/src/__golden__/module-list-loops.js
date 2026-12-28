@@ -5,6 +5,7 @@ export class VexContractError extends Error {}
 export const VEX_ERROR = Object.freeze({ vexError: true });
 const E = {};
 function AOC(l, o, w) { if (l !== w) return l.concat(o); const n = o.length; for (let i = 0; i < n; i++) l.push(o[i]); return l; }
+function AWC(l, w) { if (l === w) return l; const o = []; for (let i = 0; i < l.length; i++) o.push(l[i]); return o; }
 function F() { throw E; }
 function C(m) { throw new VexContractError(m); }
 function VW(l) {
@@ -99,7 +100,7 @@ export function run(records, vars) {
     }
     return l59;
   });
-  const c107 = L(() => {
+  const c108 = L(() => {
     const L17 = [];
     for (let j16 = 0; j16 < n; j16++) {
       L17.push([j16, R[j16]["w"]]);
@@ -132,7 +133,7 @@ export function run(records, vars) {
     }
     return CT(l19, false);
   });
-  const c108 = L(() => {
+  const c109 = L(() => {
     let l30 = [];
     for (let j31 = 0; j31 < n; j31++) {
       const h34 = Math.min(n, j31 + Math.min(0, n) + 1);
@@ -148,7 +149,7 @@ export function run(records, vars) {
     }
     return k_number(a38);
   });
-  const c109 = L(() => {
+  const c110 = L(() => {
     let l41 = [];
     let w44 = null;
     for (let j42 = 0; j42 < n; j42++) {
@@ -156,7 +157,7 @@ export function run(records, vars) {
     }
     return l41.length;
   });
-  const c110 = L(() => {
+  const c111 = L(() => {
     const L47 = [];
     for (let j46 = 0; j46 < n; j46++) {
       L47.push([j46, R[j46]["n"]]);
@@ -172,7 +173,7 @@ export function run(records, vars) {
     }
     return l50;
   });
-  const c111 = L(() => {
+  const c112 = L(() => {
     let l54 = 0;
     const A63 = G(c62());
     for (let q64 = 0; q64 < A63.length; q64++) {
@@ -181,55 +182,55 @@ export function run(records, vars) {
     }
     return l54;
   });
-  const c112 = L(() => {
-    const L89 = [];
-    for (let j83 = 0; j83 < n; j83++) {
-      const h86 = Math.min(n, j83 + Math.min(1, n) + 1);
-      const L87 = [];
-      for (let j84 = Math.max(0, j83 + Math.max(0, -n)); j84 < h86; j84++) {
-        L87.push([j84, R[j84]["n"]]);
-      }
-      L89.push([j83, L87]);
-    }
-    let l91 = L89;
-    for (let k93 = 0; ; k93++) {
-      if (k93 === 2) break;
-      l91 = DRC(l91, 1);
-    }
-    return FL(l91, false).length;
-  });
   const c113 = L(() => {
-    let t106;
-    try {
-      const L95 = [];
-      for (let j94 = 0; j94 < n; j94++) {
-        L95.push([j94, R[j94]["n"]]);
+    const L90 = [];
+    for (let j84 = 0; j84 < n; j84++) {
+      const h87 = Math.min(n, j84 + Math.min(1, n) + 1);
+      const L88 = [];
+      for (let j85 = Math.max(0, j84 + Math.max(0, -n)); j85 < h87; j85++) {
+        L88.push([j85, R[j85]["n"]]);
       }
-      let l97 = L95;
-      for (let k105 = 0; ; k105++) {
-        if (k105 === 2) break;
-        const L99 = [];
-        for (let j98 = 0; j98 < n; j98++) {
-          let x100;
-          try {
-            x100 = GT(l97, "nope", false);
-          } catch {
-            x100 = E;
-          }
-          L99.push([j98, x100]);
-        }
-        l97 = L99;
-      }
-      let a102 = 0;
-      for (const [, x104] of l97) {
-        if (x104 === E) continue;
-        a102 += x104;
-      }
-      t106 = k_number(a102);
-    } catch {
-      t106 = -1;
+      L90.push([j84, L88]);
     }
-    return t106;
+    let l92 = L90;
+    for (let k94 = 0; ; k94++) {
+      if (k94 === 2) break;
+      l92 = DRC(l92, 1);
+    }
+    return FL(l92, false).length;
+  });
+  const c114 = L(() => {
+    let t107;
+    try {
+      const L96 = [];
+      for (let j95 = 0; j95 < n; j95++) {
+        L96.push([j95, R[j95]["n"]]);
+      }
+      let l98 = L96;
+      for (let k106 = 0; ; k106++) {
+        if (k106 === 2) break;
+        const L100 = [];
+        for (let j99 = 0; j99 < n; j99++) {
+          let x101;
+          try {
+            x101 = GT(l98, "nope", false);
+          } catch {
+            x101 = E;
+          }
+          L100.push([j99, x101]);
+        }
+        l98 = L100;
+      }
+      let a103 = 0;
+      for (const [, x105] of l98) {
+        if (x105 === E) continue;
+        a103 += x105;
+      }
+      t107 = k_number(a103);
+    } catch {
+      t107 = -1;
+    }
+    return t107;
   });
   const out = new Array(n);
   for (let o = 0; o < n; o++) {
@@ -246,21 +247,22 @@ export function run(records, vars) {
         L69.push([j66, R[j66]["n"]]);
       }
       let l71 = L69;
-      let w77 = null;
-      for (let k82 = 0; ; k82++) {
-        if (k82 === 2) break;
-        const h74 = Math.min(n, o + Math.min(0, n) + 1);
-        const L75 = [];
-        for (let j72 = Math.max(0, o + Math.max(0, -n)); j72 < h74; j72++) {
-          L75.push([j72, R[j72]["w"]]);
+      let w72 = null;
+      for (let k83 = 0; ; k83++) {
+        if (k83 === 2) break;
+        const o73 = AWC(l71, w72);
+        const h76 = Math.min(n, o + Math.min(0, n) + 1);
+        for (let j74 = Math.max(0, o + Math.max(0, -n)); j74 < h76; j74++) {
+          o73.push([j74, R[j74]["w"]]);
         }
-        l71 = (w77 = AOC(l71, L75, w77));
+        w72 = o73;
+        l71 = o73;
       }
-      let a79 = 0;
-      for (const [, x81] of l71) {
-        a79 += x81;
+      let a80 = 0;
+      for (const [, x82] of l71) {
+        a80 += x82;
       }
-      out[o] = ({ "layout": t15, "count": G(c107()), "stack": G(c108()), "seen": G(c109()), "until": G(c110()), "overList": G(c111()), "perKey": k_number(a79), "lists": G(c112()), "error": G(c113()) });
+      out[o] = ({ "layout": t15, "count": G(c108()), "stack": G(c109()), "seen": G(c110()), "until": G(c111()), "overList": G(c112()), "perKey": k_number(a80), "lists": G(c113()), "error": G(c114()) });
     } catch {
       out[o] = VEX_ERROR;
     }
