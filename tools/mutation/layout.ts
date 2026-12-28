@@ -122,6 +122,7 @@ export function printsModule(file: string): boolean {
 const COMPUTED_IMPORTS: Readonly<Record<string, string>> = {
   "module.test.ts": "a module that the test prints to a temporary folder",
   "module-run-name.test.ts": "a module that the test prints to a temporary folder",
+  "module-types.test.ts": "a module that the test prints",
   "program-fixed.test.ts": "a module that the test prints to a temporary folder",
   "slope.test.ts": "a module that the test prints to a temporary folder",
 };

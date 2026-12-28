@@ -6,7 +6,7 @@
 import { app, key, ref, v } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain, XYDomain } from "@mark1russell7/vex-domains";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import type * as golden from "./__golden__/module-record.js";
+import type * as golden from "./__golden__/module-record.d.ts";
 import { type DispatchModuleOptions, emitModule, type ModuleOptions } from "./module.ts";
 import { emitModuleTypes } from "./module-types.ts";
 
