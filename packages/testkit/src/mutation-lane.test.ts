@@ -121,12 +121,24 @@ interface LaneRead {
   readonly PARTIAL_FILE: string;
 }
 
+/** The functions of the golden files of the lane (tools/mutation/golden.ts). */
+interface LaneGolden {
+  readonly GOLDEN_FILE: string;
+  readonly goldenHashes: (root: string) => Readonly<Record<string, string>>;
+  readonly goldenFaults: (lane: string, hashes: Readonly<Record<string, string>>) => readonly string[];
+}
+
 /** This function gives a line of a test that reads the file `path` by the URL of the test. */
 const urlRead = (path: string): string => `readFileSync(new URL("${path}", import.meta.url), "utf8");\n`;
 
 /** This function loads the script of the parts of the lane. */
 async function loadLayout(): Promise<Layout> {
   return (await import(pathToFileURL(join(repoRoot(), "tools", "mutation", "layout.ts")).href)) as Layout;
+}
+
+/** This function loads the script of the golden files of the lane. */
+async function loadGolden(): Promise<LaneGolden> {
+  return (await import(pathToFileURL(join(repoRoot(), "tools", "mutation", "golden.ts")).href)) as LaneGolden;
 }
 
 /** This function loads the script of the gate of the lane. */
@@ -313,6 +325,39 @@ describe("the parts of the mutation lane", () => {
     expect(files.filter((file) => file.endsWith(".test.ts") || /work\/\w+\/index\.ts$/u.test(file) || file.endsWith("arbitraries.ts") || file.endsWith("test-support.ts") || file.endsWith("fc-setup.ts"))).toEqual([]);
     expect(files).toContain(lanePath("core", "evaluate.ts"));
     expect(files).toContain(lanePath("testkit", "fc-budget.ts"));
+  });
+
+  // On 2026-12-28 the lane mutated `__golden__/module-record.d.ts` of the compiler, because its name ends with ".ts". Stryker
+  // printed the file again with other lines, and the first test run of compiler.rest.1 failed.
+  it("LANE.GOLDEN: the lane mutates no golden file, also not a golden file with the name of a source", async () => {
+    const [layout, golden] = [await loadLayout(), await loadGolden()];
+    const root = repoRoot();
+    const files = Object.keys(golden.goldenHashes(root));
+    expect(files).toContain(lanePath("compiler", "__golden__/module-record.d.ts"));
+    const mutated = new Set(layout.PACKAGES.flatMap((name) => layout.mutateOf(root, name)).map(fileOfEntry));
+    expect(files.filter((file) => mutated.has(file))).toEqual([]);
+  });
+
+  it("LANE.GOLDEN: the check names each golden file that is missing or changed in the copy", async () => {
+    const golden = await loadGolden();
+    const other = mkdtempSync(join(tmpdir(), "vex-lane-"));
+    for (const folder of ["core/src", "domains/src", "testkit/src", "compiler/src/__golden__/deep", "pilots/src", "compiler/test"]) mkdirSync(join(other, "packages", folder), { recursive: true });
+    writeFileSync(join(other, "packages", "compiler", "src", "a.ts"), "export const a = 1;\n");
+    for (const name of ["a.d.ts", "b.js", "deep/c.txt"]) writeFileSync(join(other, "packages", "compiler", "src", "__golden__", name), `${name}\n`);
+    const hashes = Object.fromEntries(Object.entries(golden.goldenHashes(other)).filter(([file]) => file.startsWith("work/")));
+    const lane = join(other, "lane");
+    const copy = join(lane, "work", "compiler", "__golden__");
+    mkdirSync(join(copy, "deep"), { recursive: true });
+    for (const name of ["a.d.ts", "b.js", "deep/c.txt"]) writeFileSync(join(copy, name), `${name}\n`);
+    const same = golden.goldenFaults(lane, hashes);
+    // Stryker leaves out the last line end of a file that it prints again.
+    writeFileSync(join(copy, "a.d.ts"), "a.d.ts");
+    rmSync(join(copy, "deep", "c.txt"));
+    const faults = golden.goldenFaults(lane, hashes);
+    rmSync(other, { recursive: true });
+    expect(Object.keys(hashes)).toEqual(["work/compiler/__golden__/a.d.ts", "work/compiler/__golden__/b.js", "work/compiler/__golden__/deep/c.txt"]);
+    expect(same).toEqual([]);
+    expect(faults).toEqual(["work/compiler/__golden__/a.d.ts: changed", "work/compiler/__golden__/deep/c.txt: missing"]);
   });
 
   it("LANE.PARTS: each part of module.ts starts on the line after the end of the part before it", async () => {

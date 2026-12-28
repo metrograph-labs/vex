@@ -193,6 +193,12 @@ A mutant at the top level of a module can make the module throw when it loads. T
 
 A test file with an import that finds no file in the copy also does not load. `layout.ts` lists each folder that `prepare.mjs` copies. Then `prepare.mjs` fails for each relative import that finds no file in the copy (V-072). When a test reads a file of another folder of the repository, add that folder to `COPIES`.
 
+## The golden files
+
+A test compares its output with a golden file: a file in a folder `__golden__`. Stryker prints each file that it mutates again, with other line breaks and with no line end after the last line. So a golden file with a name such as `module-record.d.ts` must stay out of the mutated files. The function `sourceFiles` of `layout.ts` leaves out each file of such a folder, for each name (`LANE.GOLDEN`).
+
+A golden file that is missing and a golden file that is changed give the same line in CI: `Snapshot … mismatched`. So `prepare.mjs` writes the hash of each golden file of the repository to `work/golden.json`. Then `vitest.config.ts` compares the files of its folder with these hashes. The load check loads that file in the copy, and Stryker loads it in its own copy of the copy. A fault stops the part before its first test, and the error names each file as `missing` or `changed`.
+
 ## A local run
 
 This machine has little memory, so a local run mutates one package at a time, with two workers:

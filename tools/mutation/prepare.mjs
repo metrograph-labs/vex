@@ -3,6 +3,7 @@
 // of that folder. Stryker does not mutate the copies outside work/.
 import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { GOLDEN_FILE, goldenHashes } from "./golden.ts";
 import { COPIES, ENTRIES_FILE, laneEntries, textInCopy, unresolvedImports } from "./layout.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -16,6 +17,8 @@ for (const c of COPIES.filter((copy) => copy.imports !== undefined)) {
 }
 // The plugin of vitest.config.ts gives each entry of the export maps from this file (V-102).
 writeFileSync(`${here}${ENTRIES_FILE}`, `${JSON.stringify(laneEntries(root), null, 2)}\n`);
+// vitest.config.ts compares each golden file of its folder with these hashes of the repository (LANE.GOLDEN).
+writeFileSync(`${here}${GOLDEN_FILE}`, `${JSON.stringify(goldenHashes(root), null, 2)}\n`);
 // A test file whose import finds no file does not load, and its mutants survive with no error (V-072). A test that reads a
 // file outside the copy fails at the dry run of each part (V-103).
 const unresolved = unresolvedImports(root);
