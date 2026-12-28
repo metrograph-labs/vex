@@ -115,7 +115,7 @@ totals["cost"]; // => { kind: "sum", value: 170 }
 totals["each"]; // => { kind: "rate", value: 4.25 }
 ```
 
-A formula column can have a function `check`. It gets each value that fits the type of the column, and it gives the reason that the value is not good. The cell then has the error `#VALUE!` with this reason. `withColumns(program, column)` gives another node for each reference to a column, for example for a new name of a column.
+A formula column can have a function `check`. It gets each value that fits the type of the column, and it gives the reason that the value is not good. The cell then has the error `#VALUE!` with this reason, and it does not count in a total. `withColumns(program, column)` gives another node for each reference to a column, for example for a new name of a column.
 
 The rules are in [the specification](https://github.com/metrograph-labs/vex/blob/main/spec/README.md#14-the-table-entry).
 

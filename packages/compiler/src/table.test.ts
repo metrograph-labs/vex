@@ -77,6 +77,26 @@ describe("the cells of a table", () => {
     expect(asked).toEqual(["2026-12-28", "2026-02-30"]);
   });
 
+  it("TABLE.CELLS.CHECK: a check that throws gives an error in its cell only", () => {
+    const cases: readonly (readonly [unknown, string])[] = [[new Error("no calendar"), "The check of the column failed: no calendar"], [null, "The check of the column failed."]];
+    for (const [thrown, problem] of cases) {
+      const check = (value: unknown): undefined => {
+        if (value === 2) throw thrown;
+      };
+      const found = tableCells([number("a"), { ...formula("x", $("a")), check }], [{ a: 1 }, { a: 2 }, { a: 3 }], { domains });
+      expect(found).toEqual({ rows: [{ x: { value: 1 } }, { x: { error: { code: "#CALC!", problem } } }, { x: { value: 3 } }], errors: 1, late: 0 });
+    }
+  });
+
+  it("TABLE.CELLS.CHECK: a total leaves out each row with a cell that the check rejected, and it counts the row", () => {
+    const columns = [number("z"), { ...formula("x", app("multiply", $("z"), lit(2))), check: (value: unknown) => (Number(value) < 0 ? "The amount is negative." : undefined) }, formula("y", app("divide", $("x"), $("z")))];
+    const values = [{ z: -1 }, { z: 3 }];
+    const { rows } = tableCells(columns, values, { domains });
+    expect(rows[0]).toEqual({ x: { error: { code: "#VALUE!", problem: "The amount is negative." } }, y: { value: 2 } });
+    const found = tableTotals(columns, values.map((row, i) => ({ values: row, formulas: rows[i] })), { domains });
+    expect(found).toMatchObject({ z: { value: 2 }, x: { kind: "sum", value: 6, skipped: 1 }, y: { kind: "rate", value: 2, skipped: 1 } });
+  });
+
   it("TABLE.COLUMNS: gives each reference another node from left to right, and keeps only the fields of the nodes", () => {
     const program = Object.freeze({ tag: "app", op: "add", note: "x", args: [{ tag: "ref", path: ["a"], note: "x" }, app("multiply", $("b"), { tag: "lit", value: 2, note: "x" } as unknown as Expr), $("a")] }) as unknown as Expr;
     const read: string[] = [];
@@ -85,6 +105,15 @@ describe("the cells of a table", () => {
     expect(renamed).toEqual(app("add", $("c"), app("multiply", $("b"), lit(2)), $("c")));
     expect(JSON.stringify(renamed)).not.toContain("note");
     expect(JSON.stringify(program)).toContain("note");
+  });
+
+  it("TABLE.COLUMNS: throws the reason for a program that is not the program of a cell", () => {
+    for (const bad of [ref(["a", "b"]), each(axes.all, $("a")), { tag: "none" } as unknown as Expr]) {
+      const reason = cellProgramError(bad)!;
+      expect(reason).toBeDefined();
+      expect(() => withColumns(app("add", $("a"), bad), $)).toThrow(TypeError);
+      expect(() => withColumns(bad, $)).toThrow(reason);
+    }
   });
 
   it("TABLE.COLUMNS: a new name of each column in the formula and in the rows gives the same cells", () => {
