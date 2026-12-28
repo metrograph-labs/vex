@@ -6,155 +6,143 @@
 
 ## . (build/index.d.ts): names
 
-DEFAULT_AFTER: build/index.d.ts#DEFAULT_AFTER
-type DefaultTierOptions: build/index.d.ts#DefaultTierOptions
-type ErrorSite: build/index.d.ts#ErrorSite
-FALLBACK: build/index.d.ts#FALLBACK
-type Fail: build/index.d.ts#Fail
-type Fallback: build/index.d.ts#Fallback
-type GenerateOptions: build/index.d.ts#GenerateOptions
-type Generated: build/index.d.ts#Generated
-type LExpr: build/index.d.ts#LExpr
-type LStmt: build/index.d.ts#LStmt
-type LazyError: build/index.d.ts#LazyError
-type LoopProgram: build/index.d.ts#LoopProgram
-type PrimOp: build/index.d.ts#PrimOp
-type Runtime: build/index.d.ts#Runtime
-type RuntimeFn: build/index.d.ts#RuntimeFn
-type RuntimeOptions: build/index.d.ts#RuntimeOptions
-type Schema: build/facts.chunk.d.ts#Schema
-type Tier2: build/index.d.ts#Tier2
-type TierStats: build/index.d.ts#TierStats
-type TieredOptions: build/index.d.ts#TieredOptions
-type TieredProgram: build/index.d.ts#TieredProgram
-createRuntime: build/index.d.ts#createRuntime
-generate: build/index.d.ts#generate
-installTier2: build/index.d.ts#installTier2
-load: build/index.d.ts#load
-tiered: build/index.d.ts#tiered
-tieredExpr: build/index.d.ts#tieredExpr
+DEFAULT_AFTER: .#DEFAULT_AFTER
+type DefaultTierOptions: .#DefaultTierOptions
+type ErrorSite: .#ErrorSite
+FALLBACK: .#FALLBACK
+type Fail: .#Fail
+type Fallback: .#Fallback
+type GenerateOptions: .#GenerateOptions
+type Generated: .#Generated
+type LExpr: .#LExpr
+type LStmt: .#LStmt
+type LazyError: .#LazyError
+type LoopProgram: .#LoopProgram
+type PrimOp: .#PrimOp
+type Runtime: .#Runtime
+type RuntimeFn: .#RuntimeFn
+type RuntimeOptions: .#RuntimeOptions
+type Schema: .#Schema
+type Tier2: .#Tier2
+type TierStats: .#TierStats
+type TieredOptions: .#TieredOptions
+type TieredProgram: .#TieredProgram
+createRuntime: .#createRuntime
+generate: .#generate
+installTier2: .#installTier2
+load: .#load
+tiered: .#tiered
+tieredExpr: .#tieredExpr
 
 ## ./default (build/default-entry.d.ts): names
 
 
 ## ./module (build/module-entry.d.ts): names
 
-type DispatchModuleOptions: build/module-entry.d.ts#DispatchModuleOptions
-type Emitted: build/module-entry.d.ts#Emitted
-type ListKind: build/facts.chunk.d.ts#ListKind
-type ModuleOptions: build/module-entry.d.ts#ModuleOptions
-type ModuleSchema: build/module-entry.d.ts#ModuleSchema
-type SheetModuleOptions: build/module-entry.d.ts#SheetModuleOptions
-emitModule: build/module-entry.d.ts#emitModule
-emitModuleTypes: build/module-entry.d.ts#emitModuleTypes
-emitSheetModule: build/module-entry.d.ts#emitSheetModule
-functionText: build/module-entry.d.ts#functionText
+type DispatchModuleOptions: ./module#DispatchModuleOptions
+type Emitted: ./module#Emitted
+type ListKind: ./module#ListKind
+type ModuleOptions: ./module#ModuleOptions
+type ModuleSchema: ./module#ModuleSchema
+type SheetModuleOptions: ./module#SheetModuleOptions
+emitModule: ./module#emitModule
+emitModuleTypes: ./module#emitModuleTypes
+emitSheetModule: ./module#emitSheetModule
+functionText: ./module#functionText
 
 ## Declarations
 
-### build/facts.chunk.d.ts#ListKind
-export interface ListKind {
-  readonly list: Kind | ListKind;
-  readonly texts?: boolean;
-}
-
-### build/facts.chunk.d.ts#Schema
-export interface Schema {
-  readonly fields?: Readonly<Record<string, Kind | ListKind>>;
-  readonly vars?: Readonly<Record<string, Kind | ListKind>>;
-  readonly optional?: readonly string[];
-}
-
-### build/index.d.ts#DEFAULT_AFTER
+### .#DEFAULT_AFTER
 export declare const DEFAULT_AFTER = 64;
 
-### build/index.d.ts#DefaultTierOptions
+### .#DefaultTierOptions
 type DefaultTierOptions = Pick<TieredOptions, "after" | "onTier">;
 
-### build/index.d.ts#ErrorSite
-type ErrorSite = {
+### .#ErrorSite
+type ErrorSite =
+{
   readonly t: "key";
-} | {
+} |   {
   readonly t: "text";
   readonly text: ErrorText;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "call";
   readonly name: string;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "missing";
   readonly where: string;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "boolean";
   readonly op: string;
   readonly i: number;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "items";
   readonly op: string;
   readonly what: "numbers" | "booleans";
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "until";
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "limit";
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "fixLimit";
   readonly name: string;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "row";
   readonly name: string;
   readonly join: FixJoin;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "lastKey";
   readonly name: string;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "rows";
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "test";
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "listAxis";
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "op";
   readonly op: string;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "step";
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "ext";
   readonly kind: string;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "addr";
   readonly at: Addr;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "axis";
   readonly axis: Exclude<Axis, {
     readonly t: "where";
   }>;
   readonly path: readonly number[];
-} | {
+} |   {
   readonly t: "args";
   readonly what: string;
   readonly path: readonly number[];
 };
 
-### build/index.d.ts#FALLBACK
+### .#FALLBACK
 export declare const FALLBACK: unique symbol;
 
-### build/index.d.ts#Fail
+### .#Fail
 type Fail = {
   readonly t: "return";
 } | {
@@ -172,15 +160,15 @@ type Fail = {
   readonly keep?: number;
 };
 
-### build/index.d.ts#Fallback
+### .#Fallback
 type Fallback = typeof FALLBACK;
 
-### build/index.d.ts#GenerateOptions
+### .#GenerateOptions
 type GenerateOptions = CompileOptions & {
   readonly schema?: Schema;
 };
 
-### build/index.d.ts#Generated
+### .#Generated
 type Generated = {
   readonly ok: true;
   readonly program: LoopProgram;
@@ -191,7 +179,7 @@ type Generated = {
   readonly reason: string;
 };
 
-### build/index.d.ts#LExpr
+### .#LExpr
 type LExpr = {
   readonly t: "const";
   readonly i: number;
@@ -206,9 +194,9 @@ type LExpr = {
   readonly v: boolean;
 } | {
   readonly t: "fallback";
-} | {
+} |   {
   readonly t: "none";
-} | {
+} |   {
   readonly t: "site";
   readonly i: number;
 } | {
@@ -222,40 +210,41 @@ type LExpr = {
   readonly t: "call";
   readonly fn: RuntimeFn;
   readonly args: readonly LExpr[];
-} | {
+} |   {
   readonly t: "op";
   readonly name: number;
   readonly args: readonly LExpr[];
   readonly kinds: readonly (PrimitiveKind | undefined)[];
-} | {
+} |   {
   readonly t: "memo";
   readonly id: number;
-} | {
+} |   {
   readonly t: "invoke";
   readonly id: number;
   readonly args: readonly LExpr[];
-} | {
+} |   {
   readonly t: "targets";
   readonly axis: number;
   readonly args: readonly [LExpr, LExpr, LExpr];
 };
 
-### build/index.d.ts#LStmt
-type LStmt = {
+### .#LStmt
+type LStmt =
+{
   readonly t: "let";
   readonly n: number;
   readonly value: LExpr;
-} | {
+} |   {
   readonly t: "set";
   readonly n: number;
   readonly value: LExpr;
-} | {
+} |   {
   readonly t: "check";
   readonly ok: LExpr;
   readonly reason: string;
   readonly fail: Fail;
   readonly error?: LExpr;
-} | {
+} |   {
   readonly t: "fail";
   readonly fail: Fail;
   readonly error?: LExpr;
@@ -264,7 +253,7 @@ type LStmt = {
   readonly cond: LExpr;
   readonly yes: readonly LStmt[];
   readonly no: readonly LStmt[];
-} | {
+} |   {
   readonly t: "loop";
   readonly label: number;
   readonly item: number;
@@ -272,20 +261,20 @@ type LStmt = {
   readonly array: number;
   readonly over: LExpr;
   readonly body: readonly LStmt[];
-} | {
+} |   {
   readonly t: "block";
   readonly label: number;
   readonly body: readonly LStmt[];
-} | {
+} |   {
   readonly t: "break";
   readonly label: number;
-} | {
+} |   {
   readonly t: "repeat";
   readonly label: number;
   readonly body: readonly LStmt[];
-} | {
+} |   {
   readonly t: "next";
-} | {
+} |   {
   readonly t: "push";
   readonly n: number;
   readonly value: LExpr;
@@ -294,7 +283,7 @@ type LStmt = {
   readonly value: LExpr;
 };
 
-### build/index.d.ts#LazyError
+### .#LazyError
 interface LazyError {
   readonly site: ErrorSite;
   readonly origin: string;
@@ -305,7 +294,7 @@ interface LazyError {
   readonly b: unknown;
 }
 
-### build/index.d.ts#LoopProgram
+### .#LoopProgram
 interface LoopProgram {
   readonly body: readonly LStmt[];
   readonly locals: number;
@@ -313,10 +302,10 @@ interface LoopProgram {
   readonly constants: readonly unknown[];
 }
 
-### build/index.d.ts#PrimOp
+### .#PrimOp
 type PrimOp = "+" | "/" | "===" | "!==" | "!" | "||" | "&&" | "min" | "max" | "isNumber" | "isFinite" | "isBoolean" | "isString" | "isValue" | "isObject" | "unless" | "get" | "member" | "records" | "recordAt" | "keysOf" | "idxOf" | "valuesOf" | "memoGet" | "memoPut" | "slice" | "entryValue" | "entryOk";
 
-### build/index.d.ts#Runtime
+### .#Runtime
 interface Runtime {
   readonly F: Fallback;
   has(s: Space, key: string): boolean;
@@ -347,61 +336,68 @@ interface Runtime {
   var(vars: Readonly<Record<string, unknown>> | undefined, name: string): unknown;
 }
 
-### build/index.d.ts#RuntimeFn
+### .#RuntimeFn
 type RuntimeFn = "has" | "addr" | "table" | "keys" | "rowIndex" | "rounds" | "step" | "result" | "opts" | "rec" | "list" | "items" | "frozen" | "ext" | "var" | "err" | "raise" | "args" | "bad" | "invalid";
 
-### build/index.d.ts#RuntimeOptions
+### .#RuntimeOptions
 type RuntimeOptions = Options;
 
-### build/index.d.ts#Tier2
+### .#Schema
+export interface Schema {
+  readonly fields?: Readonly<Record<string, Kind | ListKind>>;
+  readonly vars?: Readonly<Record<string, Kind | ListKind>>;
+  readonly optional?: readonly string[];
+}
+
+### .#Tier2
 type Tier2 = (space: Space, origin: string, vars: Readonly<Record<string, unknown>> | undefined, tables: Readonly<Record<string, Space>> | undefined) => unknown;
 
-### build/index.d.ts#TierStats
+### .#TierStats
 interface TierStats {
   readonly runs: number;
   readonly fallbacks: number;
 }
 
-### build/index.d.ts#TieredOptions
+### .#TieredOptions
 type TieredOptions = GenerateOptions & {
   readonly after?: number;
   readonly onTier?: (program: TieredProgram) => void;
 };
 
-### build/index.d.ts#TieredProgram
+### .#TieredProgram
 interface TieredProgram extends Program {
   readonly tier: 1 | 2;
   readonly reason?: string;
   readonly stats: TierStats;
 }
 
-### build/index.d.ts#createRuntime
+### .#createRuntime
 export declare function createRuntime(options: RuntimeOptions): Runtime;
 
-### build/index.d.ts#generate
+### .#generate
 export declare function generate(source: Expr | Envelope, options?: GenerateOptions): Generated;
 
-### build/index.d.ts#installTier2
+### .#installTier2
 export declare function installTier2(options?: DefaultTierOptions): () => void;
 
-### build/index.d.ts#load
+### .#load
 export declare function load(generated: Extract<Generated, {
   readonly ok: true;
 }>): Tier2;
 
-### build/index.d.ts#tiered
+### .#tiered
 export declare function tiered(source: Expr | Envelope, options?: TieredOptions): TieredProgram;
 
-### build/index.d.ts#tieredExpr
+### .#tieredExpr
 export declare function tieredExpr(expr: Expr, options?: TieredOptions): TieredProgram;
 
-### build/module-entry.d.ts#DispatchModuleOptions
+### ./module#DispatchModuleOptions
 interface DispatchModuleOptions extends Omit<ModuleOptions, "dispatch" | "schema"> {
   readonly schema: ModuleSchema;
   readonly dispatch: "run";
 }
 
-### build/module-entry.d.ts#Emitted
+### ./module#Emitted
 type Emitted = {
   readonly ok: true;
   readonly source: string;
@@ -410,7 +406,13 @@ type Emitted = {
   readonly reason: string;
 };
 
-### build/module-entry.d.ts#ModuleOptions
+### ./module#ListKind
+export interface ListKind {
+  readonly list: Kind | ListKind;
+  readonly texts?: boolean;
+}
+
+### ./module#ModuleOptions
 interface ModuleOptions {
   readonly domains?: readonly AnyDomain[];
   readonly schema: Schema;
@@ -425,28 +427,28 @@ interface ModuleOptions {
   readonly input?: "check" | "trust";
 }
 
-### build/module-entry.d.ts#ModuleSchema
+### ./module#ModuleSchema
 interface ModuleSchema {
   readonly fields?: Readonly<Record<string, Kind | ListKind | "any">>;
   readonly vars?: Readonly<Record<string, Kind | ListKind | "any">>;
   readonly optional?: readonly string[];
 }
 
-### build/module-entry.d.ts#SheetModuleOptions
+### ./module#SheetModuleOptions
 interface SheetModuleOptions extends ModuleOptions {
   readonly cells?: CellFormulas;
   readonly kinds?: Readonly<Record<string, Kind | ListKind>>;
   readonly budget?: number;
 }
 
-### build/module-entry.d.ts#emitModule
+### ./module#emitModule
 export declare function emitModule(source: Expr | Envelope, options: ModuleOptions | DispatchModuleOptions): Emitted;
 
-### build/module-entry.d.ts#emitModuleTypes
+### ./module#emitModuleTypes
 export declare function emitModuleTypes(options: ModuleOptions | DispatchModuleOptions): Emitted;
 
-### build/module-entry.d.ts#emitSheetModule
+### ./module#emitSheetModule
 export declare function emitSheetModule(columns: ReadonlyMap<string, Expr>, options: SheetModuleOptions): Emitted;
 
-### build/module-entry.d.ts#functionText
+### ./module#functionText
 export declare function functionText(f: (...a: never[]) => unknown): string;

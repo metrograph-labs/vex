@@ -6,32 +6,32 @@
 
 ## . (build/index.d.ts): names
 
-CATALOG: build/index.d.ts#CATALOG
-DEFAULT_DOMAINS: build/index.d.ts#DEFAULT_DOMAINS
-type Entry: build/index.d.ts#Entry
-type RunInput: build/index.d.ts#RunInput
-type SpaceInput: build/index.d.ts#SpaceInput
-ToolError: build/index.d.ts#ToolError
-catalogText: build/index.d.ts#catalogText
-check: build/index.d.ts#check
-createHost: build/server.chunk.d.ts#createHost
-dataOf: build/index.d.ts#dataOf
-domainText: build/index.d.ts#domainText
-domainsOf: build/index.d.ts#domainsOf
-evaluateAll: build/index.d.ts#evaluateAll
-explainAt: build/index.d.ts#explainAt
-jsonOf: build/index.d.ts#jsonOf
-moduleOf: build/index.d.ts#moduleOf
-programOf: build/index.d.ts#programOf
-resultJson: build/index.d.ts#resultJson
-spaceOf: build/index.d.ts#spaceOf
-vexModule: build/server.chunk.d.ts#vexModule
+CATALOG: .#CATALOG
+DEFAULT_DOMAINS: .#DEFAULT_DOMAINS
+type Entry: .#Entry
+type RunInput: .#RunInput
+type SpaceInput: .#SpaceInput
+ToolError: .#ToolError
+catalogText: .#catalogText
+check: .#check
+createHost: .#createHost
+dataOf: .#dataOf
+domainText: .#domainText
+domainsOf: .#domainsOf
+evaluateAll: .#evaluateAll
+explainAt: .#explainAt
+jsonOf: .#jsonOf
+moduleOf: .#moduleOf
+programOf: .#programOf
+resultJson: .#resultJson
+spaceOf: .#spaceOf
+vexModule: .#vexModule
 
 ## ./module (build/module.d.ts): names
 
-default: build/server.chunk.d.ts#vexModule
-mcpInstructions: build/server.chunk.d.ts#INSTRUCTIONS
-mcpNamespaces: build/module.d.ts#mcpNamespaces
+default: .#vexModule
+mcpInstructions: ./module:mcpInstructions#INSTRUCTIONS
+mcpNamespaces: ./module#mcpNamespaces
 
 ## bin: 1 commands
 
@@ -39,13 +39,13 @@ vex-mcp: ./build/main.js
 
 ## Declarations
 
-### build/index.d.ts#CATALOG
+### .#CATALOG
 export declare const CATALOG: readonly Entry[];
 
-### build/index.d.ts#DEFAULT_DOMAINS
+### .#DEFAULT_DOMAINS
 export declare const DEFAULT_DOMAINS: readonly AnyDomain[];
 
-### build/index.d.ts#Entry
+### .#Entry
 interface Entry {
   readonly name: string;
   readonly d: AnyDomain;
@@ -54,7 +54,7 @@ interface Entry {
   readonly about: string;
 }
 
-### build/index.d.ts#RunInput
+### .#RunInput
 interface RunInput {
   readonly program: unknown;
   readonly space: SpaceInput;
@@ -63,7 +63,7 @@ interface RunInput {
   readonly maxStep?: VexStep | undefined;
 }
 
-### build/index.d.ts#SpaceInput
+### .#SpaceInput
 interface SpaceInput {
   readonly kind: "array" | "record" | "grid" | "tree" | "graph";
   readonly records: unknown;
@@ -71,42 +71,45 @@ interface SpaceInput {
   readonly edges?: Readonly<Record<string, readonly string[]>> | undefined;
 }
 
-### build/index.d.ts#ToolError
+### .#ToolError
 export declare class ToolError extends Error {}
 
-### build/index.d.ts#catalogText
+### .#catalogText
 export declare function catalogText(): string;
 
-### build/index.d.ts#check
+### .#check
 export declare function check(input: {
   readonly program: unknown;
   readonly domains?: readonly string[] | undefined;
   readonly maxStep?: VexStep | undefined;
 }): unknown;
 
-### build/index.d.ts#dataOf
+### .#createHost
+export declare function createHost(faces?: McpHostOptions["faces"], modules?: readonly ProcedureModule[]): McpHost;
+
+### .#dataOf
 export declare function dataOf(data: unknown, domains: readonly AnyDomain[]): unknown;
 
-### build/index.d.ts#domainText
+### .#domainText
 export declare function domainText(self: Entry): string;
 
-### build/index.d.ts#domainsOf
+### .#domainsOf
 export declare function domainsOf(names: readonly string[] | undefined): readonly AnyDomain[];
 
-### build/index.d.ts#evaluateAll
+### .#evaluateAll
 export declare function evaluateAll(input: RunInput & {
   readonly origins?: readonly string[] | undefined;
 }): unknown;
 
-### build/index.d.ts#explainAt
+### .#explainAt
 export declare function explainAt(input: RunInput & {
   readonly origin: string;
 }): string;
 
-### build/index.d.ts#jsonOf
+### .#jsonOf
 export declare function jsonOf(value: unknown, domains: readonly AnyDomain[]): unknown;
 
-### build/index.d.ts#moduleOf
+### .#moduleOf
 export declare function moduleOf(input: {
   readonly program: unknown;
   readonly domains?: readonly string[] | undefined;
@@ -116,27 +119,24 @@ export declare function moduleOf(input: {
   readonly maxStep?: VexStep | undefined;
 }): unknown;
 
-### build/index.d.ts#programOf
+### .#programOf
 export declare function programOf(program: unknown, domains: readonly AnyDomain[], maxStep?: VexStep): Expr;
 
-### build/index.d.ts#resultJson
+### .#resultJson
 export declare function resultJson(r: Result<unknown>, domains: readonly AnyDomain[]): {
   readonly ok: boolean;
   readonly value?: unknown;
   readonly error?: unknown;
 };
 
-### build/index.d.ts#spaceOf
+### .#spaceOf
 export declare function spaceOf(input: SpaceInput, domains: readonly AnyDomain[]): Space;
 
-### build/module.d.ts#mcpNamespaces
+### .#vexModule
+export declare const vexModule: ProcedureModule;
+
+### ./module#mcpNamespaces
 export declare const mcpNamespaces: readonly string[];
 
-### build/server.chunk.d.ts#INSTRUCTIONS
+### ./module:mcpInstructions#INSTRUCTIONS
 export declare const INSTRUCTIONS = "Vex evaluates one formula at each record of a collection, a tree or a grid. Read vex_catalog before a program uses an op. Test a program with vex_check, vex_evaluate and vex_explain before you write it into a project. vex_module gives a standalone module of a program, and vex_slope gives the program of its derivative. vex_table calculates the formula columns and the total row of a table.";
-
-### build/server.chunk.d.ts#createHost
-export declare function createHost(faces?: McpHostOptions["faces"], modules?: readonly ProcedureModule[]): McpHost;
-
-### build/server.chunk.d.ts#vexModule
-export declare const vexModule: ProcedureModule;

@@ -6,77 +6,77 @@
 
 ## . (build/index.d.ts): names
 
-ArbOptions: build/index.d.ts#ArbOptions
-ArbSheet: build/index.d.ts#ArbSheet
-ArbTwoTables: build/index.d.ts#ArbTwoTables
-Arg: build/index.d.ts#Arg
-AxisName: build/index.d.ts#AxisName
-BuilderChain: build/index.d.ts#BuilderChain
-Comparable: build/index.d.ts#Comparable
-DynChain: build/index.d.ts#DynChain
-DynRoot: build/index.d.ts#DynRoot
-FIELDS: build/index.d.ts#FIELDS
-FixGraph: build/index.d.ts#FixGraph
-GraphInput: build/index.d.ts#GraphInput
-LawOptions: build/index.d.ts#LawOptions
-LawProperty: build/index.d.ts#LawProperty
-LawResult: build/index.d.ts#LawResult
-ModelOptions: build/index.d.ts#ModelOptions
-MoveCall: build/index.d.ts#MoveCall
-PATHS: build/index.d.ts#PATHS
-RECORD_KEYS: build/index.d.ts#RECORD_KEYS
-Reduction: build/index.d.ts#Reduction
-RefOutcome: build/index.d.ts#RefOutcome
-ReferenceOptions: build/index.d.ts#ReferenceOptions
-ReferenceSheetRun: build/index.d.ts#ReferenceSheetRun
-SHEET_COLUMNS: build/index.d.ts#SHEET_COLUMNS
-Step: build/index.d.ts#Step
-TreeInput: build/index.d.ts#TreeInput
-VAR: build/index.d.ts#VAR
-arbChain: build/index.d.ts#arbChain
-arbChangedDocument: build/index.d.ts#arbChangedDocument
-arbDoubling: build/index.d.ts#arbDoubling
-arbExpr: build/index.d.ts#arbExpr
-arbFixExpr: build/index.d.ts#arbFixExpr
-arbFixGraph: build/index.d.ts#arbFixGraph
-arbFixProgram: build/index.d.ts#arbFixProgram
-arbGraphInput: build/index.d.ts#arbGraphInput
-arbLiteral: build/index.d.ts#arbLiteral
-arbMove: build/index.d.ts#arbMove
-arbNumberExpr: build/index.d.ts#arbNumberExpr
-arbNumberSpace: build/index.d.ts#arbNumberSpace
-arbOrigin: build/index.d.ts#arbOrigin
-arbRecord: build/index.d.ts#arbRecord
-arbSheet: build/index.d.ts#arbSheet
-arbSheetFormula: build/index.d.ts#arbSheetFormula
-arbSpace: build/index.d.ts#arbSpace
-arbTreeInput: build/index.d.ts#arbTreeInput
-arbTwoTables: build/index.d.ts#arbTwoTables
-assertLaws: build/index.d.ts#assertLaws
-chainText: build/index.d.ts#chainText
-checkLaws: build/index.d.ts#checkLaws
-doubling: build/index.d.ts#doubling
-fromCore: build/index.d.ts#fromCore
-fromReference: build/index.d.ts#fromReference
-lawProperties: build/index.d.ts#lawProperties
-modelChain: build/index.d.ts#modelChain
-referenceEvaluate: build/index.d.ts#referenceEvaluate
-runChain: build/index.d.ts#runChain
-sheetCellsOf: build/index.d.ts#sheetCellsOf
-sheetColumnsOf: build/index.d.ts#sheetColumnsOf
-sheetRowsOf: build/index.d.ts#sheetRowsOf
-structuralEqual: build/index.d.ts#structuralEqual
+ArbOptions: .#ArbOptions
+ArbSheet: .#ArbSheet
+ArbTwoTables: .#ArbTwoTables
+Arg: .#Arg
+AxisName: .#AxisName
+BuilderChain: .#BuilderChain
+Comparable: .#Comparable
+DynChain: .#DynChain
+DynRoot: .#DynRoot
+FIELDS: .#FIELDS
+FixGraph: .#FixGraph
+GraphInput: .#GraphInput
+LawOptions: .#LawOptions
+LawProperty: .#LawProperty
+LawResult: .#LawResult
+ModelOptions: .#ModelOptions
+MoveCall: .#MoveCall
+PATHS: .#PATHS
+RECORD_KEYS: .#RECORD_KEYS
+Reduction: .#Reduction
+RefOutcome: .#RefOutcome
+ReferenceOptions: .#ReferenceOptions
+ReferenceSheetRun: .#ReferenceSheetRun
+SHEET_COLUMNS: .#SHEET_COLUMNS
+Step: .#Step
+TreeInput: .#TreeInput
+VAR: .#VAR
+arbChain: .#arbChain
+arbChangedDocument: .#arbChangedDocument
+arbDoubling: .#arbDoubling
+arbExpr: .#arbExpr
+arbFixExpr: .#arbFixExpr
+arbFixGraph: .#arbFixGraph
+arbFixProgram: .#arbFixProgram
+arbGraphInput: .#arbGraphInput
+arbLiteral: .#arbLiteral
+arbMove: .#arbMove
+arbNumberExpr: .#arbNumberExpr
+arbNumberSpace: .#arbNumberSpace
+arbOrigin: .#arbOrigin
+arbRecord: .#arbRecord
+arbSheet: .#arbSheet
+arbSheetFormula: .#arbSheetFormula
+arbSpace: .#arbSpace
+arbTreeInput: .#arbTreeInput
+arbTwoTables: .#arbTwoTables
+assertLaws: .#assertLaws
+chainText: .#chainText
+checkLaws: .#checkLaws
+doubling: .#doubling
+fromCore: .#fromCore
+fromReference: .#fromReference
+lawProperties: .#lawProperties
+modelChain: .#modelChain
+referenceEvaluate: .#referenceEvaluate
+runChain: .#runChain
+sheetCellsOf: .#sheetCellsOf
+sheetColumnsOf: .#sheetColumnsOf
+sheetRowsOf: .#sheetRowsOf
+structuralEqual: .#structuralEqual
 
 ## Declarations
 
-### build/index.d.ts#ArbOptions
+### .#ArbOptions
 export interface ArbOptions {
   readonly domainValue: fc.Arbitrary<unknown>;
   readonly ops: readonly string[];
   readonly maxDepth?: number;
 }
 
-### build/index.d.ts#ArbSheet
+### .#ArbSheet
 export interface ArbSheet {
   readonly formulas: readonly [Expr, Expr, Expr];
   readonly own: readonly (readonly [string, number, Expr])[];
@@ -84,7 +84,7 @@ export interface ArbSheet {
   readonly reads: readonly (readonly [string, string])[];
 }
 
-### build/index.d.ts#ArbTwoTables
+### .#ArbTwoTables
 export interface ArbTwoTables {
   readonly main: readonly [Expr, Expr, Expr];
   readonly other: readonly [Expr, Expr, Expr];
@@ -93,7 +93,7 @@ export interface ArbTwoTables {
   readonly reads: readonly (readonly [string, string, string])[];
 }
 
-### build/index.d.ts#Arg
+### .#Arg
 export type Arg = {
   readonly k: "field";
   readonly path: string;
@@ -110,22 +110,22 @@ export type Arg = {
 } | {
   readonly k: "var";
   readonly name: string;
-} | {
+} |   {
   readonly k: "rootLit";
   readonly value: number | boolean | string;
-} | {
+} |   {
   readonly k: "rootField";
   readonly path: string;
-} | {
+} |   {
   readonly k: "rec";
   readonly a: Arg;
   readonly b: Arg;
 };
 
-### build/index.d.ts#AxisName
+### .#AxisName
 export type AxisName = "others" | "each" | "neighbors4" | "neighbors8" | "children" | "ancestors" | "descendants" | "siblings" | "window" | "successors" | "predecessors" | "reachable";
 
-### build/index.d.ts#BuilderChain
+### .#BuilderChain
 export interface BuilderChain {
   readonly head: {
     readonly t: "from";
@@ -137,7 +137,7 @@ export interface BuilderChain {
   readonly steps: readonly Step[];
 }
 
-### build/index.d.ts#Comparable
+### .#Comparable
 export type Comparable = {
   readonly ok: true;
   readonly value: unknown;
@@ -146,7 +146,7 @@ export type Comparable = {
   readonly code: string;
 };
 
-### build/index.d.ts#DynChain
+### .#DynChain
 export interface DynChain {
   readonly kind: string;
   readonly program: Expr;
@@ -155,7 +155,7 @@ export interface DynChain {
   result?(k: string): Result<unknown>;
 }
 
-### build/index.d.ts#DynRoot
+### .#DynRoot
 export interface DynRoot {
   from(p: string): DynChain;
   start(v: unknown): DynChain;
@@ -165,10 +165,10 @@ export interface DynRoot {
   rec(fields: Readonly<Record<string, unknown>>): unknown;
 }
 
-### build/index.d.ts#FIELDS
+### .#FIELDS
 export declare const FIELDS: readonly string[];
 
-### build/index.d.ts#FixGraph
+### .#FixGraph
 export interface FixGraph {
   readonly records: Readonly<Record<string, {
     readonly n: number;
@@ -177,13 +177,13 @@ export interface FixGraph {
   readonly edges: Readonly<Record<string, readonly string[]>>;
 }
 
-### build/index.d.ts#GraphInput
+### .#GraphInput
 export interface GraphInput {
   readonly records: Readonly<Record<string, unknown>>;
   readonly edges: Readonly<Record<string, readonly string[]>>;
 }
 
-### build/index.d.ts#LawOptions
+### .#LawOptions
 export interface LawOptions<D> {
   readonly arb: fc.Arbitrary<D>;
   readonly eq?: (a: unknown, b: unknown) => boolean;
@@ -191,20 +191,20 @@ export interface LawOptions<D> {
   readonly domains?: readonly AnyDomain[];
 }
 
-### build/index.d.ts#LawProperty
+### .#LawProperty
 export interface LawProperty {
   readonly name: string;
   readonly check: (numRuns: number) => LawResult;
 }
 
-### build/index.d.ts#LawResult
+### .#LawResult
 export interface LawResult {
   readonly name: string;
   readonly ok: boolean;
   readonly message?: string;
 }
 
-### build/index.d.ts#ModelOptions
+### .#ModelOptions
 export interface ModelOptions {
   readonly keys: readonly string[];
   readonly paths: readonly string[];
@@ -216,7 +216,7 @@ export interface ModelOptions {
   readonly binds?: boolean;
 }
 
-### build/index.d.ts#MoveCall
+### .#MoveCall
 export type MoveCall = {
   readonly t: "to";
   readonly key: string;
@@ -234,20 +234,20 @@ export type MoveCall = {
   readonly t: "parent";
 };
 
-### build/index.d.ts#PATHS
+### .#PATHS
 export declare const PATHS: readonly (readonly string[])[];
 
-### build/index.d.ts#RECORD_KEYS
+### .#RECORD_KEYS
 export declare const RECORD_KEYS: readonly string[];
 
-### build/index.d.ts#Reduction
+### .#Reduction
 export interface Reduction {
   readonly op: "count" | "sum" | "mean" | "min" | "max" | "any" | "all" | "none" | "values" | "first" | "keys" | "errors" | "reduce";
   readonly with?: string;
   readonly strict: boolean;
 }
 
-### build/index.d.ts#RefOutcome
+### .#RefOutcome
 export type RefOutcome = {
   readonly ok: true;
   readonly value: unknown;
@@ -256,7 +256,7 @@ export type RefOutcome = {
   readonly code: ErrorCode;
 };
 
-### build/index.d.ts#ReferenceOptions
+### .#ReferenceOptions
 export interface ReferenceOptions {
   readonly space: Space;
   readonly origin: string;
@@ -267,16 +267,16 @@ export interface ReferenceOptions {
   readonly extensions?: Readonly<Record<string, ExtHandler>>;
 }
 
-### build/index.d.ts#ReferenceSheetRun
+### .#ReferenceSheetRun
 export declare class ReferenceSheetRun {
   constructor(columns: ReadonlyMap<string, Expr>, opts: SheetOptions);
   cell(column: string, key: string, table?: string): Result<unknown>;
 }
 
-### build/index.d.ts#SHEET_COLUMNS
+### .#SHEET_COLUMNS
 export declare const SHEET_COLUMNS: readonly ["A", "B", "C"];
 
-### build/index.d.ts#Step
+### .#Step
 export type Step = {
   readonly t: "from";
   readonly path: string;
@@ -310,110 +310,110 @@ export type Step = {
   readonly reduce?: Reduction;
 };
 
-### build/index.d.ts#TreeInput
+### .#TreeInput
 export interface TreeInput {
   readonly records: Readonly<Record<string, unknown>>;
   readonly parents: Readonly<Record<string, string | null>>;
 }
 
-### build/index.d.ts#VAR
+### .#VAR
 export declare const VAR = "x";
 
-### build/index.d.ts#arbChain
+### .#arbChain
 export declare function arbChain(o: ModelOptions, depth?: number, vars?: boolean): fc.Arbitrary<BuilderChain>;
 
-### build/index.d.ts#arbChangedDocument
+### .#arbChangedDocument
 export declare const arbChangedDocument: (opts: ArbOptions, domains: readonly AnyDomain[]) => fc.Arbitrary<unknown>;
 
-### build/index.d.ts#arbDoubling
+### .#arbDoubling
 export declare const arbDoubling: (maxDepth?: number) => fc.Arbitrary<Expr>;
 
-### build/index.d.ts#arbExpr
+### .#arbExpr
 export declare function arbExpr(opts: ArbOptions): fc.Arbitrary<Expr>;
 
-### build/index.d.ts#arbFixExpr
+### .#arbFixExpr
 export declare function arbFixExpr(maxDepth?: number): fc.Arbitrary<Expr>;
 
-### build/index.d.ts#arbFixGraph
+### .#arbFixGraph
 export declare const arbFixGraph: fc.Arbitrary<FixGraph>;
 
-### build/index.d.ts#arbFixProgram
+### .#arbFixProgram
 export declare function arbFixProgram(maxDepth?: number): fc.Arbitrary<Expr>;
 
-### build/index.d.ts#arbGraphInput
+### .#arbGraphInput
 export declare const arbGraphInput: (domainValue: fc.Arbitrary<unknown>) => fc.Arbitrary<GraphInput>;
 
-### build/index.d.ts#arbLiteral
+### .#arbLiteral
 export declare const arbLiteral: (domainValue: fc.Arbitrary<unknown>) => fc.Arbitrary<unknown>;
 
-### build/index.d.ts#arbMove
+### .#arbMove
 export declare const arbMove: fc.Arbitrary<FixedMove>;
 
-### build/index.d.ts#arbNumberExpr
+### .#arbNumberExpr
 export declare function arbNumberExpr(maxDepth?: number): fc.Arbitrary<Expr>;
 
-### build/index.d.ts#arbNumberSpace
+### .#arbNumberSpace
 export declare const arbNumberSpace: fc.Arbitrary<Space>;
 
-### build/index.d.ts#arbOrigin
+### .#arbOrigin
 export declare const arbOrigin: (s: Space) => fc.Arbitrary<string>;
 
-### build/index.d.ts#arbRecord
+### .#arbRecord
 export declare const arbRecord: (domainValue: fc.Arbitrary<unknown>) => fc.Arbitrary<unknown>;
 
-### build/index.d.ts#arbSheet
+### .#arbSheet
 export declare const arbSheet: fc.Arbitrary<ArbSheet>;
 
-### build/index.d.ts#arbSheetFormula
+### .#arbSheetFormula
 export declare const arbSheetFormula: (tables?: readonly string[]) => fc.Arbitrary<Expr>;
 
-### build/index.d.ts#arbSpace
+### .#arbSpace
 export declare const arbSpace: (domainValue: fc.Arbitrary<unknown>) => fc.Arbitrary<Space>;
 
-### build/index.d.ts#arbTreeInput
+### .#arbTreeInput
 export declare const arbTreeInput: (domainValue: fc.Arbitrary<unknown>) => fc.Arbitrary<TreeInput>;
 
-### build/index.d.ts#arbTwoTables
+### .#arbTwoTables
 export declare const arbTwoTables: fc.Arbitrary<ArbTwoTables>;
 
-### build/index.d.ts#assertLaws
+### .#assertLaws
 export declare function assertLaws<D>(domain: AnyDomain, opts: LawOptions<D>): void;
 
-### build/index.d.ts#chainText
+### .#chainText
 export declare function chainText(c: BuilderChain): string;
 
-### build/index.d.ts#checkLaws
+### .#checkLaws
 export declare function checkLaws<D>(domain: AnyDomain, opts: LawOptions<D>): readonly LawResult[];
 
-### build/index.d.ts#doubling
+### .#doubling
 export declare function doubling(leaf: Expr, depth: number): Expr;
 
-### build/index.d.ts#fromCore
+### .#fromCore
 export declare const fromCore: (r: Result<unknown>) => Comparable;
 
-### build/index.d.ts#fromReference
+### .#fromReference
 export declare const fromReference: (r: RefOutcome) => Comparable;
 
-### build/index.d.ts#lawProperties
+### .#lawProperties
 export declare function lawProperties<D>(domain: AnyDomain, opts: LawOptions<D>): readonly LawProperty[];
 
-### build/index.d.ts#modelChain
+### .#modelChain
 export declare function modelChain(c: BuilderChain): Expr;
 
-### build/index.d.ts#referenceEvaluate
+### .#referenceEvaluate
 export declare function referenceEvaluate(e: Expr | Envelope, opts: ReferenceOptions): RefOutcome;
 
-### build/index.d.ts#runChain
+### .#runChain
 export declare function runChain(c: BuilderChain, root: DynRoot, vars?: Readonly<Record<string, unknown>>): DynChain;
 
-### build/index.d.ts#sheetCellsOf
+### .#sheetCellsOf
 export declare function sheetCellsOf(own: ArbSheet["own"]): Map<string, Map<string, Expr>>;
 
-### build/index.d.ts#sheetColumnsOf
+### .#sheetColumnsOf
 export declare const sheetColumnsOf: (fs: readonly Expr[]) => Map<string, Expr>;
 
-### build/index.d.ts#sheetRowsOf
+### .#sheetRowsOf
 export declare const sheetRowsOf: (vs: readonly number[]) => Space;
 
-### build/index.d.ts#structuralEqual
+### .#structuralEqual
 export declare function structuralEqual(a: unknown, b: unknown): boolean;
