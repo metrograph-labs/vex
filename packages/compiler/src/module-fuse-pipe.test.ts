@@ -136,6 +136,29 @@ describe("COMPILE.MODULE.FUSE.PIPE: a chain of list ops is one loop", () => {
     }
   });
 
+  it("COMPILE.MODULE.FUSE.PIPE: a chain that reads no key has one loop and one array, and a step that reads the key keeps the list before it", () => {
+    const all = each(axes.all, ref("n"));
+    const chain = (factor: Expr): Expr => op("sortBy", op("append", map(filter(all, above(0)), op("multiply", x, factor)), op("fill", lit(1), lit(1))));
+    const constant = printed(chain(lit(2)));
+    const body = constant.slice(constant.indexOf("export function run"));
+    expect(arrays(body)).toBe(1);
+    // The filter gives one list for the run. In the loop over the keys, each key would make that list again.
+    const source = printed(chain(w));
+    const run = source.slice(source.indexOf("export function run"));
+    expect(arrays(run)).toBe(2);
+    expect(arrays(run.slice(run.indexOf("const out = new Array(n);")))).toBe(1);
+    for (const e of [chain(lit(2)), chain(w), chain(n)]) expectSame(e);
+  });
+
+  it("COMPILE.MODULE.FUSE.PIPE: an append of an each and an array copies the array in one call, and the same append in a sort pushes the array", () => {
+    const joined = op("append", mapped, xs);
+    expect(runOf(joined)).toMatch(/\bAP\(L/);
+    expect(runOf(op("append", each(axes.window(-1, 1), ref("w")), op("sortBy", xs)))).toContain(".concat(");
+    expect(arrays(runOf(op("sortBy", joined)))).toBe(1);
+    expect({ loops: loops(runOf(op("append", mapped, map(xs, op("add", x, w))))), arrays: arrays(runOf(op("append", mapped, map(xs, op("add", x, w))))) }).toStrictEqual({ loops: 2, arrays: 1 });
+    for (const e of [joined, op("append", xs, mapped), op("sortBy", joined), op("sortBy", op("append", xs, joined)), op("append", joined, more)]) expectSame(e);
+  });
+
   it("COMPILE.MODULE.FUSE.PIPE: a list that a second part reads, and the list of a reversed axis, keep their arrays", () => {
     const shared = let_({ ys: mapped }, op("add", op("sum", map(v("ys"), op("add", x, lit(1)))), op("count", v("ys"))));
     const reversed = op("sortBy", each(axes.reverse(axes.list(mapped)), op("add", x, lit(1)), undefined, ["x"]));
@@ -201,6 +224,8 @@ const mode: fc.Arbitrary<readonly Expr[]> = fc.constantFrom([], [], [STRICT]);
 const source: fc.Arbitrary<Expr> = fc.oneof(
   fc.constantFrom(xs, xs, op("fill", lit(2), n), op("fill", lit(1), op("divide", n, w)), NONE, map(xs, op("add", x, n))),
   fc.constantFrom(ref("w"), op("divide", lit(1), ref("w")), op("gone", ref("w"))).map((e) => each(axes.window(-1, 1), e)),
+  // A list that reads no key is a constant of the run.
+  fc.constantFrom(ref("n"), op("divide", lit(1), ref("w"))).map((e) => each(axes.all, e)),
 );
 /** One step of a chain: a filter, a map, an append on one of the two sides, or a sort. */
 const step: fc.Arbitrary<(list: Expr) => Expr> = fc.oneof(

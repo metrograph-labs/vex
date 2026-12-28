@@ -166,7 +166,8 @@ describe("COMPILE.MODULE.EACH.SAME: an each that gives its list again", () => {
   it("COMPILE.MODULE.EACH.SAME: each other each over a list keeps its loop (P17)", () => {
     const others: Readonly<Record<string, Expr>> = {
       // The test of where reads the record at the key of each item (AXIS.LIST.SCOPE).
-      where: each(axes.where(axes.list(inv), op("gt", n, lit(0))), v("y"), undefined, ["y"]),
+      // The sort keeps an array, so the loop of the test is not the loop of the list (COMPILE.MODULE.FUSE.PIPE).
+      where: each(axes.where(axes.list(op("sortBy", inv)), op("gt", n, lit(0))), v("y"), undefined, ["y"]),
       reverse: each(axes.reverse(axes.list(xs)), v("y"), undefined, ["y"]),
       index: each(axes.list(xs), v("k"), undefined, ["y", "k"]),
       outer: let_({ z: lit(4) }, each(axes.list(xs), v("z"), undefined, ["y"])),

@@ -2460,6 +2460,8 @@ class Printer {
   readonly #outputs = new WeakMap<Code, number>();
   /** The loop of each list that another loop can take in (COMPILE.MODULE.FUSE.PIPE). */
   readonly #pipes = new WeakMap<Code, () => Pipe>();
+  /** The heads of the sorts. The sort takes the array of its head, so a chain of append at such a place is one output. */
+  readonly #sorted = new WeakSet<Expr>();
 
   constructor(expr: Expr, options: ModuleOptions, keys: KeyPrint, starts: EmptyStarts, sheet?: SheetInfo) {
     this.#keys = keys;
@@ -3505,7 +3507,7 @@ class Printer {
     if (strict !== undefined) return this.#flatEach(head as ExprOf<"each">, strict, ctx, this.#keepOwner(e));
     // With fuse, a chain of append with a part that pushes its items is one output (COMPILE.MODULE.FUSE).
     const joined = op === "append" ? this.#appendStrict(e, ctx) : undefined;
-    if (joined !== undefined && args.slice(0, 2).some((x) => this.#pushes(x, ctx))) return this.#appendChain(e, joined, ctx);
+    if (joined !== undefined && this.#joins(e, joined, ctx)) return this.#appendChain(e, joined, ctx);
     if (head !== undefined && BUILD_OPS.has(op) && this.#isList(head, ctx)) return this.#build(op, head, rest, ctx, this.#own.get(e));
     if (head !== undefined && (FOLD_OPS.has(op) || op === "nth") && this.#isList(head, ctx)) return this.#overList(op, head, rest, ctx);
     // An argument can be a list (COMPILE.MODULE.LIST.ARG).
@@ -3818,10 +3820,10 @@ class Printer {
    * This method gives the loop over the targets of an axis: the statements before it, its bounds and the key that it
    * skips. `start` has the levels of the address, and `inner` is the position at a target. The axes all, others,
    * window and list have a loop. In a tree space, the axes of a tree have a loop too. With `as`, a loop over the axis
-   * list binds the value and the index of each item after its check (COMPILE.MODULE.LIST.ITEM). With `takesPipe`, the loop
+   * list binds the value and the index of each item after its check (COMPILE.MODULE.LIST.ITEM). With `reader`, the loop
    * over a list with a pipe is the loop of that list (COMPILE.MODULE.FUSE.PIPE). Then the loop has no array and no `parts`.
    */
-  #targetLoop(axis: Axis, at: readonly Move[], ctx: Ctx, as?: ItemNames, takesPipe = false): {
+  #targetLoop(axis: Axis, at: readonly Move[], ctx: Ctx, as?: ItemNames, reader?: Expr): {
     readonly s: string[];
     readonly j: string;
     /** The statements of a pipe at the start of each target, before the key (COMPILE.MODULE.FUSE.PIPE). */
@@ -3870,10 +3872,13 @@ class Printer {
         if (named !== undefined) s.push(...named.s);
         return { s, j, head: forHead(q, parts), parts, key: [`const ${j} = ${q};`], check: [...(named?.check ?? [])], checkSafe: true, skip: undefined, fixed: false, start: range.count.deps, startSafe: range.count.safe, tests, inner, texts: true, items: named?.items ?? NO_NAMES, item: named?.level };
       }
-      const list = this.#hoist(this.#listOf(base.list, ctx), hasLoop(base.list));
+      const raw = this.#listOf(base.list, ctx);
+      const takes = reader !== undefined && !reverse && as !== undefined && this.#pipes.has(raw);
+      // A constant of the run goes into its loop only when that loop is a constant too. Else each key makes the list again.
+      const list = takes && [reader, ...tests].every((x) => this.#ofRun(x, ctx, as)) ? raw : this.#hoist(raw, hasLoop(base.list));
       // A key of a literal or of fill is not the position of a record. Such a focus is a key of a list of the code only.
       const texts = (list.v.list as ListInfo).texts === true;
-      const pipe = takesPipe && !reverse && as !== undefined ? this.#pipes.get(list)?.() : undefined;
+      const pipe = takes ? this.#pipes.get(list)?.() : undefined;
       if (pipe !== undefined) {
         // The count is only for the reverse order, which takes no pipe.
         const named = this.#itemNames(as as ItemNames, list.v.list as ListInfo, pipe.value, () => "0", false);
@@ -4039,7 +4044,7 @@ class Printer {
   #list(op: string, target: ExprOf<"each">, rest: readonly Expr[], ctx: Ctx): Code {
     const { strict, step } = this.#foldOptions(op, rest);
     const at = target.at ?? [];
-    const { s, j, pre = [], head, key, check, checkSafe, skip, fixed, start, startSafe, tests, inner, texts, items, item: own } = this.#targetLoop(target.axis, at, ctx, target.as, true);
+    const { s, j, pre = [], head, key, check, checkSafe, skip, fixed, start, startSafe, tests, inner, texts, items, item: own } = this.#targetLoop(target.axis, at, ctx, target.as, target.body);
     const { level } = inner;
     // Inside the loop, a constant of the run evaluates once, before the loop over the keys of the run. The tests do not
     // see the names of the items, and the body sees them (AXIS.LIST.SCOPE).
@@ -4264,7 +4269,7 @@ class Printer {
     const alias = this.#sameList(e, ctx);
     if (alias !== undefined) return alias;
     const at = e.at ?? [];
-    const { s, j, pre = [], head, key, check, checkSafe, skip, start, startSafe, tests, inner, texts, items, item: own } = this.#targetLoop(e.axis, at, ctx, e.as, true);
+    const { s, j, pre = [], head, key, check, checkSafe, skip, start, startSafe, tests, inner, texts, items, item: own } = this.#targetLoop(e.axis, at, ctx, e.as, e.body);
     const testCodes = tests.map((t) => this.#hoist(this.expr(t, inner), hasLoop(t)));
     // The value of an item can be a list, for flat (LIST.FLAT). The facts of the list tell it.
     if (this.#wantList.has(e)) this.#wantList.add(e.body);
@@ -4297,6 +4302,17 @@ class Printer {
    */
   #pipe(c: Code, pipe: () => Pipe): void {
     if (this.#pipesOn()) this.#pipes.set(c, pipe);
+  }
+
+  /**
+   * This method tells if an expression in a loop over a list reads no key of the run. It can read constants of the run, the
+   * item and the record at the target. The answer is `false` for each form that the method does not know. That answer costs an array and no value.
+   */
+  #ofRun(e: Expr, ctx: Ctx, as: ItemNames): boolean {
+    if (e.tag === "lit") return true;
+    if (e.tag === "var") return as.includes(e.name) || ctx.env.get(e.name)?.deps.size === 0;
+    if (e.tag === "ref") return (e.at ?? []).length === 0;
+    return e.tag === "app" && e.args.every((x) => this.#ofRun(x, ctx, as));
   }
 
   /** This method tells if a reader can take the loop of an each in: with `fuse`, and not in a sheet with a search. */
@@ -4358,7 +4374,7 @@ class Printer {
    * length. Each other list gets a new output. This output is not fresh, because the loop can hold it.
    */
   #flatEach(e: ExprOf<"each">, strict: boolean, ctx: Ctx, owner?: Owner): Code {
-    const { s, j, pre = [], head, key, check, checkSafe, skip, start, startSafe, tests, inner, texts, items, item: own, array } = this.#targetLoop(e.axis, e.at ?? [], ctx, e.as, true);
+    const { s, j, pre = [], head, key, check, checkSafe, skip, start, startSafe, tests, inner, texts, items, item: own, array } = this.#targetLoop(e.axis, e.at ?? [], ctx, e.as, e.body);
     const testCodes = tests.map((t) => this.#hoist(this.expr(t, inner), hasLoop(t)));
     const o = this.fresh("o");
     // The axis of a filter is the axis list of the name of the owner, so the loop goes over an array.
@@ -4480,6 +4496,25 @@ class Printer {
     return e.op === "if" && rest.length === 2 && rest.every((x) => this.#isList(x, ctx)) && rest.some((x) => this.#pushes(x, ctx));
   }
 
+  /** This method gives the lists of a chain of append, in order. Each one has the option strict of its own append. */
+  #appendLists(e: ExprOf<"app">, strict: boolean, ctx: Ctx): readonly { readonly e: Expr; readonly strict: boolean }[] {
+    return e.args.slice(0, 2).flatMap((x) => {
+      const joined = this.#link(x, ctx);
+      return joined === undefined ? [{ e: x, strict }] : this.#appendLists(x as ExprOf<"app">, joined, ctx);
+    });
+  }
+
+  /**
+   * This method tells if a chain of append prints as one output (COMPILE.MODULE.FUSE). One list that pushes its items is
+   * sufficient, but not when each such list is an each and the chain also has an array. There `concat` copies the array
+   * at a lower cost than a loop. `sortBy` sorts the output in place, so its chain is one output also then.
+   */
+  #joins(e: ExprOf<"app">, strict: boolean, ctx: Ctx): boolean {
+    const lists = this.#appendLists(e, strict, ctx).map((x) => x.e);
+    const pushes = lists.filter((x) => this.#pushes(x, ctx));
+    return pushes.length > 0 && (this.#sorted.has(e) || pushes.length === lists.length || pushes.some((x) => x.tag !== "each"));
+  }
+
   /**
    * This method prints a chain of append as one output array (COMPILE.MODULE.FUSE). Each part pushes its items into the
    * output, in order. A part that fails is the error of the chain, as the error of a list is the error of append. The
@@ -4510,14 +4545,7 @@ class Printer {
    * that is a constant of the run evaluates once, before the loop over the keys.
    */
   #pushAppend(e: ExprOf<"app">, strict: boolean, ctx: Ctx, o: string, settle?: boolean): Pushed {
-    const lists: { readonly e: Expr; readonly strict: boolean }[] = [];
-    const walk = (x: Expr, s: boolean): void => {
-      const joined = this.#link(x, ctx);
-      if (joined === undefined) lists.push({ e: x, strict: s });
-      else for (const y of (x as ExprOf<"app">).args.slice(0, 2)) walk(y, joined);
-    };
-    for (const x of e.args.slice(0, 2)) walk(x, strict);
-    const parts = lists.map((x) => this.#pushPart(x.e, ctx, o, x.strict));
+    const parts = this.#appendLists(e, strict, ctx).map((x) => this.#pushPart(x.e, ctx, o, x.strict));
     const deps = new Set(parts.flatMap((x) => [...x.deps]));
     const now = settle ?? deps.size > 0;
     const list = parts.map((x) => x.list as ListInfo).reduce((a, b) => joinLists(a, b, "append"));
@@ -4644,6 +4672,7 @@ class Printer {
     const options = rest.slice(exprs.length - 1);
     const strict = this.#strict(op, options, op === "sortBy" ? ["strict", "by"] : ["strict"]);
     // The loop of an each puts its items with a value into the sort buffer itself (COMPILE.MODULE.FUSE.PIPE).
+    if (op === "sortBy") this.#sorted.add(head);
     const list = op === "sortBy" && head.tag === "each" && this.#pushes(head, ctx) ? this.#eachChain(head, strict, ctx) : this.#listOf(head, ctx);
     const by = op === "sortBy" ? this.#sortValue(options, list.v.list as ListInfo) : undefined;
     const raw = [list, ...exprs.slice(1).map((x) => this.expr(x, ctx))];
