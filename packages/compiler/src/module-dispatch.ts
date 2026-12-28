@@ -640,7 +640,9 @@ class DispatchPrinter {
     const kind = fields[field] as Kind | ListKind | "any";
     const read = `${record}[${JSON.stringify(field)}]`;
     if (more.length > 0) return { s, code: more.reduce((x, f) => (isFieldName(f) ? `G(${x}, ${JSON.stringify(f)})` : "F()"), read), kind: undefined, atom: false, safe: false };
-    return kind === "any" ? { s, code: `N(${read})`, kind: undefined, atom: false, safe: false } : { s, code: read, kind: primitiveOf(kind), atom: false, safe };
+    // A record can be without a field of the kind any and without an optional field (COMPILE.MODULE.OPTIONAL).
+    if (kind === "any" || this.#options.schema.optional?.includes(field) === true) return { s, code: `N(${read})`, kind: kind === "any" ? undefined : primitiveOf(kind), atom: false, safe: false };
+    return { s, code: read, kind: primitiveOf(kind), atom: false, safe };
   }
 
   #let(e: ExprOf<"let">, at: Place): Piece {
@@ -946,20 +948,29 @@ class DispatchPrinter {
 }
 
 /**
+ * This function gives the reason why no module with the option `dispatch` at `run` has the other options, or `undefined`.
+ * `emitModuleTypes` uses it too, so the types of a module and the module refuse the same options.
+ */
+export function dispatchReason(options: DispatchModuleOptions): string | undefined {
+  if (options.space !== undefined && options.space !== "array") return `the space "${options.space}" with the option "dispatch" at "run"`;
+  if (options.lists === "plain") return 'the option "lists" at "plain" with the option "dispatch" at "run"';
+  if (options.keys === true) return 'the option "keys" with the option "dispatch" at "run"';
+  return undefined;
+}
+
+/**
  * This function gives the source of the module of a program with the option `dispatch` at `run`. The program passed the
  * checks of the interpreter, and each place of it has its own object. A part of the program or an option that such a
  * module does not have throws a `NotStandalone` with the reason.
  */
 export function printDispatched(expr: Expr, options: DispatchModuleOptions, name: string): string {
-  if (options.space !== undefined && options.space !== "array") throw new NotStandalone(`the space "${options.space}" with the option "dispatch" at "run"`);
-  if (options.lists === "plain") throw new NotStandalone('the option "lists" at "plain" with the option "dispatch" at "run"');
-  if (options.keys === true) throw new NotStandalone('the option "keys" with the option "dispatch" at "run"');
-  const bad = nameReason(name);
+  const bad = dispatchReason(options) ?? nameReason(name);
   if (bad !== undefined) throw new NotStandalone(bad);
   const p = new DispatchPrinter(expr, options);
   const value = p.expr(expr, { env: new Map(), focus: new Focus("o", true) });
   // A missing field of the kind any gives the error of Vex at its read, as in the interpreter (REF.MISSING).
-  const fields = Object.entries(options.schema.fields ?? {}).flatMap(([f, k]) => (k === "any" ? [] : [` || !(${p.accepts(k, `r[${JSON.stringify(f)}]`)})`])).join("");
+  const absent = (f: string): string => (options.schema.optional?.includes(f) === true ? `r[${JSON.stringify(f)}] === undefined || r[${JSON.stringify(f)}] === null || ` : "");
+  const fields = Object.entries(options.schema.fields ?? {}).flatMap(([f, k]) => (k === "any" ? [] : [` || !(${absent(f)}${p.accepts(k, `r[${JSON.stringify(f)}]`)})`])).join("");
   const vars = Object.entries(options.schema.vars ?? {}).map(([f, k]) => (k === "any" ? ` || vars[${JSON.stringify(f)}] === undefined` : ` || !(${p.accepts(k, `vars[${JSON.stringify(f)}]`)})`)).join("");
   const C = "const C = (m) => { throw new VexContractError(m); };";
   const run = [

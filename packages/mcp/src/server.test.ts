@@ -46,6 +46,8 @@ describe("the MCP server of Vex", () => {
     expect(JSON.parse(textOf(await client.callTool({ name: "vex_check", arguments: { program } })))).toMatchObject({ ok: true, nodes: 3 });
     expect(textOf(await client.callTool({ name: "vex_explain", arguments: { program, space, origin: "1" } }))).toContain("8");
     expect(textOf(await client.callTool({ name: "vex_module", arguments: { program, domains: ["NumDomain"], schema: { fields: { n: "number" } } } }))).toContain("export function run(");
+    const named = await client.callTool({ name: "vex_module", arguments: { program, domains: ["NumDomain"], schema: { fields: { n: "number" }, optional: ["n"] }, space: "record" } });
+    expect(JSON.parse(textOf(named))).toMatchObject({ ok: true, types: expect.stringContaining("readonly n?: number | null | undefined;") as unknown });
     expect(JSON.parse(textOf(await client.callTool({ name: "vex_slope", arguments: { program, fields: { n: 1 } } })))).toMatchObject({ ok: true, program: { tag: "app" } });
     const columns = [{ name: "n", type: "number" }, { name: "twice", type: "formula", program }];
     expect(JSON.parse(textOf(await client.callTool({ name: "vex_table", arguments: { columns, rows: [{ n: 1 }, { n: 4 }] } })))).toEqual({

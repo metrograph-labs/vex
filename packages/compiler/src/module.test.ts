@@ -1435,7 +1435,7 @@ describe("COMPILE.MODULE.TREE: a module of a tree space", () => {
     // Only the module of a tree space takes the parents. A space of another name gives a reason.
     expect(sourceOf(e, TREE)).toContain("export function run(records, vars, parents) {");
     expect(sourceOf(n)).toContain("export function run(records, vars) {");
-    expect(reasonOf(n, { ...OPTIONS, space: "grid" as "tree" })).toBe('the space "grid" is not "array", "tree" or "graph"');
+    expect(reasonOf(n, { ...OPTIONS, space: "grid" as "tree" })).toBe('the space "grid" is not "array", "tree", "graph" or "record"');
   });
 
   it("COMPILE.MODULE.TREE NAV.PARENT NAV.OFFSET.TREE AXIS.TREE AXIS.GRAPH AXIS.WINDOW: the moves and the axes of a tree give the targets of the interpreter", async () => {

@@ -220,6 +220,25 @@ m.ok && m.source.includes("export function run(records, vars, parents)"); // => 
 
 A host gives the records in an array, and the parents in an array of the same length: `run([{ salary: 10 }, { salary: 5 }], {}, [-1, 0])` gives the values 15 and 5.
 
+A module of named records takes the option `space: "record"` (from the next release). Its run takes an object of records by key, and it gives an object with the value of each key. The list `optional` of the schema names the fields that a record can be without. A read of an absent field gives `VEX_ERROR`. `emitModuleTypes` gives the types of the module.
+
+```ts doctest
+import { app, key, lit, ref } from "@mark1russell7/vex";
+import { emitModule, emitModuleTypes, type ModuleOptions } from "@mark1russell7/vex-compiler/module";
+import { BoolDomain, NumDomain } from "@mark1russell7/vex-domains";
+
+// True when the grid is off for more than one day.
+const long = app("and", ref("stopped", [key("power.grid")]), app("gt", ref("hours", [key("power.grid")]), lit(24)));
+const options: ModuleOptions = { domains: [NumDomain, BoolDomain], schema: { fields: { stopped: "boolean", hours: "number" }, optional: ["hours"] }, space: "record" };
+const m = emitModule(long, options);
+const types = emitModuleTypes(options);
+
+m.ok && m.source.includes("export function run(records, vars)"); // => true
+types.ok && types.source.includes("readonly hours?: number"); // => true
+```
+
+`run({ "power.grid": { stopped: true, hours: 30 } }, {})` gives `{ "power.grid": true }`. Without `hours`, the value is `VEX_ERROR`.
+
 `emitSheetModule` prints the formula columns of a sheet as a module (from 0.11.2). A column that a formula reads before its formula needs its kind in `kinds`. This column reads itself, so it needs its kind.
 
 ```ts doctest

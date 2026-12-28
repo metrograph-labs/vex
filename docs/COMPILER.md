@@ -1363,7 +1363,7 @@ The source of tier 2 has approximately seven lines for each node: the checks of 
 - A node of the memo with a loop of its own is one function of its keys. Two nodes with the same expression share the function.
 - A node whose key is only in one test of a list op keeps its items. One pass gives the items, and each lookup uses them. With the test `===`, the lookup is a map of the groups. With `<` and values that do not decrease, the lookup is a binary search on the prefixes.
 
-The printer takes a part of the language. It takes an array space, a tree space or a graph space. It takes the fields and the variables of the schema, and the axes `all`, `others` and `window`. A tree space also has the move `parent` and the axes of a tree ("Tree spaces" below). A graph space has the axes of a graph ("Graph spaces and reduce" below). Each op site must have a static op, and another construct gives a reason.
+The printer takes a part of the language. It takes an array space, a tree space, a graph space or a space of named records. It takes the fields and the variables of the schema, and the axes `all`, `others` and `window`. A tree space also has the move `parent` and the axes of a tree ("Tree spaces" below). A graph space has the axes of a graph ("Graph spaces and reduce" below). Each op site must have a static op, and another construct gives a reason.
 
 A property compares random programs with the interpreter, and the grid pilot compares the module with the code of ireko. The golden files `__golden__/module-*.js` keep the text of some modules, so a change of the text shows in review.
 
@@ -2205,7 +2205,7 @@ The CPU profile of the module of `NODE_SHAPE` in ireko had 12 % in `LOC` and 6 %
 - An error item of the result is `VEX_ERROR` itself, at its place in the array. An error of the value at a key is `VEX_ERROR` too. A value of the program is not `VEX_ERROR`, and a list is an array. Thus the host can tell each error from a value. The module does not change an error into a value.
 - A list in a record and a list in an argument of an op stay a frozen `vex.list` (COMPILE.MODULE.LIST.FIELD, COMPILE.MODULE.LIST.ARG). The interpreter gives them so, and the ops of the domains read them so.
 - The helper `LP` gives the result, and `LPC` is its clean form (COMPILE.MODULE.FUSE.CLEAN). The helper `LCP` gives a column of lists of a sheet.
-- The module prints no types. The host declares them: `T[]` for a list of `T`, and `T | typeof VEX_ERROR` for an item that can be an error.
+- The function `emitModuleTypes` gives the types of the input (COMPILE.MODULE.TYPES). The host declares the types of the result: `T[]` for a list of `T`, and `T | typeof VEX_ERROR` for an item that can be an error.
 
 In the module of `NODE_SHAPE`, `LA` reads the two lists of the input in the place of `LI`. `LPC` gives the result in the place of the one envelope of the run (COMPILE.MODULE.FUSE.OUT). The value at each key is `[rows, columns]`, two arrays of bands. No code of the plain module reads a key, so its lists hold no keys (COMPILE.MODULE.FUSE.VALUES). The plain module has 8599 bytes. The golden file `module-plain.js` keeps its text.
 
@@ -2241,6 +2241,35 @@ In a module, the key of a record is the text of its position. A host keys its no
 The order of the keys is the order of the records. `Object.entries` puts a key that is a whole number first. Thus a test with such keys needs a space that keeps its order.
 
 The test `module-keys.test.ts` compares each form with the interpreter over a space with the same keys (P17). It also pins the text of the programs that read no key.
+
+#### Named records (COMPILE.MODULE.RECORD)
+
+A host can hold its records in an object, for example the state of each part of a system by its name. A condition on such a state reads a record with `key("power.grid")`. The option `keys` takes the names in a second array, so the host changed its object before each run. With `space: "record"`, the run takes the object.
+
+- The run reads the keys and the records of the object one time each. The order is the order of `space.record`, so a key that is a whole number comes first.
+- The names are the keys of the space. Thus the printer has the two steps of the option `keys`. A program that reads no key makes no map of the keys. The keys of an object are different texts, so the run does not check them.
+- The result is an object with the value of each key. Its keys are own properties, for example a key `__proto__`.
+- A space of named records has no offsets, so an offset gives an error at each key. The axis `window` gives a reason.
+- A module of a sheet and the option `dispatch` at `run` do not take this space, and they give a reason.
+
+#### Fields that a record can be without (COMPILE.MODULE.OPTIONAL)
+
+The interpreter gives `#N/A` where a program reads an absent field. The check of a module refused the whole run for one such record. Thus a host gave each field a value, and a false value is not an absent one. The list `optional` of the schema names the fields that a record can be without:
+
+```ts
+emitModule(program, { domains, schema: { fields: { stopped: "boolean", hours: "number" }, optional: ["hours"] }, space: "record" });
+```
+
+- The check of a record accepts an absent optional field: no value, `undefined` or `null`. The interpreter reads each of these as an absent field. A value of another kind is against the schema, as before.
+- The helper `OF` reads an optional field. It calls `F` for an absent value, so the read is code that can throw. Thus `ifError`, the loops and the constants of the run keep the errors of the interpreter.
+- A field that the list does not name keeps its code, so a module without the list keeps its text.
+- Tier 2 has the error of an absent field for each field, so it does not read the list.
+
+#### The types of a module (COMPILE.MODULE.TYPES)
+
+`emitModuleTypes(options)` gives the text of a declaration file for the module of the same options. A build writes the two files side by side. The type of a record has a `?` at each optional field, so the type check of the host says which field can be absent. The function reads only the options. Thus the value at a key has the type `unknown`, and a value of a domain has the type `unknown` too.
+
+The test `module-record.test.ts` compares random programs over random records with the interpreter (P17). Each optional field is present in some records and absent in others. The seeds come from `@mark1russell7/rigor-generators`. The test `module-types.test.ts` loads a module with its golden types, so the type check of the tests fails when the types are wrong.
 
 #### The domain of an op in the run (COMPILE.MODULE.DISPATCH)
 
