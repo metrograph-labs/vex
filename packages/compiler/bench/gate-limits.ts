@@ -14,6 +14,10 @@
  *   spread is the largest spread in one model, because the difference between two models is not noise.
  * - (b) `maxSlow` is the smallest count L with P(Binomial(11, p) > L) under 1 %. Here p is the upper Wilson end (95 %) of
  *   the rate of reads above the slow line.
+ * - A row of `TWO_MODES` in `derive-limits.ts` has the field `modes`. Its reads have two groups, because the engine takes one
+ *   of two paths in each process. The gate decides the median of each group, and `limit` is the limit of the upper group.
+ * - The noise cap of `shapes` on the 7763 is 0.6529, and it stays. Its reads show no two modes, but one wide law. The
+ *   largest median of 14 jobs is 1.58 to 1.64 with each cap from 0.45 to 0.6529, and 1.60 with no cap.
  * - `walk` has the limit 1 and no jobs: the fix must not cost time. Its check (b) is a record only.
  * - `schema` has the limit 0.6 and no jobs. Its second arm is the interpreter, not hand-written loops. The module took
  *   0.17 to 0.46 of the time of the interpreter on a busy machine on 2026-12-22. A module that loses its gain fails.
@@ -53,7 +57,7 @@ export const LIMITS = {
     "6975P-C": { limit: 1.95, slow: 1.95, maxSlow: 2, noiseCap: 0.0944 },
     "8573C": { limit: 1.98, slow: 1.98, maxSlow: 3, noiseCap: 0.0944 },
     "9V45": { limit: 1.73, slow: 1.73, maxSlow: 3, noiseCap: 0.0835 },
-    "9V74": { limit: 1.88, slow: 1.88, maxSlow: 3 },
+    "9V74": { limit: 1.89, slow: 1.89, maxSlow: 3, modes: { cut: 1.76, lower: 1.76, maxUpper: 10 } },
     other: { limit: 1.87, slow: 1.91, maxSlow: 2, noiseCap: 0.0944 },
   },
   nested: {

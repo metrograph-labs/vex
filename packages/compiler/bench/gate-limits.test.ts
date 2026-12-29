@@ -1,7 +1,7 @@
 import { cpuEntry, processVerdict, type ProcessLimits } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
 import { MINIMUM } from "../../core/bench/limit-rows.ts";
-import { compilerJob, deriveCase, DERIVED as derived, K, readJobs, readsOf, type LimitJob } from "./derive-limits.ts";
+import { compilerJob, deriveCase, DERIVED as derived, K, readJobs, readsOf, TWO_MODES, type LimitJob } from "./derive-limits.ts";
 import { LIMITS, RULE_CASES } from "./gate-limits.ts";
 import { readLine } from "./gate-reads.ts";
 
@@ -23,6 +23,13 @@ const job = (n: number, cpu: string, ratio: number): LimitJob => ({
 /** This function gives the outcome of the share case with the limits `limits` in each job of the Intel Xeon 6973P-C. */
 const outcomes = (limits: ProcessLimits): readonly (string | undefined)[] =>
   jobs.filter((j) => j.cpu.includes("6973P-C")).map((j) => processVerdict(readsOf(j, "share").reads, { k: K, limits }).cases[0]?.outcome);
+
+/** This function counts the linked jobs of the 9V74 that are beyond the limits `limits`, when each ratio is `change` times larger. */
+const beyond = (limits: ProcessLimits, change: number): number =>
+  jobs
+    .filter((j) => j.cpu.includes("9V74"))
+    .map((j) => readsOf(j, "linked").reads.map(({ process, case: name, ratio, aa }) => ({ process, case: name, ratio: ratio * change, ...(aa === undefined ? {} : { aa }) })))
+    .filter((reads) => processVerdict(reads, { k: K, limits }).cases[0]?.outcome === "beyond").length;
 
 describe("the limits of the compiler gate", () => {
   it("has the reads of each derived case in each job", () => {
@@ -62,6 +69,18 @@ describe("the limits of the compiler gate", () => {
   it("decides the share case in each job of the Intel Xeon 6973P-C, and the noise cap of `other` does not", () => {
     expect(outcomes(LIMITS.share["6973P-C"]).filter((o) => o !== "within")).toEqual([]);
     expect(outcomes(LIMITS.share.other).filter((o) => o !== "within")).toHaveLength(2);
+  });
+
+  it("has two modes only in the rows of `TWO_MODES`, and never in `other`", () => {
+    const rows = derived.flatMap((c) => Object.entries<ProcessLimits>(LIMITS[c]).flatMap(([model, limits]) => (limits.modes === undefined ? [] : [`${c} ${model}`])));
+    expect(rows).toEqual(Object.entries(TWO_MODES).flatMap(([c, models]) => models.map((m) => `${c} ${m}`)));
+    expect(rows).toEqual(["linked 9V74"]);
+  });
+
+  it("fails a change of 5 % in each linked job of the 9V74, and one limit does not", () => {
+    const { modes: _, ...one } = LIMITS.linked["9V74"];
+    expect({ unchanged: beyond(LIMITS.linked["9V74"], 1), changed: beyond(LIMITS.linked["9V74"], 1.05) }).toEqual({ unchanged: 0, changed: 5 });
+    expect(beyond(one, 1.05)).toBeLessThan(5);
   });
 
   it("does not let the difference between two models make the limit of `other` higher", () => {

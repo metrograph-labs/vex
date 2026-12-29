@@ -77,6 +77,21 @@ describe("gate-reads", () => {
     expect(parseReads(`read ${JSON.stringify({ ...READ, limits: { model: "7763", value: { limit: 1.2, noiseCap: "0.03" } } })}`).bad[0]).toMatch(/^the limits of /u);
   });
 
+  it("keeps the two modes of the limits in a read line, and refuses modes that are not numbers", () => {
+    const modes = { cut: 1.1, lower: 1.05, maxUpper: 2 };
+    const two = { ...READ, limits: { model: "7763", value: { ...LIMITS.value, modes } } };
+    expect(parseReads(readLine(two))).toEqual({ reads: [two], bad: [] });
+    for (const bad of [null, {}, { ...modes, cut: "1.1" }, { cut: 1.1, lower: 1.05 }]) {
+      expect(parseReads(`read ${JSON.stringify({ ...READ, limits: { model: "7763", value: { limit: 1.2, modes: bad } } })}`).bad[0]).toMatch(/^the limits of /u);
+    }
+  });
+
+  it("gives a fault for a read with other modes, and names the modes in the text", () => {
+    const two: CpuEntry<ProcessLimits> = { model: "7763", value: { ...LIMITS.value, modes: { cut: 1.1, lower: 1.05, maxUpper: 2 } } };
+    expect(limitsText(two)).toBe("limit 1.2, slow line 1.3, at most 2 slow, no noise cap, two modes at the cut 1.1 with the lower limit 1.05 and at most 2 above, for 7763");
+    expect(processRead("p1", "nearest", two, READ).fault).toMatch(/^the limits .*, not .* two modes at the cut 1\.1 /u);
+  });
+
   it("gives a fault for a read with another noise cap", () => {
     const capped: CpuEntry<ProcessLimits> = { model: "7763", value: { ...LIMITS.value, noiseCap: 0.03 } };
     expect(processRead("p1", "nearest", capped, READ).fault).toMatch(/no noise cap, for 7763, not .*noise cap 0\.03, for 7763$/u);

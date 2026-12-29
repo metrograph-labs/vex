@@ -31,30 +31,38 @@ export function readLine(read: GateRead): string {
   return `${PREFIX}${JSON.stringify(read)}`;
 }
 
-/** This function gives the limits part of a text line: the limit, the slow line, the slow count, the noise cap and the model. */
+/** This function gives the limits part of a text line: the limit, the slow line, the slow count, the noise cap, the modes and the model. */
 export function limitsText(limits: CpuEntry<ProcessLimits>): string {
-  const { limit, slow = limit, maxSlow, noiseCap } = limits.value;
+  const { limit, slow = limit, maxSlow, noiseCap, modes } = limits.value;
   const count = maxSlow === undefined ? "a record only" : `at most ${String(maxSlow)} slow`;
   const cap = noiseCap === undefined ? "no noise cap" : `noise cap ${String(noiseCap)}`;
-  return `limit ${String(limit)}, slow line ${String(slow)}, ${count}, ${cap}, for ${limits.model}`;
+  const two = modes === undefined ? "" : `, two modes at the cut ${String(modes.cut)} with the lower limit ${String(modes.lower)} and at most ${String(modes.maxUpper)} above`;
+  return `limit ${String(limit)}, slow line ${String(slow)}, ${count}, ${cap}${two}, for ${limits.model}`;
 }
 
 /** This function tells if a value is a finite number. */
 const finite = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 
+/** This function gives the two modes of the limits of a read line, or undefined when a field is not a finite number. */
+function modesOf(value: unknown): ProcessLimits["modes"] {
+  const m = value as { readonly cut?: unknown; readonly lower?: unknown; readonly maxUpper?: unknown } | null | undefined;
+  return finite(m?.cut) && finite(m.lower) && finite(m.maxUpper) ? { cut: m.cut, lower: m.lower, maxUpper: m.maxUpper } : undefined;
+}
+
 /** This function examines the limits of a read line, and gives them, or the reason that they are not valid. */
 function limitsOf(value: unknown, where: string): CpuEntry<ProcessLimits> | string {
-  const entry = value as { readonly model?: unknown; readonly value?: { readonly limit?: unknown; readonly slow?: unknown; readonly maxSlow?: unknown; readonly noiseCap?: unknown } } | null;
+  const entry = value as { readonly model?: unknown; readonly value?: { readonly limit?: unknown; readonly slow?: unknown; readonly maxSlow?: unknown; readonly noiseCap?: unknown; readonly modes?: unknown } } | null;
   const l = entry?.value;
+  const modes = modesOf(l?.modes);
   const optional = (x: unknown): boolean => x === undefined || finite(x);
-  if (typeof entry?.model !== "string" || l === undefined || !finite(l.limit) || !optional(l.slow) || !optional(l.maxSlow) || !optional(l.noiseCap)) {
+  if (typeof entry?.model !== "string" || l === undefined || !finite(l.limit) || !optional(l.slow) || !optional(l.maxSlow) || !optional(l.noiseCap) || (l.modes !== undefined && modes === undefined)) {
     return `the limits of ${where} are not a CPU model with a limit`;
   }
   const numberOf = (x: unknown): number | undefined => (finite(x) ? x : undefined);
   const [slow, maxSlow, noiseCap] = [numberOf(l.slow), numberOf(l.maxSlow), numberOf(l.noiseCap)];
   return {
     model: entry.model,
-    value: { limit: l.limit, ...(slow === undefined ? {} : { slow }), ...(maxSlow === undefined ? {} : { maxSlow }), ...(noiseCap === undefined ? {} : { noiseCap }) },
+    value: { limit: l.limit, ...(slow === undefined ? {} : { slow }), ...(maxSlow === undefined ? {} : { maxSlow }), ...(noiseCap === undefined ? {} : { noiseCap }), ...(modes === undefined ? {} : { modes }) },
   };
 }
 
