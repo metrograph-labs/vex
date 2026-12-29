@@ -100,16 +100,14 @@ export interface OtherRules {
 }
 
 /**
- * The rules of the row `other`.
- * - The limit takes the spread within one model by choice, not by the held-out check. The difference between two models is
- *   not noise, so it does not make the limit higher.
- * - The slow line takes the spread over all the models.
+ * The rules of the row `other`. The limit and the slow line take `between-and-within`: the spread between the models
+ * together with the spread within one model.
  *
- * The held-out check does not prefer these rules. With them, 9 of 140 good jobs fail, and the median smallest regression
- * caught is 10.1 %. With `between-and-within` for the two rules, 1 job fails, and it is 15.4 %. With `within` for the two
- * rules, 12 jobs fail, and it is 8.3 %. `gate-limits.test.ts` holds these numbers.
+ * The held-out check chooses this rule by its false fails. With it, 1 of 140 good jobs fails, and no other rule has fewer.
+ * The rule has a price: the row catches less. The median smallest regression caught is 15.4 %, and a smaller value is better.
+ * With the limit from `within` and the slow line from `range`, 9 jobs fail, and it is 10.1 %. `gate-limits.test.ts` holds these numbers.
  */
-export const OTHER_RULES: OtherRules = { limit: "within", slow: "range" };
+export const OTHER_RULES: OtherRules = { limit: "between-and-within", slow: "between-and-within" };
 
 /**
  * This function gives the limits of a CPU model with no row, from the jobs of more than one model. The group of a job is its
