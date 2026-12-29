@@ -44,7 +44,16 @@ async function inputOf(which: IrekoModule): Promise<Args> {
       return strategyArgs(radialRun(RADIAL_TWO));
     case "tree":
       return strategyArgs(treeRun(await one(treeInput(4, 3))));
-    default:
+    case "avoid":
+    case "between":
+    case "bounds":
+    case "direction":
+    case "label":
+    case "layers":
+    case "obstacles":
+    case "orthogonal":
+    case "overlap":
+    case "straight":
       return [];
   }
 }

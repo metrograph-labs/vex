@@ -22,6 +22,6 @@ it("code waits for each property test of the packages", () => {
   // The golden files are texts that the compiler prints, and some of them are not modules
   const { calls, lost } = unawaitedProperties(join(import.meta.dirname, "../.."), { ignore: ["**/__golden__/**"] });
   expect(lost.filter(({ file, text }) => HELD[file] !== text)).toEqual([]);
-  expect([...new Set(lost.map(({ file }) => file))].sort()).toEqual(Object.keys(HELD));
+  expect([...new Set(lost.map(({ file }) => file))].toSorted()).toEqual(Object.keys(HELD));
   expect(calls).toBeGreaterThanOrEqual(FLOOR);
 });
