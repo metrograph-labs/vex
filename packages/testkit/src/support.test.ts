@@ -81,6 +81,17 @@ describe("the law checker", () => {
     expect((await checkLaws(Claims, { arb: fc.integer({ min: -9, max: 9 }), numRuns: 20 })).every((r) => r.ok)).toBe(true);
   });
 
+  it("gives the result of one law with its check, with the number of runs of the caller", async () => {
+    const minus = defineDomain({ name: "Minus", is: num, ops: { minus: { fn: (x: number, y: number): number => x - y, laws: ["commutative"] } } });
+    let draws = 0;
+    const arb = fc.integer({ min: -9, max: 9 }).map((n) => ((draws += 1), n));
+    const [commutative] = lawProperties(Claims, { arb });
+    expect(await commutative?.check(20)).toEqual({ name: "Claims.pick commutative", ok: true });
+    expect(draws).toBe(40);
+    const [lie] = lawProperties(minus, { arb: fc.integer({ min: -9, max: 9 }) });
+    expect(await lie?.check(200)).toMatchObject({ name: "Minus.minus commutative", ok: false, message: expect.stringContaining("Property failed") as string });
+  });
+
   it("finds a false claim of each kind of law", async () => {
     const False = defineDomain({
       name: "False",

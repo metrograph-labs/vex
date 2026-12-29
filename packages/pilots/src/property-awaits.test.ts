@@ -14,8 +14,8 @@ const HELD: Readonly<Record<string, string>> = {
   "pilots/src/fallback-cases.ts": "run: async (m) => {",
   // The page starts the hunt on a click and shows its steps. It is not a test
   "site/src/components/LawArena.tsx": "void hunt(Math.floor(Math.random() * 1e9)).then((s) => {",
-  // `checkLaws` waits for the check of each law
-  "testkit/src/laws.ts": "check: async (numRuns: number): Promise<LawResult> => {",
+  // The member `check` of a law for a caller of the package. `checkLaws` does not use it
+  "testkit/src/laws.ts": "return claimsOf(domain, opts).map((claim) => ({ name: claim.name, check: (numRuns: number): Promise<LawResult> => checkClaim(claim, numRuns) }));",
 };
 
 it("code waits for each property test of the packages", () => {
