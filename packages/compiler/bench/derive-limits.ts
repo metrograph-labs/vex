@@ -9,7 +9,7 @@
  * The script prints the table of `gate-limits.ts`, with the smallest regression that each row catches (`caughtOf`).
  * `gate-limits.test.ts` gives the same table from the same jobs.
  */
-import { cpuEntry, heldOutCheck, processLimits, processNoiseCap, type HeldOutCheck, type JobReads, type MixedRule, type ProcessLimits } from "@mark1russell7/rigor-bench";
+import { cpuEntry, heldOutCheck, heldOutRowText, processLimits, processNoiseCap, type HeldOutCheck, type JobReads, type MixedRule, type ProcessLimits } from "@mark1russell7/rigor-bench";
 import { readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { addJobs, jobsByModel, jobsText, MINIMUM, modelKey, readLog, type JobFacts, type JobLog } from "../../core/bench/limit-rows.ts";
@@ -93,18 +93,32 @@ function modelsOf(jobs: readonly LimitJob[]): (reads: JobReads) => string {
   return (reads) => models.get(reads.job) ?? "";
 }
 
+/** The rules of the row `other`: the spread that the limit takes, and the spread that the slow line and the slow count take. */
+export interface OtherRules {
+  readonly limit: MixedRule;
+  readonly slow: MixedRule;
+}
+
+/**
+ * The rules of the row `other`.
+ * - The limit takes the spread within one model by choice, not by the held-out check. The difference between two models is
+ *   not noise, so it does not make the limit higher.
+ * - The slow line takes the spread over all the models.
+ *
+ * The held-out check does not prefer these rules. With them, 9 of 140 good jobs fail, and the median smallest regression
+ * caught is 10.1 %. With `between-and-within` for the two rules, 1 job fails, and it is 15.4 %. With `within` for the two
+ * rules, 12 jobs fail, and it is 8.3 %. `gate-limits.test.ts` holds these numbers.
+ */
+export const OTHER_RULES: OtherRules = { limit: "within", slow: "range" };
+
 /**
  * This function gives the limits of a CPU model with no row, from the jobs of more than one model. The group of a job is its
- * model.
- * - The limit is the worst job median plus the largest spread within one model. The difference between two models is not
- *   noise, so it does not make the limit higher.
- * - The slow line and the slow count come from the rule `slowRule`. The default is the spread over all the models, because
- *   `otherCheck` gives fewer false fails with it than with the spread within one model.
+ * model, and `rules` gives the spread.
  */
-function mixedLimits(c: string, reads: readonly JobReads[], group: (reads: JobReads) => string, noiseCap: number | undefined, slowRule: MixedRule = "range"): ProcessLimits {
+function mixedLimits(c: string, reads: readonly JobReads[], group: (reads: JobReads) => string, noiseCap: number | undefined, rules: OtherRules = OTHER_RULES): ProcessLimits {
   const of = (mixed: MixedRule): ProcessLimits =>
     limitsOf(c, processLimits(reads, { k: K, minimum: MINIMUM, digits: DIGITS, group, mixed, ...(noiseCap === undefined ? {} : { noiseCap }) }));
-  return { ...of(slowRule), limit: of("within").limit };
+  return { ...of(rules.slow), limit: of(rules.limit).limit };
 }
 
 /** This function gives the limits of a derivation, and it throws when the case has too few jobs. */
@@ -140,16 +154,16 @@ export function deriveCase(jobs: readonly LimitJob[], c: string): Readonly<Recor
 /**
  * This function gives the held-out check of the row `other` of one case. It holds out each CPU model in turn. The jobs of the
  * other models give the limits, and the jobs of the held-out model meet them, as the jobs of a model with no row do.
- * `slowRule` is the rule of the slow line, as in `mixedLimits`.
+ * The noise cap comes from all the jobs, also from the jobs of the held-out model. So the check reads the limits, not the cap.
  */
-export function otherCheck(jobs: readonly LimitJob[], c: string, slowRule: MixedRule = "range"): HeldOutCheck {
+export function otherCheck(jobs: readonly LimitJob[], c: string, rules: OtherRules = OTHER_RULES): HeldOutCheck {
   const shared = jobs.filter((j) => j.only !== "model");
   const noiseCap = groupCap(c, shared);
   const group = modelsOf(shared);
   return heldOutCheck(
     shared.map((j) => readsOf(j, c)),
     group,
-    (rest) => mixedLimits(c, rest, group, noiseCap, slowRule),
+    (rest) => mixedLimits(c, rest, group, noiseCap, rules),
     { k: K, ...(noiseCap === undefined ? {} : { noiseCap }) },
   );
 }
@@ -194,5 +208,6 @@ if (import.meta.main) {
     }
     const check = otherCheck(jobs, c);
     console.info(`  "other" on held-out models: ${String(check.falseFails)} false fails of ${String(check.jobs)} jobs`);
+    for (const row of check.rows) console.info(`    ${heldOutRowText(row)}`);
   }
 }

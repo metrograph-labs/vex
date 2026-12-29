@@ -13,8 +13,8 @@
  * - (a) The limit is the worst job median plus the spread of the job medians, rounded up to 2 decimals. For `other`, the
  *   spread is the largest spread in one model, because the difference between two models is not noise.
  *   The slow line of `other` keeps the spread over all the models. With the spread in one model, it fails a good `share`
- *   job of the Intel Xeon 8370C, which this entry serves. With each model held out in turn, it fails 12 of 140 good reads,
- *   and the line of today fails 9. The median smallest regression caught is 8.3 % with it and 8.8 % with the line of today.
+ *   job of the Intel Xeon 8370C, which this entry serves. `OTHER_RULES` in `derive-limits.ts` has the held-out check of
+ *   the rules.
  * - (b) `maxSlow` is the smallest count L with P(Binomial(11, p) > L) under 1 %. Here p is the upper Wilson end (95 %) of
  *   the rate of reads above the slow line.
  * - A row of `TWO_MODES` in `derive-limits.ts` has the field `modes`. Its reads have two groups, because the engine takes one
