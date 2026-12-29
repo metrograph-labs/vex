@@ -1,7 +1,8 @@
-import { cpuEntry, processVerdict, type ProcessLimits } from "@mark1russell7/rigor-bench";
+import { cpuEntry, processLimits, processVerdict, type ProcessLimits, type ProcessRead } from "@mark1russell7/rigor-bench";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MINIMUM } from "../../core/bench/limit-rows.ts";
-import { compilerJob, deriveCase, DERIVED as derived, K, readJobs, readsOf, TWO_MODES, type LimitJob } from "./derive-limits.ts";
+import { compilerJob, deriveCase, DERIVED as derived, K, readJobs, readsOf, TWO_MODES, type LimitJob, type Read } from "./derive-limits.ts";
 import { LIMITS, RULE_CASES } from "./gate-limits.ts";
 import { readLine } from "./gate-reads.ts";
 
@@ -24,12 +25,15 @@ const job = (n: number, cpu: string, ratio: number): LimitJob => ({
 const outcomes = (limits: ProcessLimits): readonly (string | undefined)[] =>
   jobs.filter((j) => j.cpu.includes("6973P-C")).map((j) => processVerdict(readsOf(j, "share").reads, { k: K, limits }).cases[0]?.outcome);
 
-/** This function counts the linked jobs of the 9V74 that are beyond the limits `limits`, when each ratio is `change` times larger. */
-const beyond = (limits: ProcessLimits, change: number): number =>
-  jobs
-    .filter((j) => j.cpu.includes("9V74"))
-    .map((j) => readsOf(j, "linked").reads.map(({ process, case: name, ratio, aa }) => ({ process, case: name, ratio: ratio * change, ...(aa === undefined ? {} : { aa }) })))
-    .filter((reads) => processVerdict(reads, { k: K, limits }).cases[0]?.outcome === "beyond").length;
+/** The linked reads of the nightly jobs on the 9V74 that did not give the limits. */
+const heldOut = (JSON.parse(readFileSync(new URL("held-out-jobs.json", import.meta.url), "utf8")) as { readonly jobs: readonly { readonly run: string; readonly reads: readonly Read[] }[] }).jobs;
+
+/** This function gives the outcome of each held-out job with the limits `limits`, when each ratio is `change` times larger. */
+const heldOutcomes = (limits: ProcessLimits, change: number): readonly (string | undefined)[] =>
+  heldOut.map(({ reads }) => {
+    const changed = reads.map(([p, ratio, low, high]): ProcessRead => ({ process: `p${String(p)}`, case: "linked", ratio: ratio * change, aa: [low, high] }));
+    return processVerdict(changed, { k: K, limits }).cases[0]?.outcome;
+  });
 
 describe("the limits of the compiler gate", () => {
   it("has the reads of each derived case in each job", () => {
@@ -77,10 +81,26 @@ describe("the limits of the compiler gate", () => {
     expect(rows).toEqual(["linked 9V74"]);
   });
 
-  it("fails a change of 5 % in each linked job of the 9V74, and one limit does not", () => {
-    const { modes: _, ...one } = LIMITS.linked["9V74"];
-    expect({ unchanged: beyond(LIMITS.linked["9V74"], 1), changed: beyond(LIMITS.linked["9V74"], 1.05) }).toEqual({ unchanged: 0, changed: 5 });
-    expect(beyond(one, 1.05)).toBeLessThan(5);
+  it("passes each held-out linked job of the 9V74, and fails 14 of 15 after a change of 5 %. One limit fails 5", () => {
+    // A job that gave the limits is no proof of them.
+    expect(heldOut.filter((h) => jobs.some((j) => j.run === h.run))).toEqual([]);
+    const two = LIMITS.linked["9V74"];
+    const one: ProcessLimits = { limit: 1.88, slow: 1.88, maxSlow: 3 };
+    const count = (limits: ProcessLimits, change: number): number => heldOutcomes(limits, change).filter((o) => o === "beyond").length;
+    expect(heldOutcomes(two, 1)).toEqual(heldOut.map(() => "within"));
+    expect({ jobs: heldOut.length, two: count(two, 1.05), one: count(one, 1.05) }).toEqual({ jobs: 15, two: 14, one: 5 });
+  });
+
+  it("finds two modes in two groups of jobs only, and one wide law in the shapes case of the 7763", () => {
+    // A new group here needs a second set of jobs before it goes into `TWO_MODES`.
+    const found = derived.flatMap((c) =>
+      Object.entries<ProcessLimits>(LIMITS[c]).flatMap(([model, { noiseCap }]) => {
+        const group = jobs.filter((j) => j.cpu.includes(model)).map((j) => readsOf(j, c));
+        const fit = model === "other" ? undefined : processLimits(group, { k: K, minimum: MINIMUM, modes: true, ...(noiseCap === undefined ? {} : { noiseCap }) });
+        return fit?.source === "jobs" && fit.limits.modes !== undefined ? [`${c} ${model}`] : [];
+      }),
+    );
+    expect(found).toEqual(["linked 9V74", "tree 6975P-C"]);
   });
 
   it("does not let the difference between two models make the limit of `other` higher", () => {

@@ -77,11 +77,11 @@ describe("gate-reads", () => {
     expect(parseReads(`read ${JSON.stringify({ ...READ, limits: { model: "7763", value: { limit: 1.2, noiseCap: "0.03" } } })}`).bad[0]).toMatch(/^the limits of /u);
   });
 
-  it("keeps the two modes of the limits in a read line, and refuses modes that are not numbers", () => {
+  it("keeps the two modes of the limits in a read line, and refuses modes that processVerdict refuses", () => {
     const modes = { cut: 1.1, lower: 1.05, maxUpper: 2 };
     const two = { ...READ, limits: { model: "7763", value: { ...LIMITS.value, modes } } };
     expect(parseReads(readLine(two))).toEqual({ reads: [two], bad: [] });
-    for (const bad of [null, {}, { ...modes, cut: "1.1" }, { cut: 1.1, lower: 1.05 }]) {
+    for (const bad of [null, {}, { ...modes, cut: "1.1" }, { cut: 1.1, lower: 1.05 }, { ...modes, maxUpper: 2.5 }, { ...modes, maxUpper: -1 }, { ...modes, cut: 0 }, { ...modes, lower: 0 }, { ...modes, cut: 1.2 }]) {
       expect(parseReads(`read ${JSON.stringify({ ...READ, limits: { model: "7763", value: { limit: 1.2, modes: bad } } })}`).bad[0]).toMatch(/^the limits of /u);
     }
   });

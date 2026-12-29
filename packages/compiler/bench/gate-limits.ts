@@ -15,7 +15,9 @@
  * - (b) `maxSlow` is the smallest count L with P(Binomial(11, p) > L) under 1 %. Here p is the upper Wilson end (95 %) of
  *   the rate of reads above the slow line.
  * - A row of `TWO_MODES` in `derive-limits.ts` has the field `modes`. Its reads have two groups, because the engine takes one
- *   of two paths in each process. The gate decides the median of each group, and `limit` is the limit of the upper group.
+ *   of two paths in each process. `limit` is the limit of the upper group. The gain comes from this limit, because a slower
+ *   engine moves the reads of both groups up. The lower limit is the cut and `maxUpper` is 10 of 11, so these two checks
+ *   add almost nothing. Reads that only go from the lower group to the upper group pass, as they do with one limit.
  * - The noise cap of `shapes` on the 7763 is 0.6529, and it stays. Its reads show no two modes, but one wide law. The
  *   largest median of 14 jobs is 1.58 to 1.64 with each cap from 0.45 to 0.6529, and 1.60 with no cap.
  * - `walk` has the limit 1 and no jobs: the fix must not cost time. Its check (b) is a record only.

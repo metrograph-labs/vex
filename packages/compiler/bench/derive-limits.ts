@@ -42,7 +42,7 @@ const DIGITS = 2;
  *
  * - `linked` on the 9V74: the 5 jobs of the table show two modes at the cut 1.76, and 14 nightly jobs before 2026-12-23
  *   show them at 1.75. These 14 jobs and one later job all pass. A change of 5 % is beyond in 14 of the 15 jobs, and in 5
- *   with one limit.
+ *   with one limit. The 15 jobs are in `held-out-jobs.json`, and `gate-limits.test.ts` reads them.
  * - `tree` on the 6975P-C is not here: the search finds two modes in its 8 jobs, but not without one of 3 of these jobs. The
  *   limits from 7 of the jobs fail the job that is left out one time.
  */

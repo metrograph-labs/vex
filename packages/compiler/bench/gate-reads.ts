@@ -43,17 +43,19 @@ export function limitsText(limits: CpuEntry<ProcessLimits>): string {
 /** This function tells if a value is a finite number. */
 const finite = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 
-/** This function gives the two modes of the limits of a read line, or undefined when a field is not a finite number. */
-function modesOf(value: unknown): ProcessLimits["modes"] {
+/** This function gives the two modes of the limits of a read line, or undefined when `processVerdict` refuses them. `limit` is the limit of the upper mode. */
+function modesOf(value: unknown, limit: unknown): ProcessLimits["modes"] {
   const m = value as { readonly cut?: unknown; readonly lower?: unknown; readonly maxUpper?: unknown } | null | undefined;
-  return finite(m?.cut) && finite(m.lower) && finite(m.maxUpper) ? { cut: m.cut, lower: m.lower, maxUpper: m.maxUpper } : undefined;
+  if (!finite(m?.cut) || !finite(m.lower) || !finite(m.maxUpper) || !finite(limit)) return undefined;
+  const valid = m.cut > 0 && m.lower > 0 && limit > m.cut && Number.isInteger(m.maxUpper) && m.maxUpper >= 0;
+  return valid ? { cut: m.cut, lower: m.lower, maxUpper: m.maxUpper } : undefined;
 }
 
 /** This function examines the limits of a read line, and gives them, or the reason that they are not valid. */
 function limitsOf(value: unknown, where: string): CpuEntry<ProcessLimits> | string {
   const entry = value as { readonly model?: unknown; readonly value?: { readonly limit?: unknown; readonly slow?: unknown; readonly maxSlow?: unknown; readonly noiseCap?: unknown; readonly modes?: unknown } } | null;
   const l = entry?.value;
-  const modes = modesOf(l?.modes);
+  const modes = modesOf(l?.modes, l?.limit);
   const optional = (x: unknown): boolean => x === undefined || finite(x);
   if (typeof entry?.model !== "string" || l === undefined || !finite(l.limit) || !optional(l.slow) || !optional(l.maxSlow) || !optional(l.noiseCap) || (l.modes !== undefined && modes === undefined)) {
     return `the limits of ${where} are not a CPU model with a limit`;
