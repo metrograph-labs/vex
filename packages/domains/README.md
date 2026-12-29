@@ -70,6 +70,29 @@ fits.at("tower"); // => { tag: "some", value: true }
 
 The entry is apart from the main entry, so a bundle without amounts does not get the unit tables.
 
+## The structures of the domains
+
+The entry `@mark1russell7/vex-domains/structure` gives the laws of each domain as data. `TYPES` tells which structures the ops of a domain are, for example a lattice of `min` and `max`. Each structure has the laws that hold, and values that break each law that does not hold. `WITHOUT_STRUCTURE` gives the domains with no structure, each with its reason.
+
+A float add rounds, so `(0.1 + 0.2) + 0.3` and `0.1 + (0.2 + 0.3)` are different numbers. The field `tolerances` gives the bound of each law that only the rounding breaks. The bounds apply when no step overflows and no product underflows.
+
+| Ops | Laws within a bound | Bound of the difference |
+|---|---|---|
+| `add` of numbers, vectors, insets, angles and colors | associative | `5 · 2^-53 · (\|a\| + \|b\| + \|c\|)` |
+| `multiply` of numbers and vectors | associative | `5 · 2^-53 · \|a · b · c\|` |
+| `multiply` over `add` | distributive | `5 · 2^-53 · (\|a · b\| + \|a · c\|)` |
+| `add`, `min` and `max` of amounts in different units | associative, commutative | `2^-50` times the sum of the sizes |
+
+```ts doctest
+import { TYPES } from "@mark1russell7/vex-domains/structure";
+
+const num = TYPES.find((type) => type.name === "Num");
+num?.structures.map((structure) => structure.level); // => ["unital-magma", "unital-magma", "lattice"]
+num?.tolerances[0]?.tolerance; // => 5 * 2 ** -53
+```
+
+The claims have the form of a type library of `@mark1russell7/structures`, so the check of that package reads this entry. The field `laws` of an op is a different claim: it lets a reduction change its order.
+
 ## The schema of JSON documents
 
 `SCHEMA_PROGRAM` is a Vex program that finds the schema of a list of JSON documents. It reads the documents from the name `docs`, and `SCHEMA_DOMAINS` gives its domains. It gives one `JsonFieldSchema` record for each field path, in the order that the paths first occur. A record has the path, the distinct kinds and the count of the documents with the path.

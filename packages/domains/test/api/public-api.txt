@@ -67,6 +67,33 @@ QuantityDomain: ./quantity#QuantityDomain
 QuantityOps: ./quantity#QuantityOps
 isQuantityValue: ./quantity#isQuantityValue
 
+## ./structure (build/structure.d.ts): names
+
+type AnyDomainStructures: ./structure#AnyDomainStructures
+type Binary: ./structure#Binary
+type Carrier: ./structure#Carrier
+type Claims: ./structure#Claims
+type CodecLaw: ./structure#CodecLaw
+type CodecStructure: ./structure#CodecStructure
+type Constant: ./structure#Constant
+type Decoded: ./structure#Decoded
+type DomainStructures: ./structure#DomainStructures
+type Draw: ./structure#Draw
+type Mapping: ./structure#Mapping
+type MonadLaw: ./structure#MonadLaw
+type MonadStructure: ./structure#MonadStructure
+type OperationLaw: ./structure#OperationLaw
+type OperationStructure: ./structure#OperationStructure
+type OrderLaw: ./structure#OrderLaw
+type OrderStructure: ./structure#OrderStructure
+type Refutation: ./structure#Refutation
+type RingLaw: ./structure#RingLaw
+type RingStructure: ./structure#RingStructure
+type Structure: ./structure#Structure
+TYPES: ./structure#TYPES
+type Tolerance: ./structure#Tolerance
+WITHOUT_STRUCTURE: ./structure#WITHOUT_STRUCTURE
+
 ## Declarations
 
 ### .#Angle
@@ -541,3 +568,176 @@ export type QuantityOps = {
 
 ### ./quantity#isQuantityValue
 export declare const isQuantityValue: (u: unknown) => u is Quantity$1;
+
+### ./structure#AnyDomainStructures
+type AnyDomainStructures = DomainStructures<any>;
+
+### ./structure#Binary
+interface Binary<A, B, R> {
+  readonly name: string;
+  readonly symbol: string;
+  readonly arity: 2;
+  readonly apply: (a: A, b: B) => R;
+}
+
+### ./structure#Carrier
+interface Carrier<T> {
+  readonly name: string;
+  readonly description: string;
+  readonly exact: true;
+  readonly equals: (a: T, b: T) => boolean;
+  readonly contains: (a: T) => boolean;
+  readonly sample: (random: Draw) => T;
+  readonly show: (a: T) => string;
+  readonly elements?: readonly T[];
+}
+
+### ./structure#Claims
+type Claims<L extends string> = { readonly [K in L]?: true; };
+
+### ./structure#CodecLaw
+type CodecLaw = "encodesToJson" | "decodesBack" | "refusesForeign";
+
+### ./structure#CodecStructure
+interface CodecStructure<T> {
+  readonly level: "codec";
+  readonly name: string;
+  readonly carrier: Carrier<T>;
+  readonly encode: Mapping<T, unknown>;
+  readonly decode: Mapping<unknown, Decoded<T>>;
+  readonly foreign: readonly unknown[];
+  readonly claims: Claims<CodecLaw>;
+}
+
+### ./structure#Constant
+interface Constant<T> {
+  readonly name: string;
+  readonly symbol: string;
+  readonly arity: 0;
+  readonly value: T;
+}
+
+### ./structure#Decoded
+type Decoded<T> = {
+  readonly tag: "ok";
+  readonly value: T;
+} | {
+  readonly tag: "err";
+  readonly error: string;
+};
+
+### ./structure#DomainStructures
+interface DomainStructures<T> {
+  readonly name: string;
+  readonly domain: Carrier<T>;
+  readonly codecs: readonly CodecStructure<T>[];
+  readonly structures: readonly Structure<T>[];
+  readonly maps: readonly [];
+  readonly tolerances: readonly Tolerance<T>[];
+}
+
+### ./structure#Draw
+interface Draw {
+  readonly int: (min: number, max: number) => number;
+  readonly chance: (p: number) => boolean;
+  readonly pick: <T>(items: readonly T[]) => T;
+}
+
+### ./structure#Mapping
+interface Mapping<A, B> {
+  readonly name: string;
+  readonly symbol: string;
+  readonly arity: 1;
+  readonly apply: (a: A) => B;
+}
+
+### ./structure#MonadLaw
+type MonadLaw = "mapIdentity" | "mapComposition" | "unitLeft" | "unitRight" | "flatMapAssociative" | "mapAgrees";
+
+### ./structure#MonadStructure
+interface MonadStructure<C, A> {
+  readonly level: "monad";
+  readonly name: string;
+  readonly carrier: Carrier<C>;
+  readonly element: Carrier<A>;
+  readonly map: Binary<C, (a: A) => A, C>;
+  readonly of: Mapping<A, C>;
+  readonly flatMap: Binary<C, (a: A) => C, C>;
+  readonly functions: readonly Mapping<A, A>[];
+  readonly arrows: readonly Mapping<A, C>[];
+  readonly claims: Claims<MonadLaw>;
+}
+
+### ./structure#OperationLaw
+type OperationLaw = "closed" | "associative" | "commutative" | "idempotent" | "leftIdentity" | "rightIdentity" | "inverseClosed" | "leftInverse" | "rightInverse";
+
+### ./structure#OperationStructure
+interface OperationStructure<T> {
+  readonly level: "magma" | "unital-magma" | "semigroup" | "monoid" | "group";
+  readonly name: string;
+  readonly carrier: Carrier<T>;
+  readonly op: Binary<T, T, T>;
+  readonly identity?: Constant<T>;
+  readonly inverse?: Mapping<T, T>;
+  readonly claims: Claims<OperationLaw>;
+  readonly refuted?: readonly Refutation<T, OperationLaw>[];
+}
+
+### ./structure#OrderLaw
+type OrderLaw = "reflexive" | "antisymmetric" | "transitive" | "total" | "meetAgrees" | "joinAgrees" | "meetAbsorbs" | "joinAbsorbs" | "distributive";
+
+### ./structure#OrderStructure
+interface OrderStructure<T> {
+  readonly level: "order" | "lattice" | "bounded-lattice";
+  readonly name: string;
+  readonly carrier: Carrier<T>;
+  readonly leq: Binary<T, T, boolean>;
+  readonly meet?: OperationStructure<T>;
+  readonly join?: OperationStructure<T>;
+  readonly claims: Claims<OrderLaw>;
+  readonly refuted?: readonly Refutation<T, OrderLaw>[];
+}
+
+### ./structure#Refutation
+interface Refutation<T, L extends string> {
+  readonly law: L;
+  readonly arguments: readonly T[];
+  readonly note: string;
+}
+
+### ./structure#RingLaw
+type RingLaw = "leftDistributive" | "rightDistributive";
+
+### ./structure#RingStructure
+interface RingStructure<T> {
+  readonly level: "ring";
+  readonly name: string;
+  readonly carrier: Carrier<T>;
+  readonly additive: OperationStructure<T>;
+  readonly multiplicative: OperationStructure<T>;
+  readonly claims: Claims<RingLaw>;
+}
+
+### ./structure#Structure
+type Structure<T> = OperationStructure<T> | RingStructure<T> | OrderStructure<T> | MonadStructure<T, number>;
+
+### ./structure#TYPES
+export declare const TYPES: readonly AnyDomainStructures[];
+
+### ./structure#Tolerance
+interface Tolerance<T> {
+  readonly law: "associative" | "commutative" | "leftDistributive";
+  readonly op: Binary<T, T, T>;
+  readonly over?: Binary<T, T, T>;
+  readonly tolerance: number;
+  readonly scale: "sum" | "product" | "products";
+  readonly parts: (a: T) => readonly number[];
+  readonly sample: (random: Draw) => T;
+  readonly note: string;
+}
+
+### ./structure#WITHOUT_STRUCTURE
+export declare const WITHOUT_STRUCTURE: readonly {
+  readonly name: string;
+  readonly reason: string;
+}[];
