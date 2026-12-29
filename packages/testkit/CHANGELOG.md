@@ -1,5 +1,11 @@
 # @mark1russell7/vex-testkit
 
+## 0.25.3
+
+### Patch Changes
+
+- @mark1russell7/vex@0.25.3
+
 ## 0.25.2
 
 ### Patch Changes
