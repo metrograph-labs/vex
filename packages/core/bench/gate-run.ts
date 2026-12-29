@@ -48,8 +48,9 @@ export function saveGateRun(name: GateName, rows: readonly GateRecordCase[], env
 }
 
 /**
- * This function writes the verdict of the rows of a gate to `GATE_VERDICT_FILE`: `pass`, `block` or `no-read`. A gate job
- * reads this file, and it starts the gate one more time only after a `no-read`. With no file, the function writes nothing.
+ * This function writes the verdict of the rows of a gate to `GATE_VERDICT_FILE`: `pass`, `block` or `no-read`. A job that
+ * sets this variable can start the gate one more time after a `no-read` only. No workflow of this repository sets it at this
+ * time, and with no file the function writes nothing.
  * A run with a broken process calls it not: a job with no verdict is an error, and an error gets no second start.
  */
 export function saveGateVerdict(rows: readonly GateRecordCase[], env: RunVariables = process.env): GateVerdictWord | undefined {

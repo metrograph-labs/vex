@@ -119,6 +119,6 @@ for (const [c, run] of runs.entries()) {
 if (broken) console.info("FAIL a process of the gate did not end normally, or gave a read line that is not valid");
 // A run of some cases, or with flags of Node.js, looks for a cause. It is not a run of the gate, so it keeps no record.
 if (only.length === 0 && flags.length === 0) saveGateRun({ gate: "compiler-speed", title: "Generated code against hand-written loops" }, broken ? [...rows, BROKEN_ROW] : rows);
-// A broken process is a fault, not noise, so such a run writes no verdict.
+// A broken process is a fault, not noise, so such a run writes no verdict. A run of some cases writes the verdict of these cases.
 if (!broken) saveGateVerdict(rows);
 process.exit(broken || !decided ? 1 : 0);
