@@ -1,5 +1,11 @@
 # @mark1russell7/vex-compiler
 
+## 0.25.2
+
+### Patch Changes
+
+- @mark1russell7/vex@0.25.2
+
 ## 0.25.1
 
 ### Patch Changes
