@@ -194,8 +194,8 @@ jobs:
       # fails only when the module does not give the route of ireko. The time does not make it fail.
       - if: ${{ !cancelled() }}
         run: BENCH_OUT=reports/avoid-speed.json node packages/pilots/bench/avoid-speed.ts | tee -a reports/bench.txt
-      # The shape of one node of ireko against its module. The step fails only when the module does not give the shape of
-      # ireko. The time does not make it fail.
+      # The gate of the shape of one node of ireko: its module takes at most 1.4 times the time of the code of ireko
+      # (COMPILE.MODULE.SHAPE.SPEED). A run with too much noise gives a warning and no verdict, and the step does not fail.
       - if: ${{ !cancelled() }}
         run: BENCH_OUT=reports/shape-speed.json node packages/pilots/bench/shape-speed.ts | tee -a reports/bench.txt
       - if: ${{ !cancelled() }}
