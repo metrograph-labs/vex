@@ -1,5 +1,15 @@
 # @mark1russell7/vex-testkit
 
+## 0.25.0
+
+### Minor Changes
+
+- 9695586: `checkLaws`, `assertLaws` and the `check` of a `LawProperty` give a promise. Await each call: `assertLaws` with no `await` passes when a law is false. The package uses fast-check 5, where each run is asynchronous, and it needs Node 22.12 or later for it.
+
+### Patch Changes
+
+- @mark1russell7/vex@0.25.0
+
 ## 0.24.3
 
 ### Patch Changes
