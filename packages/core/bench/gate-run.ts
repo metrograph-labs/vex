@@ -6,7 +6,7 @@
  * A row of the kind `gate` measures the code. A row of the kind `catch` measures the code with a known cost in it, so its
  * good result is a block. A reader that compares two runs takes only the rows of `gateRows`.
  */
-import { gateRecord, gateRecordFile, gateRunPlace, readGateRecord, writeGateRecord, type GateRecord, type GateRecordCase } from "@mark1russell7/rigor-bench";
+import { gateRecord, gateRecordFile, gateRecordOutcome, gateRunPlace, readGateRecord, writeGateRecord, writeGateVerdict, type GateRecord, type GateRecordCase, type GateVerdictWord } from "@mark1russell7/rigor-bench";
 import { benchEnv, type BenchEnv } from "@mark1russell7/rigor-bench/fresh";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -45,6 +45,16 @@ export function saveGateRun(name: GateName, rows: readonly GateRecordCase[], env
   if (folder === undefined) return undefined;
   const flip = FAULTS.some((setting) => env[setting] !== undefined);
   return write(name, rows.map((row) => ({ ...row, kind: flip ? ("catch" as const) : (row.kind ?? ("gate" as const)) })), folder, env, machine);
+}
+
+/**
+ * This function writes the verdict of the rows of a gate to `GATE_VERDICT_FILE`: `pass`, `block` or `no-read`. A job that
+ * sets this variable can start the gate one more time after a `no-read` only. No workflow of this repository sets it at this
+ * time, and with no file the function writes nothing.
+ * A run with a broken process calls it not: a job with no verdict is an error, and an error gets no second start.
+ */
+export function saveGateVerdict(rows: readonly GateRecordCase[], env: RunVariables = process.env): GateVerdictWord | undefined {
+  return writeGateVerdict(gateRecordOutcome(rows), env["GATE_VERDICT_FILE"] ?? "");
 }
 
 /**

@@ -11,7 +11,9 @@
  * - The noise cap is the cap of `processNoiseCap` when its decide rate is 0.95 or more. Else the entry has no cap. A model
  *   with marked jobs has at least the cap of `other`.
  * - (a) The limit is the worst job median plus the spread of the job medians, rounded up to 2 decimals. For `other`, the
- *   spread is the largest spread in one model, because the difference between two models is not noise.
+ *   spread is the spread between the models together with the spread in one model. A held-out check of the rules chose it: it
+ *   has the fewest false fails. The row catches less than the row of a model. `OTHER_RULES` in `derive-limits.ts` has the
+ *   numbers.
  * - (b) `maxSlow` is the smallest count L with P(Binomial(11, p) > L) under 1 %. Here p is the upper Wilson end (95 %) of
  *   the rate of reads above the slow line.
  * - A row of `TWO_MODES` in `derive-limits.ts` has the field `modes`. Its reads have two groups, because the engine takes one
@@ -42,7 +44,7 @@ export const LIMITS = {
     "8573C": { limit: 1.52, slow: 1.52, maxSlow: 3, noiseCap: 0.0513 },
     "9V45": { limit: 1.52, slow: 1.52, maxSlow: 4, noiseCap: 0.0559 },
     "9V74": { limit: 1.64, slow: 1.64, maxSlow: 5, noiseCap: 0.0462 },
-    other: { limit: 1.67, slow: 1.94, maxSlow: 2, noiseCap: 0.0513 },
+    other: { limit: 1.94, slow: 1.94, maxSlow: 2, noiseCap: 0.0513 },
   },
   life: {
     "7763": { limit: 1.25, slow: 1.25, maxSlow: 3 },
@@ -51,7 +53,7 @@ export const LIMITS = {
     "8573C": { limit: 1.56, slow: 1.56, maxSlow: 3, noiseCap: 0.0579 },
     "9V45": { limit: 1.29, slow: 1.29, maxSlow: 3, noiseCap: 0.061 },
     "9V74": { limit: 1.2, slow: 1.2, maxSlow: 4, noiseCap: 0.0508 },
-    other: { limit: 1.31, slow: 1.37, maxSlow: 2, noiseCap: 0.0579 },
+    other: { limit: 1.4, slow: 1.4, maxSlow: 2, noiseCap: 0.0579 },
   },
   linked: {
     "7763": { limit: 1.75, slow: 1.75, maxSlow: 4, noiseCap: 0.0733 },
@@ -60,7 +62,7 @@ export const LIMITS = {
     "8573C": { limit: 1.98, slow: 1.98, maxSlow: 3, noiseCap: 0.0944 },
     "9V45": { limit: 1.73, slow: 1.73, maxSlow: 3, noiseCap: 0.0835 },
     "9V74": { limit: 1.89, slow: 1.89, maxSlow: 3, modes: { cut: 1.76, lower: 1.76, maxUpper: 10 } },
-    other: { limit: 1.87, slow: 1.91, maxSlow: 2, noiseCap: 0.0944 },
+    other: { limit: 1.95, slow: 1.95, maxSlow: 2, noiseCap: 0.0944 },
   },
   nested: {
     "7763": { limit: 1.79, slow: 1.79, maxSlow: 7, noiseCap: 0.0929 },
@@ -69,7 +71,7 @@ export const LIMITS = {
     "8573C": { limit: 1.7, slow: 1.7, maxSlow: 5, noiseCap: 0.1186 },
     "9V45": { limit: 1.75, slow: 1.75, maxSlow: 4, noiseCap: 0.147 },
     "9V74": { limit: 1.85, slow: 1.85, maxSlow: 4, noiseCap: 0.1288 },
-    other: { limit: 1.85, slow: 1.99, maxSlow: 2, noiseCap: 0.1061 },
+    other: { limit: 1.99, slow: 1.99, maxSlow: 2, noiseCap: 0.1061 },
   },
   tree: {
     "7763": { limit: 0.58, slow: 0.58, maxSlow: 4, noiseCap: 0.1166 },
@@ -78,7 +80,7 @@ export const LIMITS = {
     "8573C": { limit: 0.64, slow: 0.64, maxSlow: 3, noiseCap: 0.1378 },
     "9V45": { limit: 0.61, slow: 0.61, maxSlow: 3, noiseCap: 0.1138 },
     "9V74": { limit: 0.6, slow: 0.6, maxSlow: 3, noiseCap: 0.105 },
-    other: { limit: 0.62, slow: 0.68, maxSlow: 2, noiseCap: 0.1054 },
+    other: { limit: 0.7, slow: 0.7, maxSlow: 2, noiseCap: 0.1054 },
   },
   shapes: {
     "7763": { limit: 1.67, slow: 1.67, maxSlow: 7, noiseCap: 0.6529 },
@@ -87,7 +89,7 @@ export const LIMITS = {
     "8573C": { limit: 2.02, slow: 2.02, maxSlow: 3, noiseCap: 0.5469 },
     "9V45": { limit: 1.68, slow: 1.68, maxSlow: 5, noiseCap: 0.2605 },
     "9V74": { limit: 1.92, slow: 1.92, maxSlow: 3 },
-    other: { limit: 1.92, slow: 1.92, maxSlow: 2, noiseCap: 0.5378 },
+    other: { limit: 2.05, slow: 2.05, maxSlow: 2, noiseCap: 0.5378 },
   },
   share: {
     "7763": { limit: 2.02, slow: 2.02, maxSlow: 6 },
@@ -96,7 +98,7 @@ export const LIMITS = {
     "8573C": { limit: 2.03, slow: 2.03, maxSlow: 6, noiseCap: 0.0576 },
     "9V45": { limit: 2.03, slow: 2.03, maxSlow: 5, noiseCap: 0.1113 },
     "9V74": { limit: 2.01, slow: 2.01, maxSlow: 5, noiseCap: 0.0431 },
-    other: { limit: 2.08, slow: 2.11, maxSlow: 3, noiseCap: 0.0409 },
+    other: { limit: 2.14, slow: 2.14, maxSlow: 2, noiseCap: 0.0409 },
   },
   walk: { other: { limit: 1, slow: 1 } },
   schema: { other: { limit: 0.6, slow: 0.6 } },

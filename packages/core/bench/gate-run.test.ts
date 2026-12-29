@@ -1,15 +1,42 @@
 // The tests of the record of a speed gate. The format has its tests in rigor-bench (gate-record.test.ts).
 import { gateRecordMargin, gateRows, readGateRecord, type GateRecordCase } from "@mark1russell7/rigor-bench";
 import type { BenchEnv } from "@mark1russell7/rigor-bench/fresh";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { addCatchRows, saveGateRun } from "./gate-run.ts";
+import { addCatchRows, saveGateRun, saveGateVerdict } from "./gate-run.ts";
 
 const NAME = { gate: "a-gate", title: "A gate" };
 const MACHINE: BenchEnv = { cpu: "a model", cores: 4, os: "linux", arch: "x64", node: "v26.0.0" };
 const row = (outcome: string, value: number): GateRecordCase => ({ case: "life", outcome, value, limit: 2, unit: "ratio" });
+
+/** This function gives the text that `saveGateVerdict` writes to the verdict file of a job. */
+const verdictOf = (rows: readonly GateRecordCase[]): string => {
+  const folder = mkdtempSync(join(tmpdir(), "vex-gate-verdict-"));
+  try {
+    const file = join(folder, "verdicts.txt");
+    saveGateVerdict(rows, { GATE_VERDICT_FILE: file });
+    return readFileSync(file, "utf8");
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+};
+
+describe("saveGateVerdict", () => {
+  it("writes one word for the gate: a slower case blocks also next to a case with no read", () => {
+    expect(verdictOf([row("within", 1)])).toBe("pass\n");
+    expect(verdictOf([row("within", 1), row("cannot decide", 1)])).toBe("no-read\n");
+    expect(verdictOf([row("cannot decide", 1), row("beyond", 3)])).toBe("block\n");
+    // A gate with no row measured nothing.
+    expect(verdictOf([])).toBe("no-read\n");
+  });
+
+  it("writes nothing with no file", () => {
+    expect(saveGateVerdict([row("within", 1)], {})).toBeUndefined();
+    expect(existsSync("undefined")).toBe(false);
+  });
+});
 
 describe("saveGateRun and addCatchRows", () => {
   let folder = "";

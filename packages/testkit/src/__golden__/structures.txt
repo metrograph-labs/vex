@@ -1,0 +1,272 @@
+Num
+  values "numbers": each value that Num accepts, also with a part that is not finite
+    for example: (0.2) | (-1.5107680987778836e+69) | (3.9971479229660485e-28) | (0.1) | (0.2) | (Infinity)
+  values "finite numbers": each value of Num with finite parts
+    for example: (-143326670131036160) | (2.5776166434626816e-135) | (1.5466351234280172e-46) | (-2.1328388610797333e-8) | (0.1) | (0)
+  codec "numbers as JSON" on "numbers": encode encode, decode decode
+    holds: encodesToJson, decodesBack, refusesForeign
+    refuses: "1" "nan" "" null true [1]
+  unital-magma "numbers (+)" on "numbers": add +, identity of add 0
+    holds: closed, commutative, leftIdentity, rightIdentity
+    identity: (0)
+    not associative: (0.1) and (0.2) and (0.3), because (0.1 + 0.2) + 0.3 is 0.6000000000000001, and 0.1 + (0.2 + 0.3) is 0.6
+  unital-magma "numbers (×)" on "numbers": multiply ×, identity of multiply 1
+    holds: closed, commutative, leftIdentity, rightIdentity
+    identity: (1)
+    not associative: (0.1) and (0.2) and (0.3), because (0.1 × 0.2) × 0.3 is 0.006000000000000001, and 0.1 × (0.2 × 0.3) is 0.006
+  lattice "finite numbers (min, max)" on "finite numbers": lte ≤
+    holds: reflexive, antisymmetric, transitive, meetAgrees, joinAgrees, meetAbsorbs, joinAbsorbs, distributive, total
+    semigroup "finite numbers (min)" on "finite numbers": min ∧
+      holds: closed, associative, commutative, idempotent
+    semigroup "finite numbers (max)" on "finite numbers": max ∨
+      holds: closed, associative, commutative, idempotent
+  associative within 5 × 2^-53 of the sum: add +, because each step rounds
+    for example: (1.2101682231387911e+29) | (28373361295360) | (-0.18190889089601114) | (1.056693842734608e-21) | (12561614064582656) | (0.00003182158538805879)
+  associative within 5 × 2^-53 of the product: multiply ×, because each step rounds
+    for example: (1.2101682231387911e+29) | (28373361295360) | (-0.18190889089601114) | (1.056693842734608e-21) | (12561614064582656) | (0.00003182158538805879)
+  leftDistributive within 5 × 2^-53 of the products: multiply × over add +, because each step rounds
+    for example: (1.2101682231387911e+29) | (28373361295360) | (-0.18190889089601114) | (1.056693842734608e-21) | (12561614064582656) | (0.00003182158538805879)
+
+Bool
+  values "booleans": false and true
+    for example: false | true | false | false | false | true
+  codec "booleans as JSON" on "booleans": encode encode, decode decode
+    holds: encodesToJson, decodesBack, refusesForeign
+    refuses: 0 1 "true" null
+  ring "booleans (xor, and)" on "booleans": 
+    holds: leftDistributive, rightDistributive
+    group "booleans (xor)" on "booleans": xor ⊕, identity of xor false, itself ·
+      holds: closed, associative, commutative, leftIdentity, rightIdentity, inverseClosed, leftInverse, rightInverse
+      identity: false
+    monoid "booleans (and)" on "booleans": and ∧, identity of and true
+      holds: closed, associative, commutative, leftIdentity, rightIdentity, idempotent
+      identity: true
+  bounded-lattice "booleans (and, or)" on "booleans": implies ≤
+    holds: reflexive, antisymmetric, transitive, meetAgrees, joinAgrees, meetAbsorbs, joinAbsorbs, distributive, total
+    monoid "booleans (and)" on "booleans": and ∧, identity of and true
+      holds: closed, associative, commutative, leftIdentity, rightIdentity, idempotent
+      identity: true
+    monoid "booleans (or)" on "booleans": or ∨, identity of or false
+      holds: closed, associative, commutative, leftIdentity, rightIdentity, idempotent
+      identity: false
+
+Text
+  values "texts": each text, as a list of UTF-16 code units
+    for example: "😀\\" | "ab😀é" | "ééa " | "a" | " " | "abb"
+  codec "texts as JSON" on "texts": encode encode, decode decode
+    holds: encodesToJson, decodesBack, refusesForeign
+    refuses: 1 null true ["a"]
+  monoid "texts (concat)" on "texts": concat +, empty text ε
+    holds: closed, associative, leftIdentity, rightIdentity
+    identity: ""
+    not commutative: "a" and "b", because a before b is ab, and b before a is ba
+
+Vec2
+  values "2D vectors": each value that Vec2 accepts, also with a part that is not finite
+    for example: (0.2, -1.5107680987778836e+69) | (3.9971479229660485e-28, 0.1) | (0.2, Infinity) | (1, Infinity) | (-2.471735865502027e-182, 4.640419299962802e-190) | (2.37363806658773e+304, -1.4763584046422373e-109)
+  values "finite 2D vectors": each value of Vec2 with finite parts
+    for example: (-143326670131036160, 2.5776166434626816e-135) | (1.5466351234280172e-46, -2.1328388610797333e-8) | (0.1, 0) | (-1.6432274323579698e-65, -2.403073975979305e-191) | (0.1, 4.412391962340832e-127) | (2.220446049250313e-16, 4.640419299962802e-190)
+  codec "2D vectors as JSON" on "2D vectors": encode encode, decode decode
+    holds: encodesToJson, decodesBack, refusesForeign
+    refuses: {"x":1} {"x":1,"y":"2"} {"x":1,"y":2,"z":3} {"y":2,"x":1} [1,2] null 1
+  unital-magma "2D vectors (+)" on "2D vectors": add +, identity of add 0
+    holds: closed, commutative, leftIdentity, rightIdentity
+    identity: (0, 0)
+    not associative: (0.1, 0.1) and (0.2, 0.2) and (0.3, 0.3), because (0.1 + 0.2) + 0.3 is 0.6000000000000001, and 0.1 + (0.2 + 0.3) is 0.6
+  unital-magma "2D vectors (×)" on "2D vectors": multiply ×, identity of multiply 1
+    holds: closed, commutative, leftIdentity, rightIdentity
+    identity: (1, 1)
+    not associative: (0.1, 0.1) and (0.2, 0.2) and (0.3, 0.3), because (0.1 × 0.2) × 0.3 is 0.006000000000000001, and 0.1 × (0.2 × 0.3) is 0.006
+  lattice "finite 2D vectors (min, max)" on "finite 2D vectors": each part ≤
+    holds: reflexive, antisymmetric, transitive, meetAgrees, joinAgrees, meetAbsorbs, joinAbsorbs, distributive
+    not total: (0, 1) and (1, 0), because each value has one part that is larger
+    semigroup "finite 2D vectors (min)" on "finite 2D vectors": min ∧
+      holds: closed, associative, commutative, idempotent
+    semigroup "finite 2D vectors (max)" on "finite 2D vectors": max ∨
+      holds: closed, associative, commutative, idempotent
+  associative within 5 × 2^-53 of the sum: add +, because each step rounds
+    for example: (1.2101682231387911e+29, 28373361295360) | (-0.18190889089601114, 1.056693842734608e-21) | (12561614064582656, 0.00003182158538805879) | (-2.246241163348435e-18, -3.813015095807755e-19) | (5.610665368484428e+29, -1.6782300982248364e-11) | (40535502438400, 5.10791146272895e-28)
+  associative within 5 × 2^-53 of the product: multiply ×, because each step rounds
+    for example: (1.2101682231387911e+29, 28373361295360) | (-0.18190889089601114, 1.056693842734608e-21) | (12561614064582656, 0.00003182158538805879) | (-2.246241163348435e-18, -3.813015095807755e-19) | (5.610665368484428e+29, -1.6782300982248364e-11) | (40535502438400, 5.10791146272895e-28)
+  leftDistributive within 5 × 2^-53 of the products: multiply × over add +, because each step rounds
+    for example: (1.2101682231387911e+29, 28373361295360) | (-0.18190889089601114, 1.056693842734608e-21) | (12561614064582656, 0.00003182158538805879) | (-2.246241163348435e-18, -3.813015095807755e-19) | (5.610665368484428e+29, -1.6782300982248364e-11) | (40535502438400, 5.10791146272895e-28)
+
+XY
+  values "plain 2D vectors": each value that XY accepts, also with a part that is not finite
+    for example: (0.2, -1.5107680987778836e+69) | (3.9971479229660485e-28, 0.1) | (0.2, Infinity) | (1, Infinity) | (-2.471735865502027e-182, 4.640419299962802e-190) | (2.37363806658773e+304, -1.4763584046422373e-109)
+  values "finite plain 2D vectors": each value of XY with finite parts
+    for example: (-143326670131036160, 2.5776166434626816e-135) | (1.5466351234280172e-46, -2.1328388610797333e-8) | (0.1, 0) | (-1.6432274323579698e-65, -2.403073975979305e-191) | (0.1, 4.412391962340832e-127) | (2.220446049250313e-16, 4.640419299962802e-190)
+  codec "plain 2D vectors as JSON" on "plain 2D vectors": encode encode, decode decode
+    holds: encodesToJson, decodesBack, refusesForeign
+    refuses: {"x":1} {"x":1,"y":"2"} {"x":1,"y":2,"z":3} {"y":2,"x":1} [1,2] null 1
+  unital-magma "plain 2D vectors (+)" on "plain 2D vectors": add +, identity of add 0
+    holds: closed, commutative, leftIdentity, rightIdentity
+    identity: (0, 0)
+    not associative: (0.1, 0.1) and (0.2, 0.2) and (0.3, 0.3), because (0.1 + 0.2) + 0.3 is 0.6000000000000001, and 0.1 + (0.2 + 0.3) is 0.6
+  unital-magma "plain 2D vectors (×)" on "plain 2D vectors": multiply ×, identity of multiply 1
+    holds: closed, commutative, leftIdentity, rightIdentity
+    identity: (1, 1)
+    not associative: (0.1, 0.1) and (0.2, 0.2) and (0.3, 0.3), because (0.1 × 0.2) × 0.3 is 0.006000000000000001, and 0.1 × (0.2 × 0.3) is 0.006
+  lattice "finite plain 2D vectors (min, max)" on "finite plain 2D vectors": each part ≤
+    holds: reflexive, antisymmetric, transitive, meetAgrees, joinAgrees, meetAbsorbs, joinAbsorbs, distributive
+    not total: (0, 1) and (1, 0), because each value has one part that is larger
+    semigroup "finite plain 2D vectors (min)" on "finite plain 2D vectors": min ∧
+      holds: closed, associative, commutative, idempotent
+    semigroup "finite plain 2D vectors (max)" on "finite plain 2D vectors": max ∨
+      holds: closed, associative, commutative, idempotent
+  associative within 5 × 2^-53 of the sum: add +, because each step rounds
+    for example: (1.2101682231387911e+29, 28373361295360) | (-0.18190889089601114, 1.056693842734608e-21) | (12561614064582656, 0.00003182158538805879) | (-2.246241163348435e-18, -3.813015095807755e-19) | (5.610665368484428e+29, -1.6782300982248364e-11) | (40535502438400, 5.10791146272895e-28)
+  associative within 5 × 2^-53 of the product: multiply ×, because each step rounds
+    for example: (1.2101682231387911e+29, 28373361295360) | (-0.18190889089601114, 1.056693842734608e-21) | (12561614064582656, 0.00003182158538805879) | (-2.246241163348435e-18, -3.813015095807755e-19) | (5.610665368484428e+29, -1.6782300982248364e-11) | (40535502438400, 5.10791146272895e-28)
+  leftDistributive within 5 × 2^-53 of the products: multiply × over add +, because each step rounds
+    for example: (1.2101682231387911e+29, 28373361295360) | (-0.18190889089601114, 1.056693842734608e-21) | (12561614064582656, 0.00003182158538805879) | (-2.246241163348435e-18, -3.813015095807755e-19) | (5.610665368484428e+29, -1.6782300982248364e-11) | (40535502438400, 5.10791146272895e-28)
+
+Insets
+  values "insets": each value that Insets accepts, also with a part that is not finite
+    for example: (0.2, -1.5107680987778836e+69, 3.9971479229660485e-28, 0.1) | (0.2, Infinity, 1, Infinity) | (-2.471735865502027e-182, 4.640419299962802e-190, 2.37363806658773e+304, -1.4763584046422373e-109) | (0, -1.1941676979309584e-145, Infinity, -1.7976931348623157e+308) | (-7.426172479888518e+108, 7.408778909348533e+257, -2.0723064479363097e-284, 1.7976931348623157e+308) | (2.0372484729631018e-206, -1.8806470101180388e+294, -1.1898479047724988e-61, 668842389284061200)
+  codec "insets as JSON" on "insets": encode encode, decode decode
+    holds: encodesToJson, decodesBack, refusesForeign
+    refuses: {"startX":1} {"startX":1,"startY":2,"endX":3,"endY":"4"} [1,2,3,4] null
+  unital-magma "insets (+)" on "insets": add +, identity of add 0
+    holds: closed, commutative, leftIdentity, rightIdentity
+    identity: (0, 0, 0, 0)
+    not associative: (0.1, 0.1, 0.1, 0.1) and (0.2, 0.2, 0.2, 0.2) and (0.3, 0.3, 0.3, 0.3), because (0.1 + 0.2) + 0.3 is 0.6000000000000001, and 0.1 + (0.2 + 0.3) is 0.6
+  associative within 5 × 2^-53 of the sum: add +, because each step rounds
+    for example: (1.2101682231387911e+29, 28373361295360, -0.18190889089601114, 1.056693842734608e-21) | (12561614064582656, 0.00003182158538805879, -2.246241163348435e-18, -3.813015095807755e-19) | (5.610665368484428e+29, -1.6782300982248364e-11, 40535502438400, 5.10791146272895e-28) | (-1.9624724041294495e+29, 44749190344, -1.6371213239913343e+25, -1.1256660497162843e-28) | (7.52490612398833, -40072291464, 6.701326833648452e-21, 2.039076325933216e-11) | (-3.958948493928281e-26, -4.3123685525142265e-21, -2.7315529541433415e-22, -1.753116122287472e-23)
+
+Angle
+  values "angles": each value that Angle accepts, also with a part that is not finite
+    for example: (0.2) | (-1.5107680987778836e+69) | (3.9971479229660485e-28) | (0.1) | (0.2) | (Infinity)
+  codec "angles as JSON" on "angles": encode encode, decode decode
+    holds: encodesToJson, decodesBack, refusesForeign
+    refuses: "1 rad" null [1]
+  unital-magma "angles (+)" on "angles": add +, identity of add 0
+    holds: closed, commutative, leftIdentity, rightIdentity
+    identity: (0)
+    not associative: (0.1) and (0.2) and (0.3), because (0.1 + 0.2) + 0.3 is 0.6000000000000001, and 0.1 + (0.2 + 0.3) is 0.6
+  associative within 5 × 2^-53 of the sum: add +, because each step rounds
+    for example: (1.2101682231387911e+29) | (28373361295360) | (-0.18190889089601114) | (1.056693842734608e-21) | (12561614064582656) | (0.00003182158538805879)
+
+Color
+  values "colors": the colors with an alpha from 0 to 1, also with a channel that is not finite
+    for example: (0.2, -1.5107680987778836e+69, 3.9971479229660485e-28, 0.25) | (-1.4999380976635094e-213, 0.1, 1, 0) | (4.412391962340832e-127, 1.6196919710405091e+158, -5.409029721481771e+165, 1) | (-1.4763584046422373e-109, 0, -1.1941676979309584e-145, 0) | (-2.241645674907215e+301, -7.426172479888518e+108, 7.408778909348533e+257, 1) | (0, 1.7976931348623157e+308, 2.0372484729631018e-206, 0.1)
+  codec "colors as JSON" on "colors": encode encode, decode decode
+    holds: encodesToJson, decodesBack, refusesForeign
+    refuses: [1,2,3] [1,2,3,2] [1,2,3,-1] "#ffffff" null
+  unital-magma "colors (+)" on "colors": add +, identity of add 0
+    holds: closed, commutative, leftIdentity, rightIdentity
+    identity: (0, 0, 0, 0)
+    not associative: (0.1, 0.1, 0.1, 0.1) and (0.2, 0.2, 0.2, 0.2) and (0.3, 0.3, 0.3, 0.3), because (0.1 + 0.2) + 0.3 is 0.6000000000000001, and 0.1 + (0.2 + 0.3) is 0.6
+  associative within 5 × 2^-53 of the sum: add +, because each step rounds
+    for example: (1.2101682231387911e+29, 28373361295360, -0.18190889089601114, 1.056693842734608e-21) | (12561614064582656, 0.00003182158538805879, -2.246241163348435e-18, 3.813015095807755e-19) | (5.610665368484428e+29, -1.6782300982248364e-11, 40535502438400, 5.10791146272895e-28) | (-1.9624724041294495e+29, 44749190344, -1.6371213239913343e+25, 1.1256660497162843e-28) | (7.52490612398833, -40072291464, 6.701326833648452e-21, 2.039076325933216e-11) | (-3.958948493928281e-26, -4.3123685525142265e-21, -2.7315529541433415e-22, 1.753116122287472e-23)
+
+NDVector
+  values "named vectors": the vectors with named components, also with a part that is not finite. A component that is not there counts as 0. No component has the name __proto__
+    for example: {"a": 0.3, "b": 3.9971479229660485e-28, "c": 0.1} | {"a": -2.403073975979305e-191, "b": Infinity, "c": -2.471735865502027e-182, "toString": 4.640419299962802e-190} | {"b": -1.4763584046422373e-109} | {"a": 1, "b": Infinity, "c": -1.7976931348623157e+308} | {"b": 7.408778909348533e+257, "c": -2.0723064479363097e-284, "toString": 1.7976931348623157e+308} | {"a": -1.8806470101180388e+294, "toString": -1.1898479047724988e-61}
+  values "finite named vectors": the vectors with finite components
+    for example: {"a": -1.5107680987778836e+69, "b": -1.3026788066229682e+304, "c": -1.5508292701645707e-224} | {"a": 0.1, "b": -2.403073975979305e-191, "c": 0.1, "toString": 4.412391962340832e-127} | {"a": 2.220446049250313e-16, "b": 2.37363806658773e+304, "c": 5e-324} | {"a": 2.220446049250313e-16, "b": -1.1941676979309584e-145, "c": 0.3, "toString": -2.241645674907215e+301} | {"b": 6.832168036592922e+118, "c": 1.3802597038740347e+267} | {"b": 2.0372484729631018e-206, "toString": 1.8948493717482117e-227}
+  codec "named vectors as JSON" on "named vectors": encode encode, decode decode
+    holds: encodesToJson, decodesBack, refusesForeign
+    refuses: [["__proto__",1]] [["a",0]] [["b",1],["a",1]] [["a","1"]] [["a"]] {"a":1} null
+  unital-magma "named vectors (+)" on "named vectors": add +, identity of add 0
+    holds: closed, commutative, leftIdentity, rightIdentity
+    identity: {}
+    not associative: {"a": 0.1, "b": 0.1, "c": 0.1, "toString": 0.1} and {"a": 0.2, "b": 0.2, "c": 0.2, "toString": 0.2} and {"a": 0.3, "b": 0.3, "c": 0.3, "toString": 0.3}, because (0.1 + 0.2) + 0.3 is 0.6000000000000001, and 0.1 + (0.2 + 0.3) is 0.6
+  magma "named vectors (×)" on "named vectors": multiply ×
+    holds: closed, commutative
+    not associative: {"a": 0.1, "b": 0.1, "c": 0.1, "toString": 0.1} and {"a": 0.2, "b": 0.2, "c": 0.2, "toString": 0.2} and {"a": 0.3, "b": 0.3, "c": 0.3, "toString": 0.3}, because (0.1 × 0.2) × 0.3 is 0.006000000000000001, and 0.1 × (0.2 × 0.3) is 0.006
+  lattice "finite named vectors (min, max)" on "finite named vectors": each part ≤
+    holds: reflexive, antisymmetric, transitive, meetAgrees, joinAgrees, meetAbsorbs, joinAbsorbs, distributive
+    not total: {"a": 1} and {"b": 1}, because each value has one part that is larger
+    semigroup "finite named vectors (min)" on "finite named vectors": min ∧
+      holds: closed, associative, commutative, idempotent
+    semigroup "finite named vectors (max)" on "finite named vectors": max ∨
+      holds: closed, associative, commutative, idempotent
+  monoid "named vectors (first that is not 0)" on "named vectors": mergePreferNonZero ▷, no component {}
+    holds: closed, associative, idempotent, leftIdentity, rightIdentity
+    identity: {}
+    not commutative: {"a": 1} and {"a": 2}, because the first vector wins
+  associative within 5 × 2^-53 of the sum: add +, because each step rounds
+    for example: {"a": 1.2101682231387911e+29, "b": 28373361295360, "c": -0.18190889089601114, "toString": 1.056693842734608e-21} | {"a": 12561614064582656, "b": 0.00003182158538805879, "c": -2.246241163348435e-18, "toString": -3.813015095807755e-19} | {"a": 5.610665368484428e+29, "b": -1.6782300982248364e-11, "c": 40535502438400, "toString": 5.10791146272895e-28} | {"a": -1.9624724041294495e+29, "b": 44749190344, "c": -1.6371213239913343e+25, "toString": -1.1256660497162843e-28} | {"a": 7.52490612398833, "b": -40072291464, "c": 6.701326833648452e-21, "toString": 2.039076325933216e-11} | {"a": -3.958948493928281e-26, "b": -4.3123685525142265e-21, "c": -2.7315529541433415e-22, "toString": -1.753116122287472e-23}
+  associative within 5 × 2^-53 of the product: multiply ×, because each step rounds
+    for example: {"a": 1.2101682231387911e+29, "b": 28373361295360, "c": -0.18190889089601114, "toString": 1.056693842734608e-21} | {"a": 12561614064582656, "b": 0.00003182158538805879, "c": -2.246241163348435e-18, "toString": -3.813015095807755e-19} | {"a": 5.610665368484428e+29, "b": -1.6782300982248364e-11, "c": 40535502438400, "toString": 5.10791146272895e-28} | {"a": -1.9624724041294495e+29, "b": 44749190344, "c": -1.6371213239913343e+25, "toString": -1.1256660497162843e-28} | {"a": 7.52490612398833, "b": -40072291464, "c": 6.701326833648452e-21, "toString": 2.039076325933216e-11} | {"a": -3.958948493928281e-26, "b": -4.3123685525142265e-21, "c": -2.7315529541433415e-22, "toString": -1.753116122287472e-23}
+  leftDistributive within 5 × 2^-53 of the products: multiply × over add +, because each step rounds
+    for example: {"a": 1.2101682231387911e+29, "b": 28373361295360, "c": -0.18190889089601114, "toString": 1.056693842734608e-21} | {"a": 12561614064582656, "b": 0.00003182158538805879, "c": -2.246241163348435e-18, "toString": -3.813015095807755e-19} | {"a": 5.610665368484428e+29, "b": -1.6782300982248364e-11, "c": 40535502438400, "toString": 5.10791146272895e-28} | {"a": -1.9624724041294495e+29, "b": 44749190344, "c": -1.6371213239913343e+25, "toString": -1.1256660497162843e-28} | {"a": 7.52490612398833, "b": -40072291464, "c": 6.701326833648452e-21, "toString": 2.039076325933216e-11} | {"a": -3.958948493928281e-26, "b": -4.3123685525142265e-21, "c": -2.7315529541433415e-22, "toString": -1.753116122287472e-23}
+
+NDVector(lifted)
+  values "lifted named vectors": the vectors with named components, also with a part that is not finite. A component that is not there counts as 0. No component has the name __proto__
+    for example: {"a": 0.3, "b": 3.9971479229660485e-28, "c": 0.1} | {"a": -2.403073975979305e-191, "b": Infinity, "c": -2.471735865502027e-182, "toString": 4.640419299962802e-190} | {"b": -1.4763584046422373e-109} | {"a": 1, "b": Infinity, "c": -1.7976931348623157e+308} | {"b": 7.408778909348533e+257, "c": -2.0723064479363097e-284, "toString": 1.7976931348623157e+308} | {"a": -1.8806470101180388e+294, "toString": -1.1898479047724988e-61}
+  values "finite lifted named vectors": the vectors with finite components
+    for example: {"a": -1.5107680987778836e+69, "b": -1.3026788066229682e+304, "c": -1.5508292701645707e-224} | {"a": 0.1, "b": -2.403073975979305e-191, "c": 0.1, "toString": 4.412391962340832e-127} | {"a": 2.220446049250313e-16, "b": 2.37363806658773e+304, "c": 5e-324} | {"a": 2.220446049250313e-16, "b": -1.1941676979309584e-145, "c": 0.3, "toString": -2.241645674907215e+301} | {"b": 6.832168036592922e+118, "c": 1.3802597038740347e+267} | {"b": 2.0372484729631018e-206, "toString": 1.8948493717482117e-227}
+  codec "lifted named vectors as JSON" on "lifted named vectors": encode encode, decode decode
+    holds: encodesToJson, decodesBack, refusesForeign
+    refuses: [["__proto__",1]] [["a",0]] [["b",1],["a",1]] [["a","1"]] [["a"]] {"a":1} null
+  unital-magma "lifted named vectors (+)" on "lifted named vectors": add +, identity of add 0
+    holds: closed, commutative, leftIdentity, rightIdentity
+    identity: {}
+    not associative: {"a": 0.1, "b": 0.1, "c": 0.1, "toString": 0.1} and {"a": 0.2, "b": 0.2, "c": 0.2, "toString": 0.2} and {"a": 0.3, "b": 0.3, "c": 0.3, "toString": 0.3}, because (0.1 + 0.2) + 0.3 is 0.6000000000000001, and 0.1 + (0.2 + 0.3) is 0.6
+  magma "lifted named vectors (×)" on "lifted named vectors": multiply ×
+    holds: closed, commutative
+    not associative: {"a": 0.1, "b": 0.1, "c": 0.1, "toString": 0.1} and {"a": 0.2, "b": 0.2, "c": 0.2, "toString": 0.2} and {"a": 0.3, "b": 0.3, "c": 0.3, "toString": 0.3}, because (0.1 × 0.2) × 0.3 is 0.006000000000000001, and 0.1 × (0.2 × 0.3) is 0.006
+  lattice "finite lifted named vectors (min, max)" on "finite lifted named vectors": each part ≤
+    holds: reflexive, antisymmetric, transitive, meetAgrees, joinAgrees, meetAbsorbs, joinAbsorbs, distributive
+    not total: {"a": 1} and {"b": 1}, because each value has one part that is larger
+    semigroup "finite lifted named vectors (min)" on "finite lifted named vectors": min ∧
+      holds: closed, associative, commutative, idempotent
+    semigroup "finite lifted named vectors (max)" on "finite lifted named vectors": max ∨
+      holds: closed, associative, commutative, idempotent
+  monoid "lifted named vectors (first that is not 0)" on "lifted named vectors": mergePreferNonZero ▷, no component {}
+    holds: closed, associative, idempotent, leftIdentity, rightIdentity
+    identity: {}
+    not commutative: {"a": 1} and {"a": 2}, because the first vector wins
+  associative within 5 × 2^-53 of the sum: add +, because each step rounds
+    for example: {"a": 1.2101682231387911e+29, "b": 28373361295360, "c": -0.18190889089601114, "toString": 1.056693842734608e-21} | {"a": 12561614064582656, "b": 0.00003182158538805879, "c": -2.246241163348435e-18, "toString": -3.813015095807755e-19} | {"a": 5.610665368484428e+29, "b": -1.6782300982248364e-11, "c": 40535502438400, "toString": 5.10791146272895e-28} | {"a": -1.9624724041294495e+29, "b": 44749190344, "c": -1.6371213239913343e+25, "toString": -1.1256660497162843e-28} | {"a": 7.52490612398833, "b": -40072291464, "c": 6.701326833648452e-21, "toString": 2.039076325933216e-11} | {"a": -3.958948493928281e-26, "b": -4.3123685525142265e-21, "c": -2.7315529541433415e-22, "toString": -1.753116122287472e-23}
+  associative within 5 × 2^-53 of the product: multiply ×, because each step rounds
+    for example: {"a": 1.2101682231387911e+29, "b": 28373361295360, "c": -0.18190889089601114, "toString": 1.056693842734608e-21} | {"a": 12561614064582656, "b": 0.00003182158538805879, "c": -2.246241163348435e-18, "toString": -3.813015095807755e-19} | {"a": 5.610665368484428e+29, "b": -1.6782300982248364e-11, "c": 40535502438400, "toString": 5.10791146272895e-28} | {"a": -1.9624724041294495e+29, "b": 44749190344, "c": -1.6371213239913343e+25, "toString": -1.1256660497162843e-28} | {"a": 7.52490612398833, "b": -40072291464, "c": 6.701326833648452e-21, "toString": 2.039076325933216e-11} | {"a": -3.958948493928281e-26, "b": -4.3123685525142265e-21, "c": -2.7315529541433415e-22, "toString": -1.753116122287472e-23}
+  leftDistributive within 5 × 2^-53 of the products: multiply × over add +, because each step rounds
+    for example: {"a": 1.2101682231387911e+29, "b": 28373361295360, "c": -0.18190889089601114, "toString": 1.056693842734608e-21} | {"a": 12561614064582656, "b": 0.00003182158538805879, "c": -2.246241163348435e-18, "toString": -3.813015095807755e-19} | {"a": 5.610665368484428e+29, "b": -1.6782300982248364e-11, "c": 40535502438400, "toString": 5.10791146272895e-28} | {"a": -1.9624724041294495e+29, "b": 44749190344, "c": -1.6371213239913343e+25, "toString": -1.1256660497162843e-28} | {"a": 7.52490612398833, "b": -40072291464, "c": 6.701326833648452e-21, "toString": 2.039076325933216e-11} | {"a": -3.958948493928281e-26, "b": -4.3123685525142265e-21, "c": -2.7315529541433415e-22, "toString": -1.753116122287472e-23}
+
+Date
+  values "dates": the days within the limit of DateDomain
+    for example: -270323-04-30 | +265384-07-25 | -117894-05-08 | +122844-11-02 | +272925-11-05 | -004170-09-10
+  codec "dates as JSON" on "dates": encode encode, decode decode
+    holds: encodesToJson, decodesBack, refusesForeign
+    refuses: "2026-02-30" "2026-1-1" " 2026-01-01" "" 1 null
+  order "dates (≤)" on "dates": lte ≤
+    holds: reflexive, antisymmetric, transitive, total
+
+Quantity
+  values "lengths": the finite lengths, each in its unit. Two amounts of different kinds have no order, so one kind is the carrier
+    for example: -5460746131992477696/125 m | -38373509708958243440000000000000000000000000000000000000000000000000 m | 7994295845932097/20000000000000000000000000000000000000000000 m | 1/1000 m | 1/5000 m | 7526253333536989/1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000 m
+  codec "lengths as JSON" on "lengths": encode encode, decode decode
+    holds: encodesToJson, decodesBack, refusesForeign
+    refuses: {"value":1,"unit":"kg"} {"value":1,"unit":"no unit"} {"value":"1","unit":"m"} {"value":1} {"unit":"m","value":1} "1 m" 1 null
+  order "lengths (≤)" on "lengths": lte ≤
+    holds: reflexive, antisymmetric, transitive, total
+  associative within 8 × 2^-53 of the sum: add +, because the result is in the unit of the first amount, and the conversion rounds
+    for example: 36885927441270352728000000000 m | -250092749318397993/15625000000000000000000 m | 2715429266442193/250000000000000000000000 m | 3231906299439035701/500000000000000000000000000 m | 3182158538805879/100000000000000000 m | 2588726655000 m
+  commutative within 8 × 2^-53 of the sum: add +, because the result is in the unit of the first amount, and the conversion rounds
+    for example: 36885927441270352728000000000 m | -250092749318397993/15625000000000000000000 m | 2715429266442193/250000000000000000000000 m | 3231906299439035701/500000000000000000000000000 m | 3182158538805879/100000000000000000 m | 2588726655000 m
+  associative within 8 × 2^-53 of the sum: min min, because the result is in the unit of the first amount, and the conversion rounds
+    for example: 36885927441270352728000000000 m | -250092749318397993/15625000000000000000000 m | 2715429266442193/250000000000000000000000 m | 3231906299439035701/500000000000000000000000000 m | 3182158538805879/100000000000000000 m | 2588726655000 m
+  commutative within 8 × 2^-53 of the sum: min min, because the result is in the unit of the first amount, and the conversion rounds
+    for example: 36885927441270352728000000000 m | -250092749318397993/15625000000000000000000 m | 2715429266442193/250000000000000000000000 m | 3231906299439035701/500000000000000000000000000 m | 3182158538805879/100000000000000000 m | 2588726655000 m
+  associative within 8 × 2^-53 of the sum: max max, because the result is in the unit of the first amount, and the conversion rounds
+    for example: 36885927441270352728000000000 m | -250092749318397993/15625000000000000000000 m | 2715429266442193/250000000000000000000000 m | 3231906299439035701/500000000000000000000000000 m | 3182158538805879/100000000000000000 m | 2588726655000 m
+  commutative within 8 × 2^-53 of the sum: max max, because the result is in the unit of the first amount, and the conversion rounds
+    for example: 36885927441270352728000000000 m | -250092749318397993/15625000000000000000000 m | 2715429266442193/250000000000000000000000 m | 3231906299439035701/500000000000000000000000000 m | 3182158538805879/100000000000000000 m | 2588726655000 m
+
+Maybe
+  values "maybe a number": a number that is there, or no value
+    for example: top Infinity | top 0.3 | top -2.1328388610797333e-8 | bottom | top 0.2 | bottom
+  codec "maybe a number as JSON" on "maybe a number": encode encode, decode decode
+    holds: encodesToJson, decodesBack, refusesForeign
+    refuses: 1 {} {"top":null} {"top":"1"} {"bottom":1}
+  monad "maybe a number (chain)" on "maybe a number": map map, top top, chain ≫=
+    holds: mapIdentity, mapComposition, unitLeft, unitRight, flatMapAssociative, mapAgrees
+    with: double ×2, sine sin, positive only n > 0, the inverse 1/n
+
+NumRecord: no structure, because its one op makes an NDVector, and NDVector has the structures
+Digraph: no structure, because each op reads one graph, and no op combines two graphs
+Json: no structure, because each op reads one value, and no op combines two values
+Fn: no structure, because its one op starts a function, and a function has no equality that a test can examine
