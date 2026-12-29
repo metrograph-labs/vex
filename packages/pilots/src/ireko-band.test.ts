@@ -158,7 +158,7 @@ describe("the band domain of ireko", () => {
       outlasts: true,
       widen: { from: 100, to: 100, min: 3.5, max: 5.5 },
       hull: { from: 100, to: 100, min: 3.5, max: 5.5 },
-      first: { from: 100, to: 100, min: 3.5, max: 5.5 },
+      first: { from: 0, to: -1, min: 3.5, max: 5.5 },
       cut: { from: 0, to: 100, min: 3.5, max: 5.5 },
       continues: false,
       extend: { from: 0, to: 100, min: 0, max: 120 },
@@ -242,7 +242,7 @@ describe("the band domain of ireko", () => {
     // The filter of mergeBands: to > from and max >= min.
     expect([over, box, { ...box, to: 3 }, { ...box, max: -2 }, { from: inf, to: inf, min: 0, max: 0 }].map((q) => o.sized.fn(q))).toStrictEqual([true, true, false, false, false]);
     expect([o.end.fn(over), o.end.fn(box)]).toStrictEqual([overEnd, boxEnd]);
-    expect([{ ...over, from: -inf }, over, { ...over, from: inf }].map((q) => o.side.fn(q))).toStrictEqual([-1, 0, 1]);
+    expect([{ ...over, from: -inf }, over, { ...over, from: inf }, { ...box, to: 2 }, { ...over, to: -inf }].map((q) => o.side.fn(q))).toStrictEqual([-1, 0, 1, 2, 2]);
     expect([o.aligned.fn(over, { ...box, from: -0 }), o.aligned.fn(over, box), o.aligned.fn(overEnd, overEnd)]).toStrictEqual([true, false, true]);
     // The filter of the open bands: b.to > from. An end at Infinity outlasts each finite position.
     expect([o.outlasts.fn(over, boxEnd), o.outlasts.fn(box, boxEnd), o.outlasts.fn(over, overEnd)]).toStrictEqual([true, false, false]);
@@ -256,30 +256,29 @@ describe("the band domain of ireko", () => {
     expect(o.same.fn(box)).not.toBe(box);
   });
 
-  it("covers two bands with the band that already covers both, and makes a new band only when neither does", async () => {
+  it("covers two bands with the ends of the first one, and the band with no size covers nothing", async () => {
     const { hull, widen } = BandDomain.ops;
     const wide: Band = { from: 0, to: 1, min: -5, max: 9 };
     const slim: Band = { from: 2, to: 3, min: -1, max: 4 };
     const high: Band = { from: 4, to: 5, min: 0, max: 20 };
     const low: Band = { from: 6, to: 7, min: -30, max: 2 };
-    expect(hull.fn(wide, slim)).toBe(wide);
-    expect(hull.fn(slim, wide)).toBe(wide);
+    expect(hull.fn(wide, slim)).toStrictEqual(wide);
+    expect(hull.fn(slim, wide)).toStrictEqual({ from: 2, to: 3, min: -5, max: 9 });
     expect(hull.fn(wide, high)).toStrictEqual({ from: 0, to: 1, min: -5, max: 20 });
     expect(hull.fn(wide, low)).toStrictEqual({ from: 0, to: 1, min: -30, max: 9 });
     // The first of two equal values stays, so -0 stays before 0.
     const zero: Band = { from: 0, to: 1, min: -0, max: -0 };
-    expect(hull.fn(zero, { ...zero, min: 0, max: 0 })).toBe(zero);
-    // Each band replaces the band with no size.
+    expect(hull.fn(zero, { ...zero, min: 0, max: 0 })).toStrictEqual(zero);
+    // The band with no size takes both values of each other band. Its fields are small whole numbers, for the hidden class of V8.
     const nothing = BandNumDomain.ops.nothing.fn(0) as Band;
-    expect(nothing).toStrictEqual({ from: Infinity, to: -Infinity, min: Infinity, max: -Infinity });
+    expect(nothing).toStrictEqual({ from: 0, to: -1, min: 0, max: -1 });
     expect(BandDomain.valid?.(nothing)).toBe(true);
     expect(BandDomain.ops.sized.fn(nothing)).toBe(false);
-    expect(hull.fn(nothing, slim)).toBe(slim);
+    expect([slim, high, low].map((q) => hull.fn(nothing, q))).toStrictEqual([slim, high, low].map(({ min, max }) => ({ from: 0, to: -1, min, max })));
     const end = fc.oneof(fc.integer({ min: -3, max: 3 }), fc.constantFrom(-0, Infinity, -Infinity));
-    const any = fc.record({ from: end, to: end, min: end, max: end });
+    const any = fc.record({ from: end, to: end, min: end, max: end }).filter((q) => q.min <= q.max);
     await fc.assert(fc.property(any, any, (p, q) => {
-      const { min, max } = widen.fn(p, q);
-      expect(hull.fn(p, q)).toMatchObject({ min, max });
+      expect(hull.fn(p, q)).toStrictEqual(widen.fn(p, q));
     }));
   });
 

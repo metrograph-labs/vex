@@ -11,7 +11,8 @@ import { NODE_SCHEMA, NODE_SHAPE, SHAPE_DOMAINS } from "../../pilots/src/ireko-s
 import { propertyTimeout } from "../../testkit/src/fc-timeout.ts";
 import { emitModule, emitSheetModule, type Emitted, type ModuleOptions } from "./module.ts";
 import type * as Module from "./module.ts";
-import { aliases, codeOf, copies, deadConstants, deadKeys, heldOnce, inlineOps, keepsLength, literals, liveDecls, onceCells, onceColumns, stores, tidy, tidyLines, type Tidied } from "./module-tidy.ts";
+import { codeOf } from "./module-lines.ts";
+import { aliases, copies, deadConstants, deadKeys, heldOnce, inlineOps, keepsLength, literals, liveDecls, onceCells, onceColumns, stores, tidy, tidyLines, type Tidied } from "./module-tidy.ts";
 
 interface Span {
   readonly lo: number;

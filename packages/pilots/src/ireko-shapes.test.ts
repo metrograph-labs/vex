@@ -3,8 +3,8 @@ import { emitModule, emitSheetModule } from "@mark1russell7/vex-compiler/module"
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { BandDomain, type Band } from "./ireko-band.ts";
-import { irekoRun, loadModule } from "./ireko-modules.ts";
-import { bandLimit, childRecord, NODE_FIXED_KIDS, NODE_INFINITE, plainRecord, shapeChild as child, shapeExtent as extent, shapeLeaf as leaf, shapeRow, SHAPES_INFINITE, shapeTree as tree, type ShapeChild as Child } from "./inputs.ts";
+import { irekoRun, irekoSource, loadModule } from "./ireko-modules.ts";
+import { bandLimit, childRecord, NODE_FIXED_KIDS, NODE_INFINITE, plainRecord, shapeChild as child, shapeExtent as extent, shapeLeaf as leaf, SHAPES_INFINITE, shapeTree as tree, type ShapeChild as Child } from "./inputs.ts";
 import { boxShape, joinShapes, MAX_BANDS, mergeBands, moveShape, NODE_SCHEMA, NODE_SHAPE, SHAPE_COLUMNS, SHAPE_DOMAINS, SHAPE_KINDS, SHAPE_SCHEMA, shapeSpace, shapesTree, type Shape, type ShapeRecord } from "./ireko-shapes.ts";
 
 type Columns = Readonly<Record<string, readonly unknown[]>>;
@@ -269,29 +269,12 @@ describe("the ireko shapes pilot for one node", () => {
     }
   });
 
-  it("makes few new bands for a wide node: most open bands do not change the interval of a segment", () => {
-    // The clock of a machine does not change these counts.
-    let calls = 0;
-    let made = 0;
-    const { hull } = BandDomain.ops;
-    const counted = { ...BandDomain, ops: { ...BandDomain.ops, hull: { ...hull, fn: (a: Band, b: Band): Band => {
-      const c = hull.fn(a, b);
-      calls++;
-      if (c !== a && c !== b) made++;
-      return c;
-    } } } };
-    const domains = SHAPE_DOMAINS.map((d) => (d.name === "Band" ? counted : d)) as unknown as typeof SHAPE_DOMAINS;
-    // The largest share of new bands: each open band after the first one made a new band before the op `hull`.
-    for (const [mixed, share] of [[false, 1 / 2], [true, 1 / 3]] as const) {
-      calls = 0;
-      made = 0;
-      const kids = shapeRow(40, mixed);
-      const r = evaluate(NODE_SHAPE, { space: space.array(kids.map(childRecord)), origin: "0", vars: { w: 100, h: 40, limit: MAX_BANDS }, domains });
-      if (!r.ok) throw new Error(r.error.message);
-      expect(nodeShape(r.value)).toStrictEqual(reference(kids, 100, 40, MAX_BANDS));
-      expect(calls).toBeGreaterThan(500);
-      expect(made / calls).toBeLessThan(share);
-    }
+  it("COMPILE.MODULE.FIELDS: the fold over the open bands keeps the fields of its band in names", () => {
+    const source = irekoSource("shape", "value");
+    const [, state = ""] = /let \{ from: (l\d+)_from, to: \1_to, min: \1_min, max: \1_max \} = /.exec(source) ?? [];
+    expect(state).not.toBe("");
+    // The step only sets the two fields that can change, so the loop over the open bands makes no band.
+    expect(source.split("\n").filter((x) => x.trimStart().startsWith(`${state}_`)).map((x) => x.trim())).toStrictEqual(["min", "max"].map((f) => `${state}_${f} = n${state.slice(1)}_${f};`));
   });
 
   it("CALL.RESULT: the module of one node and the interpreter keep the bands with infinite ends, as ireko", () => {

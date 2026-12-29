@@ -79,7 +79,7 @@ const FUSED = process.env["FUSE"] !== "off";
 async function armOf(id: string, base: string): Promise<Arm> {
   if (id === "ireko") return (kids) => joinShapes([boxShape(VARS.w, VARS.h), ...kids.map((c) => moveShape(c.shape, c.ox, c.oy))], VARS.limit);
   if (id === "fast") return (kids) => nodeShapeByHand(kids, VARS.w, VARS.h, VARS.limit);
-  const source = id === "base" ? readFileSync(base, "utf8") : irekoSource("shape", "throw", id === "module" && FUSED);
+  const source = id === "base" ? readFileSync(base, "utf8") : irekoSource("shape", "value", id === "module" && FUSED);
   const { nodeShape } = (await import(`data:text/javascript,${encodeURIComponent(source)}`)) as { readonly nodeShape: (records: unknown, vars: unknown) => readonly unknown[] };
   return (kids) => {
     const [rows, columns] = nodeShape(kids.map(plainRecord), VARS)[0] as [Shape["rows"], Shape["columns"]];

@@ -2321,7 +2321,7 @@ The field `as` of `each` and `fold` names the value and the index of each item o
 
 #### The smaller form of a module (COMPILE.MODULE.SIZE)
 
-The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its largest modules. Fourteen rules make their code smaller. Three rules operate in the printer, and the file `module-tidy.ts` holds the others. This file is a last pass over the lines of the module. With `fuse: false`, no rule operates, so that text stays the same (COMPILE.MODULE.FUSE.OFF).
+The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its largest modules. Fourteen rules make their code smaller, and the rule COMPILE.MODULE.FIELDS makes it allocate less. Three rules operate in the printer. The file `module-tidy.ts` holds the others, and `module-fields.ts` holds COMPILE.MODULE.FIELDS. They are a last pass over the lines of the module. With `fuse: false`, no rule operates, so that text stays the same (COMPILE.MODULE.FUSE.OFF).
 
 | Rule | The result | The limit of the rule |
 |---|---|---|
@@ -2337,6 +2337,7 @@ The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its l
 | COMPILE.MODULE.SIZE.COPY | A loop pushes into the list of the loop around it, with no list between the two | The first list has only pushes and writes of its length. The code between does not read the second list, and it does not leave the loop. Each `try` between restores the length of the second list first. |
 | COMPILE.MODULE.SIZE.KEEP | A filter in place ends with `while (a.length > n) a.pop();` | No declaration of the module keeps a note on an array. |
 | COMPILE.MODULE.SIZE.INLINE | An op with one call prints its body at the call | Each argument is a name. The body is an expression that reads only its parameters and globals, and it has no assignment or function. |
+| COMPILE.MODULE.FIELDS | A fold that makes a new record at each item keeps the fields of the record in names | Each value of the state is the first value, the state or a record with the same fields. No code reads the whole state in the loop, other than a check of its fields. The step is an op with one call (COMPILE.MODULE.SIZE.INLINE). |
 | COMPILE.MODULE.NAMES | The printer refuses a module that reads a name with no declaration | The result is `{ ok: false }` with the name in its reason. A read before the declaration in the same function is a refusal too. A name that a copy of a function of a domain reads from its host is not a refusal. |
 | COMPILE.MODULE.FAULT | With `faults` at `throw`, a fault of the printed code leaves the run | Each copy of a function of a domain has a wrapper that gives the error of Vex for each exception. Each other catch rethrows each value that is not the error of Vex. No op prints at its call. |
 | COMPILE.MODULE.BYTES | A committed module equals its print | The workflow `module-bytes.yml` prints each module from a pinned commit and compares the bytes. |
@@ -2425,4 +2426,24 @@ A profile of the lines of the module shows where the time goes. No single part i
 
 The repair is the rule COMPILE.MODULE.SIZE.KEEP: a filter in place pops its last items. The rule is for each filter in place, not for this module only. In local runs, the module took 8 % to 19 % less time, and it is 8 bytes larger with gzip. A filter that drops nearly all of 100,000 items is slower: the pops took 0.06 ms where one write of the length took 0.001 ms. The loop of that filter took 0.16 ms.
 
-The next gain is a fold that keeps the fields of its record in names, with no record between two steps. A trial by hand on the print moved the ratio of 200 children on different levels from 2.35 to 1.46. That is a new rule of the printer, and this change does not have it.
+##### The records of a fold (COMPILE.MODULE.FIELDS)
+
+The remaining cost was the memory of one fold. For each child, the module folds the bands that are open at the same time into one band. The code by hand keeps the four numbers of that band in names. The module made a new record at each step. The state lives from one step to the next, so V8 can not remove these records.
+
+Its first value made each record larger. The first value was the empty band `{ from: Infinity, to: -Infinity, min: Infinity, max: -Infinity }`. V8 gives one hidden class to all the records with these fields. One field with `Infinity` makes each number of each band a separate object on the heap.
+
+The repair has two parts:
+
+- The rule COMPILE.MODULE.FIELDS keeps the fields of such a state in names. The module makes one record after the loop, if code after the loop reads the whole state.
+- The program of the shape has an empty band with finite numbers, `{ from: 0, to: -1, min: 0, max: -1 }`. The op `hull` takes the other band when `max` is less than `min`.
+
+The table gives the heap bytes of one call in relation to the code of ireko. The children are on one level. The last column has the bytes for each child at 800 children.
+
+| Module | 3 | 25 | 100 | 200 | 400 | 800 |
+|---|---|---|---|---|---|---|
+| Before the repair | 1.48 | 1.69 | 1.71 | 1.72 | 1.66 | 1.69 |
+| After the repair | 0.73 | 0.80 | 0.82 | 0.82 | 0.87 | 0.83 |
+
+The ratio is almost the same at each count, so the loss was a cost for each child. It was not a constant cost, and it was not a change of the tier of V8. The bytes are from Node 26 in a process with one thread. They are the same in each run, so the test `packages/pilots/src/shape-alloc.test.ts` holds them in CI. Its limit is 0.95.
+
+The bytes are not a time. The gate `shape-speed.ts` reads the time in CI. Its reads before this repair were of a print with `faults` at `throw`. That print has a wrapper for each function of a domain, and it prints no op at its call. The build of ireko has `faults` at `value`, so the gate reads that print. The ratios in the table of the nightly runs are of the print with `throw`.

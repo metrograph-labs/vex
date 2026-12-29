@@ -72,15 +72,15 @@ export type BandOps = {
  *
  * - `sized(b)` tells if the band has a size on each axis: `to > from` and `max >= min`.
  * - `end(b)` gives the band from `to` to `to`, with `min` and `max` 0: the end event of the band.
- * - `side(b)` gives -1 for a `from` of `-Infinity`, 1 for a `from` of `Infinity` and 0 for a finite `from`.
+ * - `side(b)` gives -1 for a `from` of `-Infinity`, 1 for a `from` of `Infinity` and 0 for a finite `from`. It gives 2 for
+ *   a band that ends before its start, so the band `nothing` comes after each event.
  * - `place(b)` gives a finite `from`, and 0 for an infinite `from`. A sort by `place` and then by `side` gives the
  *   order of the positions.
  * - `aligned(a, b)` tells if the two bands start at the same position.
  * - `outlasts(a, b)` tells if the band `a` ends after the start of the band `b`.
  * - `widen(a, b)` gives `a` with the lower `min` and the higher `max` of the two bands. It keeps the field of `a` for two
  *   equal values, as the comparisons of ireko do.
- * - `hull(a, b)` gives a band with the `min` and `max` of `widen`. It gives `a` or `b` itself when that band has both
- *   values, so it makes few objects. Its `from` and `to` have no meaning, and `cut` replaces them.
+ * - `hull(a, b)` gives `widen`. When `max < min` in `a`, as in the band `nothing`, it takes the `min` and `max` of `b`.
  * - `cut(c, a, b)` gives the band from the start of `a` to the start of `b`, with `min` and `max` of `c`. A start of -0
  *   gives 0, because the `Set` of the cuts of ireko has no -0.
  * - `continues(a, b)` tells if the band `b` starts at the end of `a` with the same `min` and `max`.
@@ -135,12 +135,12 @@ export const BandDomain: Domain<"Band", Band, BandOps> = defineDomain<"Band", Ba
     clear: { fn: (a: Band, b: Band, place: number, gap: number): number => Math.max(place, a.max - b.min + gap), params: ["domain", "number", "number"], returns: "number" },
     sized: { fn: (a: Band): boolean => a.to > a.from && a.max >= a.min, params: [], returns: "boolean" },
     end: { fn: (a: Band): Band => ({ from: a.to, to: a.to, min: 0, max: 0 }), params: [], returns: "domain" },
-    side: { fn: (a: Band): number => (Number.isFinite(a.from) ? 0 : a.from < 0 ? -1 : 1), params: [], returns: "number" },
+    side: { fn: (a: Band): number => (a.to < a.from ? 2 : Number.isFinite(a.from) ? 0 : a.from < 0 ? -1 : 1), params: [], returns: "number" },
     place: { fn: (a: Band): number => (Number.isFinite(a.from) ? a.from : 0), params: [], returns: "number" },
     aligned: { fn: (a: Band, b: Band): boolean => a.from === b.from, laws: ["commutative"], params: ["domain"], returns: "boolean" },
     outlasts: { fn: (a: Band, b: Band): boolean => a.to > b.from, params: ["domain"], returns: "boolean" },
     widen: { fn: (a: Band, b: Band): Band => ({ from: a.from, to: a.to, min: b.min < a.min ? b.min : a.min, max: b.max > a.max ? b.max : a.max }), params: ["domain"], returns: "domain" },
-    hull: { fn: (a: Band, b: Band): Band => (b.min < a.min ? (b.max > a.max ? b : { from: a.from, to: a.to, min: b.min, max: a.max }) : b.max > a.max ? { from: a.from, to: a.to, min: a.min, max: b.max } : a), params: ["domain"], returns: "domain" },
+    hull: { fn: (a: Band, b: Band): Band => ({ from: a.from, to: a.to, min: a.max < a.min || b.min < a.min ? b.min : a.min, max: a.max < a.min || b.max > a.max ? b.max : a.max }), params: ["domain"], returns: "domain" },
     cut: { fn: (c: Band, a: Band, b: Band): Band => ({ from: a.from + 0, to: b.from + 0, min: c.min, max: c.max }), params: ["domain", "domain"], returns: "domain" },
     continues: { fn: (a: Band, b: Band): boolean => a.to === b.from && a.min === b.min && a.max === b.max, params: ["domain"], returns: "boolean" },
     extend: { fn: (a: Band, b: Band): Band => ({ from: a.from, to: b.to, min: a.min, max: a.max }), params: ["domain"], returns: "domain" },
@@ -158,7 +158,8 @@ export type BandNumOps = {
 /**
  * The numbers of the band pilot. This domain has two ops, and each one gives a value of `BandDomain`. The op
  * `band(from, to, min, max)` makes a band. The op `nothing(0)` gives the band with no size that each other band
- * replaces. Its `from` and `min` are `Infinity`, and its `to` and `max` are `-Infinity`.
+ * replaces. It ends before its start on each axis. Its fields are small whole numbers. V8 has one hidden class for all the
+ * objects with these four fields. One infinite field makes V8 keep each number of each band in an object of its own.
  *
  * Put the domain after `NumDomain`. Then the other ops of a number stay the ops of `NumDomain`.
  */
@@ -168,7 +169,7 @@ export const BandNumDomain: Domain<"BandNum", number, BandNumOps> = defineDomain
   primitive: "number",
   ops: {
     band: { fn: (from: number, to: number, min: number, max: number): Band => ({ from, to, min, max }), params: ["number", "number", "number"], returns: "domain:Band" },
-    nothing: { fn: (_zero: number): Band => ({ from: Number.POSITIVE_INFINITY, to: Number.NEGATIVE_INFINITY, min: Number.POSITIVE_INFINITY, max: Number.NEGATIVE_INFINITY }), params: [], returns: "domain:Band" },
+    nothing: { fn: (_zero: number): Band => ({ from: 0, to: -1, min: 0, max: -1 }), params: [], returns: "domain:Band" },
   },
 });
 
