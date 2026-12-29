@@ -128,10 +128,10 @@ describe("changesOf", () => {
     expect(editCell(fixed, 0, 1, "1")).toBe(fixed);
   });
 
-  it("gives the same sheet after an edit as a new sheet with the edited rows", () => {
+  it("gives the same sheet after an edit as a new sheet with the edited rows", async () => {
     const value = fc.integer({ min: -1000, max: 1000 });
     const row = fc.record({ Item: fc.constant("x"), Qty: value, Price: value });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(row, { minLength: 1, maxLength: 6 }), fc.nat(), value, (rows, at, qty) => {
         const i = at % rows.length;
         const before = sheetModel(ORDER, { rows });

@@ -9,9 +9,9 @@ const record = (key: string, runs: number, more: Partial<RunRecord> = {}): RunRe
 const missOf = (oneIn: number, runs: number): number => (1 - 1 / oneIn) ** runs;
 
 describe("the runs that catch a stated fault", () => {
-  it("gives the least count of draws that miss the fault with at most the stated chance", () => {
+  it("gives the least count of draws that miss the fault with at most the stated chance", async () => {
     expect([runsToCatch(1, 0.001), runsToCatch(2, 0.25), runsToCatch(10, 0.001), runsToCatch(1000, 0.001), runsToCatch(9133, 0.001)]).toStrictEqual([1, 2, 66, 6905, 63_086]);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.integer({ min: 2, max: 100_000 }), fc.integer({ min: 1, max: 999 }), (oneIn, k) => {
         const miss = k / 1000;
         const runs = runsToCatch(oneIn, miss);
@@ -33,8 +33,8 @@ describe("the runs that catch a stated fault", () => {
     expect(missed).toBeLessThan(260);
   });
 
-  it("gives the rarest fault that a count of runs catches, the inverse of the need", () => {
-    fc.assert(
+  it("gives the rarest fault that a count of runs catches, the inverse of the need", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 7, max: 1_000_000 }), (runs) => {
         const oneIn = rarestFault(runs, 0.001);
         expect(runsToCatch(oneIn, 0.001)).toBeLessThanOrEqual(runs);

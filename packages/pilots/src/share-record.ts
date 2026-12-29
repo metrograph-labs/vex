@@ -58,7 +58,7 @@ export function readRecord(file: URL = RECORD_FILE): ShareRecord {
  * This function counts the runs of the cases on the default path, and the runs that tier 2 finished. A program compiles
  * one time for each expression and its options, as the cache of `evaluate` does.
  */
-export function defaultRuns(cases: readonly ShareCase[], after: number = DEFAULT_AFTER): { readonly runs: number; readonly tier2: number } {
+export async function defaultRuns(cases: readonly ShareCase[], after: number = DEFAULT_AFTER): Promise<{ readonly runs: number; readonly tier2: number }> {
   const counts = { runs: 0, tier2: 0 };
   const made = new Map<Expr, { readonly options: GenerateOptions; readonly program: Program }>();
   const compile = (source: Expr, options: GenerateOptions): Program => {
@@ -79,16 +79,16 @@ export function defaultRuns(cases: readonly ShareCase[], after: number = DEFAULT
     made.set(source, { options, program });
     return program;
   };
-  for (const c of cases) c.run({ program: (_name, source, options = {}) => compile(source, options), compiler: () => compile });
+  for (const c of cases) await c.run({ program: (_name, source, options = {}) => compile(source, options), compiler: () => compile });
   return counts;
 }
 
 /** This function measures the cases of one source, and it gives its row. A case that throws makes an error. */
-export function shareRow(source: string, cases: readonly ShareCase[]): ShareRow {
-  const report = measureShare(cases, { sites: true });
+export async function shareRow(source: string, cases: readonly ShareCase[]): Promise<ShareRow> {
+  const report = await measureShare(cases, { sites: true });
   if (report.skipped.length > 0) throw new Error(`${source}: a case threw: ${report.skipped.map((s) => `${s.name}: ${s.reason}`).join("; ")}`);
   const t = report.totals;
-  const onDefault = defaultRuns(cases);
+  const onDefault = await defaultRuns(cases);
   return {
     source,
     programs: t.programs,
@@ -106,10 +106,10 @@ export function shareRow(source: string, cases: readonly ShareCase[]): ShareRow 
 }
 
 /** This function computes the public rows: the pilots, the example sheets, and each corpus file. */
-export function publicRows(corpora: readonly Corpus[] = readCorpora()): ShareRow[] {
+export async function publicRows(corpora: readonly Corpus[] = readCorpora()): Promise<ShareRow[]> {
   return [
-    shareRow("pilots", pilotCases({ seed: RECORD_SEED, scale: RECORD_SCALE })),
-    shareRow("example sheets", sheetCases()),
-    ...corpora.map((c) => shareRow(c.source, corpusCases(c))),
+    await shareRow("pilots", pilotCases({ seed: RECORD_SEED, scale: RECORD_SCALE })),
+    await shareRow("example sheets", sheetCases()),
+    ...(await Promise.all(corpora.map((c) => shareRow(c.source, corpusCases(c))))),
   ];
 }

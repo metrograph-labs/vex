@@ -126,7 +126,7 @@ describe("each op of Vec2Domain in tier 1, tier 2 and a module (P17 COMPILE.MODU
     expect(expectSame(op("if", op("anyZero", p), op("negate", q), p))).toHaveLength(RECORDS.length);
   });
 
-  it("P17 COMPILE.MODULE.FORM: random chains of ops on random vectors", () => {
+  it("P17 COMPILE.MODULE.FORM: random chains of ops on random vectors", async () => {
     const num = fc.oneof(fc.integer({ min: -4, max: 4 }), fc.constantFrom(-0, 0.25, 1e-300));
     const row = fc.record({ p: fc.tuple(num, num), q: fc.tuple(num, num), n: num, s: fc.constant("") }).map((r) => ({ ...r, p: new Vec2(...r.p), q: new Vec2(...r.q) }));
     const { chain } = fc.letrec<{ chain: Expr }>((tie) => ({
@@ -138,7 +138,7 @@ describe("each op of Vec2Domain in tier 1, tier 2 and a module (P17 COMPILE.MODU
         fc.tuple(fc.constantFrom("scale", "rotate"), tie("chain")).map(([name, a]) => op(name, a, n)),
       ),
     }));
-    fc.assert(
+    await fc.assert(
       fc.property(chain, fc.array(row, { minLength: 1, maxLength: 3 }), (e, rows) => {
         expect(expectSame(e, rows)).toHaveLength(rows.length);
       }),

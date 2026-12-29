@@ -302,14 +302,14 @@ describe("V-079: a text pass does not change a text of the program", () => {
     }
   });
 
-  it("V-079 P17: a random program with a text that a pass looks for gives the value of the interpreter", { timeout: propertyTimeout(60_000) }, () => {
-    fc.assert(RANDOM_TEXTS);
+  it("V-079 P17: a random program with a text that a pass looks for gives the value of the interpreter", { timeout: propertyTimeout(60_000) }, async () => {
+    await fc.assert(RANDOM_TEXTS);
     // The records hold only the last run (V-095), also after one million runs.
     expect(vi.mocked(tidy).mock.calls.length).toBeLessThanOrEqual(3);
   });
 
-  it("V-095: a run of the random property starts with no record of the spies of the passes", () => {
-    fc.assert(RANDOM_TEXTS, { numRuns: 20 });
+  it("V-095: a run of the random property starts with no record of the spies of the passes", async () => {
+    await fc.assert(RANDOM_TEXTS, { numRuns: 20 });
     // One run prints at most 3 modules with the tidy pass: the check of fc.pre and the two prints with fuse in expectSame.
     // Without the hook of the setup, the records hold the calls of each run, so 60 or more.
     expect(vi.mocked(tidy).mock.calls.length).toBeGreaterThan(0);

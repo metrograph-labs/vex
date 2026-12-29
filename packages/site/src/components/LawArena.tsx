@@ -3,64 +3,35 @@
  * declares. The second part is a hunt. The old `Color.add` claimed commutativity. But it kept the alpha of the
  * receiver. fast-check finds a counterexample, and the widget shows each step of the shrinking.
  */
-import { defineDomain, resolveOp, type OpTable } from "@mark1russell7/vex";
 import { Angle, AngleDomain, BoolDomain, Color, ColorDomain, NDVector, NDVectorDomain, NumDomain, Vec2, Vec2Domain } from "@mark1russell7/vex-domains";
-import { checkLaws, structuralEqual, type LawResult } from "@mark1russell7/vex-testkit";
+import { checkLaws, type LawResult } from "@mark1russell7/vex-testkit";
 import * as fc from "fast-check";
 import { useState, type ReactElement } from "react";
+import { hunt } from "../lib/law-hunt.ts";
 
 const small = fc.integer({ min: -20, max: 20 });
 
 const SUITES = [
-  { name: "Vec2", run: (): readonly LawResult[] => checkLaws(Vec2Domain, { arb: fc.tuple(small, small).map(([x, y]) => new Vec2(x, y)) }) },
-  { name: "NDVector", run: (): readonly LawResult[] => checkLaws(NDVectorDomain, { arb: fc.record({ x: small, y: small }, { requiredKeys: [] }).map((c) => new NDVector(c as Readonly<Record<string, number>>)) }) },
-  { name: "Color", run: (): readonly LawResult[] => checkLaws(ColorDomain, { arb: fc.tuple(small, small, small, fc.constantFrom(0, 0.5, 1)).map(([r, g, b, a]) => new Color(r, g, b, a)) }) },
-  { name: "Angle", run: (): readonly LawResult[] => checkLaws(AngleDomain, { arb: small.map((r) => new Angle(r)) }) },
-  { name: "Num", run: (): readonly LawResult[] => checkLaws(NumDomain, { arb: small }) },
-  { name: "Bool", run: (): readonly LawResult[] => checkLaws(BoolDomain, { arb: fc.boolean() }) },
+  { name: "Vec2", run: (): Promise<readonly LawResult[]> => checkLaws(Vec2Domain, { arb: fc.tuple(small, small).map(([x, y]) => new Vec2(x, y)) }) },
+  { name: "NDVector", run: (): Promise<readonly LawResult[]> => checkLaws(NDVectorDomain, { arb: fc.record({ x: small, y: small }, { requiredKeys: [] }).map((c) => new NDVector(c as Readonly<Record<string, number>>)) }) },
+  { name: "Color", run: (): Promise<readonly LawResult[]> => checkLaws(ColorDomain, { arb: fc.tuple(small, small, small, fc.constantFrom(0, 0.5, 1)).map(([r, g, b, a]) => new Color(r, g, b, a)) }) },
+  { name: "Angle", run: (): Promise<readonly LawResult[]> => checkLaws(AngleDomain, { arb: small.map((r) => new Angle(r)) }) },
+  { name: "Num", run: (): Promise<readonly LawResult[]> => checkLaws(NumDomain, { arb: small }) },
+  { name: "Bool", run: (): Promise<readonly LawResult[]> => checkLaws(BoolDomain, { arb: fc.boolean() }) },
 ] as const;
 
-/** The old color: `add` keeps the alpha of the receiver. */
-class OldColor {
-  readonly r: number;
-  readonly a: number;
-  constructor(r: number, a: number) {
-    this.r = r;
-    this.a = a;
-  }
-  add(o: OldColor): OldColor {
-    return new OldColor(this.r + o.r, this.a);
-  }
-  toString(): string {
-    return `OldColor(r ${this.r}, a ${this.a})`;
-  }
+/** The results of the laws of one domain. */
+interface SuiteResult {
+  readonly suite: string;
+  readonly results: readonly LawResult[];
 }
 
-const OldColorDomain = defineDomain<"OldColor", OldColor, OpTable<OldColor, "add">>({
-  name: "OldColor",
-  is: (u: unknown): u is OldColor => u instanceof OldColor,
-  ops: { add: { laws: ["commutative"] } },
-});
-
-/** This function adds two old colors with the op of the domain. */
-const add = (x: OldColor, y: OldColor): unknown => resolveOp(OldColorDomain, x, "add")?.call([y]);
-
-/** This function runs the commutativity property of the old color with shrinking, and gives each failure. */
-function hunt(seed: number): readonly string[] {
-  const arb = fc.tuple(fc.integer({ min: -50, max: 50 }), fc.constantFrom(0, 0.25, 0.5, 1)).map(([r, a]) => new OldColor(r, a));
-  const details = fc.check(
-    fc.property(arb, arb, (x, y) => structuralEqual(add(x, y), add(y, x))),
-    { seed, verbose: fc.VerbosityLevel.Verbose },
-  );
-  return details.failures.map((f) => {
-    const [x, y] = f as readonly [OldColor, OldColor];
-    return `a = ${x.toString()}, b = ${y.toString()}`;
-  });
-}
+/** This function checks the laws of each domain. */
+const checkAll = (): Promise<readonly SuiteResult[]> => Promise.all(SUITES.map(async (s) => ({ suite: s.name, results: await s.run() })));
 
 /** The arena. */
 export default function LawArena(): ReactElement {
-  const [results, setResults] = useState<readonly { readonly suite: string; readonly results: readonly LawResult[] }[]>([]);
+  const [results, setResults] = useState<readonly SuiteResult[]>([]);
   const [steps, setSteps] = useState<readonly string[]>([]);
   const [shown, setShown] = useState(0);
 
@@ -69,7 +40,7 @@ export default function LawArena(): ReactElement {
       <header>
         <strong>The law arena</strong>
         <span className="vx-row">
-          <button type="button" className="vx-button" data-variant="primary" onClick={() => setResults(SUITES.map((s) => ({ suite: s.name, results: s.run() })))}>
+          <button type="button" className="vx-button" data-variant="primary" onClick={() => void checkAll().then(setResults)}>
             Check the laws of each domain
           </button>
         </span>
@@ -111,9 +82,10 @@ export default function LawArena(): ReactElement {
             type="button"
             className="vx-button"
             onClick={() => {
-              const s = hunt(Math.floor(Math.random() * 1e9));
-              setSteps(s);
-              setShown(0);
+              void hunt(Math.floor(Math.random() * 1e9)).then((s) => {
+                setSteps(s);
+                setShown(0);
+              });
             }}
           >
             Run the property

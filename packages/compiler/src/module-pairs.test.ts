@@ -236,9 +236,9 @@ describe("V-084 COMPILE.MODULE.PAIRS COMPILE.MODULE.SCAN: a scan in the steps of
     expect(source).toMatch(/\bpk\d+\[j\d+\]/);
   });
 
-  it("V-084 P17 COMPILE.MODULE.SCAN: each mix of columns in a step and in a scan gives the value of the interpreter", () => {
+  it("V-084 P17 COMPILE.MODULE.SCAN: each mix of columns in a step and in a scan gives the value of the interpreter", async () => {
     const part = fc.tuple(fc.constantFrom("add", "subtract", "multiply"), fc.constantFrom(n, COST, lit(1)), fc.constantFrom(n, COST, lit(2))).map(([name, a, b]) => op(name, a, b));
-    fc.assert(
+    await fc.assert(
       fc.property(part, part, (step, value) => {
         expect(expectSame(scanIn(step, value))).toContain("function run");
       }),
@@ -262,9 +262,9 @@ describe("V-085 COMPILE.MODULE.SCAN FN.CALL: a call passes only the names that i
     expect(expectSame(scanOfCall(op("add", v("x"), AT_ORIGIN)))).toMatch(/= \(p\d+, o\d+\) =>/);
   });
 
-  it("V-085 P17 FN.CALL: each mix of reads of the origin and of the focus in a function gives the value of the interpreter", () => {
+  it("V-085 P17 FN.CALL: each mix of reads of the origin and of the focus in a function gives the value of the interpreter", async () => {
     const part = fc.constantFrom(v("x"), AT_ORIGIN, n, lit(2));
-    fc.assert(
+    await fc.assert(
       fc.property(part, part, (a, b) => {
         expect(expectSame(scanOfCall(op("add", a, b)))).toContain("function run");
       }),

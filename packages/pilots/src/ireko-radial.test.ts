@@ -35,17 +35,17 @@ describe("the ireko radial pilot", () => {
     expect({ offsets: radial(space.records, vars) }).toEqual(radialArrange(i));
   };
 
-  it("COMPILE.MODULE LOOP.NAMES: the module gives the layout of ireko on each ring, with the same bits", () => {
-    fc.assert(
+  it("COMPILE.MODULE LOOP.NAMES: the module gives the layout of ireko on each ring, with the same bits", async () => {
+    await fc.assert(
       fc.property(ring(16), (i) => {
         expectSame(i);
       }),
     );
   });
 
-  it("COMPILE.TIERED: the program gives the layout of ireko in the interpreter and in tier 2", () => {
+  it("COMPILE.TIERED: the program gives the layout of ireko in the interpreter and in tier 2", async () => {
     // The interpreter searches the radius again at each child, so these runs have few children.
-    fc.assert(
+    await fc.assert(
       fc.property(ring(5), (i) => {
         const expected = radialArrange(i);
         expect(arrangeWith((r) => interpreted.run(r), i)).toEqual(expected);
@@ -56,9 +56,9 @@ describe("the ireko radial pilot", () => {
     expect(generated.tier).toBe(2);
   });
 
-  it("COMPILE.MODULE: the program gives the layout of ireko on a full ring of more than 256 children", () => {
+  it("COMPILE.MODULE: the program gives the layout of ireko on a full ring of more than 256 children", async () => {
     // A failure stops without a shrink: each run evaluates the program at more than 256 children.
-    fc.assert(
+    await fc.assert(
       fc.property(large, (i) => {
         expectSame(i);
       }),

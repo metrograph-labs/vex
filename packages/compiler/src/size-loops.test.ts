@@ -142,9 +142,9 @@ function make(source: string): (records: unknown, vars: unknown) => unknown {
 }
 
 describe("the bound of the values of a loop (LOOP.SIZE)", () => {
-  it("LOOP.SIZE: the size of each value of an accepted step stays under the bound", () => {
+  it("LOOP.SIZE: the size of each value of an accepted step stays under the bound", async () => {
     let accepted = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(arbSteps, arbStart, (steps, start) => {
         const state = { x: start, z: start };
         const e = iterate(STEPS, { x: lit(start), z: lit(start) }, steps, v("x"));
@@ -167,8 +167,8 @@ describe("the bound of the values of a loop (LOOP.SIZE)", () => {
 });
 
 describe("the steps that the check accepts in the tiers (P17)", () => {
-  it("P17 LOOP.SIZE: tier 2 gives the values of the interpreter for each accepted step", () => {
-    fc.assert(
+  it("P17 LOOP.SIZE: tier 2 gives the values of the interpreter for each accepted step", async () => {
+    await fc.assert(
       fc.property(arbSteps, arbStart, (steps, start) => {
         const e = iterate(4, { x: lit(start), z: lit(start) }, steps, v("x"));
         const program = tiered(e, { domains: DOMAINS });
@@ -222,8 +222,8 @@ const copyOf = (n: number): Expr => {
 };
 
 describe("the quick test of the loops (LOOP.SIZE)", () => {
-  it("LOOP.SIZE: a program gets the result of the full check, also when the quick test accepts it", () => {
-    fc.assert(
+  it("LOOP.SIZE: a program gets the result of the full check, also when the quick test accepts it", async () => {
+    await fc.assert(
       fc.property(steps, (of) => {
         expect(sizeError(loopOf(of), { domains: DOMAINS })).toBe(fullCheck(loopOf(of)));
       }),

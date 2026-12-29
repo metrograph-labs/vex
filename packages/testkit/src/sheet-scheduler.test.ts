@@ -32,8 +32,8 @@ function expectSame(columns: ReadonlyMap<string, Expr>, opts: SheetOptions, read
 const problem = (r: Result<unknown> | undefined): readonly [string, string] | undefined => (r === undefined || r.ok ? undefined : [r.error.code, r.error.message]);
 
 describe("the scheduler of a sheet run (SHEET.DEEP)", () => {
-  it("SHEET.DEEP SHEET.CYCLE SHEET.CELL.FORMULA SHEET.FILL: SheetRun gives the results of the recursive search, also with a small stack budget and after a fill", () => {
-    fc.assert(
+  it("SHEET.DEEP SHEET.CYCLE SHEET.CELL.FORMULA SHEET.FILL: SheetRun gives the results of the recursive search, also with a small stack budget and after a fill", async () => {
+    await fc.assert(
       fc.property(arbSheet, ({ formulas, own, rows, reads }) => {
         const columns = sheetColumnsOf(formulas);
         const opts = { space: sheetRowsOf(rows), domains: [NumDomain], cells: sheetCellsOf(own) };
@@ -54,8 +54,8 @@ describe("the scheduler of a sheet run (SHEET.DEEP)", () => {
 });
 
 describe("the scheduler of a sheet run with two tables (SHEET.TABLES)", () => {
-  it("SHEET.TABLES SHEET.CYCLE SHEET.FILL: SheetRun gives the results of the recursive search over two tables, with each budget and after a fill", () => {
-    fc.assert(
+  it("SHEET.TABLES SHEET.CYCLE SHEET.FILL: SheetRun gives the results of the recursive search over two tables, with each budget and after a fill", async () => {
+    await fc.assert(
       fc.property(arbTwoTables, (t) => {
         const tables = new Map([["other", { space: sheetRowsOf(t.otherRows), columns: sheetColumnsOf(t.other) }]]);
         const opts = { space: sheetRowsOf(t.mainRows), domains: [NumDomain], name: "main", tables };
@@ -82,8 +82,8 @@ const arbChanges = fc.array(fc.tuple(fc.nat(7), fc.integer({ min: -3, max: 3 }))
 const changedRows = (rows: readonly number[], [at, to]: readonly [number, number]): readonly number[] => rows.map((x, i) => (i === at ? to : x));
 
 describe("a sheet run after a change of records (SHEET.CHANGE)", () => {
-  it("SHEET.CHANGE SHEET.CHANGE.REACH: each run of a chain of changes gives the results of the recursive search", () => {
-    fc.assert(
+  it("SHEET.CHANGE SHEET.CHANGE.REACH: each run of a chain of changes gives the results of the recursive search", async () => {
+    await fc.assert(
       fc.property(arbSheet, arbChanges, fc.nat(24), ({ formulas, own, rows, reads }, changes, before) => {
         const columns = sheetColumnsOf(formulas);
         const opts = (vs: readonly number[]): SheetOptions => ({ space: sheetRowsOf(vs), domains: [NumDomain], cells: sheetCellsOf(own) });
@@ -103,8 +103,8 @@ describe("a sheet run after a change of records (SHEET.CHANGE)", () => {
     );
   });
 
-  it("SHEET.CHANGE SHEET.TABLES: a change of each of two tables gives the results of the recursive search", () => {
-    fc.assert(
+  it("SHEET.CHANGE SHEET.TABLES: a change of each of two tables gives the results of the recursive search", async () => {
+    await fc.assert(
       fc.property(arbTwoTables, arbChanges, (t, changes) => {
         const opts = (main: readonly number[], other: readonly number[]): SheetOptions => ({
           space: sheetRowsOf(main),
@@ -129,8 +129,8 @@ describe("a sheet run after a change of records (SHEET.CHANGE)", () => {
 });
 
 describe("the reference of a sheet run", () => {
-  it("SHEET.CYCLE SHEET.CELL.FORMULA: the reference gives the whole results of SheetRun, with the messages of the errors", () => {
-    fc.assert(
+  it("SHEET.CYCLE SHEET.CELL.FORMULA: the reference gives the whole results of SheetRun, with the messages of the errors", async () => {
+    await fc.assert(
       fc.property(arbSheet, ({ formulas, own, rows, reads }) => {
         expectSame(sheetColumnsOf(formulas), { space: sheetRowsOf(rows), domains: [NumDomain], cells: sheetCellsOf(own) }, reads);
       }),

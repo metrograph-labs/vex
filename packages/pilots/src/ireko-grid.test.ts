@@ -24,8 +24,8 @@ describe("the ireko grid pilot", () => {
   const interpreted = compile(GRID_PROGRAM, { domains: GRID_DOMAINS });
   const generated = tiered(GRID_PROGRAM, { domains: GRID_DOMAINS });
 
-  it("COMPILE.TIERED: the Vex program gives the layout of ireko with the same bits, in the interpreter and in tier 2", () => {
-    fc.assert(
+  it("COMPILE.TIERED: the Vex program gives the layout of ireko with the same bits, in the interpreter and in tier 2", async () => {
+    await fc.assert(
       fc.property(input, (i) => {
         const expected = gridArrange(i);
         expect(arrangeWith((r) => interpreted.run(r), i)).toEqual(expected);
@@ -36,9 +36,9 @@ describe("the ireko grid pilot", () => {
     expect(generated.stats.fallbacks).toBe(0);
   });
 
-  it("COMPILE.MODULE: the standalone module of the program gives the layout of ireko with the same bits", () => {
+  it("COMPILE.MODULE: the standalone module of the program gives the layout of ireko with the same bits", async () => {
     const grid = irekoRun("grid") as (records: unknown, vars: unknown) => readonly Cell[];
-    fc.assert(
+    await fc.assert(
       fc.property(input, (i) => {
         const { space, vars } = gridRun(i);
         const cells = grid(space.records, vars);

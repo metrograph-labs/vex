@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@mark1russell7/vex-compiler",
-  "version": "0.24.3",
+  "version": "0.25.0",
   "description": "The Vex compiler: generated JavaScript for Vex programs, at run time and at build time, with the results of the interpreter.",
   "keywords": [
     "vex",
@@ -77,7 +77,7 @@
     "@mark1russell7/vex-domains": "workspace:*",
     "@mark1russell7/vex-testkit": "workspace:*",
     "@types/node": "^26.6.4",
-    "fast-check": "^4.10.2",
+    "fast-check": "^5.0.0",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"
   },

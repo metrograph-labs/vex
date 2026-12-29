@@ -220,8 +220,8 @@ const vec = fc.tuple(fc.integer({ min: -3, max: 3 }), fc.integer({ min: -3, max:
 const runs = arbSpace(vec).chain((s) => fc.tuple(fc.constant(s), arbProgram, arbOrigin(s)));
 
 describe("COMPILE.EXT: random programs with extensions", () => {
-  it("P17 COMPILE.EXT COMPILE.TIERED: a tiered program gives the result of the interpreter, also each error value", () => {
-    fc.assert(
+  it("P17 COMPILE.EXT COMPILE.TIERED: a tiered program gives the result of the interpreter, also each error value", async () => {
+    await fc.assert(
       fc.property(runs, ([s, e, origin]) => {
         const p = tiered(e, OPTIONS);
         expect(p.run({ space: s, origin })).toEqual(evaluate(e, { ...OPTIONS, space: s, origin }));
@@ -230,8 +230,8 @@ describe("COMPILE.EXT: random programs with extensions", () => {
     );
   });
 
-  it("P17 V-066 V-067 COMPILE.EXT EVAL.DEPTH: an error that stops the program wins over an earlier caught error, in each position", () => {
-    fc.assert(
+  it("P17 V-066 V-067 COMPILE.EXT EVAL.DEPTH: an error that stops the program wins over an earlier caught error, in each position", async () => {
+    await fc.assert(
       fc.property(arbOrder, fc.constantFrom(...ORDER.keys), (e, origin) => {
         expect(tiered(e, OPTIONS).run({ space: ORDER, origin })).toEqual(evaluate(e, { ...OPTIONS, space: ORDER, origin }));
       }),
@@ -239,11 +239,11 @@ describe("COMPILE.EXT: random programs with extensions", () => {
     );
   });
 
-  it("COMPILE.EXT: on a fixed sample, tier 2 gives most values of the programs that catch an error of an extension", () => {
+  it("COMPILE.EXT: on a fixed sample, tier 2 gives most values of the programs that catch an error of an extension", async () => {
     // A fixed sample gives the same share in each run, so a change that sends caught errors to tier 1 fails at once.
     let values = 0;
     let fast = 0;
-    for (const [s, e, origin] of fc.sample(runs, { seed: 20261103, numRuns: 300 })) {
+    for (const [s, e, origin] of await fc.sample(runs, { seed: 20261103, numRuns: 300 })) {
       const p = tiered(e, OPTIONS);
       const r = p.run({ space: s, origin });
       if (!r.ok) continue;

@@ -24,8 +24,8 @@ const run = (e: Expr, s: Space, origin: string, tables?: Readonly<Record<string,
 const tableWhere = (e: Expr): Axis => ({ t: "where", axis: { t: "table", name: "T" }, test: app("not", app("not", e)) });
 
 describe("properties of the interpreter", () => {
-  it("P1 EVAL.TOTAL: evaluation does not throw, and a value is never undefined (V-009, V-022, V-041)", () => {
-    fc.assert(
+  it("P1 EVAL.TOTAL: evaluation does not throw, and a value is never undefined (V-009, V-022, V-041)", async () => {
+    await fc.assert(
       fc.property(program, ([s, e, k, tables]) => {
         const r = run(e, s, k, tables);
         expect(r.ok ? r.value !== undefined : r.error.code.startsWith("#")).toBe(true);
@@ -33,7 +33,7 @@ describe("properties of the interpreter", () => {
     );
   });
 
-  it("EVAL.SHAPE V-053: an expression with a part that is not valid gives #VALUE! with its reason, and does not throw", () => {
+  it("EVAL.SHAPE V-053: an expression with a part that is not valid gives #VALUE! with its reason, and does not throw", async () => {
     // The class of V-053: a walk of the IR trusts the types. This generator gives a part that is not valid: a node of a
     // newer version of Vex, a node with a missing part, an axis that is not valid, or any other value.
     const badPart = fc.oneof(
@@ -41,7 +41,7 @@ describe("properties of the interpreter", () => {
       fc.constantFrom({ tag: "app", op: "add" }, { tag: "let", bind: [] }, { tag: "ref" }, { tag: "each", axis: { t: "diagonal" }, body: lit(1) }),
       fc.anything().filter((u) => !isExpr(u)),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(program, badPart, fc.boolean(), ([s, e, k, tables], part, first) => {
         const bad = app("add", ...(first ? [part as Expr, e] : [e, part as Expr]));
         const reason = shapeError(bad);
@@ -53,8 +53,8 @@ describe("properties of the interpreter", () => {
     );
   });
 
-  it("P2 EVAL.PURE: two evaluations agree, and explain gives the same result (V-004, V-010)", () => {
-    fc.assert(
+  it("P2 EVAL.PURE: two evaluations agree, and explain gives the same result (V-004, V-010)", async () => {
+    await fc.assert(
       fc.property(program, ([s, e, k, tables]) => {
         const first = fromCore(run(e, s, k, tables));
         expect(fromCore(run(e, s, k, tables))).toEqual(first);
@@ -63,8 +63,8 @@ describe("properties of the interpreter", () => {
     );
   });
 
-  it("P8 EVAL.REFERENCE AXIS.TABLE: the core interpreter and the reference interpreter agree", () => {
-    fc.assert(
+  it("P8 EVAL.REFERENCE AXIS.TABLE: the core interpreter and the reference interpreter agree", async () => {
+    await fc.assert(
       fc.property(program, ([s, e, k, tables]) => {
         const core = fromCore(run(e, s, k, tables));
         const reference = fromReference(referenceEvaluate(e, { space: s, origin: k, domains: DOMAINS, tables }));
@@ -73,8 +73,8 @@ describe("properties of the interpreter", () => {
     );
   });
 
-  it("P10 EVAL.COMPILE: one compiled program runs on many spaces, and each run agrees with the reference interpreter", () => {
-    fc.assert(
+  it("P10 EVAL.COMPILE: one compiled program runs on many spaces, and each run agrees with the reference interpreter", async () => {
+    await fc.assert(
       fc.property(arbExpr(OPTS), fc.array(arbSpace(vec).chain((s) => fc.tuple(fc.constant(s), arbOrigin(s))), { minLength: 1, maxLength: 4 }), (e, runs) => {
         const compiled = compile(e, { domains: DOMAINS });
         for (const [s, k] of runs) {
@@ -85,8 +85,8 @@ describe("properties of the interpreter", () => {
     );
   });
 
-  it("P13 EVAL.COMPILE IR.JSON: evaluate, compile, explain, the reference and a JSON round trip give one result", () => {
-    fc.assert(
+  it("P13 EVAL.COMPILE IR.JSON: evaluate, compile, explain, the reference and a JSON round trip give one result", async () => {
+    await fc.assert(
       fc.property(program, ([s, e, k, tables]) => {
         const expected = fromCore(run(e, s, k, tables));
         // A program with a number that is not finite has no JSON form, so that path gives the expected result.
@@ -103,8 +103,8 @@ describe("properties of the interpreter", () => {
     );
   });
 
-  it("P18 DOC.ROUND-TRIP DOC.ENTRY: an expression gives itself after its document, also through JSON text, and its document gives its result", () => {
-    fc.assert(
+  it("P18 DOC.ROUND-TRIP DOC.ENTRY: an expression gives itself after its document, also through JSON text, and its document gives its result", async () => {
+    await fc.assert(
       fc.property(program, ([s, e, k, tables]) => {
         // Each literal of the arbitraries has a JSON form: JSON data, a number that JSON has no text for, or a Vec2.
         const d = toDocument(e, DOMAINS);
@@ -117,8 +117,8 @@ describe("properties of the interpreter", () => {
     );
   });
 
-  it("P19 EVAL.REFERENCE DOC.ENTRY: the kernel evaluates the JSON document of a program, and gives the result of the closure compiler", () => {
-    fc.assert(
+  it("P19 EVAL.REFERENCE DOC.ENTRY: the kernel evaluates the JSON document of a program, and gives the result of the closure compiler", async () => {
+    await fc.assert(
       fc.property(program, ([s, e, k, tables]) => {
         const d = toDocument(e, DOMAINS);
         if (!d.ok) throw new Error(d.error.message);
@@ -128,9 +128,9 @@ describe("properties of the interpreter", () => {
     );
   });
 
-  it("P20 DOC.CHECK EVAL.SHAPE EVAL.REFERENCE: a changed document gives a valid expression or an error, and both tiers agree on it", () => {
+  it("P20 DOC.CHECK EVAL.SHAPE EVAL.REFERENCE: a changed document gives a valid expression or an error, and both tiers agree on it", async () => {
     const changed = arbSpace(vec).chain((s) => fc.tuple(fc.constant(s), arbChangedDocument(OPTS, DOMAINS), arbOrigin(s), arbSpace(vec).map((t) => ({ T: t }))));
-    fc.assert(
+    await fc.assert(
       fc.property(changed, ([s, d, k, tables]) => {
         const read = fromDocument(d, DOMAINS);
         // The contracts of the kernel and the grammar of Vex give only valid expressions (DOC.CHECK).
@@ -164,10 +164,10 @@ describe("properties of the interpreter", () => {
     }
   });
 
-  it("P21 EVAL.REFERENCE: on programs over numbers that most often have a value, the closure compiler and the kernel give the same values", () => {
+  it("P21 EVAL.REFERENCE: on programs over numbers that most often have a value, the closure compiler and the kernel give the same values", async () => {
     const numbers = arbNumberSpace.chain((s) => fc.tuple(fc.constant(s), arbNumberExpr(), arbOrigin(s)));
     let values = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(numbers, ([s, e, k]) => {
         const core = fromCore(run(e, s, k));
         if (core.ok) values += 1;
@@ -178,8 +178,8 @@ describe("properties of the interpreter", () => {
     expect(values).toBeGreaterThan(0);
   });
 
-  it("P22 EVAL.REFERENCE EVAL.AGREE: the plan of the kernel, its reference interpreter, its traced evaluation, a second evaluation and the closure compiler agree", () => {
-    fc.assert(
+  it("P22 EVAL.REFERENCE EVAL.AGREE: the plan of the kernel, its reference interpreter, its traced evaluation, a second evaluation and the closure compiler agree", async () => {
+    await fc.assert(
       fc.property(program, ([s, e, k, tables]) => {
         const agreement = kernelPlan(e, { domains: DOMAINS }).agree({ space: s, origin: k, tables }, () => run(e, s, k, tables));
         expect(agreement.ok ? "agree" : `${agreement.tier}: ${agreement.reason}`).toBe("agree");
@@ -187,8 +187,8 @@ describe("properties of the interpreter", () => {
     );
   });
 
-  it("P15 AXIS.TABLE: inside the axis table, the origin is the target, in the body and in the test of where", () => {
-    fc.assert(
+  it("P15 AXIS.TABLE: inside the axis table, the origin is the target, in the body and in the test of where", async () => {
+    await fc.assert(
       fc.property(program, fc.constantFrom(...PATHS), ([s, , k, tables], path) => {
         const at = (e: Expr): unknown => fromCore(run(e, s, k, tables));
         const atOrigin = ref(path, [{ t: "origin" }]);
@@ -199,8 +199,8 @@ describe("properties of the interpreter", () => {
     );
   });
 
-  it("P6 IR.JSON: an expression with JSON literals round-trips through JSON", () => {
-    fc.assert(
+  it("P6 IR.JSON: an expression with JSON literals round-trips through JSON", async () => {
+    await fc.assert(
       fc.property(arbExpr(OPTS), (e) => {
         const text = serialize(e, DOMAINS);
         // Only a number that is not finite has no JSON form.
@@ -220,8 +220,8 @@ describe("properties of the axes", () => {
   const recordSpace = arbSpace(vec).filter((s) => s.kind === "record");
   const pathArb = fc.constantFrom(...PATHS);
 
-  it("P5 AXIS.OTHERS-UNION: the others and the origin give the same items as all", () => {
-    fc.assert(
+  it("P5 AXIS.OTHERS-UNION: the others and the origin give the same items as all", async () => {
+    await fc.assert(
       fc.property(recordSpace.chain((s) => fc.tuple(fc.constant(s), fc.constantFrom(...s.keys), pathArb)), ([s, k, path]) => {
         const keysOf = (r: ReturnType<typeof run>): readonly string[] => (r.ok ? (r.value as { items: readonly { key: string }[] }).items.map((i) => i.key) : []);
         const others = keysOf(run(each({ t: "others" }, ref(path)), s, k));
@@ -231,17 +231,17 @@ describe("properties of the axes", () => {
     );
   });
 
-  it("P5 AXIS.OTHER-TWICE: in a pair, other twice reads at the origin", () => {
+  it("P5 AXIS.OTHER-TWICE: in a pair, other twice reads at the origin", async () => {
     const pair = arbSpace(vec).filter((s) => s.kind === "record" && s.keys.length === 2);
-    fc.assert(
+    await fc.assert(
       fc.property(pair.chain((s) => fc.tuple(fc.constant(s), fc.constantFrom(...s.keys), pathArb)), ([s, k, path]) => {
         expect(fromCore(run(ref(path, [{ t: "other" }, { t: "other" }]), s, k))).toEqual(fromCore(run(ref(path), s, k)));
       }),
     );
   });
 
-  it("P5 AXIS.EXTEND: an item of each(all, e) equals e evaluated at that key (the comonad law extract . extend p = p)", () => {
-    fc.assert(
+  it("P5 AXIS.EXTEND: an item of each(all, e) equals e evaluated at that key (the comonad law extract . extend p = p)", async () => {
+    await fc.assert(
       fc.property(program, ([s, e]) => {
         // The law holds for programs that do not read the origin, because inside an axis the origin stays.
         fc.pre(!JSON.stringify(e).includes('"t":"origin"'));
@@ -253,9 +253,9 @@ describe("properties of the axes", () => {
     );
   });
 
-  it("P12 AXIS.ADDRESS-EXTEND: an axis with an address equals the axis at the key of the address", () => {
+  it("P12 AXIS.ADDRESS-EXTEND: an axis with an address equals the axis at the key of the address", async () => {
     const axisArb = fc.constantFrom<Axis>({ t: "all" }, { t: "others" }, { t: "other" }, { t: "neighbors", n: 4 }, { t: "children" }, { t: "ancestors" }, { t: "siblings" });
-    fc.assert(
+    await fc.assert(
       fc.property(program, axisArb, fc.array(arbMove, { minLength: 1, maxLength: 2 }), ([s, e, o], axis, at) => {
         // The law holds for bodies that do not read the origin, because inside an axis the origin stays. An origin
         // outside the space fails before the axis (EVAL.TOTAL), so the law starts at a key of the space.
@@ -272,10 +272,10 @@ describe("properties of the axes", () => {
     );
   });
 
-  it("P7 LIST.REDUCE: for an associative op, any reduction tree equals the left fold", () => {
+  it("P7 LIST.REDUCE: for an associative op, any reduction tree equals the left fold", async () => {
     const vectors = fc.array(vec, { minLength: 1, maxLength: 8 });
-    fc.assert(
-      fc.property(vectors, fc.infiniteStream(fc.boolean()), (vs, choices) => {
+    await fc.assert(
+      fc.property(vectors, fc.iterator(fc.boolean(), { minLength: Number.POSITIVE_INFINITY }), (vs, choices) => {
         const flips = choices[Symbol.iterator]();
         const tree = (xs: readonly Vec2[]): Vec2 => {
           if (xs.length === 1) return xs[0] ?? Vec2.zero;
@@ -291,10 +291,10 @@ describe("properties of the axes", () => {
 });
 
 describe("properties of the builder", () => {
-  it("P3 BUILD.IMMUTABLE: a later call does not change an earlier chain (V-010)", () => {
+  it("P3 BUILD.IMMUTABLE: a later call does not change an earlier chain (V-010)", async () => {
     const root = vex(Vec2Domain, NumDomain).over(space.record({ A: { p: new Vec2(1, 2), q: new Vec2(3, 4) }, B: { p: new Vec2(5, 6), q: new Vec2(7, 8) } }));
     type Step = "add" | "subtract" | "scale" | "other" | "origin" | "to";
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(fc.constantFrom<Step>("add", "subtract", "scale", "other", "origin", "to"), { maxLength: 8 }), (steps) => {
         let chain = root.from("p");
         const seen: { readonly chain: typeof chain; readonly json: string }[] = [{ chain, json: JSON.stringify(chain.program) }];
@@ -330,8 +330,8 @@ describe("properties of sheets", () => {
   const cells = KEYS.flatMap((k) => COLUMNS.map((c) => [c, k] as const));
   const s = space.record({ A: {}, B: {}, C: {} });
 
-  it("P9 SHEET.ORDER: the result of each cell does not depend on the order of the evaluations", () => {
-    fc.assert(
+  it("P9 SHEET.ORDER: the result of each cell does not depend on the order of the evaluations", async () => {
+    await fc.assert(
       fc.property(sheetArb, fc.shuffledSubarray(cells, { minLength: cells.length }), (columns, order) => {
         const inOrder = new SheetRun(columns, { space: s, domains: DOMAINS });
         const expected = cells.map(([c, k]) => fromCore(inOrder.cell(c, k)));
@@ -347,8 +347,8 @@ describe("properties of sheets", () => {
 
 describe("properties of graph spaces", () => {
   // The laws read only the edges of the input, not the graph space, so they check the space independently.
-  it("P16 SPACE.GRAPH AXIS.GRAPH: successors, predecessors and reachable follow from the edges", () => {
-    fc.assert(
+  it("P16 SPACE.GRAPH AXIS.GRAPH: successors, predecessors and reachable follow from the edges", async () => {
+    await fc.assert(
       fc.property(arbGraphInput(fc.constant(0)), (input) => {
         const s = space.graph(input.records, input.edges);
         const keys = Object.keys(input.records);
@@ -375,8 +375,8 @@ describe("properties of graph spaces", () => {
     );
   });
 
-  it("P16 AXIS.GRAPH: in a tree space, the successors are the children and the predecessors are the parent", () => {
-    fc.assert(
+  it("P16 AXIS.GRAPH: in a tree space, the successors are the children and the predecessors are the parent", async () => {
+    await fc.assert(
       fc.property(arbTreeInput(fc.constant(0)), (input) => {
         const s = space.tree(input.records, input.parents);
         for (const k of Object.keys(input.records)) {
@@ -400,8 +400,8 @@ function windowOf(group: readonly string[], k: string, from: number, to: number)
 
 describe("properties of tree spaces", () => {
   // The laws read only the parents of the input, not the tree space, so they check the space independently.
-  it("P11 AXIS.TREE: children, ancestors, descendants and siblings follow from the parents", () => {
-    fc.assert(
+  it("P11 AXIS.TREE: children, ancestors, descendants and siblings follow from the parents", async () => {
+    await fc.assert(
       fc.property(arbTreeInput(fc.constant(0)), (input) => {
         const s = space.tree(input.records, input.parents);
         const keys = Object.keys(input.records);
@@ -430,10 +430,10 @@ describe("properties of tree spaces", () => {
     );
   });
 
-  it("P14 AXIS.WINDOW: a window has the keys at its offsets in the list of the siblings, or in the list of the keys of an array", () => {
+  it("P14 AXIS.WINDOW: a window has the keys at its offsets in the list of the siblings, or in the list of the keys of an array", async () => {
     // The expected targets come from the parents and the key order only, so the check is independent of the space.
     const offsets = fc.integer({ min: -4, max: 4 });
-    fc.assert(
+    await fc.assert(
       fc.property(arbTreeInput(fc.constant(0)), offsets, offsets, (input, from, to) => {
         const s = space.tree(input.records, input.parents);
         const keys = Object.keys(input.records);
@@ -444,7 +444,7 @@ describe("properties of tree spaces", () => {
         }
       }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 8 }), offsets, offsets, (n, from, to) => {
         const s = space.array(Array.from({ length: n }, () => ({})));
         for (const k of s.keys) {

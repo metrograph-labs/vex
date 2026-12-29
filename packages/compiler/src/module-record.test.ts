@@ -461,9 +461,9 @@ describe("COMPILE.MODULE.OPTIONAL: random programs over random records", () => {
     for (const count of [seen.present, seen.absent, seen.values, seen.errors]) expect(count).toBeGreaterThan(RUNS);
   });
 
-  it("P17 COMPILE.MODULE.OPTIONAL: each seed gives the results of the interpreter", { timeout: propertyTimeout(60_000) }, () => {
+  it("P17 COMPILE.MODULE.OPTIONAL: each seed gives the results of the interpreter", { timeout: propertyTimeout(60_000) }, async () => {
     const seen: Seen = { programs: 0, present: 0, absent: 0, values: 0, errors: 0 };
-    fc.assert(fc.property(fc.integer({ min: 0, max: 0xff_ff_ff_ff }), fc.constantFrom(...FORMS), (seed, form) => compareSeed(seed, form, seen)));
+    await fc.assert(fc.property(fc.integer({ min: 0, max: 0xff_ff_ff_ff }), fc.constantFrom(...FORMS), (seed, form) => compareSeed(seed, form, seen)));
     expect(seen.programs).toBeGreaterThan(0);
   });
 });

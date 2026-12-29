@@ -118,12 +118,12 @@ describe("the cells of a table", () => {
     }
   });
 
-  it("TABLE.COLUMNS: a new name of each column in the formula and in the rows gives the same cells", () => {
+  it("TABLE.COLUMNS: a new name of each column in the formula and in the rows gives the same cells", async () => {
     const leaf = fc.oneof(fc.constantFrom("a", "b").map($), fc.integer({ min: -9, max: 9 }).map((n) => lit(n)));
     const { program } = fc.letrec<{ program: Expr }>((tie) => ({
       program: fc.oneof({ depthSize: "small", withCrossShrink: true }, leaf, fc.tuple(fc.constantFrom("add", "subtract", "multiply", "divide", "min"), tie("program"), tie("program")).map(([op, one, two]) => app(op, one, two))),
     }));
-    fc.assert(
+    await fc.assert(
       fc.property(program, fc.integer(), fc.integer(), (one, a, b) => {
         const other = withColumns(one, (name) => $(`${name}2`));
         expect(cells([formula("x", other)], { a2: a, b2: b })).toEqual(cells([formula("x", one)], { a, b }));
@@ -256,10 +256,10 @@ describe("the totals of a table", () => {
     expect(totals([...chain, number("s0")], { s0: 1 }, { s0: 2 })["s5000"]).toEqual({ kind: "sum", value: 10_003 });
   });
 
-  it("TABLE.TOTAL.RATE: agrees with plain arithmetic for each table of two number columns", () => {
+  it("TABLE.TOTAL.RATE: agrees with plain arithmetic for each table of two number columns", async () => {
     const value = fc.option(fc.integer({ min: 1, max: 1000 }), { nil: undefined });
     const columns = [number("a"), number("b"), formula("product", app("multiply", $("a"), $("b"))), formula("rate", app("divide", $("a"), $("b")))];
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(fc.record({ a: value, b: value }), { maxLength: 12 }), (rows) => {
         const full = rows.filter((row): row is { a: number; b: number } => row.a !== undefined && row.b !== undefined);
         const sum = (f: (row: { a: number; b: number }) => number): number => full.reduce((n, row) => n + f(row), 0);

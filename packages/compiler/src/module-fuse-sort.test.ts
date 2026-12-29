@@ -269,13 +269,13 @@ describe("COMPILE.MODULE.FUSE.SORT: the sort of a fresh list", () => {
     expect(sourceOf(op("sortBy", NUMBERS), true)).not.toContain("=== E");
   });
 
-  it("P17 COMPILE.MODULE.FUSE.SORT: random lists around the limit give the results of the interpreter", () => {
+  it("P17 COMPILE.MODULE.FUSE.SORT: random lists around the limit give the results of the interpreter", async () => {
     const number = fc.oneof({ weight: 8, arbitrary: fc.integer({ min: -4, max: 4 }) }, { weight: 2, arbitrary: fc.constantFrom(0, -0, 0.5, -0.5, 1e21) }, { weight: 1, arbitrary: fc.constant(undefined) });
     const text = fc.oneof({ weight: 8, arbitrary: fc.constantFrom("", "a", "aa", "A", "b", "😀", "￿") }, { weight: 1, arbitrary: fc.constant(undefined) });
     const size = fc.constantFrom(0, 1, 2, 3, 8, 62, 63, 64, 65, 66, 67);
     const lists = size.chain((length) => fc.record({ xs: fc.array(number, { minLength: length, maxLength: length }), ts: fc.array(text, { minLength: length, maxLength: length }) }));
     const programs = [...NUMBER_SORTS, ...TEXT_SORTS];
-    fc.assert(
+    await fc.assert(
       fc.property(lists, fc.constantFrom(...programs), ({ xs, ts }, e) => {
         expectSame(e, [recordOf(xs, ts)]);
       }),

@@ -26,11 +26,11 @@ function sample(): SheetDoc {
 const uniqueOf = (ns: readonly string[]): string[] => uniqueNames(ns.map((name) => ({ name }))).map((c) => c.name);
 
 describe("the document", () => {
-  it("gives a duplicate column a name that no column has, and keeps each first name", () => {
+  it("gives a duplicate column a name that no column has, and keeps each first name", async () => {
     expect(uniqueOf(["a", "a", "a 2"])).toEqual(["a", "a 3", "a 2"]);
     expect(uniqueOf(["a", "A", "a"])).toEqual(["a", "A 2", "a 3"]);
     expect(uniqueOf(["x", "y"])).toEqual(["x", "y"]);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(fc.constantFrom("a", "A", "a 2", "a 3", "b"), { maxLength: 8 }), (ns) => {
         const out = uniqueOf(ns);
         expect(new Set(out.map((n) => n.toLowerCase())).size).toBe(out.length);
@@ -64,9 +64,9 @@ describe("the document", () => {
     expect(moveRow(sample(), "r5", 1)).toEqual(sample());
   });
 
-  it("keeps a valid document after any sequence of row operations", () => {
+  it("keeps a valid document after any sequence of row operations", async () => {
     const op = fc.tuple(fc.constantFrom("add", "child", "delete", "indent", "outdent", "up", "down"), fc.nat());
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(op, { maxLength: 40 }), (ops) => {
         let d = sample();
         for (const [kind, n] of ops) {

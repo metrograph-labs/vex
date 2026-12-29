@@ -51,17 +51,17 @@ function checkSheet({ formulas, own, rows, reads }: SheetCase, count: { runs: nu
 }
 
 describe("SHEET.COMPILE: a sheet run with the compiler", () => {
-  it("SHEET.COMPILE P17: a run with tiered gives the results of the reference, with each budget of the stack", () => {
-    fc.assert(fc.property(arbSheet, (sheet) => checkSheet(sheet, { runs: 0, fast: 0 })));
+  it("SHEET.COMPILE P17: a run with tiered gives the results of the reference, with each budget of the stack", async () => {
+    await fc.assert(fc.property(arbSheet, (sheet) => checkSheet(sheet, { runs: 0, fast: 0 })));
     // Tier 2 gives most results. A read of a cell on a cycle or of a paused cell goes to tier 1. A fixed sample gives the
     // same share in each test run, so a change of the generators that lowers it fails at once.
     const count = { runs: 0, fast: 0 };
-    for (const sheet of fc.sample(arbSheet, { seed: 20261024, numRuns: 200 })) checkSheet(sheet, count);
+    for (const sheet of await fc.sample(arbSheet, { seed: 20261024, numRuns: 200 })) checkSheet(sheet, count);
     expect(count.fast / count.runs).toBeGreaterThan(0.5);
   });
 
-  it("SHEET.COMPILE SHEET.TABLES: a run of two tables with tiered gives the results of the reference", () => {
-    fc.assert(
+  it("SHEET.COMPILE SHEET.TABLES: a run of two tables with tiered gives the results of the reference", async () => {
+    await fc.assert(
       fc.property(arbTwoTables, (t) => {
         const tables = new Map([["other", { space: sheetRowsOf(t.otherRows), columns: sheetColumnsOf(t.other) }]]);
         const opts = { space: sheetRowsOf(t.mainRows), domains: [NumDomain], name: "main", tables };
@@ -165,9 +165,9 @@ describe("SHEET.COMPILE SHEET.DEEP: deep sheets with the compiler", { timeout: 3
 });
 
 describe("a sheet with the compiler after a change of records", () => {
-  it("SHEET.CHANGE SHEET.COMPILE: a changed run gives the results of the reference, and it compiles no formula again", () => {
+  it("SHEET.CHANGE SHEET.COMPILE: a changed run gives the results of the reference, and it compiles no formula again", async () => {
     const change = fc.tuple(fc.nat(7), fc.integer({ min: -3, max: 3 }));
-    fc.assert(
+    await fc.assert(
       fc.property(arbSheet, change, ({ formulas, own, rows, reads }, [at, to]) => {
         const columns = sheetColumnsOf(formulas);
         const { compile, programs } = keeping();

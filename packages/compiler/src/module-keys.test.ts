@@ -193,13 +193,13 @@ describe("COMPILE.MODULE.KEYS: the keys of the records in a run", () => {
     expect(loaded.run(RECORDS, {}, KEYS)).toStrictEqual({ all: expected("all"), v: expected("v") });
   });
 
-  it("P17 COMPILE.MODULE.KEYS: random keys and random programs give the values of the interpreter", { timeout: propertyTimeout(60_000) }, () => {
+  it("P17 COMPILE.MODULE.KEYS: random keys and random programs give the values of the interpreter", { timeout: propertyTimeout(60_000) }, async () => {
     const program = fc.oneof(
       fc.constantFrom<Expr>(LIST, FAILED, op("sortBy", LIST), op("append", LIST, LITERAL), op("take", LIST, lit(1)), each(axes.list(LIST), ref("n")), each(axes.others, ref("n"))),
       fc.constantFrom("a", "b", "0", "1", "k0", "k1").chain((k) => fc.constantFrom<Expr>(op("get", LIST, lit(k)), op("get", op("append", LITERAL, FAILED), lit(k)), ref("n", [key(k)]), op("without", LIST, op("fill", lit(1), lit(k))), op("get", op("append", LIST, op("fill", lit(2), lit(5))), lit(k)))),
     );
     const keys = fc.uniqueArray(fc.constantFrom("a", "b", "c", "k0", "k1", "k2"), { minLength: 0, maxLength: 4 });
-    fc.assert(
+    await fc.assert(
       fc.property(program, keys, (e, ks) => {
         const records = ks.map((_k, i) => ({ n: i + 1, id: ks[(i + 1) % ks.length] as string }));
         expectSame(e, ks, records);

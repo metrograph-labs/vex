@@ -8,7 +8,7 @@ import { writeFileSync } from "node:fs";
 import { publicRows, readRecord, RECORD_FILE, RECORD_SCALE, RECORD_SEED, type ShareRow } from "../src/share-record.ts";
 
 const start = performance.now();
-const rows = publicRows();
+const rows = await publicRows();
 const ms = performance.now() - start;
 let kept: readonly ShareRow[] = [];
 try {

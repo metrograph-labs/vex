@@ -232,7 +232,7 @@ describe("COMPILE.MODULE.APPEND.OWN: a step that appends to the list of its name
     }
   });
 
-  it("COMPILE.MODULE.APPEND.OWN P17: random steps that append to the list of the name give the values of the interpreter", () => {
+  it("COMPILE.MODULE.APPEND.OWN P17: random steps that append to the list of the name give the values of the interpreter", async () => {
     const X = [one(n), one(w), one(op("divide", lit(1), w)), LIT, BAD, NONE, inv, xs];
     const CONDS = [b, op("gt", n, lit(0)), op("gt", op("divide", lit(1), w), lit(0))];
     const steps = fc.letrec<{ step: Expr }>((tie) => ({
@@ -249,7 +249,7 @@ describe("COMPILE.MODULE.APPEND.OWN: a step that appends to the list of its name
     const loops = fc.tuple(fc.boolean(), inits, steps, results).map(([isFold, init, step, result]) => (isFold ? folded(init, step, result) : iterate(3, { acc: init }, { acc: step }, result)));
     let modules = 0;
     let runs = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(loops, fc.constantFrom(RECORDS, MANY), (e, records) => {
         runs++;
         if (!emitModule(e, OPTIONS).ok) return;
@@ -387,7 +387,7 @@ describe("COMPILE.MODULE.APPEND.LET and COMPILE.MODULE.APPEND.READ: more steps a
     expect(source).not.toMatch(/\bAP\(l\d+/);
   });
 
-  it("COMPILE.MODULE.APPEND.LET COMPILE.MODULE.APPEND.READ P17: random readers and lets of the step give the values of the interpreter", () => {
+  it("COMPILE.MODULE.APPEND.LET COMPILE.MODULE.APPEND.READ P17: random readers and lets of the step give the values of the interpreter", async () => {
     const X = [one(n), one(op("divide", lit(1), w)), LIT, BAD, inv];
     const steps = fc.letrec<{ step: Expr }>((tie) => ({
       step: fc.oneof(
@@ -404,7 +404,7 @@ describe("COMPILE.MODULE.APPEND.LET and COMPILE.MODULE.APPEND.READ: more steps a
     );
     let modules = 0;
     let runs = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(loops, fc.constantFrom(RECORDS, MANY), (e, records) => {
         runs++;
         if (!emitModule(e, OPTIONS).ok) return;

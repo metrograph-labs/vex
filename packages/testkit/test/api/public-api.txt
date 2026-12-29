@@ -194,7 +194,7 @@ export interface LawOptions<D> {
 ### .#LawProperty
 export interface LawProperty {
   readonly name: string;
-  readonly check: (numRuns: number) => LawResult;
+  readonly check: (numRuns: number) => Promise<LawResult>;
 }
 
 ### .#LawResult
@@ -377,13 +377,13 @@ export declare const arbTreeInput: (domainValue: fc.Arbitrary<unknown>) => fc.Ar
 export declare const arbTwoTables: fc.Arbitrary<ArbTwoTables>;
 
 ### .#assertLaws
-export declare function assertLaws<D>(domain: AnyDomain, opts: LawOptions<D>): void;
+export declare function assertLaws<D>(domain: AnyDomain, opts: LawOptions<D>): Promise<void>;
 
 ### .#chainText
 export declare function chainText(c: BuilderChain): string;
 
 ### .#checkLaws
-export declare function checkLaws<D>(domain: AnyDomain, opts: LawOptions<D>): readonly LawResult[];
+export declare function checkLaws<D>(domain: AnyDomain, opts: LawOptions<D>): Promise<readonly LawResult[]>;
 
 ### .#doubling
 export declare function doubling(leaf: Expr, depth: number): Expr;

@@ -49,10 +49,10 @@ describe("the steps in the tiers and the modules", () => {
     expect(emitModule(lit(1), options)).toStrictEqual({ ok: false, reason });
   });
 
-  it("P17 STEP.VALUE: on programs of the whole grammar, each step that accepts a program gives the same value in each tier", () => {
+  it("P17 STEP.VALUE: on programs of the whole grammar, each step that accepts a program gives the same value in each tier", async () => {
     const runs = arbSpace(vec).chain((s) => fc.tuple(fc.constant(s), arbExpr({ domainValue: vec, ops: OPS }), arbOrigin(s)));
     const seen = new Set<VexStep>();
-    fc.assert(
+    await fc.assert(
       fc.property(runs, ([s, e, k]) => {
         const run = { space: s, origin: k };
         const at = (maxStep: VexStep): readonly [Result<unknown>, Result<unknown>] => [evaluate(e, { domains: DOMAINS, maxStep, ...run }), tiered(e, { domains: DOMAINS, maxStep }).run(run)];

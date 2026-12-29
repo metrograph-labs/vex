@@ -168,8 +168,8 @@ describe("the band domain of ireko", () => {
     });
   });
 
-  it("COMPILE.MODULE.BAND: the module gives the values of the interpreter for random records", () => {
-    fc.assert(
+  it("COMPILE.MODULE.BAND: the module gives the values of the interpreter for random records", async () => {
+    await fc.assert(
       fc.property(fc.array(row, { minLength: 1, maxLength: 6 }), num, (rows, gap) => {
         for (const [name, e] of Object.entries(PROGRAMS)) {
           const m = loaded(name);
@@ -256,7 +256,7 @@ describe("the band domain of ireko", () => {
     expect(o.same.fn(box)).not.toBe(box);
   });
 
-  it("covers two bands with the band that already covers both, and makes a new band only when neither does", () => {
+  it("covers two bands with the band that already covers both, and makes a new band only when neither does", async () => {
     const { hull, widen } = BandDomain.ops;
     const wide: Band = { from: 0, to: 1, min: -5, max: 9 };
     const slim: Band = { from: 2, to: 3, min: -1, max: 4 };
@@ -277,7 +277,7 @@ describe("the band domain of ireko", () => {
     expect(hull.fn(nothing, slim)).toBe(slim);
     const end = fc.oneof(fc.integer({ min: -3, max: 3 }), fc.constantFrom(-0, Infinity, -Infinity));
     const any = fc.record({ from: end, to: end, min: end, max: end });
-    fc.assert(fc.property(any, any, (p, q) => {
+    await fc.assert(fc.property(any, any, (p, q) => {
       const { min, max } = widen.fn(p, q);
       expect(hull.fn(p, q)).toMatchObject({ min, max });
     }));
@@ -294,7 +294,7 @@ describe("the band domain of ireko", () => {
     expect(pair.fn({ from: 0, to: 2, min: -4, max: 1 }, { from: 3, to: 9, min: 2, max: 6 })).toStrictEqual({ from: 0, to: 9, min: -4, max: 6 });
   });
 
-  it("accepts only plain bands, refuses NaN fields, accepts infinite fields and keeps its laws", () => {
+  it("accepts only plain bands, refuses NaN fields, accepts infinite fields and keeps its laws", async () => {
     expect([{ from: 0, to: 1, min: 0, max: 1 }, Object.assign(Object.create(null) as object, { from: 0, to: 1, min: 0, max: 1 })].map((u) => BandDomain.is(u))).toStrictEqual([true, true]);
     expect([{ from: 0, to: 1, min: 0 }, { from: 0, to: 1, min: 0, max: 1, x: 0 }, { from: "0", to: 1, min: 0, max: 1 }, { from: 0, to: "1", min: 0, max: 1 }, { from: 0, to: 1, min: "0", max: 1 }, { from: 0, to: 1, min: 0, max: "1" }, [0, 1, 0, 1], null, 1].map((u) => BandDomain.is(u))).toStrictEqual(Array.from({ length: 9 }, () => false));
     expect(["from", "to", "min", "max"].map((k) => BandDomain.valid?.({ from: 0, to: 1, min: 0, max: 1, [k]: Number.NaN }))).toStrictEqual([false, false, false, false]);
@@ -307,7 +307,7 @@ describe("the band domain of ireko", () => {
     expect([1, -0, Number.NaN, "1", null].map((u) => BandNumDomain.is(u))).toStrictEqual([true, true, true, false, false]);
     const small = fc.oneof(fc.integer({ min: -20, max: 20 }), fc.constantFrom(Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY));
     // fc.record can give an object without a prototype. The ops give plain objects, so the values of the check are plain too.
-    expect(checkLaws(BandDomain, { arb: fc.record({ from: small, to: small, min: small, max: small }).map((r) => ({ ...r })) }).filter((r) => !r.ok)).toStrictEqual([]);
-    expect(checkLaws(BandNumDomain, { arb: small, domains: [BandDomain] }).filter((r) => !r.ok)).toStrictEqual([]);
+    expect((await checkLaws(BandDomain, { arb: fc.record({ from: small, to: small, min: small, max: small }).map((r) => ({ ...r })) })).filter((r) => !r.ok)).toStrictEqual([]);
+    expect((await checkLaws(BandNumDomain, { arb: small, domains: [BandDomain] })).filter((r) => !r.ok)).toStrictEqual([]);
   });
 });

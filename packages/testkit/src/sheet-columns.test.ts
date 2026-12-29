@@ -25,12 +25,12 @@ function orderByPasses(reads: Reads): readonly string[] {
 }
 
 describe("SHEET.FILL: the order of the columns", () => {
-  it("SHEET.FILL: without a cycle, the order is the order of the passes over the columns that are ready", () => {
+  it("SHEET.FILL: without a cycle, the order is the order of the passes over the columns that are ready", async () => {
     // The rank of each column permits only the reads of a column with a lower rank, so there is no cycle.
     const sheets = fc.uniqueArray(fc.nat({ max: 99 }), { minLength: 1, maxLength: 9 }).chain((ranks) =>
       fc.tuple(...ranks.map((rank) => fc.subarray([...ranks.keys()].filter((j) => (ranks[j] ?? 0) < rank)))),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(sheets, (reads) => {
         expect(columnOrder(sheetOf(reads), NO_CELLS)).toStrictEqual(orderByPasses(reads));
       }),
