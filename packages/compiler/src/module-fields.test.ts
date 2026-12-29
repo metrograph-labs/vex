@@ -284,11 +284,11 @@ describe("COMPILE.MODULE.FIELDS: the lines", () => {
     expect(checkOf("k_domain_P({ a: y2.b, b: l1.a })")).toStrictEqual([whole("n1_a", "n1_b")]);
     // A step that keeps each field has nothing to check.
     expect(checkOf("p ? k_domain_P({ a: 1, b: 2 }) : k_domain_P(l1)")).toStrictEqual([whole("n1_a", "n1_b").replace("    ", "      ")]);
-    // A first value with no proof of the check keeps the whole test.
+    // A first value with no proof of the check keeps the whole test. The name of a constant can hold the error sentinel.
     const kept = [whole("l1_a", "n1_b")];
-    for (const [first, init] of [[[], "G(c1)"], [["  const c1 = T(() => op_1(0));"], "G(c1)"], [["  const c1 = T(() => { return k_domain_P(op_1(0)); });"], "G(c1)"], [["  const c1 = {"], "G(c1)"], [["  const c1 = T(() => k_domain_Q(op_1(0)));"], "G(c1)"], [PASSED, "R[0].r"], [PASSED, "f(c1)"], [PASSED, "G(c1, 1)"], [PASSED, "o.G(c1)"]] as const) expect(checkOf("k_domain_P({ a: l1.a, b: y2.b })", first, init)).toStrictEqual(kept);
-    for (const init of ["k_domain_P(y2)", "k_value(k_domain_P(y2))", "c1"]) expect(checkOf("k_domain_P({ a: l1.a, b: y2.b })", PASSED, init)).toHaveLength(1);
-    for (const init of ["k_domain_P(y2)", "k_value(k_domain_P(y2))", "c1"]) expect(checkOf("k_domain_P({ a: l1.a, b: y2.b })", PASSED, init)).not.toStrictEqual(kept);
+    for (const [first, init] of [[[], "G(c1)"], [["  const c1 = T(() => op_1(0));"], "G(c1)"], [["  const c1 = T(() => { return k_domain_P(op_1(0)); });"], "G(c1)"], [["  const c1 = {"], "G(c1)"], [["  const c1 = T(() => k_domain_Q(op_1(0)));"], "G(c1)"], [PASSED, "R[0].r"], [PASSED, "c1"], [PASSED, "T(() => k_domain_P(y2))"], [PASSED, "f(c1)"], [PASSED, "G(c1, 1)"], [PASSED, "o.G(c1)"]] as const) expect(checkOf("k_domain_P({ a: l1.a, b: y2.b })", first, init)).toStrictEqual(kept);
+    for (const init of ["k_domain_P(y2)", "k_value(k_domain_P(y2))"]) expect(checkOf("k_domain_P({ a: l1.a, b: y2.b })", PASSED, init)).toHaveLength(1);
+    for (const init of ["k_domain_P(y2)", "k_value(k_domain_P(y2))"]) expect(checkOf("k_domain_P({ a: l1.a, b: y2.b })", PASSED, init)).not.toStrictEqual(kept);
   });
 
   it("COMPILE.MODULE.FIELDS.HELD: a step that sets the state with no check of the domain keeps the whole test", () => {

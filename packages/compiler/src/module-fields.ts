@@ -119,23 +119,20 @@ interface Checks {
 }
 
 /**
- * This function gives the checks that a value passed. The code is a call of a check, the read `G(c1)` of a constant with
- * such a call, or a name of such a constant. Each other code gives no check, so its state keeps each test.
+ * This function gives the checks that a value passed. The code is a call of a check, or the read `G(c1)` of a constant with
+ * such a call. Each other code gives no check, so its state keeps each test. The constant of a run is `T(() => value)`. It
+ * holds the value or the error sentinel, and `G` stops at the sentinel. Thus the name `c1` with no `G` gives no check.
  */
 function passedBy(lines: readonly string[], code: string): readonly string[] {
   const node = parseExpressionAt(code, 0, { ecmaVersion: "latest" });
-  if (node.type === "Identifier") {
-    const start = `const ${node.name} = `;
-    const line = lines.find((x) => opens(x, start));
-    return line === undefined || !line.endsWith(";") ? [] : passedBy(lines, line.slice(indentOf(line) + start.length, -1));
-  }
   if (node.type !== "CallExpression" || node.callee.type !== "Identifier" || node.arguments.length !== 1) return [];
   const [arg] = node.arguments as [Expression];
   const inner = (x: Expression): readonly string[] => passedBy(lines, code.slice(x.start, x.end));
   if (node.callee.name.startsWith("k_")) return [node.callee.name, ...inner(arg)];
-  if (node.callee.name === "G") return inner(arg);
-  // The constant of a run is `T(() => value)`. It holds the value or the error sentinel, and `G` stops at the sentinel.
-  return node.callee.name === "T" && arg.type === "ArrowFunctionExpression" && arg.body.type !== "BlockStatement" ? inner(arg.body) : [];
+  if (node.callee.name !== "G" || arg.type !== "Identifier") return [];
+  const start = `const ${arg.name} = T(() => k_`;
+  const line = lines.find((x) => opens(x, start));
+  return line === undefined || !line.endsWith(");") ? [] : passedBy(lines, line.slice(indentOf(line) + start.length - "k_".length, -2));
 }
 
 /** This function gives the parts of a test that `&&` joins. A part in parentheses keeps them, so `&&` can join the parts again. */
