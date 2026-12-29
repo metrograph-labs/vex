@@ -6,336 +6,357 @@
 
 ## . (build/index.d.ts): names
 
-Addr: build/domain.chunk.d.ts#Addr
-AllowsOther: build/index.d.ts#AllowsOther
-AnyDomain: build/domain.chunk.d.ts#AnyDomain
-Arg: build/index.d.ts#Arg
-ArgInput: build/index.d.ts#ArgInput
-ArgValue: build/index.d.ts#ArgValue
-ArrayKey: build/index.d.ts#ArrayKey
-Axis: build/domain.chunk.d.ts#Axis
-AxisBody: build/index.d.ts#AxisBody
-AxisOpts: build/index.d.ts#AxisOpts
-CELL_KIND: build/index.d.ts#CELL_KIND
-CONSTRUCT_STEPS: build/index.d.ts#CONSTRUCT_STEPS
-CallArgs: build/index.d.ts#CallArgs
-CallReturn: build/index.d.ts#CallReturn
-CallableFns: build/index.d.ts#CallableFns
-CellFormulas: build/index.d.ts#CellFormulas
-CellRef: build/index.d.ts#CellRef
-ChainBase: build/index.d.ts#ChainBase
-ChainContext: build/index.d.ts#ChainContext
-ChainOf: build/index.d.ts#ChainOf
-CompileFn: build/index.d.ts#CompileFn
-CompileOptions: build/index.d.ts#CompileOptions
-ConcatMonoid: build/index.d.ts#ConcatMonoid
-DEFAULT_MAX_STEP: build/index.d.ts#DEFAULT_MAX_STEP
-DataLimit: build/domain.chunk.d.ts#DataLimit
-DeclaredType: build/index.d.ts#DeclaredType
-Dependency: build/index.d.ts#Dependency
-Direction: build/index.d.ts#Direction
-Domain: build/domain.chunk.d.ts#Domain
-DomainFor: build/index.d.ts#DomainFor
-DomainMembers: build/index.d.ts#DomainMembers
-DomainSpec: build/domain.chunk.d.ts#DomainSpec
-DomainValue: build/index.d.ts#DomainValue
+Addr: .#Addr
+AllowsOther: .#AllowsOther
+AnyDomain: .#AnyDomain
+Arg: .#Arg
+ArgInput: .#ArgInput
+ArgValue: .#ArgValue
+ArrayKey: .#ArrayKey
+Axis: .#Axis
+AxisBody: .#AxisBody
+AxisOpts: .#AxisOpts
+CELL_KIND: .#CELL_KIND
+CONSTRUCT_STEPS: .#CONSTRUCT_STEPS
+CallArgs: .#CallArgs
+CallReturn: .#CallReturn
+CallableFns: .#CallableFns
+CellFormulas: .#CellFormulas
+CellRef: .#CellRef
+ChainBase: .#ChainBase
+ChainContext: .#ChainContext
+ChainOf: .#ChainOf
+CompileFn: .#CompileFn
+CompileOptions: .#CompileOptions
+ConcatMonoid: .#ConcatMonoid
+DEFAULT_MAX_STEP: .#DEFAULT_MAX_STEP
+DataLimit: .#DataLimit
+DeclaredType: .#DeclaredType
+Dependency: .#Dependency
+Direction: .#Direction
+Domain: .#Domain
+DomainFor: .#DomainFor
+DomainMembers: .#DomainMembers
+DomainSpec: .#DomainSpec
+DomainValue: .#DomainValue
 type Envelope: @mark1russell7/coeval#Envelope (external)
-ErrorCode: build/errors.chunk.d.ts#ErrorCode
-ErrorDetails: build/errors.chunk.d.ts#ErrorDetails
-ErrorExtra: build/index.d.ts#ErrorExtra
-ErrorKind: build/errors.chunk.d.ts#ErrorKind
-ErrorText: build/index.d.ts#ErrorText
-EvalOptions: build/index.d.ts#EvalOptions
-Expr: build/domain.chunk.d.ts#Expr
-ExprOf: build/domain.chunk.d.ts#ExprOf
-ExprTag: build/domain.chunk.d.ts#ExprTag
-ExtContext: build/index.d.ts#ExtContext
-ExtHandler: build/index.d.ts#ExtHandler
-FixJoin: build/domain.chunk.d.ts#FixJoin
-FixValue: build/index.d.ts#FixValue
-FixedMove: build/domain.chunk.d.ts#FixedMove
-FnCalls: build/index.d.ts#FnCalls
-FnDef: build/index.d.ts#FnDef
-FnOp: build/domain.chunk.d.ts#FnOp
-FnParamKind: build/index.d.ts#FnParamKind
-FnTable: build/index.d.ts#FnTable
-FreeFn: build/index.d.ts#FreeFn
-GridKey: build/index.d.ts#GridKey
-ItemNames: build/domain.chunk.d.ts#ItemNames
+ErrorCode: .#ErrorCode
+ErrorDetails: .#ErrorDetails
+ErrorExtra: .#ErrorExtra
+ErrorKind: .#ErrorKind
+ErrorText: .#ErrorText
+EvalOptions: .#EvalOptions
+Expr: .#Expr
+ExprOf: .#ExprOf
+ExprTag: .#ExprTag
+ExtContext: .#ExtContext
+ExtHandler: .#ExtHandler
+FixJoin: .#FixJoin
+FixValue: .#FixValue
+FixedMove: .#FixedMove
+FnCalls: .#FnCalls
+FnDef: .#FnDef
+FnOp: .#FnOp
+FnParamKind: .#FnParamKind
+FnTable: .#FnTable
+FreeFn: .#FreeFn
+GridKey: .#GridKey
+ItemNames: .#ItemNames
 type Json: @mark1russell7/coeval#Json (external)
-KernelPlan: build/index.d.ts#KernelPlan
-KernelRunOptions: build/index.d.ts#KernelRunOptions
-KeysOfType: build/index.d.ts#KeysOfType
-KindValue: build/index.d.ts#KindValue
-LIST_OPS: build/index.d.ts#LIST_OPS
-LIST_SIZES: build/index.d.ts#LIST_SIZES
-Law: build/domain.chunk.d.ts#Law
-LiftedOp: build/domain.chunk.d.ts#LiftedOp
-ListBody: build/index.d.ts#ListBody
-ListChain: build/index.d.ts#ListChain
-ListItem: build/index.d.ts#ListItem
-ListOp: build/index.d.ts#ListOp
-ListOps: build/index.d.ts#ListOps
-ListOptions: build/index.d.ts#ListOptions
-ListOpts: build/index.d.ts#ListOpts
-LoopNext: build/index.d.ts#LoopNext
-LoopStep: build/index.d.ts#LoopStep
-LoopVar: build/index.d.ts#LoopVar
-LoopVars: build/index.d.ts#LoopVars
-MAX_DOCUMENT_DEPTH: build/index.d.ts#MAX_DOCUMENT_DEPTH
-MAX_ITERATIONS: build/domain.chunk.d.ts#MAX_ITERATIONS
-MAX_NESTING: build/index.d.ts#MAX_NESTING
-Merge: build/index.d.ts#Merge
-MethodKeys: build/index.d.ts#MethodKeys
-ModuleForm: build/domain.chunk.d.ts#ModuleForm
-Monoid: build/index.d.ts#Monoid
-Monotone: build/domain.chunk.d.ts#Monotone
-type MonotoneOptions: build/index.d.ts#MonotoneOptions
-Move: build/domain.chunk.d.ts#Move
-Names: build/domain.chunk.d.ts#Names
-NoFns: build/index.d.ts#NoFns
-OpNames: build/index.d.ts#OpNames
-OpParams: build/index.d.ts#OpParams
-OpReturn: build/index.d.ts#OpReturn
-OpSpec: build/domain.chunk.d.ts#OpSpec
-OpTable: build/domain.chunk.d.ts#OpTable
-OpsProxy: build/index.d.ts#OpsProxy
-Optional: build/index.d.ts#Optional
-OtherMembers: build/index.d.ts#OtherMembers
-ParamChains: build/index.d.ts#ParamChains
-ParamKind: build/domain.chunk.d.ts#ParamKind
-PartialSlope: build/domain.chunk.d.ts#PartialSlope
-Position: build/index.d.ts#Position
-PrimitiveKind: build/domain.chunk.d.ts#PrimitiveKind
-Program: build/index.d.ts#Program
-type ProgramCompiler: build/index.d.ts#ProgramCompiler
-ProgramStep: build/index.d.ts#ProgramStep
-Read: build/index.d.ts#Read
-ReduceOpts: build/index.d.ts#ReduceOpts
-ResolvedOp: build/domain.chunk.d.ts#ResolvedOp
-Result: build/index.d.ts#Result
-ReturnKind: build/domain.chunk.d.ts#ReturnKind
-Root: build/index.d.ts#Root
-RunOptions: build/index.d.ts#RunOptions
-SPECIAL_FORMS: build/index.d.ts#SPECIAL_FORMS
-Sheet: build/index.d.ts#Sheet
-SheetOptions: build/index.d.ts#SheetOptions
-SheetRoot: build/index.d.ts#SheetRoot
-SheetRow: build/index.d.ts#SheetRow
-SheetRun: build/index.d.ts#SheetRun
-SheetTable: build/index.d.ts#SheetTable
-SizeMeasure: build/domain.chunk.d.ts#SizeMeasure
-SizeOptions: build/index.d.ts#SizeOptions
-SizeRule: build/domain.chunk.d.ts#SizeRule
-SizeTerm: build/domain.chunk.d.ts#SizeTerm
-SizeTerms: build/domain.chunk.d.ts#SizeTerms
-SizeUse: build/domain.chunk.d.ts#SizeUse
-type SlopeOptions: build/index.d.ts#SlopeOptions
-type SlopeResult: build/index.d.ts#SlopeResult
-type SlopeSeed: build/index.d.ts#SlopeSeed
-Space: build/index.d.ts#Space
-SpaceKind: build/index.d.ts#SpaceKind
-SpecialForm: build/index.d.ts#SpecialForm
-StepOptions: build/index.d.ts#StepOptions
-TERM_KINDS: build/index.d.ts#TERM_KINDS
-Trace: build/index.d.ts#Trace
-TraceEvent: build/index.d.ts#TraceEvent
-TraceSink: build/index.d.ts#TraceSink
-Traversal: build/index.d.ts#Traversal
-TraversalItem: build/index.d.ts#TraversalItem
-VEX_STEPS: build/index.d.ts#VEX_STEPS
-VEX_STEP_NAMES: build/index.d.ts#VEX_STEP_NAMES
-VEX_WORLD: build/index.d.ts#VEX_WORLD
-ValueOf: build/index.d.ts#ValueOf
-ValueOfDomain: build/index.d.ts#ValueOfDomain
-VexEntry: build/index.d.ts#VexEntry
-VexError: build/errors.chunk.d.ts#VexError
-VexList: build/index.d.ts#VexList
-VexOptions: build/index.d.ts#VexOptions
-type VexStep: build/index.d.ts#VexStep
-WorkedOutcome: build/index.d.ts#WorkedOutcome
-addrExprs: build/domain.chunk.d.ts#addrExprs
-app: build/domain.chunk.d.ts#app
-applyMove: build/index.d.ts#applyMove
-asList: build/index.d.ts#asList
-axes: build/domain.chunk.d.ts#axes
-axisExprs: build/domain.chunk.d.ts#axisExprs
-axisTargets: build/index.d.ts#axisTargets
-call: build/domain.chunk.d.ts#call
-cell: build/index.d.ts#cell
-chainResult: build/index.d.ts#chainResult
-children: build/domain.chunk.d.ts#children
-codeOf: build/errors.chunk.d.ts#codeOf
-columnOrder: build/index.d.ts#columnOrder
-compile: build/index.d.ts#compile
-compileExpr: build/index.d.ts#compileExpr
-compileTier1: build/index.d.ts#compileTier1
-dataLimit: build/domain.chunk.d.ts#dataLimit
-defineDomain: build/domain.chunk.d.ts#defineDomain
-deps: build/index.d.ts#deps
-describeType: build/index.d.ts#describeType
-domainOf: build/domain.chunk.d.ts#domainOf
-each: build/domain.chunk.d.ts#each
-errorAt: build/index.d.ts#errorAt
-errorText: build/index.d.ts#errorText
-evaluate: build/index.d.ts#evaluate
-evaluateExpr: build/index.d.ts#evaluateExpr
-explain: build/index.d.ts#explain
-explainExpr: build/index.d.ts#explainExpr
-ext: build/domain.chunk.d.ts#ext
-fail: build/index.d.ts#fail
-findMethod: build/domain.chunk.d.ts#findMethod
-fix: build/domain.chunk.d.ts#fix
-fixAddr: build/index.d.ts#fixAddr
-fixRounds: build/index.d.ts#fixRounds
-fixValueError: build/index.d.ts#fixValueError
-fn: build/domain.chunk.d.ts#fn
-fold: build/domain.chunk.d.ts#fold
-formatError: build/errors.chunk.d.ts#formatError
-formatTrace: build/index.d.ts#formatTrace
-fromDocument: build/index.d.ts#fromDocument
-getOr: build/index.d.ts#getOr
-index: build/domain.chunk.d.ts#index
-isAxis: build/domain.chunk.d.ts#isAxis
-isCellRef: build/index.d.ts#isCellRef
-isDepthError: build/errors.chunk.d.ts#isDepthError
-isDocument: build/index.d.ts#isDocument
-isExpr: build/domain.chunk.d.ts#isExpr
-isFieldName: build/index.d.ts#isFieldName
-isFixedAddr: build/domain.chunk.d.ts#isFixedAddr
-isListOp: build/index.d.ts#isListOp
-isMove: build/domain.chunk.d.ts#isMove
-isNone: build/index.d.ts#isNone
-isOpName: build/domain.chunk.d.ts#isOpName
-isSome: build/index.d.ts#isSome
-isStackOverflow: build/errors.chunk.d.ts#isStackOverflow
-isVexList: build/index.d.ts#isVexList
-iterate: build/domain.chunk.d.ts#iterate
-joinKind: build/index.d.ts#joinKind
-kernelPlan: build/index.d.ts#kernelPlan
-key: build/domain.chunk.d.ts#key
-labelOf: build/index.d.ts#labelOf
-last: build/domain.chunk.d.ts#last
-let_: build/domain.chunk.d.ts#let_
-liftsAt: build/domain.chunk.d.ts#liftsAt
-limitAxis: build/domain.chunk.d.ts#limitAxis
-listItemKind: build/domain.chunk.d.ts#listItemKind
-listOf: build/domain.chunk.d.ts#listOf
-listOps: build/index.d.ts#listOps
-lit: build/domain.chunk.d.ts#lit
-mapResult: build/index.d.ts#mapResult
-matchesKind: build/index.d.ts#matchesKind
-monoids: build/index.d.ts#monoids
-monotoneError: build/index.d.ts#monotoneError
-moveExpr: build/domain.chunk.d.ts#moveExpr
-nestingError: build/index.d.ts#nestingError
-nestingOf: build/index.d.ts#nestingOf
-noKeyError: build/index.d.ts#noKeyError
-none: build/index.d.ts#none
-offset: build/domain.chunk.d.ts#offset
-ok: build/index.d.ts#ok
-origin: build/domain.chunk.d.ts#origin
-other: build/domain.chunk.d.ts#other
-parent: build/domain.chunk.d.ts#parent
-parse: build/index.d.ts#parse
-previewValue: build/index.d.ts#previewValue
-programStep: build/index.d.ts#programStep
-readsOf: build/index.d.ts#readsOf
-rec: build/domain.chunk.d.ts#rec
-ref: build/domain.chunk.d.ts#ref
-resolveAddr: build/index.d.ts#resolveAddr
-resolveOp: build/domain.chunk.d.ts#resolveOp
-ruleOf: build/index.d.ts#ruleOf
-safeIs: build/index.d.ts#safeIs
-serialize: build/index.d.ts#serialize
-setDefaultCompiler: build/index.d.ts#setDefaultCompiler
-shapeError: build/domain.chunk.d.ts#shapeError
-sizeError: build/index.d.ts#sizeError
-sizeOf: build/index.d.ts#sizeOf
-slopeOf: build/index.d.ts#slopeOf
-some: build/index.d.ts#some
-space: build/index.d.ts#space
-splitLimit: build/domain.chunk.d.ts#splitLimit
-stepError: build/index.d.ts#stepError
-toDocument: build/index.d.ts#toDocument
-toKernelError: build/index.d.ts#toKernelError
-toOptional: build/index.d.ts#toOptional
-toPath: build/domain.chunk.d.ts#toPath
-toVexError: build/index.d.ts#toVexError
-toVexResult: build/index.d.ts#toVexResult
-traversal: build/index.d.ts#traversal
-v: build/domain.chunk.d.ts#v
-vex: build/index.d.ts#vex
-vexChecker: build/index.d.ts#vexChecker
-vexDefinitions: build/index.d.ts#vexDefinitions
-vexError: build/errors.chunk.d.ts#vexError
-vexList: build/index.d.ts#vexList
-vexMachine: build/index.d.ts#vexMachine
-vexSelf: build/index.d.ts#vexSelf
-worstRow: build/index.d.ts#worstRow
+KernelPlan: .#KernelPlan
+KernelRunOptions: .#KernelRunOptions
+KeysOfType: .#KeysOfType
+KindValue: .#KindValue
+LIST_OPS: .#LIST_OPS
+LIST_SIZES: .#LIST_SIZES
+Law: .#Law
+LiftedOp: .#LiftedOp
+ListBody: .#ListBody
+ListChain: .#ListChain
+ListItem: .#ListItem
+ListOp: .#ListOp
+ListOps: .#ListOps
+ListOptions: .#ListOptions
+ListOpts: .#ListOpts
+LoopNext: .#LoopNext
+LoopStep: .#LoopStep
+LoopVar: .#LoopVar
+LoopVars: .#LoopVars
+MAX_DOCUMENT_DEPTH: .#MAX_DOCUMENT_DEPTH
+MAX_ITERATIONS: .#MAX_ITERATIONS
+MAX_NESTING: .#MAX_NESTING
+Merge: .#Merge
+MethodKeys: .#MethodKeys
+ModuleForm: .#ModuleForm
+Monoid: .#Monoid
+Monotone: .#Monotone
+type MonotoneOptions: .#MonotoneOptions
+Move: .#Move
+Names: .#Names
+NoFns: .#NoFns
+OpNames: .#OpNames
+OpParams: .#OpParams
+OpReturn: .#OpReturn
+OpSpec: .#OpSpec
+OpTable: .#OpTable
+OpsProxy: .#OpsProxy
+Optional: .#Optional
+OtherMembers: .#OtherMembers
+ParamChains: .#ParamChains
+ParamKind: .#ParamKind
+PartialSlope: .#PartialSlope
+Position: .#Position
+PrimitiveKind: .#PrimitiveKind
+Program: .#Program
+type ProgramCompiler: .#ProgramCompiler
+ProgramStep: .#ProgramStep
+Read: .#Read
+ReduceOpts: .#ReduceOpts
+ResolvedOp: .#ResolvedOp
+Result: .#Result
+ReturnKind: .#ReturnKind
+Root: .#Root
+RunOptions: .#RunOptions
+SPECIAL_FORMS: .#SPECIAL_FORMS
+Sheet: .#Sheet
+SheetOptions: .#SheetOptions
+SheetRoot: .#SheetRoot
+SheetRow: .#SheetRow
+SheetRun: .#SheetRun
+SheetTable: .#SheetTable
+SizeMeasure: .#SizeMeasure
+SizeOptions: .#SizeOptions
+SizeRule: .#SizeRule
+SizeTerm: .#SizeTerm
+SizeTerms: .#SizeTerms
+SizeUse: .#SizeUse
+type SlopeOptions: .#SlopeOptions
+type SlopeResult: .#SlopeResult
+type SlopeSeed: .#SlopeSeed
+Space: .#Space
+SpaceKind: .#SpaceKind
+SpecialForm: .#SpecialForm
+StepOptions: .#StepOptions
+TERM_KINDS: .#TERM_KINDS
+Trace: .#Trace
+TraceEvent: .#TraceEvent
+TraceSink: .#TraceSink
+Traversal: .#Traversal
+TraversalItem: .#TraversalItem
+VEX_STEPS: .#VEX_STEPS
+VEX_STEP_NAMES: .#VEX_STEP_NAMES
+VEX_WORLD: .#VEX_WORLD
+ValueOf: .#ValueOf
+ValueOfDomain: .#ValueOfDomain
+VexEntry: .#VexEntry
+VexError: .#VexError
+VexList: .#VexList
+VexOptions: .#VexOptions
+type VexStep: .#VexStep
+WorkedOutcome: .#WorkedOutcome
+addrExprs: .#addrExprs
+app: .#app
+applyMove: .#applyMove
+asList: .#asList
+axes: .#axes
+axisExprs: .#axisExprs
+axisTargets: .#axisTargets
+call: .#call
+cell: .#cell
+chainResult: .#chainResult
+children: .#children
+codeOf: .#codeOf
+columnOrder: .#columnOrder
+compile: .#compile
+compileExpr: .#compileExpr
+compileTier1: .#compileTier1
+dataLimit: .#dataLimit
+defineDomain: .#defineDomain
+deps: .#deps
+describeType: .#describeType
+domainOf: .#domainOf
+each: .#each
+errorAt: .#errorAt
+errorText: .#errorText
+evaluate: .#evaluate
+evaluateExpr: .#evaluateExpr
+explain: .#explain
+explainExpr: .#explainExpr
+ext: .#ext
+fail: .#fail
+findMethod: .#findMethod
+fix: .#fix
+fixAddr: .#fixAddr
+fixRounds: .#fixRounds
+fixValueError: .#fixValueError
+fn: .#fn
+fold: .#fold
+formatError: .#formatError
+formatTrace: .#formatTrace
+fromDocument: .#fromDocument
+getOr: .#getOr
+index: .#index
+isAxis: .#isAxis
+isCellRef: .#isCellRef
+isDepthError: .#isDepthError
+isDocument: .#isDocument
+isExpr: .#isExpr
+isFieldName: .#isFieldName
+isFixedAddr: .#isFixedAddr
+isListOp: .#isListOp
+isMove: .#isMove
+isNone: .#isNone
+isOpName: .#isOpName
+isSome: .#isSome
+isStackOverflow: .#isStackOverflow
+isVexList: .#isVexList
+iterate: .#iterate
+joinKind: .#joinKind
+kernelPlan: .#kernelPlan
+key: .#key
+labelOf: .#labelOf
+last: .#last
+let_: .#let_
+liftsAt: .#liftsAt
+limitAxis: .#limitAxis
+listItemKind: .#listItemKind
+listOf: .#listOf
+listOps: .#listOps
+lit: .#lit
+mapResult: .#mapResult
+matchesKind: .#matchesKind
+monoids: .#monoids
+monotoneError: .#monotoneError
+moveExpr: .#moveExpr
+nestingError: .#nestingError
+nestingOf: .#nestingOf
+noKeyError: .#noKeyError
+none: .#none
+offset: .#offset
+ok: .#ok
+origin: .#origin
+other: .#other
+parent: .#parent
+parse: .#parse
+previewValue: .#previewValue
+programStep: .#programStep
+readsOf: .#readsOf
+rec: .#rec
+ref: .#ref
+resolveAddr: .#resolveAddr
+resolveOp: .#resolveOp
+ruleOf: .#ruleOf
+safeIs: .#safeIs
+serialize: .#serialize
+setDefaultCompiler: .#setDefaultCompiler
+shapeError: .#shapeError
+sizeError: .#sizeError
+sizeOf: .#sizeOf
+slopeOf: .#slopeOf
+some: .#some
+space: .#space
+splitLimit: .#splitLimit
+stepError: .#stepError
+toDocument: .#toDocument
+toKernelError: .#toKernelError
+toOptional: .#toOptional
+toPath: .#toPath
+toVexError: .#toVexError
+toVexResult: .#toVexResult
+traversal: .#traversal
+v: .#v
+vex: .#vex
+vexChecker: .#vexChecker
+vexDefinitions: .#vexDefinitions
+vexError: .#vexError
+vexList: .#vexList
+vexMachine: .#vexMachine
+vexSelf: .#vexSelf
+worstRow: .#worstRow
 
 ## ./query (build/query.d.ts): names
 
-CatalogOptions: build/query.d.ts#CatalogOptions
-CompileOptions: build/query.d.ts#CompileOptions
-FacetValue: build/query.d.ts#FacetValue
-FieldInfo: build/query.d.ts#FieldInfo
-FieldType: build/query.d.ts#FieldType
-FieldValue: build/query.d.ts#FieldValue
-ISO_DATE: build/query.d.ts#ISO_DATE
-ISO_TIME: build/query.d.ts#ISO_TIME
-LinkOptions: build/query.d.ts#LinkOptions
-MatchOptions: build/query.d.ts#MatchOptions
-MatchResult: build/query.d.ts#MatchResult
-QueryRecord: build/query.d.ts#QueryRecord
-RecordView: build/query.d.ts#RecordView
-VIEW_KEYS: build/query.d.ts#VIEW_KEYS
-ViewLink: build/query.d.ts#ViewLink
-ViewSort: build/query.d.ts#ViewSort
-compileView: build/query.d.ts#compileView
-fieldCatalog: build/query.d.ts#fieldCatalog
-groupFilter: build/query.d.ts#groupFilter
-groupKey: build/query.d.ts#groupKey
-groupValues: build/query.d.ts#groupValues
-isActive: build/query.d.ts#isActive
-matchView: build/query.d.ts#matchView
-sameFilter: build/query.d.ts#sameFilter
-searchWords: build/query.d.ts#searchWords
-sortIds: build/query.d.ts#sortIds
-sortKey: build/query.d.ts#sortKey
-viewFromQuery: build/query.d.ts#viewFromQuery
-viewToQuery: build/query.d.ts#viewToQuery
+CatalogOptions: ./query#CatalogOptions
+CompileOptions: ./query#CompileOptions
+FacetValue: ./query#FacetValue
+FieldInfo: ./query#FieldInfo
+FieldType: ./query#FieldType
+FieldValue: ./query#FieldValue
+ISO_DATE: ./query#ISO_DATE
+ISO_TIME: ./query#ISO_TIME
+LinkOptions: ./query#LinkOptions
+MatchOptions: ./query#MatchOptions
+MatchResult: ./query#MatchResult
+QueryRecord: ./query#QueryRecord
+RecordView: ./query#RecordView
+VIEW_KEYS: ./query#VIEW_KEYS
+ViewLink: ./query#ViewLink
+ViewSort: ./query#ViewSort
+compileView: ./query#compileView
+fieldCatalog: ./query#fieldCatalog
+groupFilter: ./query#groupFilter
+groupKey: ./query#groupKey
+groupValues: ./query#groupValues
+isActive: ./query#isActive
+matchView: ./query#matchView
+sameFilter: ./query#sameFilter
+searchWords: ./query#searchWords
+sortIds: ./query#sortIds
+sortKey: ./query#sortKey
+viewFromQuery: ./query#viewFromQuery
+viewToQuery: ./query#viewToQuery
 
 ## ./table (build/table.d.ts): names
 
-CellOptions: build/table.d.ts#CellOptions
-FormulaColumn: build/table.d.ts#FormulaColumn
-RowValues: build/table.d.ts#RowValues
-TABLE_TIME: build/table.d.ts#TABLE_TIME
-TableCell: build/table.d.ts#TableCell
-TableCells: build/table.d.ts#TableCells
-TableColumn: build/table.d.ts#TableColumn
-TableError: build/table.d.ts#TableError
-TableOptions: build/table.d.ts#TableOptions
-TableRow: build/table.d.ts#TableRow
-TableTime: build/table.d.ts#TableTime
-TotalCell: build/table.d.ts#TotalCell
-ValueColumn: build/table.d.ts#ValueColumn
-cellProgramError: build/table.d.ts#cellProgramError
-hasValue: build/table.d.ts#hasValue
-tableCells: build/table.d.ts#tableCells
-tableTotals: build/table.d.ts#tableTotals
-withColumns: build/table.d.ts#withColumns
+CellOptions: ./table#CellOptions
+FormulaColumn: ./table#FormulaColumn
+RowValues: ./table#RowValues
+TABLE_TIME: ./table#TABLE_TIME
+TableCell: ./table#TableCell
+TableCells: ./table#TableCells
+TableColumn: ./table#TableColumn
+TableError: ./table#TableError
+TableOptions: ./table#TableOptions
+TableRow: ./table#TableRow
+TableTime: ./table#TableTime
+TotalCell: ./table#TotalCell
+ValueColumn: ./table#ValueColumn
+cellProgramError: ./table#cellProgramError
+hasValue: ./table#hasValue
+tableCells: ./table#tableCells
+tableTotals: ./table#tableTotals
+withColumns: ./table#withColumns
 
 ## Declarations
 
-### build/domain.chunk.d.ts#Addr
+### .#Addr
 export type Addr = readonly Move[];
 
-### build/domain.chunk.d.ts#AnyDomain
+### .#AllowsOther
+export type AllowsOther<K extends string> = string extends K ? true : `${number}` extends K ? true : [Exclude<K, LastOf<K>>] extends [never] ? false : [Exclude<Exclude<K, LastOf<K>>, LastOf<Exclude<K, LastOf<K>>>>] extends [never] ? true : false;
+
+### .#AnyDomain
 export type AnyDomain = Domain<string, any, Readonly<Record<string, OpSpec<any>>>>;
 
-### build/domain.chunk.d.ts#Axis
+### .#Arg
+export interface Arg<T> {
+  readonly kind: "vex.arg";
+  readonly expr: Expr;
+  readonly [ARG_TYPE]?: T;
+}
+
+### .#ArgInput
+export type ArgInput<P, Ctx extends ChainContext, Lift extends boolean> = (P extends string ? never : P) | KeysOfType<Ctx["record"], P> | Arg<P> | ChainOf<Ctx, P> | (Lift extends true ? ([P] extends [DomainValue<DomainFor<Ctx["domains"], P>>] ? LiftedNumber<Ctx> : never) : never);
+
+### .#ArgValue
+export type ArgValue<Ctx extends ChainContext, A> = A extends Arg<infer T> ? T : A extends {
+  readonly kind: "vex.chain";
+} ? ValueOf<A> : A extends keyof Ctx["record"] & string ? NonNullable<Ctx["record"][A]> : A;
+
+### .#ArrayKey
+export type ArrayKey = `${number}`;
+
+### .#Axis
 export type Axis = {
   readonly t: "all";
 } | {
@@ -378,17 +399,141 @@ export type Axis = {
   readonly test: Expr;
 };
 
-### build/domain.chunk.d.ts#DataLimit
+### .#AxisBody
+export type AxisBody<Ctx extends ChainContext, U> = ChainBase<Ctx, U> | ListBody<U>;
+
+### .#AxisOpts
+export interface AxisOpts<Ctx extends ChainContext, T> {
+  readonly where?: (c: ChainOf<Ctx, T>) => ChainBase<Ctx, boolean>;
+  readonly reverse?: boolean;
+}
+
+### .#CELL_KIND
+export declare const CELL_KIND = "vex.cell";
+
+### .#CONSTRUCT_STEPS
+export declare const CONSTRUCT_STEPS: Readonly<Record<ExprTag | typeof ITERATE_SIZE, VexStep>>;
+
+### .#CallArgs
+export type CallArgs<Ctx extends ChainContext, N extends keyof FnsOf<Ctx>> = MapArgs<RestParams<FnParams<FnsOf<Ctx>[N]>>, Ctx, false>;
+
+### .#CallReturn
+export type CallReturn<Ctx extends ChainContext, N extends keyof FnsOf<Ctx>> = FnsOf<Ctx>[N] extends ((...args: never[]) => infer R) ? R : unknown;
+
+### .#CallableFns
+export type CallableFns<Ctx extends ChainContext, T> = { [K in keyof FnsOf<Ctx>]: [T] extends [FirstParam<FnParams<FnsOf<Ctx>[K]>>] ? K : never; }[keyof FnsOf<Ctx>] & string;
+
+### .#CellFormulas
+export type CellFormulas = ReadonlyMap<string, ReadonlyMap<string, Expr>>;
+
+### .#CellRef
+export interface CellRef {
+  readonly column: string;
+  readonly at: readonly FixedMove[];
+}
+
+### .#ChainBase
+export interface ChainBase<Ctx extends ChainContext, T> {
+  readonly kind: "vex.chain";
+  readonly [CHAIN_VALUE]?: T;
+  readonly program: Expr;
+  at(k: Ctx["keys"]): Optional<T>;
+  value(k: Ctx["keys"]): Optional<T>;
+  result(k: Ctx["keys"]): Result<T>;
+  explain(k: Ctx["keys"]): Trace;
+  all(): Traversal<Ctx["keys"], T>;
+  from<P extends keyof Ctx["record"] & string>(field: P): ChainOf<Ctx, NonNullable<Ctx["record"][P]>>;
+  to(k: Ctx["keys"] | ChainBase<Ctx, string>): ChainOf<Ctx, T>;
+  index(i: number | ChainBase<Ctx, number>): ChainOf<Ctx, T>;
+  offset(...d: readonly number[]): ChainOf<Ctx, T>;
+  origin(): ChainOf<Ctx, T>;
+  parent(): ChainOf<Ctx, T>;
+  ifError<U>(fallback: ArgInput<U, Ctx, false> | T): ChainOf<Ctx, T | U>;
+  if<U, V>(this: ChainBase<Ctx, boolean>, then: ArgInput<U, Ctx, false>, otherwise: ArgInput<V, Ctx, false>): ChainOf<Ctx, U | V>;
+  call<N extends CallableFns<Ctx, T>>(name: N, ...args: CallArgs<Ctx, N>): ChainOf<Ctx, CallReturn<Ctx, N>>;
+  fork<const B extends Readonly<Record<string, (c: ChainOf<Ctx, T>) => ChainBase<Ctx, unknown>>>>(branches: B): ChainOf<Ctx, { readonly [N in keyof B]: ValueOf<ReturnType<B[N]>>; }>;
+  iterate<const I extends Readonly<Record<string, unknown>>, U>(limit: number | DataLimit | ListChain<Ctx, unknown>, init: I, step: (vars: LoopVars<Ctx, I>) => NoInfer<LoopStep<Ctx, I>>, result: (vars: LoopVars<Ctx, I>) => ListChain<Ctx, U>, opts?: {
+    readonly until?: (vars: LoopVars<Ctx, I>) => ArgInput<boolean, Ctx, false>;
+  }): ListChain<Ctx, U>;
+  iterate<const I extends Readonly<Record<string, unknown>>, R>(limit: number | DataLimit | ListChain<Ctx, unknown>, init: I, step: (vars: LoopVars<Ctx, I>) => NoInfer<LoopStep<Ctx, I>>, result: (vars: LoopVars<Ctx, I>) => ArgInput<R, Ctx, false>, opts?: {
+    readonly until?: (vars: LoopVars<Ctx, I>) => ArgInput<boolean, Ctx, false>;
+  }): ChainOf<Ctx, R>;
+  fix<J extends FixJoin>(name: string, join: J, init: ArgInput<FixValue<J>, Ctx, false>, step: (last: ChainOf<Ctx, FixValue<J>>) => NoInfer<ArgInput<FixValue<J>, Ctx, false>>): ChainOf<Ctx, FixValue<J>>;
+  with<const B extends Readonly<Record<string, unknown>>, U>(binds: B, body: (c: ChainOf<Ctx, T>, vars: { readonly [N in keyof B]: Arg<ArgValue<Ctx, B[N]>>; }) => ChainBase<Ctx, U>): ChainOf<Ctx, U>;
+  functions<const F extends Readonly<Record<string, FnDef<readonly FnParamKind[], unknown>>>, U>(fns: F, body: (c: ChainOf<Ctx, T>, call: FnCalls<Ctx, F>) => ChainBase<Ctx, U>): ChainOf<Ctx, U>;
+  others<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
+  neighbors<U>(n: 4 | 8, body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
+  each<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
+  children<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
+  ancestors<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
+  descendants<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
+  siblings<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
+  window<U>(from: number, to: number, body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
+  table<U>(name: string, body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
+  successors<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
+  predecessors<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
+  reachable<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
+}
+
+### .#ChainContext
+export interface ChainContext {
+  readonly domains: readonly AnyDomain[];
+  readonly keys: string;
+  readonly record: unknown;
+  readonly fns?: FnTable;
+}
+
+### .#ChainOf
+export type ChainOf<Ctx extends ChainContext, T> = ChainBase<Ctx, T> & ([DomainFor<Ctx["domains"], T>] extends [never] ? unknown : DomainMembers<Ctx, DomainFor<Ctx["domains"], T>>) & (AllowsOther<Ctx["keys"]> extends true ? OtherMembers<Ctx, T> : unknown);
+
+### .#CompileFn
+export type CompileFn = (expr: Expr, options: CompileOptions) => Program;
+
+### .#CompileOptions
+export type CompileOptions = Pick<EvalOptions, "domains" | "fns" | "extensions" | "maxStep">;
+
+### .#ConcatMonoid
+export interface ConcatMonoid<M> {
+  readonly empty: M;
+  readonly concat: (a: M, b: M) => M;
+}
+
+### .#DEFAULT_MAX_STEP
+export declare const DEFAULT_MAX_STEP: VexStep;
+
+### .#DataLimit
 export interface DataLimit {
   readonly axis: Axis;
 }
 
-### build/domain.chunk.d.ts#Domain
+### .#DeclaredType
+export type DeclaredType<Decl, N extends string> = N extends keyof Decl ? Decl[N] : unknown;
+
+### .#Dependency
+export interface Dependency {
+  readonly at: Addr;
+  readonly path: readonly string[];
+  readonly axes: readonly Axis["t"][];
+  readonly axisAt: readonly Addr[];
+}
+
+### .#Direction
+export type Direction = "before" | "after" | "down";
+
+### .#Domain
 export interface Domain<Name extends string = string, D = unknown, Ops extends Readonly<Record<string, OpSpec<D>>> = Readonly<Record<string, OpSpec<D>>>> extends DomainSpec<Name, D, Ops> {
   readonly kind: "vex.domain";
 }
 
-### build/domain.chunk.d.ts#DomainSpec
+### .#DomainFor
+export type DomainFor<Dms extends readonly AnyDomain[], T> = Dms extends readonly [infer H, ...infer R extends readonly AnyDomain[]] ? [T] extends [never] ? never : [T] extends [DomainValue<H>] ? H : DomainFor<R, T> : never;
+
+### .#DomainMembers
+export interface DomainMembers<Ctx extends ChainContext, Dm> {
+  readonly _: OpsProxy<Ctx, Dm>;
+}
+
+### .#DomainSpec
 export interface DomainSpec<Name extends string, D, Ops extends Readonly<Record<string, OpSpec<D>>>> {
   readonly name: Name;
   readonly is: (u: unknown) => u is D;
@@ -406,7 +551,53 @@ export interface DomainSpec<Name extends string, D, Ops extends Readonly<Record<
   readonly moduleForm?: ModuleForm;
 }
 
-### build/domain.chunk.d.ts#Expr
+### .#DomainValue
+export type DomainValue<Dm> = Dm extends Domain<string, infer D, infer _Ops> ? D : never;
+
+### .#ErrorCode
+export type ErrorCode = Extract<KernelCode, "#REF!" | "#N/A" | "#VALUE!" | "#NAME?" | "#NUM!" | "#CALC!" | "#ARGS" | "#CYCLE!" | "#DEPTH!" | "#WORK!">;
+
+### .#ErrorDetails
+export interface ErrorDetails {
+  readonly path?: readonly number[];
+  readonly origin?: string;
+  readonly focus?: string;
+  readonly op?: string;
+  readonly causes?: readonly VexError[];
+  readonly thrown?: unknown;
+}
+
+### .#ErrorExtra
+export interface ErrorExtra {
+  readonly causes?: readonly VexError[];
+  readonly thrown?: unknown;
+}
+
+### .#ErrorKind
+export type ErrorKind = "unknown-key" | "not-a-pair" | "out-of-bounds" | "no-offset" | "no-grid" | "no-tree" | "no-table" | "no-graph" | "missing-field" | "empty" | "not-instance" | "kind-mismatch" | "unknown-op" | "unbound" | "not-finite" | "invalid-value" | "threw" | "undefined-result" | "args" | "cycle" | "depth" | "bad-expression" | "limit" | "work";
+
+### .#ErrorText
+export interface ErrorText {
+  readonly kind: ErrorKind;
+  readonly message: string;
+  readonly op?: string;
+}
+
+### .#EvalOptions
+export interface EvalOptions {
+  readonly space: Space;
+  readonly origin: string;
+  readonly domains?: readonly AnyDomain[];
+  readonly fns?: Readonly<Record<string, FreeFn>>;
+  readonly extensions?: Readonly<Record<string, ExtHandler>>;
+  readonly vars?: Readonly<Record<string, unknown>>;
+  readonly tables?: Readonly<Record<string, Space>>;
+  readonly trace?: TraceSink;
+  readonly maxStep?: VexStep;
+  readonly maxWork?: number;
+}
+
+### .#Expr
 export type Expr = {
   readonly tag: "lit";
   readonly value: unknown;
@@ -472,18 +663,31 @@ export type Expr = {
   readonly data: unknown;
 };
 
-### build/domain.chunk.d.ts#ExprOf
+### .#ExprOf
 export type ExprOf<T extends ExprTag> = Extract<Expr, {
   readonly tag: T;
 }>;
 
-### build/domain.chunk.d.ts#ExprTag
+### .#ExprTag
 export type ExprTag = Expr["tag"];
 
-### build/domain.chunk.d.ts#FixJoin
+### .#ExtContext
+export interface ExtContext {
+  readonly space: Space;
+  readonly position: Position;
+  readonly path: readonly number[];
+}
+
+### .#ExtHandler
+export type ExtHandler = (data: unknown, ctx: ExtContext) => Result<unknown>;
+
+### .#FixJoin
 export type FixJoin = "or" | "and" | "max" | "min";
 
-### build/domain.chunk.d.ts#FixedMove
+### .#FixValue
+export type FixValue<J extends FixJoin> = [J] extends ["or" | "and"] ? boolean : [J] extends ["max" | "min"] ? number : never;
+
+### .#FixedMove
 export type FixedMove = Exclude<Move, {
   readonly t: "key" | "index";
 }> | {
@@ -494,518 +698,28 @@ export type FixedMove = Exclude<Move, {
   readonly i: number;
 };
 
-### build/domain.chunk.d.ts#FnOp
-export type FnOp<D, F extends (self: D, ...args: never[]) => unknown> = OpSpec<D> & {
-  readonly fn: F;
-};
-
-### build/domain.chunk.d.ts#ItemNames
-export type ItemNames = readonly [item: string] | readonly [item: string, index: string];
-
-### build/domain.chunk.d.ts#Law
-export type Law = "commutative" | "associative" | "idempotent";
-
-### build/domain.chunk.d.ts#LiftedOp
-export type LiftedOp<D> = OpSpec<D> & {
-  readonly liftScalar: true;
-};
-
-### build/domain.chunk.d.ts#MAX_ITERATIONS
-export declare const MAX_ITERATIONS = 1e5;
-
-### build/domain.chunk.d.ts#ModuleForm
-export interface ModuleForm {
-  readonly is?: (u: unknown) => boolean;
-  readonly fromScalar?: (n: number) => unknown;
-  readonly samples?: () => readonly unknown[];
-  readonly literal?: (value: unknown) => Readonly<Record<string, unknown>> | undefined;
-  readonly ops?: Readonly<Record<string, {
-    readonly fn?: (self: never, ...args: never[]) => unknown;
-    readonly identity?: () => unknown;
-    readonly returns?: ReturnKind;
-  }>>;
-}
-
-### build/domain.chunk.d.ts#Monotone
-export type Monotone = "up" | "down";
-
-### build/domain.chunk.d.ts#Move
-export type Move = {
-  readonly t: "key";
-  readonly key: string | Expr;
-} | {
-  readonly t: "index";
-  readonly i: number | Expr;
-} | {
-  readonly t: "other";
-} | {
-  readonly t: "offset";
-  readonly d: readonly number[];
-} | {
-  readonly t: "origin";
-} | {
-  readonly t: "parent";
-};
-
-### build/domain.chunk.d.ts#Names
-export type Names = Readonly<Record<string, Expr>>;
-
-### build/domain.chunk.d.ts#OpSpec
-export interface OpSpec<D = never> {
-  readonly fn?: (self: D, ...args: never[]) => unknown;
-  readonly laws?: readonly Law[];
-  readonly identity?: () => D;
-  readonly liftScalar?: boolean | readonly boolean[];
-  readonly params?: readonly ParamKind[];
-  readonly returns?: ReturnKind;
-  readonly size?: SizeRule;
-  readonly monotone?: readonly Monotone[];
-  readonly slopes?: readonly PartialSlope[];
-}
-
-### build/domain.chunk.d.ts#OpTable
-export type OpTable<D, Names extends string, Lifted extends string = never> = { readonly [N in Names]: N extends Lifted ? LiftedOp<D> : OpSpec<D>; };
-
-### build/domain.chunk.d.ts#ParamKind
-export type ParamKind = "domain" | "number" | "boolean" | "string" | "any";
-
-### build/domain.chunk.d.ts#PartialSlope
-export type PartialSlope = (...args: readonly Expr[]) => Expr;
-
-### build/domain.chunk.d.ts#PrimitiveKind
-export type PrimitiveKind = "number" | "string" | "boolean";
-
-### build/domain.chunk.d.ts#ResolvedOp
-export interface ResolvedOp {
-  readonly domain: AnyDomain;
-  readonly spec: OpSpec<unknown>;
-  readonly call: (args: readonly unknown[]) => unknown;
-}
-
-### build/domain.chunk.d.ts#ReturnKind
-export type ReturnKind = ParamKind | `domain:${string}` | `list:${PrimitiveKind}`;
-
-### build/domain.chunk.d.ts#SizeMeasure
-export type SizeMeasure = "size" | "count" | "inner" | "item" | "part";
-
-### build/domain.chunk.d.ts#SizeRule
-export type SizeRule = "scalar" | "fixed" | "reduce" | SizeTerms;
-
-### build/domain.chunk.d.ts#SizeTerm
-export type SizeTerm = SizeUse | readonly [use: SizeUse, of: SizeMeasure];
-
-### build/domain.chunk.d.ts#SizeTerms
-export interface SizeTerms {
-  readonly size: readonly SizeTerm[];
-  readonly count?: readonly SizeTerm[];
-  readonly inner?: readonly SizeTerm[];
-  readonly item?: readonly SizeTerm[];
-  readonly part?: readonly SizeTerm[];
-  readonly rest?: SizeUse;
-  readonly limit?: number;
-  readonly keys?: "position";
-  readonly constant?: true;
-  readonly union?: true;
-  readonly byParts?: SizeTerms;
-}
-
-### build/domain.chunk.d.ts#SizeUse
-export type SizeUse = 0 | 1 | "scaled" | "many" | "unbounded" | "text" | "copies" | "each" | "number" | "limit";
-
-### build/domain.chunk.d.ts#addrExprs
-export declare const addrExprs: (at: Addr | undefined) => readonly Expr[];
-
-### build/domain.chunk.d.ts#app
-export declare const app: (op: string, ...args: readonly Expr[]) => ExprOf<"app">;
-
-### build/domain.chunk.d.ts#axes
-export declare const axes: {
-  readonly all: Axis;
-  readonly others: Axis;
-  readonly other: Axis;
-  readonly neighbors: (n?: 4 | 8) => Axis;
-  readonly children: Axis;
-  readonly ancestors: Axis;
-  readonly descendants: Axis;
-  readonly siblings: Axis;
-  readonly window: (from: number, to: number) => Axis;
-  readonly table: (name: string) => Axis;
-  readonly successors: Axis;
-  readonly predecessors: Axis;
-  readonly reachable: Axis;
-  readonly reverse: (axis: Axis) => Axis;
-  readonly list: (list: Expr) => Axis;
-  readonly where: (axis: Axis, test: Expr) => Axis;
-};
-
-### build/domain.chunk.d.ts#axisExprs
-export declare function axisExprs(a: Axis): readonly Expr[];
-
-### build/domain.chunk.d.ts#call
-export declare const call: (name: string, ...args: Expr[]) => ExprOf<"call">;
-
-### build/domain.chunk.d.ts#children
-export declare function children(e: Expr): readonly Expr[];
-
-### build/domain.chunk.d.ts#dataLimit
-export declare const dataLimit: (axis: Axis) => DataLimit;
-
-### build/domain.chunk.d.ts#defineDomain
-export declare function defineDomain<const Name extends string, D, const Ops extends Readonly<Record<string, OpSpec<D>>>>(spec: DomainSpec<Name, D, Ops>): Domain<Name, D, Ops>;
-
-### build/domain.chunk.d.ts#domainOf
-export declare function domainOf(domains: readonly AnyDomain[], value: unknown): AnyDomain | undefined;
-
-### build/domain.chunk.d.ts#each
-export declare function each(axis: Axis, body: Expr, at?: Addr, as?: ItemNames): ExprOf<"each">;
-
-### build/domain.chunk.d.ts#ext
-export declare const ext: (kind: string, data: unknown) => ExprOf<"ext">;
-
-### build/domain.chunk.d.ts#findMethod
-export declare function findMethod(self: unknown, name: string): ((...args: unknown[]) => unknown) | undefined;
-
-### build/domain.chunk.d.ts#fix
-export declare function fix(name: string, join: FixJoin, init: Expr, step: Expr): ExprOf<"fix">;
-
-### build/domain.chunk.d.ts#fn
-export declare const fn: (params: readonly string[], body: Expr) => ExprOf<"fn">;
-
-### build/domain.chunk.d.ts#fold
-export declare function fold(axis: Axis, init: Names, step: Names, result: Expr, at?: Addr, as?: ItemNames): ExprOf<"fold">;
-
-### build/domain.chunk.d.ts#index
-export declare function index(i: number): FixedMove;
-export declare function index(i: number | Expr): Move;
-
-### build/domain.chunk.d.ts#isAxis
-export declare function isAxis(u: unknown): u is Axis;
-
-### build/domain.chunk.d.ts#isExpr
-export declare function isExpr(u: unknown): u is Expr;
-
-### build/domain.chunk.d.ts#isFixedAddr
-export declare const isFixedAddr: (at: Addr | undefined) => at is readonly FixedMove[];
-
-### build/domain.chunk.d.ts#isMove
-export declare function isMove(u: unknown): u is Move;
-
-### build/domain.chunk.d.ts#isOpName
-export declare const isOpName: (name: string) => boolean;
-
-### build/domain.chunk.d.ts#iterate
-export declare function iterate(limit: number | DataLimit, init: Names, step: Names, result: Expr, until?: Expr): ExprOf<"iterate">;
-
-### build/domain.chunk.d.ts#key
-export declare function key(k: string): FixedMove;
-export declare function key(k: string | Expr): Move;
-
-### build/domain.chunk.d.ts#last
-export declare function last(name: string): ExprOf<"last">;
-
-### build/domain.chunk.d.ts#let_
-export declare const let_: (bind: Readonly<Record<string, Expr>>, body: Expr) => ExprOf<"let">;
-
-### build/domain.chunk.d.ts#liftsAt
-export declare const liftsAt: (lift: OpSpec<unknown>["liftScalar"], index: number) => boolean;
-
-### build/domain.chunk.d.ts#limitAxis
-export declare const limitAxis: (e: ExprOf<"iterate">) => Axis | undefined;
-
-### build/domain.chunk.d.ts#listItemKind
-export declare const listItemKind: (r: ReturnKind | undefined) => PrimitiveKind | undefined;
-
-### build/domain.chunk.d.ts#listOf
-export declare function listOf(a: Axis): Expr | undefined;
-
-### build/domain.chunk.d.ts#lit
-export declare const lit: (value: unknown) => ExprOf<"lit">;
-
-### build/domain.chunk.d.ts#moveExpr
-export declare function moveExpr(m: Move): Expr | undefined;
-
-### build/domain.chunk.d.ts#offset
-export declare const offset: (...d: readonly number[]) => FixedMove;
-
-### build/domain.chunk.d.ts#origin
-export declare const origin: FixedMove;
-
-### build/domain.chunk.d.ts#other
-export declare const other: FixedMove;
-
-### build/domain.chunk.d.ts#parent
-export declare const parent: FixedMove;
-
-### build/domain.chunk.d.ts#rec
-export declare const rec: (fields: Readonly<Record<string, Expr>>) => ExprOf<"rec">;
-
-### build/domain.chunk.d.ts#ref
-export declare function ref(path: string | readonly string[], at?: Addr): ExprOf<"ref">;
-
-### build/domain.chunk.d.ts#resolveOp
-export declare function resolveOp(domain: AnyDomain, self: unknown, name: string): ResolvedOp | undefined;
-
-### build/domain.chunk.d.ts#shapeError
-export declare function shapeError(u: unknown): string | undefined;
-
-### build/domain.chunk.d.ts#splitLimit
-export declare function splitLimit(e: ExprOf<"iterate">): readonly [ExprOf<"each">, ExprOf<"iterate">] | undefined;
-
-### build/domain.chunk.d.ts#toPath
-export declare const toPath: (path: string | readonly string[]) => readonly string[];
-
-### build/domain.chunk.d.ts#v
-export declare const v: (name: string) => ExprOf<"var">;
-
-### build/errors.chunk.d.ts#ErrorCode
-export type ErrorCode = Extract<KernelCode, "#REF!" | "#N/A" | "#VALUE!" | "#NAME?" | "#NUM!" | "#CALC!" | "#ARGS" | "#CYCLE!" | "#DEPTH!" | "#WORK!">;
-
-### build/errors.chunk.d.ts#ErrorDetails
-export interface ErrorDetails {
-  readonly path?: readonly number[];
-  readonly origin?: string;
-  readonly focus?: string;
-  readonly op?: string;
-  readonly causes?: readonly VexError[];
-  readonly thrown?: unknown;
-}
-
-### build/errors.chunk.d.ts#ErrorKind
-export type ErrorKind = "unknown-key" | "not-a-pair" | "out-of-bounds" | "no-offset" | "no-grid" | "no-tree" | "no-table" | "no-graph" | "missing-field" | "empty" | "not-instance" | "kind-mismatch" | "unknown-op" | "unbound" | "not-finite" | "invalid-value" | "threw" | "undefined-result" | "args" | "cycle" | "depth" | "bad-expression" | "limit" | "work";
-
-### build/errors.chunk.d.ts#VexError
-export interface VexError {
-  readonly code: ErrorCode;
-  readonly kind: ErrorKind;
-  readonly message: string;
-  readonly path: readonly number[];
-  readonly origin?: string;
-  readonly focus?: string;
-  readonly op?: string;
-  readonly causes?: readonly VexError[];
-  readonly thrown?: unknown;
-}
-
-### build/errors.chunk.d.ts#codeOf
-export declare const codeOf: (kind: ErrorKind) => ErrorCode;
-
-### build/errors.chunk.d.ts#formatError
-export declare const formatError: (e: VexError) => string;
-
-### build/errors.chunk.d.ts#isDepthError
-export declare const isDepthError: (e: VexError) => boolean;
-
-### build/errors.chunk.d.ts#isStackOverflow
-export declare function isStackOverflow(thrown: unknown): boolean;
-
-### build/errors.chunk.d.ts#vexError
-export declare function vexError(kind: ErrorKind, message: string, details?: ErrorDetails): VexError;
-
-### build/index.d.ts#AllowsOther
-export type AllowsOther<K extends string> = string extends K ? true : `${number}` extends K ? true : [Exclude<K, LastOf<K>>] extends [never] ? false : [Exclude<Exclude<K, LastOf<K>>, LastOf<Exclude<K, LastOf<K>>>>] extends [never] ? true : false;
-
-### build/index.d.ts#Arg
-export interface Arg<T> {
-  readonly kind: "vex.arg";
-  readonly expr: Expr;
-  readonly [ARG_TYPE]?: T;
-}
-
-### build/index.d.ts#ArgInput
-export type ArgInput<P, Ctx extends ChainContext, Lift extends boolean> = (P extends string ? never : P) | KeysOfType<Ctx["record"], P> | Arg<P> | ChainOf<Ctx, P> | (Lift extends true ? ([P] extends [DomainValue<DomainFor<Ctx["domains"], P>>] ? LiftedNumber<Ctx> : never) : never);
-
-### build/index.d.ts#ArgValue
-export type ArgValue<Ctx extends ChainContext, A> = A extends Arg<infer T> ? T : A extends {
-  readonly kind: "vex.chain";
-} ? ValueOf<A> : A extends keyof Ctx["record"] & string ? NonNullable<Ctx["record"][A]> : A;
-
-### build/index.d.ts#ArrayKey
-export type ArrayKey = `${number}`;
-
-### build/index.d.ts#AxisBody
-export type AxisBody<Ctx extends ChainContext, U> = ChainBase<Ctx, U> | ListBody<U>;
-
-### build/index.d.ts#AxisOpts
-export interface AxisOpts<Ctx extends ChainContext, T> {
-  readonly where?: (c: ChainOf<Ctx, T>) => ChainBase<Ctx, boolean>;
-  readonly reverse?: boolean;
-}
-
-### build/index.d.ts#CELL_KIND
-export declare const CELL_KIND = "vex.cell";
-
-### build/index.d.ts#CONSTRUCT_STEPS
-export declare const CONSTRUCT_STEPS: Readonly<Record<ExprTag | typeof ITERATE_SIZE, VexStep>>;
-
-### build/index.d.ts#CallArgs
-export type CallArgs<Ctx extends ChainContext, N extends keyof FnsOf<Ctx>> = MapArgs<RestParams<FnParams<FnsOf<Ctx>[N]>>, Ctx, false>;
-
-### build/index.d.ts#CallReturn
-export type CallReturn<Ctx extends ChainContext, N extends keyof FnsOf<Ctx>> = FnsOf<Ctx>[N] extends ((...args: never[]) => infer R) ? R : unknown;
-
-### build/index.d.ts#CallableFns
-export type CallableFns<Ctx extends ChainContext, T> = { [K in keyof FnsOf<Ctx>]: [T] extends [FirstParam<FnParams<FnsOf<Ctx>[K]>>] ? K : never; }[keyof FnsOf<Ctx>] & string;
-
-### build/index.d.ts#CellFormulas
-export type CellFormulas = ReadonlyMap<string, ReadonlyMap<string, Expr>>;
-
-### build/index.d.ts#CellRef
-export interface CellRef {
-  readonly column: string;
-  readonly at: readonly FixedMove[];
-}
-
-### build/index.d.ts#ChainBase
-export interface ChainBase<Ctx extends ChainContext, T> {
-  readonly kind: "vex.chain";
-  readonly [CHAIN_VALUE]?: T;
-  readonly program: Expr;
-  at(k: Ctx["keys"]): Optional<T>;
-  value(k: Ctx["keys"]): Optional<T>;
-  result(k: Ctx["keys"]): Result<T>;
-  explain(k: Ctx["keys"]): Trace;
-  all(): Traversal<Ctx["keys"], T>;
-  from<P extends keyof Ctx["record"] & string>(field: P): ChainOf<Ctx, NonNullable<Ctx["record"][P]>>;
-  to(k: Ctx["keys"] | ChainBase<Ctx, string>): ChainOf<Ctx, T>;
-  index(i: number | ChainBase<Ctx, number>): ChainOf<Ctx, T>;
-  offset(...d: readonly number[]): ChainOf<Ctx, T>;
-  origin(): ChainOf<Ctx, T>;
-  parent(): ChainOf<Ctx, T>;
-  ifError<U>(fallback: ArgInput<U, Ctx, false> | T): ChainOf<Ctx, T | U>;
-  if<U, V>(this: ChainBase<Ctx, boolean>, then: ArgInput<U, Ctx, false>, otherwise: ArgInput<V, Ctx, false>): ChainOf<Ctx, U | V>;
-  call<N extends CallableFns<Ctx, T>>(name: N, ...args: CallArgs<Ctx, N>): ChainOf<Ctx, CallReturn<Ctx, N>>;
-  fork<const B extends Readonly<Record<string, (c: ChainOf<Ctx, T>) => ChainBase<Ctx, unknown>>>>(branches: B): ChainOf<Ctx, { readonly [N in keyof B]: ValueOf<ReturnType<B[N]>>; }>;
-  iterate<const I extends Readonly<Record<string, unknown>>, U>(limit: number | DataLimit | ListChain<Ctx, unknown>, init: I, step: (vars: LoopVars<Ctx, I>) => NoInfer<LoopStep<Ctx, I>>, result: (vars: LoopVars<Ctx, I>) => ListChain<Ctx, U>, opts?: {
-    readonly until?: (vars: LoopVars<Ctx, I>) => ArgInput<boolean, Ctx, false>;
-  }): ListChain<Ctx, U>;
-  iterate<const I extends Readonly<Record<string, unknown>>, R>(limit: number | DataLimit | ListChain<Ctx, unknown>, init: I, step: (vars: LoopVars<Ctx, I>) => NoInfer<LoopStep<Ctx, I>>, result: (vars: LoopVars<Ctx, I>) => ArgInput<R, Ctx, false>, opts?: {
-    readonly until?: (vars: LoopVars<Ctx, I>) => ArgInput<boolean, Ctx, false>;
-  }): ChainOf<Ctx, R>;
-  fix<J extends FixJoin>(name: string, join: J, init: ArgInput<FixValue<J>, Ctx, false>, step: (last: ChainOf<Ctx, FixValue<J>>) => NoInfer<ArgInput<FixValue<J>, Ctx, false>>): ChainOf<Ctx, FixValue<J>>;
-  with<const B extends Readonly<Record<string, unknown>>, U>(binds: B, body: (c: ChainOf<Ctx, T>, vars: { readonly [N in keyof B]: Arg<ArgValue<Ctx, B[N]>>; }) => ChainBase<Ctx, U>): ChainOf<Ctx, U>;
-  functions<const F extends Readonly<Record<string, FnDef<readonly FnParamKind[], unknown>>>, U>(fns: F, body: (c: ChainOf<Ctx, T>, call: FnCalls<Ctx, F>) => ChainBase<Ctx, U>): ChainOf<Ctx, U>;
-  others<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
-  neighbors<U>(n: 4 | 8, body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
-  each<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
-  children<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
-  ancestors<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
-  descendants<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
-  siblings<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
-  window<U>(from: number, to: number, body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
-  table<U>(name: string, body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
-  successors<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
-  predecessors<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
-  reachable<U>(body: (c: ChainOf<Ctx, T>) => AxisBody<Ctx, U>, opts?: AxisOpts<Ctx, T>): ListChain<Ctx, U>;
-}
-
-### build/index.d.ts#ChainContext
-export interface ChainContext {
-  readonly domains: readonly AnyDomain[];
-  readonly keys: string;
-  readonly record: unknown;
-  readonly fns?: FnTable;
-}
-
-### build/index.d.ts#ChainOf
-export type ChainOf<Ctx extends ChainContext, T> = ChainBase<Ctx, T> & ([DomainFor<Ctx["domains"], T>] extends [never] ? unknown : DomainMembers<Ctx, DomainFor<Ctx["domains"], T>>) & (AllowsOther<Ctx["keys"]> extends true ? OtherMembers<Ctx, T> : unknown);
-
-### build/index.d.ts#CompileFn
-export type CompileFn = (expr: Expr, options: CompileOptions) => Program;
-
-### build/index.d.ts#CompileOptions
-export type CompileOptions = Pick<EvalOptions, "domains" | "fns" | "extensions" | "maxStep">;
-
-### build/index.d.ts#ConcatMonoid
-export interface ConcatMonoid<M> {
-  readonly empty: M;
-  readonly concat: (a: M, b: M) => M;
-}
-
-### build/index.d.ts#DEFAULT_MAX_STEP
-export declare const DEFAULT_MAX_STEP: VexStep;
-
-### build/index.d.ts#DeclaredType
-export type DeclaredType<Decl, N extends string> = N extends keyof Decl ? Decl[N] : unknown;
-
-### build/index.d.ts#Dependency
-export interface Dependency {
-  readonly at: Addr;
-  readonly path: readonly string[];
-  readonly axes: readonly Axis["t"][];
-  readonly axisAt: readonly Addr[];
-}
-
-### build/index.d.ts#Direction
-export type Direction = "before" | "after" | "down";
-
-### build/index.d.ts#DomainFor
-export type DomainFor<Dms extends readonly AnyDomain[], T> = Dms extends readonly [infer H, ...infer R extends readonly AnyDomain[]] ? [T] extends [never] ? never : [T] extends [DomainValue<H>] ? H : DomainFor<R, T> : never;
-
-### build/index.d.ts#DomainMembers
-export interface DomainMembers<Ctx extends ChainContext, Dm> {
-  readonly _: OpsProxy<Ctx, Dm>;
-}
-
-### build/index.d.ts#DomainValue
-export type DomainValue<Dm> = Dm extends Domain<string, infer D, infer _Ops> ? D : never;
-
-### build/index.d.ts#ErrorExtra
-export interface ErrorExtra {
-  readonly causes?: readonly VexError[];
-  readonly thrown?: unknown;
-}
-
-### build/index.d.ts#ErrorText
-export interface ErrorText {
-  readonly kind: ErrorKind;
-  readonly message: string;
-  readonly op?: string;
-}
-
-### build/index.d.ts#EvalOptions
-export interface EvalOptions {
-  readonly space: Space;
-  readonly origin: string;
-  readonly domains?: readonly AnyDomain[];
-  readonly fns?: Readonly<Record<string, FreeFn>>;
-  readonly extensions?: Readonly<Record<string, ExtHandler>>;
-  readonly vars?: Readonly<Record<string, unknown>>;
-  readonly tables?: Readonly<Record<string, Space>>;
-  readonly trace?: TraceSink;
-  readonly maxStep?: VexStep;
-  readonly maxWork?: number;
-}
-
-### build/index.d.ts#ExtContext
-export interface ExtContext {
-  readonly space: Space;
-  readonly position: Position;
-  readonly path: readonly number[];
-}
-
-### build/index.d.ts#ExtHandler
-export type ExtHandler = (data: unknown, ctx: ExtContext) => Result<unknown>;
-
-### build/index.d.ts#FixValue
-export type FixValue<J extends FixJoin> = [J] extends ["or" | "and"] ? boolean : [J] extends ["max" | "min"] ? number : never;
-
-### build/index.d.ts#FnCalls
+### .#FnCalls
 export type FnCalls<Ctx extends ChainContext, F> = { readonly [N in keyof F]: F[N] extends FnDef<infer P, infer R> ? (...args: { readonly [I in keyof P]: ArgInput<KindValue<P[I]>, Ctx, false>; }) => ChainOf<Ctx, R> : never; };
 
-### build/index.d.ts#FnDef
+### .#FnDef
 export interface FnDef<P extends readonly FnParamKind[], R> {
   readonly kind: "vex.fn";
   readonly params: P;
   readonly [FN_RESULT]?: R;
 }
 
-### build/index.d.ts#FnParamKind
+### .#FnOp
+export type FnOp<D, F extends (self: D, ...args: never[]) => unknown> = OpSpec<D> & {
+  readonly fn: F;
+};
+
+### .#FnParamKind
 export type FnParamKind = PrimitiveKind | "any";
 
-### build/index.d.ts#FnTable
+### .#FnTable
 export type FnTable = Readonly<Record<string, (...args: never[]) => unknown>>;
 
-### build/index.d.ts#FreeFn
+### .#FreeFn
 export type FreeFn = ((...args: readonly unknown[]) => unknown) & {
   readonly size?: SizeRule;
   readonly returns?: ReturnKind;
@@ -1013,10 +727,13 @@ export type FreeFn = ((...args: readonly unknown[]) => unknown) & {
   readonly slopes?: readonly PartialSlope[];
 };
 
-### build/index.d.ts#GridKey
+### .#GridKey
 export type GridKey = `${number},${number}`;
 
-### build/index.d.ts#KernelPlan
+### .#ItemNames
+export type ItemNames = readonly [item: string] | readonly [item: string, index: string];
+
+### .#KernelPlan
 export interface KernelPlan {
   readonly doc: Envelope | undefined;
   run(opts: KernelRunOptions): Result<unknown>;
@@ -1025,29 +742,37 @@ export interface KernelPlan {
   agree(opts: Omit<KernelRunOptions, "maxWork">, other?: () => Result<unknown>): Agreement;
 }
 
-### build/index.d.ts#KernelRunOptions
+### .#KernelRunOptions
 export type KernelRunOptions = Omit<RunOptions, "trace">;
 
-### build/index.d.ts#KeysOfType
+### .#KeysOfType
 export type KeysOfType<O, T> = { [P in keyof O]-?: [NonNullable<O[P]>] extends [never] ? never : NonNullable<O[P]> extends T ? P : never; }[keyof O] & string;
 
-### build/index.d.ts#KindValue
+### .#KindValue
 export type KindValue<K> = K extends "number" ? number : K extends "string" ? string : K extends "boolean" ? boolean : unknown;
 
-### build/index.d.ts#LIST_OPS
+### .#LIST_OPS
 export declare const LIST_OPS: ReadonlySet<string>;
 
-### build/index.d.ts#LIST_SIZES
+### .#LIST_SIZES
 export declare const LIST_SIZES: Readonly<Record<ListOp | "fill", SizeRule>>;
 
-### build/index.d.ts#ListBody
+### .#Law
+export type Law = "commutative" | "associative" | "idempotent";
+
+### .#LiftedOp
+export type LiftedOp<D> = OpSpec<D> & {
+  readonly liftScalar: true;
+};
+
+### .#ListBody
 export interface ListBody<U> {
   readonly kind: "vex.list-chain";
   readonly [CHAIN_VALUE]?: U;
   readonly program: Expr;
 }
 
-### build/index.d.ts#ListChain
+### .#ListChain
 export interface ListChain<Ctx extends ChainContext, U> {
   readonly kind: "vex.list-chain";
   readonly [CHAIN_VALUE]?: VexList<U>;
@@ -1085,113 +810,178 @@ export interface ListChain<Ctx extends ChainContext, U> {
   explain(k: Ctx["keys"]): Trace;
 }
 
-### build/index.d.ts#ListItem
+### .#ListItem
 export interface ListItem<T = unknown> {
   readonly key: string;
   readonly result: Result<T>;
 }
 
-### build/index.d.ts#ListOp
+### .#ListOp
 export type ListOp = "count" | "sum" | "min" | "max" | "mean" | "any" | "all" | "none" | "values" | "keys" | "reduce" | "first" | "errors" | "sortBy" | "take" | "nth" | "setNth" | "drop" | "append" | "flat" | "without" | "get" | "indexOf" | "distinct" | "group" | "join" | "includes";
 
-### build/index.d.ts#ListOps
+### .#ListOps
 export interface ListOps {
   readonly list: (op: ListOp, list: VexList, rest: readonly unknown[], position: Position, path: readonly number[]) => Result<unknown>;
   readonly array: (op: ListOp, array: readonly unknown[], rest: readonly unknown[], position: Position, path: readonly number[]) => Result<unknown>;
   readonly fill: (values: readonly unknown[], position: Position, path: readonly number[]) => Result<VexList>;
 }
 
-### build/index.d.ts#ListOptions
+### .#ListOptions
 export interface ListOptions {
   readonly strict?: boolean;
 }
 
-### build/index.d.ts#ListOpts
+### .#ListOpts
 export interface ListOpts {
   readonly strict?: boolean;
 }
 
-### build/index.d.ts#LoopNext
+### .#LoopNext
 export type LoopNext<Ctx extends ChainContext, A> = IsList<A> extends true ? ListChain<Ctx, ItemsOf<A>> : ArgInput<LoopValue<Ctx, A>, Ctx, false>;
 
-### build/index.d.ts#LoopStep
+### .#LoopStep
 export type LoopStep<Ctx extends ChainContext, I> = { readonly [N in keyof I]?: LoopNext<Ctx, I[N]>; };
 
-### build/index.d.ts#LoopVar
+### .#LoopVar
 export type LoopVar<Ctx extends ChainContext, A> = IsList<A> extends true ? ListChain<Ctx, ItemsOf<A>> : ChainOf<Ctx, LoopValue<Ctx, A>>;
 
-### build/index.d.ts#LoopVars
+### .#LoopVars
 export type LoopVars<Ctx extends ChainContext, I> = { readonly [N in keyof I]: LoopVar<Ctx, I[N]>; };
 
-### build/index.d.ts#MAX_DOCUMENT_DEPTH
+### .#MAX_DOCUMENT_DEPTH
 export declare const MAX_DOCUMENT_DEPTH = 4096;
 
-### build/index.d.ts#MAX_NESTING
+### .#MAX_ITERATIONS
+export declare const MAX_ITERATIONS = 1e5;
+
+### .#MAX_NESTING
 export declare const MAX_NESTING = 500;
 
-### build/index.d.ts#Merge
+### .#Merge
 export type Merge<O> = { readonly [P in AllKeys<O>]: FieldType<O, P>; };
 
-### build/index.d.ts#MethodKeys
+### .#MethodKeys
 export type MethodKeys<D> = { [P in keyof D]-?: D[P] extends ((...args: never[]) => unknown) ? P : never; }[keyof D] & string;
 
-### build/index.d.ts#Monoid
+### .#ModuleForm
+export interface ModuleForm {
+  readonly is?: (u: unknown) => boolean;
+  readonly fromScalar?: (n: number) => unknown;
+  readonly samples?: () => readonly unknown[];
+  readonly literal?: (value: unknown) => Readonly<Record<string, unknown>> | undefined;
+  readonly ops?: Readonly<Record<string, {
+    readonly fn?: (self: never, ...args: never[]) => unknown;
+    readonly identity?: () => unknown;
+    readonly returns?: ReturnKind;
+  }>>;
+}
+
+### .#Monoid
 export interface Monoid<M> {
   readonly empty: M;
   readonly combine: (a: M, b: M) => M;
 }
 
-### build/index.d.ts#MonotoneOptions
+### .#Monotone
+export type Monotone = "up" | "down";
+
+### .#MonotoneOptions
 interface MonotoneOptions {
   readonly domains?: readonly AnyDomain[];
   readonly fns?: Readonly<Record<string, unknown>>;
 }
 
-### build/index.d.ts#NoFns
+### .#Move
+export type Move = {
+  readonly t: "key";
+  readonly key: string | Expr;
+} | {
+  readonly t: "index";
+  readonly i: number | Expr;
+} | {
+  readonly t: "other";
+} | {
+  readonly t: "offset";
+  readonly d: readonly number[];
+} | {
+  readonly t: "origin";
+} | {
+  readonly t: "parent";
+};
+
+### .#Names
+export type Names = Readonly<Record<string, Expr>>;
+
+### .#NoFns
 export type NoFns = Record<never, never>;
 
-### build/index.d.ts#OpNames
+### .#OpNames
 export type OpNames<Dm> = (keyof OpsOf<Dm> & string) | (Dm extends {
   readonly methods: "all";
 } ? MethodKeys<DomainValue<Dm>> : never);
 
-### build/index.d.ts#OpParams
+### .#OpParams
 export type OpParams<Dm, M extends string> = FnOf<Dm, M> extends ((...args: infer P) => unknown) ? P : never;
 
-### build/index.d.ts#OpReturn
+### .#OpReturn
 export type OpReturn<Dm, M extends string> = FnOf<Dm, M> extends ((...args: never[]) => infer R) ? R : never;
 
-### build/index.d.ts#OpsProxy
+### .#OpSpec
+export interface OpSpec<D = never> {
+  readonly fn?: (self: D, ...args: never[]) => unknown;
+  readonly laws?: readonly Law[];
+  readonly identity?: () => D;
+  readonly liftScalar?: boolean | readonly boolean[];
+  readonly params?: readonly ParamKind[];
+  readonly returns?: ReturnKind;
+  readonly size?: SizeRule;
+  readonly monotone?: readonly Monotone[];
+  readonly slopes?: readonly PartialSlope[];
+}
+
+### .#OpTable
+export type OpTable<D, Names extends string, Lifted extends string = never> = { readonly [N in Names]: N extends Lifted ? LiftedOp<D> : OpSpec<D>; };
+
+### .#OpsProxy
 export type OpsProxy<Ctx extends ChainContext, Dm> = { readonly [M in OpNames<Dm>]: (...args: MapArgs<OpParams<Dm, M>, Ctx, Lifts<Dm, M>>) => ChainOf<Ctx, OpReturn<Dm, M>>; };
 
-### build/index.d.ts#Optional
+### .#Optional
 export type Optional<T> = Optional$1<T>;
 
-### build/index.d.ts#OtherMembers
+### .#OtherMembers
 export interface OtherMembers<Ctx extends ChainContext, T> {
   other(): ChainOf<Ctx, T>;
 }
 
-### build/index.d.ts#ParamChains
+### .#ParamChains
 export type ParamChains<Ctx extends ChainContext, P extends readonly FnParamKind[]> = { readonly [I in keyof P]: ChainOf<Ctx, KindValue<P[I]>>; };
 
-### build/index.d.ts#Position
+### .#ParamKind
+export type ParamKind = "domain" | "number" | "boolean" | "string" | "any";
+
+### .#PartialSlope
+export type PartialSlope = (...args: readonly Expr[]) => Expr;
+
+### .#Position
 export interface Position {
   readonly origin: string;
   readonly focus: string;
 }
 
-### build/index.d.ts#Program
+### .#PrimitiveKind
+export type PrimitiveKind = "number" | "string" | "boolean";
+
+### .#Program
 export interface Program {
   readonly expr: Expr;
   run(opts: RunOptions): Result<unknown>;
   explain(opts: Omit<RunOptions, "trace">): Trace;
 }
 
-### build/index.d.ts#ProgramCompiler
+### .#ProgramCompiler
 type ProgramCompiler = (source: Expr | Envelope, options: CompileOptions) => Program;
 
-### build/index.d.ts#ProgramStep
+### .#ProgramStep
 export interface ProgramStep {
   readonly step: VexStep;
   readonly reason: string;
@@ -1199,19 +989,26 @@ export interface ProgramStep {
   readonly path?: readonly number[];
 }
 
-### build/index.d.ts#Read
+### .#Read
 export interface Read {
   readonly key: string;
   readonly path: readonly string[];
   readonly ok: boolean;
 }
 
-### build/index.d.ts#ReduceOpts
+### .#ReduceOpts
 export interface ReduceOpts<Ctx extends ChainContext> extends ListOpts {
   readonly domain?: Ctx["domains"][number]["name"];
 }
 
-### build/index.d.ts#Result
+### .#ResolvedOp
+export interface ResolvedOp {
+  readonly domain: AnyDomain;
+  readonly spec: OpSpec<unknown>;
+  readonly call: (args: readonly unknown[]) => unknown;
+}
+
+### .#Result
 export type Result<T> = {
   readonly ok: true;
   readonly value: T;
@@ -1222,7 +1019,10 @@ export type Result<T> = {
   readonly work?: number;
 };
 
-### build/index.d.ts#Root
+### .#ReturnKind
+export type ReturnKind = ParamKind | `domain:${string}` | `list:${PrimitiveKind}`;
+
+### .#Root
 export interface Root<Ctx extends ChainContext> {
   from<P extends keyof Ctx["record"] & string>(field: P): ChainOf<Ctx, NonNullable<Ctx["record"][P]>>;
   start<const T>(value: T): ChainOf<Ctx, ArgValue<Ctx, T>>;
@@ -1238,13 +1038,13 @@ export interface Root<Ctx extends ChainContext> {
   readonly space: Space<Ctx["keys"], Ctx["record"]>;
 }
 
-### build/index.d.ts#RunOptions
+### .#RunOptions
 export type RunOptions = Pick<EvalOptions, "space" | "origin" | "vars" | "trace" | "tables" | "maxWork">;
 
-### build/index.d.ts#SPECIAL_FORMS
+### .#SPECIAL_FORMS
 export declare const SPECIAL_FORMS: ReadonlySet<string>;
 
-### build/index.d.ts#Sheet
+### .#Sheet
 export interface Sheet<Ctx extends ChainContext, Cols, Decl = object> {
   column<const N extends string, C extends ChainBase<Ctx, DeclaredType<Decl, N>>>(name: N, formula: (r: SheetRoot<Ctx, Cols & Decl>) => C): Sheet<Ctx, Cols & { readonly [P in N]: ValueOf<C>; }, Decl>;
   declare<D extends Readonly<Record<string, unknown>>>(): Sheet<Ctx, Cols, Decl & D>;
@@ -1257,7 +1057,7 @@ export interface Sheet<Ctx extends ChainContext, Cols, Decl = object> {
   table(): readonly SheetRow<Ctx["keys"], Cols>[];
 }
 
-### build/index.d.ts#SheetOptions
+### .#SheetOptions
 export type SheetOptions = Omit<EvalOptions, "origin" | "trace" | "tables"> & {
   readonly cells?: CellFormulas;
   readonly name?: string;
@@ -1265,19 +1065,19 @@ export type SheetOptions = Omit<EvalOptions, "origin" | "trace" | "tables"> & {
   readonly compile?: CompileFn;
 };
 
-### build/index.d.ts#SheetRoot
+### .#SheetRoot
 export interface SheetRoot<Ctx extends ChainContext, Cols> extends Root<Ctx> {
   cell<N extends keyof Cols & string>(column: N, at?: Ctx["keys"] | Addr): Arg<Cols[N]>;
   cell<T>(column: string, at?: Ctx["keys"] | Addr): Arg<T>;
 }
 
-### build/index.d.ts#SheetRow
+### .#SheetRow
 export interface SheetRow<K extends string, Cols> {
   readonly key: K;
   readonly cells: { readonly [N in keyof Cols]: Result<Cols[N]>; };
 }
 
-### build/index.d.ts#SheetRun
+### .#SheetRun
 export declare class SheetRun {
   constructor(columns: ReadonlyMap<string, Expr>, opts: SheetOptions, budget?: number);
   cell(column: string, key: string, table?: string): Result<unknown>;
@@ -1287,20 +1087,47 @@ export declare class SheetRun {
   change(space: Space, table?: string): SheetRun;
 }
 
-### build/index.d.ts#SheetTable
+### .#SheetTable
 export interface SheetTable {
   readonly space: Space;
   readonly columns: ReadonlyMap<string, Expr>;
   readonly cells?: CellFormulas;
 }
 
-### build/index.d.ts#SizeOptions
+### .#SizeMeasure
+export type SizeMeasure = "size" | "count" | "inner" | "item" | "part";
+
+### .#SizeOptions
 export interface SizeOptions {
   readonly domains?: readonly AnyDomain[];
   readonly fns?: Readonly<Record<string, unknown>>;
 }
 
-### build/index.d.ts#SlopeOptions
+### .#SizeRule
+export type SizeRule = "scalar" | "fixed" | "reduce" | SizeTerms;
+
+### .#SizeTerm
+export type SizeTerm = SizeUse | readonly [use: SizeUse, of: SizeMeasure];
+
+### .#SizeTerms
+export interface SizeTerms {
+  readonly size: readonly SizeTerm[];
+  readonly count?: readonly SizeTerm[];
+  readonly inner?: readonly SizeTerm[];
+  readonly item?: readonly SizeTerm[];
+  readonly part?: readonly SizeTerm[];
+  readonly rest?: SizeUse;
+  readonly limit?: number;
+  readonly keys?: "position";
+  readonly constant?: true;
+  readonly union?: true;
+  readonly byParts?: SizeTerms;
+}
+
+### .#SizeUse
+export type SizeUse = 0 | 1 | "scaled" | "many" | "unbounded" | "text" | "copies" | "each" | "number" | "limit";
+
+### .#SlopeOptions
 interface SlopeOptions {
   readonly vars?: Readonly<Record<string, SlopeSeed>>;
   readonly fields?: Readonly<Record<string, SlopeSeed>>;
@@ -1308,7 +1135,7 @@ interface SlopeOptions {
   readonly fns?: Readonly<Record<string, FreeFn>>;
 }
 
-### build/index.d.ts#SlopeResult
+### .#SlopeResult
 type SlopeResult = {
   readonly ok: true;
   readonly program: Expr;
@@ -1317,10 +1144,10 @@ type SlopeResult = {
   readonly reason: string;
 };
 
-### build/index.d.ts#SlopeSeed
+### .#SlopeSeed
 type SlopeSeed = number | string;
 
-### build/index.d.ts#Space
+### .#Space
 export interface Space<K extends string = string, O = unknown> {
   readonly kind: SpaceKind;
   readonly keys: readonly K[];
@@ -1335,27 +1162,27 @@ export interface Space<K extends string = string, O = unknown> {
   predecessorsOf?(k: string): readonly K[];
 }
 
-### build/index.d.ts#SpaceKind
+### .#SpaceKind
 export type SpaceKind = "record" | "array" | "grid" | "tree" | "graph";
 
-### build/index.d.ts#SpecialForm
+### .#SpecialForm
 export type SpecialForm = "if" | "and" | "or" | "ifError";
 
-### build/index.d.ts#StepOptions
+### .#StepOptions
 export interface StepOptions {
   readonly maxStep?: VexStep;
 }
 
-### build/index.d.ts#TERM_KINDS
+### .#TERM_KINDS
 export declare const TERM_KINDS: readonly (readonly string[])[];
 
-### build/index.d.ts#Trace
+### .#Trace
 export interface Trace {
   readonly events: readonly TraceEvent[];
   readonly result: Result<unknown>;
 }
 
-### build/index.d.ts#TraceEvent
+### .#TraceEvent
 export interface TraceEvent {
   readonly path: readonly number[];
   readonly tag: ExprTag;
@@ -1370,12 +1197,12 @@ export interface TraceEvent {
   readonly result: Result<unknown>;
 }
 
-### build/index.d.ts#TraceSink
+### .#TraceSink
 export interface TraceSink {
   readonly events: TraceEvent[];
 }
 
-### build/index.d.ts#Traversal
+### .#Traversal
 export interface Traversal<K extends string, T> {
   readonly items: readonly TraversalItem<K, T>[];
   strict(): Traversal<K, T>;
@@ -1397,30 +1224,30 @@ export interface Traversal<K extends string, T> {
   fold<M>(monoid: Monoid<M> | ConcatMonoid<M>, f: (value: T) => M): M;
 }
 
-### build/index.d.ts#TraversalItem
+### .#TraversalItem
 export interface TraversalItem<K extends string, T> {
   readonly key: K;
   readonly result: Result<T>;
 }
 
-### build/index.d.ts#VEX_STEPS
+### .#VEX_STEPS
 export declare const VEX_STEPS: StepLadder<VexStep>;
 
-### build/index.d.ts#VEX_STEP_NAMES
+### .#VEX_STEP_NAMES
 export declare const VEX_STEP_NAMES: readonly VexStep[];
 
-### build/index.d.ts#VEX_WORLD
+### .#VEX_WORLD
 export declare const VEX_WORLD: World;
 
-### build/index.d.ts#ValueOf
+### .#ValueOf
 export type ValueOf<C> = C extends {
   readonly [CHAIN_VALUE]?: infer T;
 } ? T : never;
 
-### build/index.d.ts#ValueOfDomain
+### .#ValueOfDomain
 export type ValueOfDomain<Dm> = DomainValue<Dm>;
 
-### build/index.d.ts#VexEntry
+### .#VexEntry
 export interface VexEntry<Dms extends readonly AnyDomain[], F extends FnTable = NoFns> {
   over<K extends string, O>(s: Space<K, O>): Root<{
     readonly domains: Dms;
@@ -1431,65 +1258,128 @@ export interface VexEntry<Dms extends readonly AnyDomain[], F extends FnTable = 
   readonly domains: Dms;
 }
 
-### build/index.d.ts#VexList
+### .#VexError
+export interface VexError {
+  readonly code: ErrorCode;
+  readonly kind: ErrorKind;
+  readonly message: string;
+  readonly path: readonly number[];
+  readonly origin?: string;
+  readonly focus?: string;
+  readonly op?: string;
+  readonly causes?: readonly VexError[];
+  readonly thrown?: unknown;
+}
+
+### .#VexList
 export interface VexList<T = unknown> {
   readonly kind: "vex.list";
   readonly items: readonly ListItem<T>[];
 }
 
-### build/index.d.ts#VexOptions
+### .#VexOptions
 export interface VexOptions<F extends FnTable = FnTable> {
   readonly fns?: F;
   readonly extensions?: Readonly<Record<string, ExtHandler>>;
 }
 
-### build/index.d.ts#VexStep
+### .#VexStep
 type VexStep = "A" | "B" | "C";
 
-### build/index.d.ts#WorkedOutcome
+### .#WorkedOutcome
 export type WorkedOutcome = Result$1 & {
   readonly work?: number;
 };
 
-### build/index.d.ts#applyMove
+### .#addrExprs
+export declare const addrExprs: (at: Addr | undefined) => readonly Expr[];
+
+### .#app
+export declare const app: (op: string, ...args: readonly Expr[]) => ExprOf<"app">;
+
+### .#applyMove
 export declare function applyMove(s: Space, at: Position, m: FixedMove): Result<string>;
 
-### build/index.d.ts#asList
+### .#asList
 export declare const asList: (u: unknown, missing: (message: string) => VexError) => VexList | undefined;
 
-### build/index.d.ts#axisTargets
+### .#axes
+export declare const axes: {
+  readonly all: Axis;
+  readonly others: Axis;
+  readonly other: Axis;
+  readonly neighbors: (n?: 4 | 8) => Axis;
+  readonly children: Axis;
+  readonly ancestors: Axis;
+  readonly descendants: Axis;
+  readonly siblings: Axis;
+  readonly window: (from: number, to: number) => Axis;
+  readonly table: (name: string) => Axis;
+  readonly successors: Axis;
+  readonly predecessors: Axis;
+  readonly reachable: Axis;
+  readonly reverse: (axis: Axis) => Axis;
+  readonly list: (list: Expr) => Axis;
+  readonly where: (axis: Axis, test: Expr) => Axis;
+};
+
+### .#axisExprs
+export declare function axisExprs(a: Axis): readonly Expr[];
+
+### .#axisTargets
 export declare function axisTargets(s: Space, at: Position, a: Exclude<Axis, {
   readonly t: "where";
 }>): Result<readonly string[]>;
 
-### build/index.d.ts#cell
+### .#call
+export declare const call: (name: string, ...args: Expr[]) => ExprOf<"call">;
+
+### .#cell
 export declare const cell: (column: string, at?: Addr) => Expr;
 
-### build/index.d.ts#chainResult
+### .#chainResult
 export declare const chainResult: <T, U>(r: Result<T>, f: (value: T) => Result<U>) => Result<U>;
 
-### build/index.d.ts#columnOrder
+### .#children
+export declare function children(e: Expr): readonly Expr[];
+
+### .#codeOf
+export declare const codeOf: (kind: ErrorKind) => ErrorCode;
+
+### .#columnOrder
 export declare function columnOrder(columns: ReadonlyMap<string, Expr>, cells: CellFormulas): readonly string[];
 
-### build/index.d.ts#compile
+### .#compile
 export declare function compile(source: Expr | Envelope, opts?: CompileOptions): Program;
 
-### build/index.d.ts#compileExpr
+### .#compileExpr
 export declare function compileExpr(expr: Expr, opts?: CompileOptions): Program;
 
-### build/index.d.ts#compileTier1
+### .#compileTier1
 export declare function compileTier1(source: Expr | Envelope, opts?: CompileOptions): Program;
 
-### build/index.d.ts#deps
+### .#dataLimit
+export declare const dataLimit: (axis: Axis) => DataLimit;
+
+### .#defineDomain
+export declare function defineDomain<const Name extends string, D, const Ops extends Readonly<Record<string, OpSpec<D>>>>(spec: DomainSpec<Name, D, Ops>): Domain<Name, D, Ops>;
+
+### .#deps
 export declare function deps(e: Expr): readonly Dependency[];
 
-### build/index.d.ts#describeType
+### .#describeType
 export declare function describeType(u: unknown): string;
 
-### build/index.d.ts#errorAt
+### .#domainOf
+export declare function domainOf(domains: readonly AnyDomain[], value: unknown): AnyDomain | undefined;
+
+### .#each
+export declare function each(axis: Axis, body: Expr, at?: Addr, as?: ItemNames): ExprOf<"each">;
+
+### .#errorAt
 export declare function errorAt(t: ErrorText, pos: Position, path: readonly number[], extra?: ErrorExtra): VexError;
 
-### build/index.d.ts#errorText
+### .#errorText
 export declare const errorText: {
   readonly unbound: (name: string) => ErrorText;
   readonly functionValue: (name: string) => ErrorText;
@@ -1527,84 +1417,155 @@ export declare const errorText: {
   readonly noStep: (op: string, value: unknown) => ErrorText;
 };
 
-### build/index.d.ts#evaluate
+### .#evaluate
 export declare function evaluate(expr: Expr | Envelope, opts: EvalOptions): Result<unknown>;
 
-### build/index.d.ts#evaluateExpr
+### .#evaluateExpr
 export declare function evaluateExpr(expr: Expr, opts: EvalOptions): Result<unknown>;
 
-### build/index.d.ts#explain
+### .#explain
 export declare function explain(expr: Expr | Envelope, opts: Omit<EvalOptions, "trace">): Trace;
 
-### build/index.d.ts#explainExpr
+### .#explainExpr
 export declare function explainExpr(expr: Expr, opts: Omit<EvalOptions, "trace">): Trace;
 
-### build/index.d.ts#fail
+### .#ext
+export declare const ext: (kind: string, data: unknown) => ExprOf<"ext">;
+
+### .#fail
 export declare const fail: <T = never>(error: VexError) => Result<T>;
 
-### build/index.d.ts#fixAddr
+### .#findMethod
+export declare function findMethod(self: unknown, name: string): ((...args: unknown[]) => unknown) | undefined;
+
+### .#fix
+export declare function fix(name: string, join: FixJoin, init: Expr, step: Expr): ExprOf<"fix">;
+
+### .#fixAddr
 export declare function fixAddr(addr: Addr, values: readonly unknown[], at: Position): Result<readonly FixedMove[]>;
 
-### build/index.d.ts#fixRounds
+### .#fixRounds
 export declare const fixRounds: (rows: number) => number;
 
-### build/index.d.ts#fixValueError
+### .#fixValueError
 export declare function fixValueError(name: string, join: FixJoin, value: unknown): ErrorText | undefined;
 
-### build/index.d.ts#formatTrace
+### .#fn
+export declare const fn: (params: readonly string[], body: Expr) => ExprOf<"fn">;
+
+### .#fold
+export declare function fold(axis: Axis, init: Names, step: Names, result: Expr, at?: Addr, as?: ItemNames): ExprOf<"fold">;
+
+### .#formatError
+export declare const formatError: (e: VexError) => string;
+
+### .#formatTrace
 export declare function formatTrace(trace: Trace, domains?: readonly AnyDomain[]): string;
 
-### build/index.d.ts#fromDocument
+### .#fromDocument
 export declare function fromDocument(doc: unknown, domains?: readonly AnyDomain[]): Result<Expr>;
 
-### build/index.d.ts#getOr
+### .#getOr
 export declare const getOr: <T, U>(o: Optional<T>, fallback: U) => T | U;
 
-### build/index.d.ts#isCellRef
+### .#index
+export declare function index(i: number): FixedMove;
+export declare function index(i: number | Expr): Move;
+
+### .#isAxis
+export declare function isAxis(u: unknown): u is Axis;
+
+### .#isCellRef
 export declare const isCellRef: (u: unknown) => u is CellRef;
 
-### build/index.d.ts#isDocument
+### .#isDepthError
+export declare const isDepthError: (e: VexError) => boolean;
+
+### .#isDocument
 export declare function isDocument(u: unknown): u is Envelope$1;
 
-### build/index.d.ts#isFieldName
+### .#isExpr
+export declare function isExpr(u: unknown): u is Expr;
+
+### .#isFieldName
 export declare const isFieldName: (seg: string) => boolean;
 
-### build/index.d.ts#isListOp
+### .#isFixedAddr
+export declare const isFixedAddr: (at: Addr | undefined) => at is readonly FixedMove[];
+
+### .#isListOp
 export declare const isListOp: (op: string) => op is ListOp;
 
-### build/index.d.ts#isNone
+### .#isMove
+export declare function isMove(u: unknown): u is Move;
+
+### .#isNone
 export declare const isNone: <T>(o: Optional<T>) => o is {
   readonly tag: "none";
 };
 
-### build/index.d.ts#isSome
+### .#isOpName
+export declare const isOpName: (name: string) => boolean;
+
+### .#isSome
 export declare const isSome: <T>(o: Optional<T>) => o is {
   readonly tag: "some";
   readonly value: T;
 };
 
-### build/index.d.ts#isVexList
+### .#isStackOverflow
+export declare function isStackOverflow(thrown: unknown): boolean;
+
+### .#isVexList
 export declare const isVexList: (u: unknown) => u is VexList;
 
-### build/index.d.ts#joinKind
+### .#iterate
+export declare function iterate(limit: number | DataLimit, init: Names, step: Names, result: Expr, until?: Expr): ExprOf<"iterate">;
+
+### .#joinKind
 export declare const joinKind: (join: FixJoin) => "boolean" | "number";
 
-### build/index.d.ts#kernelPlan
+### .#kernelPlan
 export declare function kernelPlan(source: Expr | Envelope, opts?: CompileOptions): KernelPlan;
 
-### build/index.d.ts#labelOf
+### .#key
+export declare function key(k: string): FixedMove;
+export declare function key(k: string | Expr): Move;
+
+### .#labelOf
 export declare function labelOf(e: Expr): string;
 
-### build/index.d.ts#listOps
+### .#last
+export declare function last(name: string): ExprOf<"last">;
+
+### .#let_
+export declare const let_: (bind: Readonly<Record<string, Expr>>, body: Expr) => ExprOf<"let">;
+
+### .#liftsAt
+export declare const liftsAt: (lift: OpSpec<unknown>["liftScalar"], index: number) => boolean;
+
+### .#limitAxis
+export declare const limitAxis: (e: ExprOf<"iterate">) => Axis | undefined;
+
+### .#listItemKind
+export declare const listItemKind: (r: ReturnKind | undefined) => PrimitiveKind | undefined;
+
+### .#listOf
+export declare function listOf(a: Axis): Expr | undefined;
+
+### .#listOps
 export declare function listOps(opts?: CompileOptions): ListOps;
 
-### build/index.d.ts#mapResult
+### .#lit
+export declare const lit: (value: unknown) => ExprOf<"lit">;
+
+### .#mapResult
 export declare const mapResult: <T, U>(r: Result<T>, f: (value: T) => U) => Result<U>;
 
-### build/index.d.ts#matchesKind
+### .#matchesKind
 export declare function matchesKind(kind: ParamKind, value: unknown, domain: AnyDomain): boolean;
 
-### build/index.d.ts#monoids
+### .#monoids
 export declare const monoids: {
   readonly sum: Monoid<number> & ConcatMonoid<number>;
   readonly product: Monoid<number> & ConcatMonoid<number>;
@@ -1612,67 +1573,94 @@ export declare const monoids: {
   readonly any: Monoid<boolean> & ConcatMonoid<boolean>;
 };
 
-### build/index.d.ts#monotoneError
+### .#monotoneError
 export declare function monotoneError(e: Expr, opts: MonotoneOptions): string | undefined;
 
-### build/index.d.ts#nestingError
+### .#moveExpr
+export declare function moveExpr(m: Move): Expr | undefined;
+
+### .#nestingError
 export declare function nestingError(e: Expr): string | undefined;
 
-### build/index.d.ts#nestingOf
+### .#nestingOf
 export declare function nestingOf(e: Expr): number;
 
-### build/index.d.ts#noKeyError
+### .#noKeyError
 export declare const noKeyError: (origin: string) => VexError;
 
-### build/index.d.ts#none
+### .#none
 export declare const none: <T = never>() => Optional<T>;
 
-### build/index.d.ts#ok
+### .#offset
+export declare const offset: (...d: readonly number[]) => FixedMove;
+
+### .#ok
 export declare const ok: <T>(value: T) => Result<T>;
 
-### build/index.d.ts#parse
+### .#origin
+export declare const origin: FixedMove;
+
+### .#other
+export declare const other: FixedMove;
+
+### .#parent
+export declare const parent: FixedMove;
+
+### .#parse
 export declare function parse(text: string, domains?: readonly AnyDomain[]): Result<Expr>;
 
-### build/index.d.ts#previewValue
+### .#previewValue
 export declare function previewValue(u: unknown): string;
 
-### build/index.d.ts#programStep
+### .#programStep
 export declare function programStep(e: Expr): ProgramStep;
 
-### build/index.d.ts#readsOf
+### .#readsOf
 export declare function readsOf(columns: ReadonlyMap<string, Expr>, cells: CellFormulas, self: string): {
   readonly columns: ReadonlySet<string>;
   readonly directions: ReadonlySet<Direction>;
 };
 
-### build/index.d.ts#resolveAddr
+### .#rec
+export declare const rec: (fields: Readonly<Record<string, Expr>>) => ExprOf<"rec">;
+
+### .#ref
+export declare function ref(path: string | readonly string[], at?: Addr): ExprOf<"ref">;
+
+### .#resolveAddr
 export declare function resolveAddr(s: Space, at: Position, addr: readonly FixedMove[] | undefined): Result<string>;
 
-### build/index.d.ts#ruleOf
+### .#resolveOp
+export declare function resolveOp(domain: AnyDomain, self: unknown, name: string): ResolvedOp | undefined;
+
+### .#ruleOf
 export declare function ruleOf(d: AnyDomain, spec: OpSpec<unknown>, domains: readonly AnyDomain[]): SizeRule | undefined;
 
-### build/index.d.ts#safeIs
+### .#safeIs
 export declare function safeIs(d: AnyDomain, value: unknown): boolean;
 
-### build/index.d.ts#serialize
+### .#serialize
 export declare function serialize(e: Expr, domains?: readonly AnyDomain[]): Result<string>;
 
-### build/index.d.ts#setDefaultCompiler
+### .#setDefaultCompiler
 export declare function setDefaultCompiler(compiler: ProgramCompiler | undefined): ProgramCompiler | undefined;
 
-### build/index.d.ts#sizeError
+### .#shapeError
+export declare function shapeError(u: unknown): string | undefined;
+
+### .#sizeError
 export declare function sizeError(e: Expr, opts?: SizeOptions): string | undefined;
 
-### build/index.d.ts#sizeOf
+### .#sizeOf
 export declare const sizeOf: (e: Expr) => number;
 
-### build/index.d.ts#slopeOf
+### .#slopeOf
 export declare function slopeOf(e: Expr, options: SlopeOptions): SlopeResult;
 
-### build/index.d.ts#some
+### .#some
 export declare const some: <T>(value: T) => Optional<T>;
 
-### build/index.d.ts#space
+### .#space
 export declare const space: {
   readonly record: <const R extends Readonly<Record<string, unknown>>>(records: R) => Space<keyof R & string, R[keyof R]>;
   readonly array: <O>(items: readonly O[]) => Space<ArrayKey, O>;
@@ -1681,70 +1669,82 @@ export declare const space: {
   readonly graph: <const R extends Readonly<Record<string, unknown>>>(records: R, edges: Readonly<Partial<Record<keyof R & string, readonly (keyof R & string)[]>>>) => Space<keyof R & string, R[keyof R]>;
 };
 
-### build/index.d.ts#stepError
+### .#splitLimit
+export declare function splitLimit(e: ExprOf<"iterate">): readonly [ExprOf<"each">, ExprOf<"iterate">] | undefined;
+
+### .#stepError
 export declare function stepError(e: Expr, opts?: StepOptions): string | undefined;
 
-### build/index.d.ts#toDocument
+### .#toDocument
 export declare function toDocument(e: Expr, domains?: readonly AnyDomain[]): Result<Envelope$1>;
 
-### build/index.d.ts#toKernelError
+### .#toKernelError
 export declare const toKernelError: (e: VexError) => EvalError;
 
-### build/index.d.ts#toOptional
+### .#toOptional
 export declare const toOptional: <T>(r: Result<T>) => Optional<T>;
 
-### build/index.d.ts#toVexError
+### .#toPath
+export declare const toPath: (path: string | readonly string[]) => readonly string[];
+
+### .#toVexError
 export declare function toVexError(e: EvalError): VexError;
 
-### build/index.d.ts#toVexResult
+### .#toVexResult
 export declare const toVexResult: (r: Result$1) => Result<unknown>;
 
-### build/index.d.ts#traversal
+### .#traversal
 export declare function traversal<K extends string, T>(items: readonly TraversalItem<K, T>[], env: TraversalEnv, isStrict?: boolean): Traversal<K, T>;
 
-### build/index.d.ts#vex
+### .#v
+export declare const v: (name: string) => ExprOf<"var">;
+
+### .#vex
 export declare function vex<const Dms extends readonly AnyDomain[]>(...domains: Dms): VexEntry<Dms> & {
   withOptions<const F extends FnTable = NoFns>(options: VexOptions<F>): VexEntry<Dms, F>;
 };
 
-### build/index.d.ts#vexChecker
+### .#vexChecker
 export declare function vexChecker(): Machine;
 
-### build/index.d.ts#vexDefinitions
+### .#vexDefinitions
 export declare function vexDefinitions(opts?: CompileOptions): Definitions;
 
-### build/index.d.ts#vexList
+### .#vexError
+export declare function vexError(kind: ErrorKind, message: string, details?: ErrorDetails): VexError;
+
+### .#vexList
 export declare const vexList: <T>(items: readonly ListItem<T>[]) => VexList<T>;
 
-### build/index.d.ts#vexMachine
+### .#vexMachine
 export declare function vexMachine(opts?: CompileOptions): Machine;
 
-### build/index.d.ts#vexSelf
+### .#vexSelf
 export declare function vexSelf(space: Space, origin: string, tables?: Readonly<Record<string, Space>>): HostThing;
 
-### build/index.d.ts#worstRow
+### .#worstRow
 export declare function worstRow<E extends {
   readonly code: string;
 }>(errors: readonly E[]): E | undefined;
 
-### build/query.d.ts#CatalogOptions
+### ./query#CatalogOptions
 export interface CatalogOptions {
   readonly maxFacet?: number;
   readonly skip?: readonly string[];
 }
 
-### build/query.d.ts#CompileOptions
+### ./query#CompileOptions
 export interface CompileOptions {
   readonly searchField?: string;
 }
 
-### build/query.d.ts#FacetValue
+### ./query#FacetValue
 export interface FacetValue {
   readonly value: string;
   readonly count: number;
 }
 
-### build/query.d.ts#FieldInfo
+### ./query#FieldInfo
 export interface FieldInfo {
   readonly name: string;
   readonly type: FieldType;
@@ -1756,24 +1756,24 @@ export interface FieldInfo {
   readonly max?: FieldValue;
 }
 
-### build/query.d.ts#FieldType
+### ./query#FieldType
 export type FieldType = "text" | "number" | "boolean" | "time" | "date";
 
-### build/query.d.ts#FieldValue
+### ./query#FieldValue
 export type FieldValue = string | number | boolean;
 
-### build/query.d.ts#ISO_DATE
+### ./query#ISO_DATE
 export declare const ISO_DATE: RegExp;
 
-### build/query.d.ts#ISO_TIME
+### ./query#ISO_TIME
 export declare const ISO_TIME: RegExp;
 
-### build/query.d.ts#LinkOptions
+### ./query#LinkOptions
 export interface LinkOptions {
   readonly domains?: readonly AnyDomain[];
 }
 
-### build/query.d.ts#MatchOptions
+### ./query#MatchOptions
 export interface MatchOptions extends CompileOptions {
   readonly domains: readonly AnyDomain[];
   readonly catalog?: readonly FieldInfo[];
@@ -1781,19 +1781,19 @@ export interface MatchOptions extends CompileOptions {
   readonly maxWork?: number;
 }
 
-### build/query.d.ts#MatchResult
+### ./query#MatchResult
 export interface MatchResult {
   readonly active: boolean;
   readonly matches: readonly string[];
   readonly counts: ReadonlyMap<string, ReadonlyMap<string, number>>;
 }
 
-### build/query.d.ts#QueryRecord
+### ./query#QueryRecord
 export type QueryRecord = {
   readonly id: string;
 } & Readonly<Record<string, FieldValue>>;
 
-### build/query.d.ts#RecordView
+### ./query#RecordView
 export interface RecordView {
   readonly text?: string;
   readonly where?: Readonly<Record<string, readonly string[]>>;
@@ -1805,67 +1805,67 @@ export interface RecordView {
   readonly box?: string;
 }
 
-### build/query.d.ts#VIEW_KEYS
+### ./query#VIEW_KEYS
 export declare const VIEW_KEYS: readonly string[];
 
-### build/query.d.ts#ViewLink
+### ./query#ViewLink
 export interface ViewLink {
   readonly view: RecordView;
   readonly rest: readonly string[];
   readonly problems: readonly string[];
 }
 
-### build/query.d.ts#ViewSort
+### ./query#ViewSort
 export interface ViewSort {
   readonly field: string;
   readonly dir: "asc" | "desc";
 }
 
-### build/query.d.ts#compileView
+### ./query#compileView
 export declare function compileView(view: RecordView, catalog: readonly FieldInfo[], options?: CompileOptions): Expr | null;
 
-### build/query.d.ts#fieldCatalog
+### ./query#fieldCatalog
 export declare function fieldCatalog(records: readonly QueryRecord[], options?: CatalogOptions): FieldInfo[];
 
-### build/query.d.ts#groupFilter
+### ./query#groupFilter
 export declare function groupFilter(view: RecordView, value: FieldValue): Expr | null;
 
-### build/query.d.ts#groupKey
+### ./query#groupKey
 export declare function groupKey(view: RecordView): Expr | null;
 
-### build/query.d.ts#groupValues
+### ./query#groupValues
 export declare function groupValues(view: RecordView, records: readonly QueryRecord[], options: Pick<MatchOptions, "domains" | "maxWork">): Map<string, FieldValue>;
 
-### build/query.d.ts#isActive
+### ./query#isActive
 export declare function isActive(view: RecordView): boolean;
 
-### build/query.d.ts#matchView
+### ./query#matchView
 export declare function matchView(view: RecordView, records: readonly QueryRecord[], options: MatchOptions): MatchResult;
 
-### build/query.d.ts#sameFilter
+### ./query#sameFilter
 export declare function sameFilter(a: RecordView, b: RecordView, defaultSort?: ViewSort): boolean;
 
-### build/query.d.ts#searchWords
+### ./query#searchWords
 export declare function searchWords(text: string): string[];
 
-### build/query.d.ts#sortIds
+### ./query#sortIds
 export declare function sortIds(ids: readonly string[], records: readonly QueryRecord[], sort: ViewSort, options: MatchOptions): string[];
 
-### build/query.d.ts#sortKey
+### ./query#sortKey
 export declare function sortKey(sort: ViewSort, catalog: readonly FieldInfo[]): Expr;
 
-### build/query.d.ts#viewFromQuery
+### ./query#viewFromQuery
 export declare function viewFromQuery(query: string, facets: Iterable<string>, options?: LinkOptions): ViewLink;
 
-### build/query.d.ts#viewToQuery
+### ./query#viewToQuery
 export declare function viewToQuery(view: RecordView, rest?: readonly string[], options?: LinkOptions): string;
 
-### build/table.d.ts#CellOptions
+### ./table#CellOptions
 export interface CellOptions extends TableOptions {
   readonly time?: TableTime | undefined;
 }
 
-### build/table.d.ts#FormulaColumn
+### ./table#FormulaColumn
 export interface FormulaColumn {
   readonly name: string;
   readonly type: "formula";
@@ -1875,41 +1875,41 @@ export interface FormulaColumn {
   readonly check?: ((value: FieldValue) => string | undefined) | undefined;
 }
 
-### build/table.d.ts#RowValues
+### ./table#RowValues
 export type RowValues = Readonly<Record<string, unknown>>;
 
-### build/table.d.ts#TABLE_TIME
+### ./table#TABLE_TIME
 export declare const TABLE_TIME = "#TIME!";
 
-### build/table.d.ts#TableCell
+### ./table#TableCell
 export type TableCell = {
   readonly value: FieldValue;
 } | {
   readonly error: TableError;
 };
 
-### build/table.d.ts#TableCells
+### ./table#TableCells
 export interface TableCells {
   readonly rows: readonly Readonly<Record<string, TableCell>>[];
   readonly errors: number;
   readonly late: number;
 }
 
-### build/table.d.ts#TableColumn
+### ./table#TableColumn
 export type TableColumn = ValueColumn | FormulaColumn;
 
-### build/table.d.ts#TableError
+### ./table#TableError
 export interface TableError {
   readonly code: ErrorCode | typeof TABLE_TIME;
   readonly problem: string;
 }
 
-### build/table.d.ts#TableOptions
+### ./table#TableOptions
 export interface TableOptions {
   readonly domains: readonly AnyDomain[];
 }
 
-### build/table.d.ts#TableRow
+### ./table#TableRow
 export interface TableRow {
   readonly values: RowValues;
   readonly formulas?: Readonly<Record<string, {
@@ -1919,13 +1919,13 @@ export interface TableRow {
   }>> | undefined;
 }
 
-### build/table.d.ts#TableTime
+### ./table#TableTime
 export interface TableTime {
   readonly limitMs: number;
   readonly clock: () => number;
 }
 
-### build/table.d.ts#TotalCell
+### ./table#TotalCell
 export type TotalCell = {
   readonly kind: "sum" | "rate";
   readonly skipped?: number;
@@ -1935,23 +1935,23 @@ export type TotalCell = {
   readonly error: TableError;
 });
 
-### build/table.d.ts#ValueColumn
+### ./table#ValueColumn
 export interface ValueColumn {
   readonly name: string;
   readonly type: FieldType;
 }
 
-### build/table.d.ts#cellProgramError
+### ./table#cellProgramError
 export declare function cellProgramError(program: unknown): string | undefined;
 
-### build/table.d.ts#hasValue
+### ./table#hasValue
 export declare const hasValue: (value: unknown) => boolean;
 
-### build/table.d.ts#tableCells
+### ./table#tableCells
 export declare function tableCells(columns: readonly TableColumn[], rows: readonly RowValues[], options: CellOptions): TableCells;
 
-### build/table.d.ts#tableTotals
+### ./table#tableTotals
 export declare function tableTotals(columns: readonly TableColumn[], rows: readonly TableRow[], options: TableOptions): Readonly<Record<string, TotalCell>>;
 
-### build/table.d.ts#withColumns
+### ./table#withColumns
 export declare function withColumns(program: Expr, column: (name: string) => Expr): Expr;
