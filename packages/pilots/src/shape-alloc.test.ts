@@ -16,8 +16,8 @@ const SCRIPT = fileURLToPath(new URL("../bench/shape-alloc.ts", import.meta.url)
 /** The flags of the process. A new space of 64 MB holds the counted calls, and one thread makes each run the same. */
 const SHAPE_ALLOC_FLAGS = ["--expose-gc", "--single-threaded", "--min-semi-space-size=64", "--max-semi-space-size=64"];
 
-/** The version of Node.js of the tests in CI. Each version has other bytes, so the limit is for this one. */
-const GATE_NODE = "26";
+/** The first version of Node.js with the limit. An older version has other bytes. A newer version also starts the gate, so it does not stop with no word. */
+const GATE_NODE = 26;
 
 /**
  * The limit of the bytes of the module, as a ratio to `joinShapes` of ireko. The rows give the ratios of the prints:
@@ -32,7 +32,7 @@ const LIMIT = 0.95;
 const FINITE = "({ from: 0, to: -1, min: 0, max: -1 })";
 const INFINITE = "({ from: Infinity, to: -Infinity, min: Infinity, max: -Infinity })";
 
-describe.runIf(process.versions.node.split(".")[0] === GATE_NODE)("the heap bytes of the shape of one node (COMPILE.MODULE.FIELDS)", () => {
+describe.runIf(Number.parseInt(process.versions.node, 10) >= GATE_NODE)("the heap bytes of the shape of one node (COMPILE.MODULE.FIELDS)", () => {
   let folder = "";
   beforeAll(() => {
     folder = mkdtempSync(join(tmpdir(), "shape-alloc-"));

@@ -81,6 +81,7 @@ export type BandOps = {
  * - `widen(a, b)` gives `a` with the lower `min` and the higher `max` of the two bands. It keeps the field of `a` for two
  *   equal values, as the comparisons of ireko do.
  * - `hull(a, b)` gives `widen`. When `max < min` in `a`, as in the band `nothing`, it takes the `min` and `max` of `b`.
+ *   It makes a band at each call of the interpreter. The build print makes none (COMPILE.MODULE.FIELDS).
  * - `cut(c, a, b)` gives the band from the start of `a` to the start of `b`, with `min` and `max` of `c`. A start of -0
  *   gives 0, because the `Set` of the cuts of ireko has no -0.
  * - `continues(a, b)` tells if the band `b` starts at the end of `a` with the same `min` and `max`.

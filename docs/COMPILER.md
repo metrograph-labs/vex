@@ -2337,7 +2337,7 @@ The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its l
 | COMPILE.MODULE.SIZE.COPY | A loop pushes into the list of the loop around it, with no list between the two | The first list has only pushes and writes of its length. The code between does not read the second list, and it does not leave the loop. Each `try` between restores the length of the second list first. |
 | COMPILE.MODULE.SIZE.KEEP | A filter in place ends with `while (a.length > n) a.pop();` | No declaration of the module keeps a note on an array. |
 | COMPILE.MODULE.SIZE.INLINE | An op with one call prints its body at the call | Each argument is a name. The body is an expression that reads only its parameters and globals, and it has no assignment or function. |
-| COMPILE.MODULE.FIELDS | A fold that makes a new record at each item keeps the fields of the record in names | Each value of the state is the first value, the state or a record with the same fields. No code reads the whole state in the loop, other than a check of its fields. The step is an op with one call (COMPILE.MODULE.SIZE.INLINE). |
+| COMPILE.MODULE.FIELDS | A fold that makes a new record at each item keeps the fields of the record in names | Each value of the state is the first value, the state or a record with the same fields. No other code reads the whole state, in the loop or after it. The step is an op with one call (COMPILE.MODULE.SIZE.INLINE). |
 | COMPILE.MODULE.NAMES | The printer refuses a module that reads a name with no declaration | The result is `{ ok: false }` with the name in its reason. A read before the declaration in the same function is a refusal too. A name that a copy of a function of a domain reads from its host is not a refusal. |
 | COMPILE.MODULE.FAULT | With `faults` at `throw`, a fault of the printed code leaves the run | Each copy of a function of a domain has a wrapper that gives the error of Vex for each exception. Each other catch rethrows each value that is not the error of Vex. No op prints at its call. |
 | COMPILE.MODULE.BYTES | A committed module equals its print | The workflow `module-bytes.yml` prints each module from a pinned commit and compares the bytes. |
@@ -2434,7 +2434,7 @@ Its first value made each record larger. The first value was the empty band `{ f
 
 The repair has two parts:
 
-- The rule COMPILE.MODULE.FIELDS keeps the fields of such a state in names. The module makes one record after the loop, if code after the loop reads the whole state.
+- The rule COMPILE.MODULE.FIELDS keeps the fields of such a state in names. A state that a line reads as a whole stays a record.
 - The program of the shape has an empty band with finite numbers, `{ from: 0, to: -1, min: 0, max: -1 }`. The op `hull` takes the other band when `max` is less than `min`.
 
 The table gives the heap bytes of one call in relation to the code of ireko. The children are on one level. The last column has the bytes for each child at 800 children.

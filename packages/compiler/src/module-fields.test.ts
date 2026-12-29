@@ -155,8 +155,20 @@ const namedOf = (name: string): readonly string[] => [`    let { a: l${name}_a, 
 describe("COMPILE.MODULE.FIELDS: the lines", () => {
   it("COMPILE.MODULE.FIELDS: a new record sets its fields after its check", () => {
     expect(stepOf("k_domain_P(({ a: l1.b, b: l1.a + y2.a }))")).toStrictEqual(["    const n1_a = l1_b;", "    const n1_b = l1_a + y2.a;", `    ${failed("n1_a", "n1_b")}`, "    l1_a = n1_a;", "    l1_b = n1_b;"]);
-    // A field that keeps its value has no new name, also when the record has its fields in another order.
-    expect(stepOf("k_domain_P(k_value({ b: y2.b, a: l1.a }))".replace("{ b: y2.b, a: l1.a }", "{ a: l1.a, b: y2.b }"))).toStrictEqual(["    const n1_b = y2.b;", `    ${failed("l1_a", "n1_b")}`, "    l1_b = n1_b;"]);
+    // A field that keeps its value has no new name.
+    expect(stepOf("k_domain_P(k_value({ a: l1.a, b: y2.b }))")).toStrictEqual(["    const n1_b = y2.b;", `    ${failed("l1_a", "n1_b")}`, "    l1_b = n1_b;"]);
+  });
+
+  it("COMPILE.MODULE.FIELDS: the names have the order of the fields of the first record", () => {
+    expect(fieldStates(DECLS, loopOf("k_domain_P({ b: y2.b, a: l1.a })"))).toStrictEqual([
+      "  let { b: l1_b, a: l1_a } = G(c1);",
+      "  for (let i = 0; i < n; i++) {",
+      "    const n1_b = y2.b;",
+      `    ${failed("l1_a", "n1_b")}`,
+      "    l1_b = n1_b;",
+      "  }",
+      "  use(l1_a, l1_b);",
+    ]);
   });
 
   it("COMPILE.MODULE.FIELDS: a text keeps its characters, and a field with the name of the state stays", () => {
@@ -222,6 +234,7 @@ describe("COMPILE.MODULE.FIELDS: the lines", () => {
       "op_1({ a: 1, b: 2 })",
       "o.k_domain_P({ a: 1, b: 2 })",
       "k_domain_P({ a: 1, b: 2 }, 1)",
+      "k_domain_P({ a: 1, b: 2 }); f()",
       "k_domain_P([{ a: 1, b: 2 }])",
       "k_domain_P({ ...y2, a: 1, b: 2 })",
       "k_domain_P({ [a]: 1, b: 2 })",

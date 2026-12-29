@@ -160,7 +160,9 @@ function split(lines: readonly string[], at: number, state: string, init: string
   }
   if (set === undefined) return undefined;
   const code = set.slice(indentOf(set) + sets.length, -1);
-  const step = stepOf(code, parseExpressionAt(code, 0, { ecmaVersion: "latest" }), []);
+  const value = parseExpressionAt(code, 0, { ecmaVersion: "latest" });
+  // The parse ends at the first statement, so a line with a second one stops the rule. Only the end of brackets can follow.
+  const step = code.slice(value.end).replaceAll(")", "") === "" ? stepOf(code, value, []) : undefined;
   if (step === undefined) return undefined;
   const leaves = leavesOf(step);
   const made = leaves.flatMap((x) => ("fields" in x ? [x] : []));

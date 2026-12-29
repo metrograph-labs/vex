@@ -40,7 +40,7 @@ An A/A pair gives the noise floor. The script prints the prediction divided by t
 - `FUSE=off` turns the fusion off in the arm `module` too. The gate must then fail with the exit code 1.
 - The speed job of the nightly workflow starts it, and `shape-speed.json` holds each round. A person can start that workflow by hand on a branch.
 
-`shape-alloc.ts` counts the heap bytes of one call of the build print, or of `joinShapes`. The test `shape-alloc.test.ts` starts it on Node 26 and holds the ratio of the two at 0.95 or less (`COMPILE.MODULE.FIELDS`).
+`shape-alloc.ts` counts the heap bytes of one call of the build print, or of `joinShapes`. The test `shape-alloc.test.ts` starts it on Node 26 or later and holds the ratio of the two at 0.95 or less (`COMPILE.MODULE.FIELDS`).
 
 ## How to read the numbers
 
