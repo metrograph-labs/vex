@@ -222,10 +222,10 @@ const UNSORTED = keep(v("bands"), ["b"], op("if", valid(v("b")), op("append", si
  * `place` gives 0 for an infinite position. The second sort puts the events at `-Infinity` first and the events at
  * `Infinity` last.
  *
- * The band `NOTHING` is an event too, and the op `side` puts it after each other event. No band is open there. Thus the
+ * The band `NOTHING` is an event too, and the ops `place` and `side` put it after each other event. No band is open there. Thus the
  * step of this event joins the last segment, and the result has no join of its own.
  */
-const events = op("sortBy", op("sortBy", op("append", single(NOTHING), UNSORTED), lit({ by: "place" })), lit({ by: "side" }));
+const events = op("sortBy", op("sortBy", op("append", UNSORTED, single(NOTHING)), lit({ by: "place" })), lit({ by: "side" }));
 
 /**
  * The band from the start of the event in the name `x` to the start of the event `to`, across the open bands. With no

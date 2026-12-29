@@ -22,6 +22,17 @@ function moduleOf(): Run {
 return shapesOf;`)() as Run;
 }
 
+/** This function gives the run of the module with fusion or without it. Each list of its result is an array of bands. */
+function plainModuleOf(fuse: boolean): Run {
+  const m = emitSheetModule(SHAPE_COLUMNS, { domains: SHAPE_DOMAINS, schema: SHAPE_SCHEMA, kinds: SHAPE_KINDS, space: "tree", name: "shapesOf", fuse, lists: "plain" });
+  if (!m.ok) throw new Error(m.reason);
+  // Without fusion, the module makes a pair of a key and a value for each band. With fusion, it makes no pair and no envelope.
+  expect(/\.push\(\[\w+, |vex\.list/.test(m.source)).toBe(!fuse);
+  // oxlint-disable-next-line typescript/no-implied-eval -- the source comes from emitSheetModule, as in the build of ireko.
+  return new Function(`${m.source.replaceAll(/^export /gm, "")}
+return shapesOf;`)() as Run;
+}
+
 /** This function gives the bands of a list of a cell. */
 function bandsOf(value: unknown, where: string): Band[] {
   if (!isVexList(value)) throw new Error(`${where} is not a list.`);
@@ -80,6 +91,22 @@ describe("the ireko shapes pilot", () => {
     await fc.assert(
       fc.property(tree(12), bandLimit(5), (records, limit) => {
         expect(run(records, limit)).toStrictEqual(shapesTree(records, limit));
+      }),
+      { numRuns: 60 },
+    );
+  });
+
+  it("COMPILE.MODULE.SHEET.SPEED P17: the module with plain lists gives the arrays of the shapes pass of ireko, with fuse true and fuse false", async () => {
+    const [fused, whole] = [plainModuleOf(true), plainModuleOf(false)];
+    await fc.assert(
+      fc.property(tree(12), bandLimit(5), (records, limit) => {
+        const parents = records.map((r) => r.p);
+        const out = fused(records, { limit }, parents);
+        expect(out).toStrictEqual(whole(records, { limit }, parents));
+        // A node without a need has two empty arrays in the module, and `undefined` in the hand code.
+        const expected = shapesTree(records, limit).map((s) => s ?? { rows: [], columns: [] });
+        expect(out["rows"]).toStrictEqual(expected.map((s) => s.rows));
+        expect(out["cols"]).toStrictEqual(expected.map((s) => s.columns));
       }),
       { numRuns: 60 },
     );

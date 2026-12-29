@@ -419,7 +419,7 @@ describe("COMPILE.MODULE.SORT.BY: sortBy with the option by in a module", () => 
     expect(run(programs.booleans)[0]).toBe(-1);
     expect(run(programs.empty)[0]).toBe(0);
     // The loop of the points fills the buffer of the sort, so the module sorts it in place with SKN (COMPILE.MODULE.FUSE.PIPE).
-    expect(sourceOf(programs.byX, XY_OPTIONS)).toContain("function SKN(l, f) {");
+    expect(sourceOf(programs.byX, XY_OPTIONS)).toContain("function SKN(l, k) {");
     // A second read keeps the clean list, so the module sorts a copy with SKC, the clean form of SK (COMPILE.MODULE.FUSE.CLEAN).
     const kept = let_({ l: op("append", ns, ns) }, op("add", op("count", op("sortBy", v("l"), by("abs"))), op("count", v("l"))));
     expect(sourceOf(kept, XY_OPTIONS)).toContain("function SKC(l, f) {");

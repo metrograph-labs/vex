@@ -744,7 +744,8 @@ The clean form does not move a part of the code. Thus each part evaluates in the
 - `LO` of a fused chain makes the items of the `vex.list` in the loop.
 - **Adoption (COMPILE.MODULE.FUSE.ADOPT).** `AO` takes a fresh list as its own array, so the first append of a loop makes no copy. A fresh list is the output of a fused chain or of `fill`, and no other part holds it. The last append to a name after its loop pushes into the array of the loop when no part reads the name after it. An append of `fill(1, x)` into that array pushes the item directly. The rules of the adoption follow this list.
 - **One envelope for each run (COMPILE.MODULE.FUSE.OUT).** A value of the run that does not depend on the key gets one `LS` for each run. Each key gets that object. The printer tests the levels of the value: a value with no levels reads no key. The `L` of the envelope evaluates on the first read, so a run with no keys makes no envelope. An error stays the error of each key. `LS` and `LSC` give a frozen list, because the keys share the object. They keep no object on the array. `LO` and `LOC` give a list of one key, and they print no freeze. Thus a module with no shared list has no freeze of a list.
-- **The cheap sort (COMPILE.MODULE.FUSE.SORT).** `SBI` uses an insertion sort for a list of 64 items or fewer, and it calls no comparator function. The test `>` moves an item only past a larger value, so equal values keep their order. A longer list uses the stable sort of the engine. With `by`, `SKI` and `SKN` merge the sorted runs of the list at each size, and they call no comparator function. Each pass halves the number of runs, and a sorted list needs one pass. Of two equal values, the item of the first run comes first. The check of the kinds of the sort values comes before each sort. `SKN` is `SKI` with no such check, because each sort value has the kind `number` and the check of that kind. The limit counts the items at the sort, because a fresh list has no error items. Only the sort in place changes. `SB`, `SK`, `SBC` and `SKC` keep the sort of the engine.
+- **The cheap sort (COMPILE.MODULE.FUSE.SORT).** `SBI` uses an insertion sort for a list of 64 items or fewer, and it calls no comparator function. The test `>` moves an item only past a larger value, so equal values keep their order. A longer list uses the stable sort of the engine. With `by`, `SKI` and `SKN` call no comparator function. The next part of this list tells how they sort. The check of the kinds of the sort values comes before each sort. `SKN` is `SKI` with no such check, because each sort value has the kind `number` and the check of that kind. The limit counts the items at the sort, because a fresh list has no error items. Only the sort in place changes. `SB`, `SK`, `SBC` and `SKC` keep the sort of the engine.
+- **The sort values (COMPILE.MODULE.SORT.KEYS).** With `by`, the module prints a loop at the sort. It puts the sort value of each item into a new array, and the helper gets the two arrays. Before, the helper called a function for each item. V8 can not inline that call, because each sort of a module gives another function to one helper. For 48 items or fewer, `SKI` and `SKN` use an insertion sort of the two arrays. For a longer list, they find the sorted runs one time and merge them in pairs. Each pass halves the number of runs, and a sorted list needs no merge. Of two equal values, the item of the first run comes first.
 - **Values without keys (COMPILE.MODULE.FUSE.VALUES).** A list is an array of the values of its items when no code of the module reads a key. Else it is an array of pairs. The two forms come from one print, as the next part tells.
 - **The input without a copy (COMPILE.MODULE.FUSE.INPUT).** `LA` checks each item of a plain list. In a module with lists of values, it gives the array of the host itself. An op changes only an array that the module made, so it does not change the input. `VW` and `GT` keep a note on the array of a list, so a module with one of them makes a copy of each list. The checker of the lists marks no list of the input as fresh, so a result is a copy.
 - The fused code uses no new global, so the test of `MODULE_GLOBALS` (V-060) does not change. It makes no own property on an array.
@@ -2321,7 +2322,7 @@ The field `as` of `each` and `fold` names the value and the index of each item o
 
 #### The smaller form of a module (COMPILE.MODULE.SIZE)
 
-The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its largest modules. Fourteen rules make their code smaller, and the rule COMPILE.MODULE.FIELDS makes it allocate less. Three rules operate in the printer. The file `module-tidy.ts` holds the others, and `module-fields.ts` holds COMPILE.MODULE.FIELDS. They are a last pass over the lines of the module. With `fuse: false`, no rule operates, so that text stays the same (COMPILE.MODULE.FUSE.OFF).
+The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its largest modules. Fourteen rules make their code smaller, and the rule COMPILE.MODULE.FIELDS makes it allocate less. The rule COMPILE.MODULE.FIELDS.HELD is a part of that rule. Three rules operate in the printer. The file `module-tidy.ts` holds the others, and `module-fields.ts` holds COMPILE.MODULE.FIELDS. They are a last pass over the lines of the module. With `fuse: false`, no rule operates, so that text stays the same (COMPILE.MODULE.FUSE.OFF).
 
 | Rule | The result | The limit of the rule |
 |---|---|---|
@@ -2338,6 +2339,7 @@ The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its l
 | COMPILE.MODULE.SIZE.KEEP | A filter in place ends with `while (a.length > n) a.pop();` | No declaration of the module keeps a note on an array. |
 | COMPILE.MODULE.SIZE.INLINE | An op with one call prints its body at the call | Each argument is a name. The body is an expression that reads only its parameters and globals, and it has no assignment or function. |
 | COMPILE.MODULE.FIELDS | A fold that makes a new record at each item keeps the fields of the record in names | Each value of the state is the first value, the state or a record with the same fields. No other code reads the whole state, in the loop or after it. The step is an op with one call (COMPILE.MODULE.SIZE.INLINE). |
+| COMPILE.MODULE.FIELDS.HELD | A step tests only the parts of the check that read a changed field | The first value and each step passed the same check. The code shows a call of the check for the first value. |
 | COMPILE.MODULE.NAMES | The printer refuses a module that reads a name with no declaration | The result is `{ ok: false }` with the name in its reason. A read before the declaration in the same function is a refusal too. A name that a copy of a function of a domain reads from its host is not a refusal. |
 | COMPILE.MODULE.FAULT | With `faults` at `throw`, a fault of the printed code leaves the run | Each copy of a function of a domain has a wrapper that gives the error of Vex for each exception. Each other catch rethrows each value that is not the error of Vex. No op prints at its call. |
 | COMPILE.MODULE.BYTES | A committed module equals its print | The workflow `module-bytes.yml` prints each module from a pinned commit and compares the bytes. |
@@ -2400,7 +2402,7 @@ Thus the new merge is faster for a wide node. A node with three children takes 9
 The target of the module is at most 1.4 times the time of code by hand. There are two versions by hand, and they give different answers:
 
 - `joinShapes` is the code of ireko that the module replaces. The gate `shape-speed.ts` holds the limit against it.
-- `nodeShapeByHand` is a version for speed only. It has one list for each axis, and it sorts that list in place. The module does not hold the limit against it.
+- `nodeShapeByHand` is a version for speed only. It has one list for each axis, and it sorts that list in place. The bench prints the ratio against it and a verdict, and this verdict is report only until CI has five reads.
 
 Five nightly runs from 2026-12-24 to 2026-12-28 gave the first ratio, before the repair below. Each cell is the median of 6 rounds in fresh processes.
 
@@ -2460,3 +2462,47 @@ The bytes are not a time. A local run on an AMD Ryzen 9 9950X gave these times i
 The second row shows the cause: the change of the fold alone removes the loss. No run in CI has these prints yet.
 
 The gate `shape-speed.ts` reads the time in CI. Its reads before this repair were of a print with `faults` at `throw`. That print has a wrapper for each function of a domain, and it prints no op at its call. The build of ireko has `faults` at `value`, so the gate reads that print. The ratios in the table of the nightly runs are of the print with `throw`.
+
+##### The differences from the code by hand
+
+After COMPILE.MODULE.FIELDS, the module still took 1.4 to 1.8 times the time of `nodeShapeByHand`. Two sorts of the events took 37 % to 50 % of a call. Each row below is one difference between the printed module and the code by hand. The numbers are the ratio to the code by hand before and after a change of that difference only.
+
+| Difference | 3 | 12 | 200 on one level | 200 on different levels | 1,111 nodes |
+|---|---|---|---|---|---|
+| Each sort value came from a call that V8 can not inline, and each merge looked for the runs again | 1.81 → 1.65 | 1.65 → 1.40 | 1.58 → 1.40 | 1.40 → 1.45 | 1.83 → 1.70 |
+| Each step of the fold tested the unchanged fields of its band again | 1.65 → 1.63 | 1.40 → 1.31 | 1.40 → 1.41 | 1.45 → 1.27 | 1.70 → 1.70 |
+| The event `nothing` came first, so the second sort got a list that was not sorted | 1.63 → 1.42 | 1.31 → 1.20 | 1.41 → 1.33 | 1.27 → 1.25 | 1.70 → 1.53 |
+| A short list used the merge, and the copy of the result called a function for each item | 1.42 → 1.24 | 1.20 → 1.19 | 1.33 → 1.30 | 1.25 → 1.27 | 1.53 → 1.34 |
+
+These numbers are from one local run with 11 rounds, and each arm had its own process. A difference of 0.05 is noise. The run gives the order of the differences only, and it is not a basis for a limit. No run of CI has these prints yet.
+
+The repair of each row is COMPILE.MODULE.SORT.KEYS, COMPILE.MODULE.FIELDS.HELD, a change of the program, and COMPILE.MODULE.SORT.KEYS with COMPILE.MODULE.LIST.COPY. In the program, `nothing` is the last event, and the op `place` puts it after each other event. Thus the second sort gets a sorted list, unless a band has an infinite start.
+
+| Print of `NODE_SHAPE` | Bytes | Bytes with gzip |
+|---|---|---|
+| Before | 7,404 | 2,442 |
+| With the sort values at the sort | 7,739 | 2,550 |
+| With the shorter check of the fold | 7,687 | 2,542 |
+| With the event `nothing` at the end | 7,726 | 2,560 |
+| With the insertion sort and the copy by the engine | 7,956 | 2,632 |
+
+These differences are left. Each number is the part of the time of the code by hand, in local runs:
+
+- The copy of the result takes at most 0.08 for 3 children. A proof that no array of the result is an array of the input removes it.
+- The columns of the two input lists take approximately 0.04 for 3 children and for the tree. A read of the list at the record removes them.
+- The check of each new band takes at most 0.05.
+- One sort with two sort values, a sort of the places, and typed arrays gave no gain.
+
+###### The module of the whole sheet (COMPILE.MODULE.SHEET.SPEED)
+
+The compiler gate also has the shapes module as a sheet, over a tree of 1,111 nodes. The code by hand gives arrays of bands. The case `shapes` prints the module with list envelopes. So the module makes a key and a result object for each band, in three columns. The code by hand does not do this work.
+
+The case `shapesPlain` prints the same sheet with `lists: "plain"`. Then both arms give arrays of bands, and the limit is the goal of 1.4. The table has the medians of 7 local runs, and the heap bytes of one call. It is not a basis for a limit.
+
+| Form | Before | After | Heap bytes of a call |
+|---|---|---|---|
+| List envelopes (`shapes`) | 1.09 | 1.01 | 12.9 MB |
+| Plain lists (`shapesPlain`) | 0.76 | 0.63 | 8.5 MB |
+| The code by hand | 1 | 1 | 5.5 MB |
+
+The machine of these runs has a large cache, so an allocation costs less there than on a runner of CI. One nightly job on an Intel Xeon 8573C gave 1.43 for `shapes` before these changes. The local ratio of that print was 1.09. So the local ratios do not show that a case is under its limit on a runner.

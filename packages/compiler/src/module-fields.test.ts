@@ -31,6 +31,30 @@ const RangeDomain = defineDomain({
   samples: (): readonly Range[] => [{ lo: 0, hi: 1 }, { lo: -2, hi: 5 }],
 }) as AnyDomain;
 
+/** The range with a check in three parts. The first part reads the two fields, so a step that sets one field keeps two parts. */
+const PartsDomain = defineDomain({
+  name: "Parts",
+  size: "fixed",
+  is: (u: unknown): u is Range => typeof u === "object" && u !== null && Object.keys(u).length === 2 && typeof (u as Partial<Range>).lo === "number" && typeof (u as Partial<Range>).hi === "number",
+  valid: (r: Range): boolean => (r.lo > 0 || r.hi > 0) && r.lo < 1000 && r.hi < 1000,
+  ops: {
+    low: { fn: (r: Range): number => r.lo, params: [], returns: "number" },
+    high: { fn: (r: Range): number => r.hi, params: [], returns: "number" },
+    until: { fn: (r: Range, b: number): Range => ({ lo: r.lo, hi: b }), params: ["number"], returns: "domain" },
+    from: { fn: (r: Range, a: number): Range => ({ lo: a, hi: r.hi }), params: ["number"], returns: "domain" },
+    both: { fn: (r: Range, a: number): Range => ({ lo: a, hi: r.lo }), params: ["number"], returns: "domain" },
+  },
+  samples: (): readonly Range[] => [{ lo: 0, hi: 1 }, { lo: 2, hi: 5 }],
+}) as AnyDomain;
+
+/** A domain of the numbers with the op that makes a range of `PartsDomain`. */
+const SpanDomain = defineDomain({
+  name: "Span",
+  is: (u: unknown): u is number => typeof u === "number",
+  primitive: "number",
+  ops: { span: { fn: (a: number, b: number): Range => ({ lo: a, hi: b }), params: ["number"], returns: "domain:Parts" } },
+}) as AnyDomain;
+
 /** The options of a build. A test gives `faults` for its own form, because the setup of the tests has the default `throw`. */
 const OPTIONS: ModuleOptions = { faults: "value", domains: [NumDomain, BoolDomain, RangeDomain], schema: { fields: { r: "domain:Range", rs: { list: "domain:Range" } } } };
 /** This function gives a record: the first value of the state and the list of the fold. */
@@ -47,13 +71,13 @@ function valuesOf(e: Expr, options: ModuleOptions, records: readonly unknown[]):
 }
 
 /** This function compares the module of a program with the interpreter at each key, with fuse true and fuse false (P17). It gives the fused text. */
-function expectSame(e: Expr, records: readonly unknown[] = RECORDS): string {
+function expectSame(e: Expr, records: readonly unknown[] = RECORDS, options: ModuleOptions = OPTIONS): string {
   const s = space.array(records);
-  const expected = s.keys.map((origin) => evaluate(e, { space: s, origin, vars: {}, domains: OPTIONS.domains ?? [] })).map((r) => (r.ok ? r.value : "error"));
-  const fused = valuesOf(e, OPTIONS, records);
+  const expected = s.keys.map((origin) => evaluate(e, { space: s, origin, vars: {}, domains: options.domains ?? [] })).map((r) => (r.ok ? r.value : "error"));
+  const fused = valuesOf(e, options, records);
   expect(fused.values).toStrictEqual(expected);
   for (const more of [{ fuse: false }, { faults: "throw" }] as const) {
-    const other = valuesOf(e, { ...OPTIONS, ...more }, records);
+    const other = valuesOf(e, { ...options, ...more }, records);
     expect(other.values).toStrictEqual(expected);
     // An op prints at its call only with fusion and with faults at `value`, so the other two forms keep the record.
     expect(other.source).not.toMatch(NAMES);
@@ -128,12 +152,47 @@ describe("COMPILE.MODULE.FIELDS: the programs", () => {
   });
 });
 
+/** This function gives a clean list of numbers of the input. */
+const list = (xs: readonly number[]): object => vexList(xs.map((x, i) => ({ key: String(i), result: { ok: true, value: x } })));
+/** This function gives the line that tests each part of the check. */
+const whole = (a: string, b: string): string => `    if (!((${a} > 0 || ${b} > 0) && ${a} < 9 && ${b} < 9)) F();`;
+
+describe("COMPILE.MODULE.FIELDS.HELD: the check of a state", () => {
+  const partsOptions: ModuleOptions = { ...OPTIONS, domains: [NumDomain, BoolDomain, SpanDomain, PartsDomain], schema: { fields: { r: "domain:Parts", a: "number", xs: { list: "number" } } } };
+  /** This function gives a fold whose first value is the result of an op, or a value of the input. */
+  const heldFold = (first: Expr, step: Expr): Expr => fold(axes.list(ref("xs")), { s: first }, { s: step }, op("subtract", op("high", s), op("low", s)), undefined, ["q"]);
+  const spanned = op("span", ref("a"), lit(1));
+
+  it("COMPILE.MODULE.FIELDS.HELD: a program tests the changed field, and a value of the input keeps the whole test", () => {
+    const records = [{ r: { lo: 1, hi: 2 }, a: 1, xs: list([1, 2, -5, 3]) }, { r: { lo: -3, hi: 2 }, a: -1, xs: list([4, -1]) }, { r: { lo: 5, hi: 2 }, a: 2000, xs: list([]) }, { r: { lo: 5, hi: 2 }, a: 20, xs: list([999, 1000]) }];
+    const text = expectSame(heldFold(spanned, op("until", s, q)), records, partsOptions);
+    expect(text).toMatch(/if \(!\(\(l\d+_lo > 0 \|\| n\d+_hi > 0\) && n\d+_hi < 1000\)\) F\(\);/);
+    const input = expectSame(heldFold(ref("r"), op("until", s, q)), records, partsOptions);
+    expect(input).toMatch(/if \(!\(\(l\d+_lo > 0 \|\| n\d+_hi > 0\) && l\d+_lo < 1000 && n\d+_hi < 1000\)\) F\(\);/);
+  });
+
+  it("COMPILE.MODULE.FIELDS.HELD: random folds give the values of the interpreter, with fuse true and fuse false", async () => {
+    const end = fc.constantFrom(-2, -1, 0, 1, 2, 998, 999, 1000, 1001);
+    const single = fc.constantFrom(op("until", s, q), op("until", s, q), op("from", s, q), op("from", s, q), op("both", s, q), op("span", q, q), op("until", s, op("low", s)), s);
+    const step = fc.oneof(single, fc.tuple(single, single).map(([yes, no]) => op("if", op("gt", op("high", s), q), yes, no)));
+    const rows = fc.array(fc.record({ r: fc.record({ lo: end, hi: end }), a: end, xs: fc.array(end, { maxLength: 5 }).map(list) }), { minLength: 1, maxLength: 3 });
+    let held = 0;
+    await fc.assert(fc.property(step, fc.constantFrom(spanned, ref("r")), rows, (x, first, records) => {
+      if (/if \(!\((?:\([^()]*\) && )?[nl]\d+_(?:lo|hi) < 1000\)\) F/.test(expectSame(heldFold(first, x), records, partsOptions))) held++;
+    }), { numRuns: 300 });
+    expect(held).toBeGreaterThan(10);
+  });
+});
+
 /** The check of a domain with the fields `a` and `b`. */
 const CHECKED = ["k_domain_P", "const k_domain_P = (x) => ((x.a > 0 && x.b.c !== x.a) ? x : F());"] as const;
 const DECLS = new Map<string, string>([CHECKED, ["k_value", "const k_value = (x) => (x === undefined ? F() : x);"]]);
 
 /** This function gives the lines of a loop with one step and one read. */
 const loopOf = (step: string, read = "use(l1.a, l1.b);", init = "G(c1)"): readonly string[] => [`  let l1 = ${init};`, "  for (let i = 0; i < n; i++) {", `    l1 = ${step};`, "  }", `  ${read}`];
+
+/** The lines of a first value that passed the check of the domain, as the printer writes a constant of the run. */
+const PASSED = ["  const c1 = T(() => k_domain_P(op_1(0)));"];
 
 /** This function gives the lines of the step after the rule. */
 const stepOf = (step: string, decls: ReadonlyMap<string, string> = DECLS): readonly string[] => {
@@ -215,6 +274,28 @@ describe("COMPILE.MODULE.FIELDS: the lines", () => {
   it("COMPILE.MODULE.FIELDS: each state of the lines has its own names, and the lines after its block stay", () => {
     const out = fieldStates(DECLS, ["  {", ...stateOf("l1"), "  }", "  use(l1.a);", "  {", ...stateOf("l23"), "  }"]);
     expect(out).toStrictEqual(["  {", ...namedOf("1"), "  }", "  use(l1.a);", "  {", ...namedOf("23"), "  }"]);
+  });
+
+  it("COMPILE.MODULE.FIELDS.HELD: a state that passed its check tests only the parts that read a changed field", () => {
+    const decls = new Map([["k_domain_P", "const k_domain_P = (x) => (((x.a > 0 || x.b > 0) && x.a < 9 && x.b < 9) ? x : F());"]]);
+    const checkOf = (code: string, first: readonly string[] = PASSED, init = "G(c1)"): readonly string[] => fieldStates(decls, [...first, ...loopOf(code, undefined, init)]).filter((x) => x.includes("F()"));
+    // The part that joins its tests with || keeps its parentheses.
+    expect(checkOf("k_domain_P({ a: l1.a, b: y2.b })")).toStrictEqual(["    if (!((l1_a > 0 || n1_b > 0) && n1_b < 9)) F();"]);
+    expect(checkOf("k_domain_P({ a: y2.b, b: l1.a })")).toStrictEqual([whole("n1_a", "n1_b")]);
+    // A step that keeps each field has nothing to check.
+    expect(checkOf("p ? k_domain_P({ a: 1, b: 2 }) : k_domain_P(l1)")).toStrictEqual([whole("n1_a", "n1_b").replace("    ", "      ")]);
+    // A first value with no proof of the check keeps the whole test. The name of a constant can hold the error sentinel.
+    const kept = [whole("l1_a", "n1_b")];
+    for (const [first, init] of [[[], "G(c1)"], [["  const c1 = T(() => op_1(0));"], "G(c1)"], [["  const c1 = T(() => { return k_domain_P(op_1(0)); });"], "G(c1)"], [["  const c1 = {"], "G(c1)"], [["  const c1 = T(() => k_domain_Q(op_1(0)));"], "G(c1)"], [PASSED, "R[0].r"], [PASSED, "c1"], [PASSED, "T(() => k_domain_P(y2))"], [PASSED, "f(c1)"], [PASSED, "G(c1, 1)"], [PASSED, "o.G(c1)"]] as const) expect(checkOf("k_domain_P({ a: l1.a, b: y2.b })", first, init)).toStrictEqual(kept);
+    for (const init of ["k_domain_P(y2)", "k_value(k_domain_P(y2))"]) expect(checkOf("k_domain_P({ a: l1.a, b: y2.b })", PASSED, init)).toHaveLength(1);
+    for (const init of ["k_domain_P(y2)", "k_value(k_domain_P(y2))"]) expect(checkOf("k_domain_P({ a: l1.a, b: y2.b })", PASSED, init)).not.toStrictEqual(kept);
+  });
+
+  it("COMPILE.MODULE.FIELDS.HELD: a step that sets the state with no check of the domain keeps the whole test", () => {
+    const decls = new Map([...DECLS, ["k_domain_Q", "const k_domain_Q = (x) => ((x.a > 5 && x.b > 5) ? x : F());"]]);
+    // The second way has the check Q and not the check P, so no check holds at each step.
+    const out = fieldStates(decls, [...PASSED, ...loopOf("p ? k_domain_P({ a: l1.a, b: 2 }) : k_domain_Q({ a: 1, b: l1.b })")]);
+    expect(out.filter((x) => x.includes("F()"))).toStrictEqual([`      ${failed("l1_a", "n1_b")}`, "      if (!(n1_a > 5 && l1_b > 5)) F();"]);
   });
 
   const step = "k_domain_P({ a: l1.a + 1, b: 2 })";

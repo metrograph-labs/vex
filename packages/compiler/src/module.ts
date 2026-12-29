@@ -457,6 +457,13 @@ interface FixColumn {
   readonly kind: Kind;
 }
 
+/** The sort value of the option `by` of `sortBy`: the name of the item, the code that reads that name, and its kind. */
+interface SortValue {
+  readonly item: string;
+  readonly code: string;
+  readonly number: boolean;
+}
+
 /** The code of the step of one name of a loop: the statements of its new value and the statement that sets it. */
 interface StepPart {
   readonly name: string;
@@ -594,10 +601,15 @@ const PAIRS_START = "\u0005";
 const PAIRS_END = "\u0006";
 /** The mark of the read of the key of an item. */
 const KEY_AT = "\u0007";
+/** The marks of code that only a list of values needs: its start and its end. */
+const VALUES_START = "\u000e";
+const VALUES_END = "\u000f";
 // oxlint-disable-next-line eslint/no-control-regex -- the marks are control characters, because the text of a program has none in the code
-const MARK = /[\u0001-\u0007]/;
+const MARK = /[\u0001-\u0007\u000e\u000f]/;
 // oxlint-disable-next-line eslint/no-control-regex -- see the comment above
-const KEY_PARTS = /\u0001[^\u0002]*\u0002|\u0005[^\u0006]*\u0006|[\u0003\u0004]/g;
+const KEY_PARTS = /\u0001[^\u0002]*\u0002|\u0005[^\u0006]*\u0006|[\u0003\u0004\u000e\u000f]/g;
+// oxlint-disable-next-line eslint/no-control-regex -- see the comment above
+const VALUE_PARTS = /\u000e[^\u000f]*\u000f/g;
 
 /** This function gives the code of an item of a list: a pair of its key and its value, or only its value (`itemsAs`). */
 const itemPair = (key: string, value: string): string => `${PAIR_START}${key}${PAIR_VALUE}${value}${PAIR_END}`;
@@ -611,6 +623,9 @@ const keylessAfter = (lines: readonly string[]): boolean => !readsKey(lines) || 
 /** This function gives code that is in a module only when its lists are arrays of pairs (`itemsAs`). */
 const onlyPairs = (code: string): string => `${PAIRS_START}${code}${PAIRS_END}`;
 
+/** This function gives code that is in a module only when its lists are arrays of values (`itemsAs`). */
+const onlyValues = (code: string): string => `${VALUES_START}${code}${VALUES_END}`;
+
 /**
  * This function gives a text of the printer with its lists in one form (COMPILE.MODULE.FUSE.VALUES). With `values`, a
  * list is an array of the values of its items. Else it is an array of pairs of a key and a value. The printer decides
@@ -622,7 +637,7 @@ function itemsAs(text: string, values: boolean): string {
   if (!MARK.test(text)) return text;
   const chosen = values
     ? text.replaceAll(KEY_PARTS, "")
-    : text.replaceAll(PAIR_START, "[").replaceAll(PAIR_VALUE, ", ").replaceAll(PAIR_END, "]").replaceAll(AT, "[1]").replaceAll(PAIRS_START, "").replaceAll(PAIRS_END, "");
+    : text.replaceAll(VALUE_PARTS, "").replaceAll(PAIR_START, "[").replaceAll(PAIR_VALUE, ", ").replaceAll(PAIR_END, "]").replaceAll(AT, "[1]").replaceAll(PAIRS_START, "").replaceAll(PAIRS_END, "");
   return chosen.replaceAll(KEY_AT, values ? NO_KEY : "[0]");
 }
 
@@ -1048,26 +1063,39 @@ function helperTexts3() {
   } satisfies HelperTexts;
 }
 
-/** This function gives the text of the helper `name`, a sort in place by a key. The lines `check` test the sort values. */
+/**
+ * This function gives the text of the helper `name`, a sort in place by the sort values `k`. The lines `check` test the
+ * sort values.
+ */
 function keySort(name: string, check: readonly string[]): string {
   return [
-    `function ${name}(l, f) {`,
+    `function ${name}(l, k) {`,
     "  const n = l.length;",
-    "  let k = new Array(n), b = new Array(n), h = new Array(n);",
-    `  for (let i = 0; i < n; i++) k[i] = f(l[i]${AT});`,
     ...check,
-    "  for (let c = 2; c > 1; [l, b, k, h] = [b, l, h, k]) {",
-    "    c = 0;",
-    "    for (let i = 0; i < n; c++) {",
-    "      let m = i + 1;",
-    "      while (m < n && k[m - 1] <= k[m]) m++;",
-    "      let p = i, q = m, e = m + 1;",
-    "      while (e < n && k[e - 1] <= k[e]) e++;",
-    "      for (e = Math.min(e, n); i < e; i++) {",
-    "        const s = p < m && (q >= e || k[p] <= k[q]) ? p++ : q++;",
-    "        h[i] = k[s]; b[i] = l[s];",
-    "      }",
+    "  if (n <= 48) {",
+    "    for (let i = 1; i < n; i++) {",
+    "      const v = k[i], x = l[i];",
+    "      let j = i;",
+    "      for (; j > 0 && k[j - 1] > v; j--) { k[j] = k[j - 1]; l[j] = l[j - 1]; }",
+    "      k[j] = v; l[j] = x;",
     "    }",
+    "    return l;",
+    "  }",
+    "  let r = [0];",
+    "  for (let i = 1; i < n; i++) if (k[i - 1] > k[i]) r.push(i);",
+    "  if (r.length < 2) return l;",
+    "  let b = new Array(n), h = new Array(n);",
+    "  for (r.push(n); r.length > 2; [l, b, k, h] = [b, l, h, k]) {",
+    "    const s = [0];",
+    "    for (let j = 1, i = 0; j < r.length; j += 2) {",
+    "      const m = r[j], e = j + 1 < r.length ? r[j + 1] : m;",
+    "      for (let p = i, q = m; i < e; i++) {",
+    "        const t = p < m && (q >= e || k[p] <= k[q]) ? p++ : q++;",
+    "        h[i] = k[t]; b[i] = l[t];",
+    "      }",
+    "      s.push(e);",
+    "    }",
+    "    r = s;",
     "  }",
     "  return l;",
     "}",
@@ -1104,11 +1132,11 @@ function helperTexts4() {
       "  return l;",
       "}",
     ].join("\n"),
-    // The option by: the array k holds the sort value of each item, so the sort makes no pair for an item. f runs once
-    // for each item, in order, and the array l does not change before the check of the sort values. The sort is a merge of
-    // sorted runs, with no call of a comparator. Each pass reads two runs from i: they end before m and before e. It puts
-    // their merge into b, and it puts the sort values into h. Of two equal values, the item of the first run comes first.
-    // The passes end when a pass finds two runs or fewer. A sorted list needs one pass.
+    // The option by: the array k holds the sort value of each item, so the sort makes no pair for an item. The code before
+    // the call fills k (COMPILE.MODULE.SORT.KEYS), and the array l does not change before the check of the sort values. The
+    // sort is a merge of sorted runs, with no call of a comparator. The array r holds the start of each run and the end of
+    // the list. Each pass merges two runs, which end before m and before e, into b, and it puts their sort values into h.
+    // Of two equal values, the item of the first run comes first. A sorted list has one run, so it needs no pass.
     SKI: () => keySort("SKI", ['  const t = n > 0 ? typeof k[0] : "number";', '  for (const v of k) if (typeof v !== t || (t !== "number" && t !== "string") || v !== v) F();']),
     // Each sort value has the kind "number", and the check of that kind refuses each value that is not finite.
     SKN: () => keySort("SKN", []),
@@ -1148,7 +1176,8 @@ function helperTexts4() {
     FSC: () => `function FSC(l) { return l.length === 0 ? F() : l[0]${AT}; }`,
     LOC: () => 'function LOC(l, h) { return { kind: "vex.list", items: l.map(([k, v]) => ({ key: `${k}`, result: { ok: true, value: h > 0 ? LOC(v, h - 1) : v } })) }; }',
     LSC: () => 'function LSC(l, h) { return Object.freeze({ kind: "vex.list", items: Object.freeze(l.map(([k, v]) => ({ key: `${k}`, result: { ok: true, value: h > 0 ? LSC(v, h - 1) : v } }))) }); }',
-    LPC: () => `function LPC(l, h) { return l.map(h > 0 ? (x) => LPC(x${AT}, h - 1) : (x) => x${AT}); }`,
+    // A list of values is a copy of the array of the engine, which calls no function for an item (COMPILE.MODULE.LIST.COPY).
+    LPC: () => `function LPC(l, h) { return ${onlyValues("h > 0 ? l.map((x) => LPC(x, h - 1)) : l.slice()")}${onlyPairs("l.map(h > 0 ? (x) => LPC(x[1], h - 1) : (x) => x[1])")}; }`,
     // LV and LVC keep one object on the array. A clean list gives the same object from both.
     LVC: () => [
       "function LVC(l, h) {",
@@ -4740,11 +4769,23 @@ class Printer {
     // sortBy is the sink of a chain: a clean list that is fresh is its own sort buffer (COMPILE.MODULE.FUSE).
     const inPlace = op === "sortBy" && clean && list.v.list?.fresh === true;
     const helper = inPlace ? (by === undefined ? "SBI" : by.number ? "SKN" : "SKI") : clean ? (`${plain}C` as const) : plain;
-    const args = [...parts.map((x) => x.v.code), ...(clean ? [] : [String(strict)]), ...(by === undefined ? [] : [by.code])];
+    const keys = inPlace && by !== undefined ? this.#sortKeys((parts[0] as Code).v.code, by) : undefined;
+    const args = keys?.args ?? [...parts.map((x) => x.v.code), ...(clean ? [] : [String(strict)]), ...(by === undefined ? [] : [`((${by.item}) => ${by.code})`])];
     // The new list has some items of the list, so it keeps the facts of the list. V removes each error item. The array
     // of a sort in place is new, or no other part holds it.
     const facts: ListInfo = { ...(list.v.list as ListInfo), clean: true, fresh: inPlace };
-    return { s: stmtsOf(...parts), v: { code: `${this.use(helper)}(${args.join(", ")})`, kind: undefined, safe: false, deps, list: facts } };
+    return { s: [...stmtsOf(...parts), ...(keys?.s ?? [])], v: { code: `${this.use(helper)}(${args.join(", ")})`, kind: undefined, safe: false, deps, list: facts } };
+  }
+
+  /**
+   * This method prints the loop that fills the array of the sort values of the list `list` (COMPILE.MODULE.SORT.KEYS). A
+   * helper that calls a function for each item gets the functions of all the sorts. Thus V8 does not inline them, and each
+   * number of such a function needs an object. The loop is at the sort, so V8 sees one op, and the array holds numbers.
+   */
+  #sortKeys(list: string, by: SortValue): { readonly s: readonly string[]; readonly args: readonly string[] } {
+    const [a, k, q] = [/^\w+$/.test(list) ? list : this.fresh("a"), this.fresh("k"), this.fresh("q")];
+    const s = [...(a === list ? [] : [`const ${a} = ${list};`]), `const ${k} = new Array(${a}.length);`, `for (let ${q} = 0; ${q} < ${a}.length; ${q}++) {`, `  const ${by.item} = ${a}[${q}]${AT};`, `  ${k}[${q}] = ${by.code};`, "}"];
+    return { s, args: [a, k] };
   }
 
   /**
@@ -4771,10 +4812,10 @@ class Printer {
   }
 
   /**
-   * This method gives the function of the option `by` of `sortBy` (COMPILE.MODULE.SORT.BY), or undefined without the
-   * option. The function applies the op of the static site of the kind of the items. An empty list applies no op.
+   * This method gives the sort value of the option `by` of `sortBy` (COMPILE.MODULE.SORT.BY), or undefined without the
+   * option. The code applies the op of the static site of the kind of the items. An empty list applies no op.
    */
-  #sortValue(options: readonly Expr[], info: ListInfo): { readonly code: string; readonly number: boolean } | undefined {
+  #sortValue(options: readonly Expr[], info: ListInfo): SortValue | undefined {
     const by = (options[0] as { readonly value?: { readonly by?: unknown } } | undefined)?.value?.by;
     if (by === undefined) return undefined;
     if (typeof by !== "string") throw new NotStandalone('the option "by" of "sortBy" is not a literal text');
@@ -4782,7 +4823,7 @@ class Printer {
     if (info.item === undefined) throw new NotStandalone(`the kinds of the items of "sortBy" do not decide the op "${by}" of the option by`);
     const x = this.fresh("x");
     const value = this.#opCall(by, [bare({ code: x, kind: info.item, safe: true, deps: NO_DEPS, plain: true })], NO_DEPS);
-    return { code: `((${x}) => ${value.v.code})`, number: value.v.kind === "number" };
+    return { item: x, code: value.v.code, number: value.v.kind === "number" };
   }
 
   /**
