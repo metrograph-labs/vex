@@ -52,11 +52,10 @@ function T(f) { try { return f(); } catch { return E; } }
 const op_2_0 = (from, to, min, max) => ({ from, to, min, max });
 const k_domain_Band = (x) => ((!Number.isNaN(x.from) && !Number.isNaN(x.to) && !Number.isNaN(x.min) && !Number.isNaN(x.max)) ? x : F());
 const op_3_1 = (a, along, across) => ({ from: a.from + along, to: a.to + along, min: a.min + across, max: a.max + across });
-const op_2_2 = _zero => ({ from: Number.POSITIVE_INFINITY, to: Number.NEGATIVE_INFINITY, min: Number.POSITIVE_INFINITY, max: Number.NEGATIVE_INFINITY });
+const op_2_2 = _zero => ({ from: 0, to: -1, min: 0, max: -1 });
 const op_3_3 = a => a.to > a.from && a.max >= a.min;
 const k_number = (x) => (Number.isFinite(x) ? x : F());
 const op_3_7 = (a, b) => a.from === b.from;
-const k_value = (x) => (x === undefined || x === null || (typeof x === "number" && !Number.isFinite(x)) ? F() : x);
 const op_3_11 = (a, b) => a.to === b.from && a.min === b.min && a.max === b.max;
 const is_3 = u => typeof u === "object" && u !== null && [Object.prototype, null].includes(Object.getPrototypeOf(u)) && Object.keys(u).length === 4 && typeof u.from === "number" && typeof u.to === "number" && typeof u.min === "number" && typeof u.max === "number";
 export function nodeShape(records, vars) {
@@ -120,7 +119,7 @@ export function nodeShape(records, vars) {
           o21.length = m27;
         }
       }
-      b30 = SKN(SKN(o21, ((x28) => k_number((Number.isFinite(x28.from) ? x28.from : 0)))), ((x29) => k_number((Number.isFinite(x29.from) ? 0 : x29.from < 0 ? -1 : 1))));
+      b30 = SKN(SKN(o21, ((x28) => k_number((Number.isFinite(x28.from) ? x28.from : 0)))), ((x29) => k_number((x29.to < x29.from ? 2 : Number.isFinite(x29.from) ? 0 : x29.from < 0 ? -1 : 1))));
     } catch {
       b30 = E;
     }
@@ -138,12 +137,16 @@ export function nodeShape(records, vars) {
         const y39 = A37[q38][1];
         let t47;
         if ((!(op_3_7(y39, l31)))) {
-          let l41 = G(c20);
+          let { from: l41_from, to: l41_to, min: l41_min, max: l41_max } = G(c20);
           for (let q44 = 0; q44 < l32.length; q44++) {
             const y45 = l32[q44][1];
-            l41 = k_domain_Band(k_value((y45.min < l41.min ? y45.max > l41.max ? y45 : { from: l41.from, to: l41.to, min: y45.min, max: l41.max } : y45.max > l41.max ? { from: l41.from, to: l41.to, min: l41.min, max: y45.max } : l41)));
+            const n41_min = l41_max < l41_min || y45.min < l41_min ? y45.min : l41_min;
+            const n41_max = l41_max < l41_min || y45.max > l41_max ? y45.max : l41_max;
+            if (!(!Number.isNaN(l41_from) && !Number.isNaN(l41_to) && !Number.isNaN(n41_min) && !Number.isNaN(n41_max))) F();
+            l41_min = n41_min;
+            l41_max = n41_max;
           }
-          t47 = k_domain_Band((({ from: l31.from + 0, to: y39.from + 0, min: l41.min, max: l41.max })));
+          t47 = k_domain_Band((({ from: l31.from + 0, to: y39.from + 0, min: l41_min, max: l41_max })));
         } else {
           t47 = G(c20);
         }
