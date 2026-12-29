@@ -26,6 +26,8 @@
  *
  * - `default` has the limit 0.25 and no jobs. Its second arm is tier 1 (`compileTier1`), and its first arm is `evaluate`
  *   on the default path of `installTier2`. A program that stays in tier 1 has a ratio near 1, so it fails.
+ * - `shapesPlain` has the limit 1.4 and no jobs. It is the goal of the fusion, and not a derivation: the shapes module takes
+ *   at most 1.4 times the time of the hand code when both give arrays of bands.
  *
  * With 5 to 8 jobs for each model, some values of `maxSlow` are 5 or more, so their check (b) adds nothing to check (a).
  * More jobs make the Wilson interval narrower. To add jobs, give their logs to `derive-limits.ts` and copy the table that it
@@ -101,10 +103,11 @@ export const LIMITS = {
   walk: { other: { limit: 1, slow: 1 } },
   schema: { other: { limit: 0.6, slow: 0.6 } },
   default: { other: { limit: 0.25, slow: 0.25 } },
+  shapesPlain: { other: { limit: 1.4, slow: 1.4 } },
 } as const satisfies Readonly<Record<string, Readonly<Record<string, ProcessLimits>> & { readonly other: ProcessLimits }>>;
 
 /** The name of a case of the limits. */
 export type LimitCase = keyof typeof LIMITS;
 
 /** The cases with no jobs. Their limits are a rule, not a derivation. */
-export const RULE_CASES: readonly LimitCase[] = ["walk", "schema", "default"];
+export const RULE_CASES: readonly LimitCase[] = ["walk", "schema", "default", "shapesPlain"];

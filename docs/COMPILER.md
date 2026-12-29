@@ -2492,3 +2492,17 @@ These differences are left. Each number is the part of the time of the code by h
 - The columns of the two input lists take approximately 0.04 for 3 children and for the tree. A read of the list at the record removes them.
 - The check of each new band takes at most 0.05.
 - One sort with two sort values, a sort of the places, and typed arrays gave no gain.
+
+###### The module of the whole sheet (COMPILE.MODULE.SHEET.SPEED)
+
+The compiler gate also has the shapes module as a sheet, over a tree of 1,111 nodes. The code by hand gives arrays of bands. The case `shapes` prints the module with list envelopes. So the module makes a key and a result object for each band, in three columns. The code by hand does not do this work.
+
+The case `shapesPlain` prints the same sheet with `lists: "plain"`. Then both arms give arrays of bands, and the limit is the goal of 1.4. The table has the medians of 7 local runs, and the heap bytes of one call. It is not a basis for a limit.
+
+| Form | Before | After | Heap bytes of a call |
+|---|---|---|---|
+| List envelopes (`shapes`) | 1.09 | 1.01 | 12.9 MB |
+| Plain lists (`shapesPlain`) | 0.76 | 0.63 | 8.5 MB |
+| The code by hand | 1 | 1 | 5.5 MB |
+
+The machine of these runs has a large cache, so an allocation costs less there than on a runner of CI. One nightly job on an Intel Xeon 8573C gave 1.43 for `shapes` before these changes. The local ratio of that print was 1.09. So the local ratios do not show that a case is under its limit on a runner.

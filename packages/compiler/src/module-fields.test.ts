@@ -152,9 +152,13 @@ describe("COMPILE.MODULE.FIELDS: the programs", () => {
   });
 });
 
+/** This function gives a clean list of numbers of the input. */
+const list = (xs: readonly number[]): object => vexList(xs.map((x, i) => ({ key: String(i), result: { ok: true, value: x } })));
+/** This function gives the line that tests each part of the check. */
+const whole = (a: string, b: string): string => `    if (!((${a} > 0 || ${b} > 0) && ${a} < 9 && ${b} < 9)) F();`;
+
 describe("COMPILE.MODULE.FIELDS.HELD: the check of a state", () => {
   const partsOptions: ModuleOptions = { ...OPTIONS, domains: [NumDomain, BoolDomain, SpanDomain, PartsDomain], schema: { fields: { r: "domain:Parts", a: "number", xs: { list: "number" } } } };
-  const list = (xs: readonly number[]): object => vexList(xs.map((x, i) => ({ key: String(i), result: { ok: true, value: x } })));
   /** This function gives a fold whose first value is the result of an op, or a value of the input. */
   const heldFold = (first: Expr, step: Expr): Expr => fold(axes.list(ref("xs")), { s: first }, { s: step }, op("subtract", op("high", s), op("low", s)), undefined, ["q"]);
   const spanned = op("span", ref("a"), lit(1));
@@ -274,7 +278,6 @@ describe("COMPILE.MODULE.FIELDS: the lines", () => {
 
   it("COMPILE.MODULE.FIELDS.HELD: a state that passed its check tests only the parts that read a changed field", () => {
     const decls = new Map([["k_domain_P", "const k_domain_P = (x) => (((x.a > 0 || x.b > 0) && x.a < 9 && x.b < 9) ? x : F());"]]);
-    const whole = (a: string, b: string): string => `    if (!((${a} > 0 || ${b} > 0) && ${a} < 9 && ${b} < 9)) F();`;
     const checkOf = (code: string, first: readonly string[] = PASSED, init = "G(c1)"): readonly string[] => fieldStates(decls, [...first, ...loopOf(code, undefined, init)]).filter((x) => x.includes("F()"));
     // The part that joins its tests with || keeps its parentheses.
     expect(checkOf("k_domain_P({ a: l1.a, b: y2.b })")).toStrictEqual(["    if (!((l1_a > 0 || n1_b > 0) && n1_b < 9)) F();"]);
