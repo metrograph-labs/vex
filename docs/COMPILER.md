@@ -2446,4 +2446,6 @@ The table gives the heap bytes of one call in relation to the code of ireko. The
 
 The ratio is almost the same at each count, so the loss was a cost for each child. It was not a constant cost, and it was not a change of the tier of V8. The bytes are from Node 26 in a process with one thread. They are the same in each run, so the test `packages/pilots/src/shape-alloc.test.ts` holds them in CI. Its limit is 0.95.
 
+A print with `faults` at `throw` has no such rule, because it prints no op at its call. The op `hull` makes a band at each step there, and before the repair it returned one of its two bands when it could. For children on one level, that print makes 16 % fewer bytes than before. For 25 and 100 children on different levels, it makes 1.33 and 1.80 times the bytes. The interpreter also makes a band at each step.
+
 The bytes are not a time. The gate `shape-speed.ts` reads the time in CI. Its reads before this repair were of a print with `faults` at `throw`. That print has a wrapper for each function of a domain, and it prints no op at its call. The build of ireko has `faults` at `value`, so the gate reads that print. The ratios in the table of the nightly runs are of the print with `throw`.
