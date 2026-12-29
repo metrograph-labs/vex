@@ -52,13 +52,15 @@ function counted(n: number): { readonly n: number; readonly reads: () => number 
   return sample as { readonly n: number; readonly reads: () => number };
 }
 
+const samples = (n: number): readonly ReturnType<typeof counted>[] => Array.from({ length: n }, (_, i) => counted(i));
+const field = (a: { readonly n: number }): number => a.n;
+
 describe("COMPILE.MODULE.TEXT.CLOSED: a function that reads only its parameters", () => {
   it("COMPILE.MODULE.TEXT.CLOSED: calls the function for each sample, and not for each list of samples", () => {
     type N = { readonly n: number };
     const closed = (a: N, b: N): { from: number; to: number } => ({ from: a.n, to: b.n });
     const outside = 1;
     const open = (a: N, b: N): { from: number; to: number } => ({ from: a.n, to: b.n * outside });
-    const samples = (n: number): readonly ReturnType<typeof counted>[] => Array.from({ length: n }, (_, i) => counted(i));
     const readsOf = (f: typeof closed, first: number, second: number): readonly (readonly number[])[] => {
       const each = [samples(first), samples(second)];
       try {
@@ -80,7 +82,6 @@ describe("COMPILE.MODULE.TEXT.CLOSED: a function that reads only its parameters"
     // The last sample gives another value at each read, so the function and its copy differ for it only.
     let reads = 0;
     const last = { get n(): number { return reads++; } };
-    const field = (a: { readonly n: number }): number => a.n;
     expect(() => copied(field, [[{ n: 1 }, { n: 2 }]], "the op")).not.toThrow();
     expect(() => copied(field, [[{ n: 1 }, { n: 2 }, last]], "the op")).toThrow(REFUSED);
   });

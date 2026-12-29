@@ -215,6 +215,9 @@ const stateOf = (name: string): readonly string[] => [`    let ${name} = G(c1);`
 /** This function gives the lines of `stateOf` after the rule, for the digits of a name. */
 const namedOf = (name: string): readonly string[] => [`    let { a: l${name}_a, b: l${name}_b } = G(c1);`, `    const n${name}_a = l${name}_b;`, `    ${failed(`n${name}_a`, `l${name}_b`)}`, `    l${name}_a = n${name}_a;`, `    use(l${name}_a);`];
 
+/** This function gives the lines with a test after the rule, for a check with the test `body`. */
+const partsLeft = (body: string): readonly string[] => fieldStates(new Map([["k_domain_P", `const k_domain_P = (x) => ((${body}) ? x : F());`]]), [...PASSED, ...loopOf("k_domain_P({ a: l1.a, b: y2.b })")]).filter((x) => x.includes("F()"));
+
 describe("COMPILE.MODULE.FIELDS: the lines", () => {
   it("COMPILE.MODULE.FIELDS: a new record sets its fields after its check", () => {
     expect(stepOf("k_domain_P(({ a: l1.b, b: l1.a + y2.a }))")).toStrictEqual(["    const n1_a = l1_b;", "    const n1_b = l1_a + y2.a;", `    ${failed("n1_a", "n1_b")}`, "    l1_a = n1_a;", "    l1_b = n1_b;"]);
@@ -331,10 +334,9 @@ describe("COMPILE.MODULE.FIELDS: the lines", () => {
   });
 
   it("COMPILE.MODULE.FIELDS.HELD: a part keeps its parentheses when a sign in it binds less than &&", () => {
-    const checkOf = (body: string): readonly string[] => fieldStates(new Map([["k_domain_P", `const k_domain_P = (x) => ((${body}) ? x : F());`]]), [...PASSED, ...loopOf("k_domain_P({ a: l1.a, b: y2.b })")]).filter((x) => x.includes("F()"));
-    expect(checkOf("x.a > 0 && (x.b > 0 || x.a > 1) && (x.b < 9 && x.a < 9)")).toStrictEqual(["    if (!((n1_b > 0 || l1_a > 1) && n1_b < 9)) F();"]);
-    expect(checkOf("x.a > 0 && (x.b ?? x.a)")).toStrictEqual(["    if (!((n1_b ?? l1_a))) F();"]);
-    expect(checkOf("x.a > 0 && (x.b ? x.a : false)")).toStrictEqual(["    if (!((n1_b ? l1_a : false))) F();"]);
+    expect(partsLeft("x.a > 0 && (x.b > 0 || x.a > 1) && (x.b < 9 && x.a < 9)")).toStrictEqual(["    if (!((n1_b > 0 || l1_a > 1) && n1_b < 9)) F();"]);
+    expect(partsLeft("x.a > 0 && (x.b ?? x.a)")).toStrictEqual(["    if (!((n1_b ?? l1_a))) F();"]);
+    expect(partsLeft("x.a > 0 && (x.b ? x.a : false)")).toStrictEqual(["    if (!((n1_b ? l1_a : false))) F();"]);
   });
 
   it("COMPILE.MODULE.FIELDS: another use of the state stops the rule", () => {

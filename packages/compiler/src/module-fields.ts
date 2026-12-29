@@ -7,9 +7,9 @@
  * in a text also counts as a use of the state, so a text can stop the rule. No text changes.
  *
  * The rule reads a step by its brackets and its signs, and it starts no parser. A print is most often the first run of
- * its code, and the first run of the parser took 12 % of the print of a small module (COMPILE.MODULE.COST).
+ * its code. The first run of the parser took 12 % of the print of a small module (COMPILE.MODULE.COST).
  */
-import { bareOf, codeOf, indentOf, inWord, outerOf, type Part, textOf, wordAt } from "./module-lines.ts";
+import { bareOf, codeOf, indentOf, inWord, outerOf, type Part, partText, wordAt } from "./module-lines.ts";
 
 /** The start of the declaration of a loop state. */
 const LET = "let l";
@@ -104,7 +104,7 @@ function fieldsOf(record: Part): ReadonlyMap<string, string> | undefined {
     const value = bareOf(field, colon + 1);
     // A comma in the parentheses of a value has no place in the statement of a name.
     if (colon < 0 || !FIELD().test(name) || fields.has(name) || outerOf(value).includes(",")) return undefined;
-    fields.set(name, textOf(value));
+    fields.set(name, partText(value));
   }
   return fields;
 }
@@ -129,7 +129,7 @@ function stepOf(part: Part, checks: readonly string[]): Step | undefined {
     const other = elseOf(outer, ask);
     const yes = stepOf(bareOf(part, ask + 3, other), checks);
     const no = stepOf(bareOf(part, other + 3), checks);
-    return yes === undefined || no === undefined ? undefined : { test: textOf(bareOf(part, 0, ask)), yes, no };
+    return yes === undefined || no === undefined ? undefined : { test: partText(bareOf(part, 0, ask)), yes, no };
   }
   if (isName(outer)) return { from: outer, checks };
   if (outer.startsWith("{") && outer.indexOf("}") === outer.length - 1) {
@@ -182,7 +182,7 @@ function passedBy(lines: readonly string[], part: Part): readonly string[] {
   const call = callOf(part, outerOf(part));
   if (call === undefined) return [];
   if (call.name.startsWith("k_")) return [call.name, ...passedBy(lines, call.arg)];
-  const constant = textOf(call.arg);
+  const constant = partText(call.arg);
   if (call.name !== "G" || !isName(constant)) return [];
   const start = `const ${constant} = T(() => k_`;
   const line = lines.find((x) => opens(x, start));
@@ -195,8 +195,8 @@ const LOOSER: readonly string[] = ["||", "??", " ? ", ",", " = "];
 /** This function gives the parts of a test that `&&` joins. A part with a sign of `LOOSER` has parentheses, so `&&` can join the parts again. */
 function partsOf(test: Part): readonly string[] {
   const outer = outerOf(test);
-  if (LOOSER.some((sign) => outer.includes(sign))) return [`(${textOf(test)})`];
-  return outer.includes(" && ") ? between(test, outer, " && ").flatMap(partsOf) : [textOf(test)];
+  if (LOOSER.some((sign) => outer.includes(sign))) return [`(${partText(test)})`];
+  return outer.includes(" && ") ? between(test, outer, " && ").flatMap(partsOf) : [partText(test)];
 }
 
 /** This function gives the statements of a step on the names of the fields. A failed check leaves each name as it was. */

@@ -112,7 +112,7 @@ function isWord(text: string): boolean {
 /**
  * This function tells if the text of a function shows that it reads only its parameters (COMPILE.MODULE.TEXT.CLOSED). The
  * text has the form of `functionText`. Such a function has no name outside itself, so its copy gives the same values. A
- * text with a sign or a word that the walk does not know is not such a text: a string, a choice or a global name.
+ * string, a choice or a global name in the text stops the walk with the value false.
  */
 export function readsOnlyParams(src: string): boolean {
   const at = src.indexOf(" => ");
@@ -135,7 +135,7 @@ export function readsOnlyParams(src: string): boolean {
 }
 
 /**
- * This function tells if a function and its copy give the same for a few lists of samples: each sample of each parameter
+ * This function tells if a function and its copy give the same for a few lists of samples. Each sample of each parameter
  * is in one list or more. The text of the function shows that the copy is the same function, so these lists only examine
  * the text itself. All the lists of an op of four numbers are 2401, and they took 3 ms of a print (COMPILE.MODULE.COST).
  */

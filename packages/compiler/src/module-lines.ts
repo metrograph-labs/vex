@@ -50,7 +50,7 @@ export function blockEnd(lines: readonly string[], at: number): number {
   return end;
 }
 
-/** A part of a line: its code with a space at the place of each text (`codeOf`), its first place and the place after its end. */
+/** A part of a line. The code has a space at the place of each text (`codeOf`), and `to` is the place after the end. */
 export interface Part {
   readonly line: string;
   readonly code: string;
@@ -59,7 +59,7 @@ export interface Part {
 }
 
 /** This function gives the text of a part, with its texts. */
-export const textOf = (part: Part): string => part.line.slice(part.from, part.to);
+export const partText = (part: Part): string => part.line.slice(part.from, part.to);
 
 /**
  * This function gives the code of a part with a space at the place of each character inside brackets. The outer brackets
@@ -79,7 +79,7 @@ export function outerOf({ code, from, to }: Part): string {
 }
 
 /** This function gives a part of a part, from two places in the text of that part, with no spaces and no parentheses around it. */
-export function bareOf(part: Part, from = 0, to = part.to - part.from): Part {
+export function bareOf(part: Part, from = 0, to: number = part.to - part.from): Part {
   const { line, code } = part;
   let first = part.from + from;
   let last = part.from + to;
