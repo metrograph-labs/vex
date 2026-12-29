@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import { app, axes, cell, defineDomain, each, evaluate, fold, isVexList, let_, lit, rec, ref, SheetRun, space, v, vexList, type Expr, type ListItem, type VexError } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain, TextDomain, XYDomain } from "@mark1russell7/vex-domains";
+import * as fc from "fast-check";
 import { beforeEach, describe, expect, it } from "vitest";
 import { NODE_SCHEMA, NODE_SHAPE, SHAPE_COLUMNS, SHAPE_DOMAINS, SHAPE_KINDS, SHAPE_SCHEMA } from "../../pilots/src/ireko-shapes.ts";
 import { emitModule, emitSheetModule, type Emitted, type ModuleOptions, type SheetModuleOptions } from "./module.ts";
@@ -110,7 +111,7 @@ describe("COMPILE.MODULE.LIST.PLAIN: the option lists", () => {
     expect(sourceOf(emitModule(NODE_SHAPE, { ...node, lists: "envelope" }))).toBe(sourceOf(emitModule(NODE_SHAPE, node)));
     expect(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, lists: "envelope" }))).toBe(sourceOf(emitSheetModule(SHAPE_COLUMNS, shapes)));
     // The hash of the module of the sheet of ireko with fuse false, as COMPILE.MODULE.FUSE.OFF pins it.
-    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false, lists: "envelope" })))).toBe("2c4857733eb743b1");
+    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false, lists: "envelope" })))).toBe("1a5615b67f0d262e");
   });
 
   it("COMPILE.MODULE.LIST.PLAIN: a value of lists that is not envelope or plain gives a reason", () => {
@@ -136,7 +137,7 @@ describe("COMPILE.MODULE.LIST.PLAIN: the option lists", () => {
     const clean = sourceOf(emitModule(each(axes.all, each(axes.window(0, 1), n)), PLAIN));
     expect(clean).toContain("out[o] = LPC(");
     expect(clean).toContain(", 1);");
-    expect(clean).toContain("function LPC(l, h) { return l.map(h > 0 ? (x) => LPC(x, h - 1) : (x) => x); }");
+    expect(clean).toContain("function LPC(l, h) { return h > 0 ? l.map((x) => LPC(x, h - 1)) : l.slice(); }");
     expect(clean).not.toContain("function LP(");
     // With fuse false, no list is clean.
     expect(sourceOf(emitModule(each(axes.all, n), { ...PLAIN, fuse: false }))).toContain("out[o] = LP(");
@@ -151,9 +152,9 @@ describe("COMPILE.MODULE.LIST.PLAIN: the option lists", () => {
     // (COMPILE.MODULE.FUSE.VALUES). The envelope shows the keys of the result, so its lists keep them.
     expect(plain).not.toMatch(/\bL[IOS]C?\(|\.push\(\[|\[q\d+\]\[[01]\]/);
     expect(envelope).toContain("o.push([it.key, v]);");
-    expect(envelope).toContain("return LSC(G(c98()), 1);");
+    expect(envelope).toContain("return LSC(G(c103()), 1);");
     expect(plain).toContain('(LF3[i] = LA(r["rows"], is_3)) === undefined');
-    expect(plain).toContain("out[o] = LPC(G(c98()), 1);");
+    expect(plain).toContain("out[o] = LPC(G(c103()), 1);");
   });
 });
 
@@ -294,8 +295,36 @@ describe("COMPILE.MODULE.FUSE.VALUES: the lists of a module that reads no key ha
     }
   });
 
+  it("COMPILE.MODULE.LIST.COPY: the array of a clean result is a copy that the engine makes, at each level", async () => {
+    // The caller promises an input with no error item, so each list of the input is clean.
+    const trust: ModuleOptions = { ...PLAIN, input: "trust" };
+    const programs: readonly Expr[] = [xs, nest, each(axes.all, xs), op("append", each(axes.all, xs), op("fill", lit(1), xs)), op("take", nest, lit(2))];
+    for (const e of programs) expect(sourceOf(emitModule(e, trust))).toContain("function LPC(l, h) { return h > 0 ? l.map((x) => LPC(x, h - 1)) : l.slice(); }");
+    const numbers = fc.array(fc.integer({ min: -9, max: 9 }), { maxLength: 5 });
+    const rows = fc.array(fc.record({ n: fc.integer(), xs: numbers, ps: fc.constant([]), nest: fc.array(numbers, { maxLength: 3 }) }), { minLength: 1, maxLength: 4 });
+    /** This function gives each array of a value, also the arrays in the arrays. */
+    const arraysOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? [value, ...value.flatMap(arraysOf)] : []);
+    await fc.assert(fc.property(fc.constantFrom(...programs), rows, (e, records) => {
+      expectSame(e, () => records, trust);
+      const lists = make(sourceOf(emitModule(e, trust))).run(records, { a: 2 }) as unknown[];
+      // No array of the result is an array of the caller, so a later change of the input does not change a result.
+      const own = new Set<unknown>(records.flatMap((r) => [...arraysOf(r.xs), ...arraysOf(r.nest)]));
+      expect(lists.flatMap(arraysOf).filter((l) => own.has(l))).toStrictEqual([]);
+    }), { numRuns: 200 });
+  });
+
+  it("COMPILE.MODULE.LIST.COPY: a module with pairs of keys and values gives the values", () => {
+    const list = op("append", op("fill", lit(1), n), op("fill", lit(1), lit(4)));
+    // The ops `get` and `without` read a key, so the lists keep their pairs.
+    for (const e of [op("append", list, op("fill", lit(1), op("get", list, lit("0")))), op("without", list, op("take", list, lit(1)))]) {
+      const source = sourceOf(emitModule(e, PLAIN));
+      expect(source).toMatch(/function LPC\(l, h\) \{ return l\.map\(h > 0 \? \(x\) => LPC\(x\[1\], h - 1\) : \(x\) => x\[1\]\); \}/);
+      expectSame(e);
+    }
+  });
+
   it("COMPILE.MODULE.FUSE.VALUES: a text of the program with the marks of the printer stays that text", () => {
-    const marks = "\u0001a\u0002b\u0003\u0004\u0005c\u0006\u0007[NO_KEY]";
+    const marks = "\u0001a\u0002b\u0003\u0004\u0005c\u0006\u0007[NO_KEY]\u000ed\u000f";
     for (const lists of ["plain", "envelope"] as const) {
       const m = make(sourceOf(emitModule(op("append", op("fill", lit(1), lit(marks)), op("fill", lit(1), lit("z"))), { ...OPTIONS, lists })));
       expect(JSON.stringify(m.run([{ n: 0, xs: [], ps: [], nest: [] }].map((r) => (lists === "plain" ? r : (envelopesOf([r], m.VEX_ERROR)[0]))), { a: 2 }))).toContain(JSON.stringify(marks));

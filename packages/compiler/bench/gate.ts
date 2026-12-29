@@ -20,8 +20,9 @@
  * With `GATE_LIMIT_WALK=1`, the walk of a data limit gives two more cases (limit-walk.ts, LIMITCOST). Their second arm is
  * the module with a count at each key, not hand-written loops. Their limit is 1: the fix must not cost time. Check (b)
  * is a record only. No pull request starts these cases.
- * The last two cases before the growth case have no hand-written loops. They are the schema module against the
- * interpreter (COMPILE.MODULE.DISPATCH.SPEED), and the default path against tier 1 (COMPILE.DEFAULT.SPEED).
+ * Three cases before the growth case have a rule as their limit. The schema module against the interpreter
+ * (COMPILE.MODULE.DISPATCH.SPEED) and the default path against tier 1 (COMPILE.DEFAULT.SPEED) have no hand-written loops.
+ * The last one is the shapes module with plain lists against the hand code (COMPILE.MODULE.SHEET.SPEED).
  * Start: node packages/compiler/bench/gate.ts
  */
 import { compileTier1, evaluate, type Space } from "@mark1russell7/vex";
@@ -138,15 +139,18 @@ const treeCase = (n: number): Case => {
 
 // The shapes pass of ireko as a module of a sheet, against the hand code of the pilot (COMPILE-FUSE, COMPILER.md §7.6).
 // The module has the option fuse, so each step of the fusion shows its gain in this case.
-const shapesModule = once((): TreeRun => {
-  const m = emitSheetModule(SHAPE_COLUMNS, { domains: SHAPE_DOMAINS, schema: SHAPE_SCHEMA, kinds: SHAPE_KINDS, space: "tree", name: "shapesOf", fuse: true });
+const shapesModule = (lists: "envelope" | "plain"): TreeRun => {
+  const m = emitSheetModule(SHAPE_COLUMNS, { domains: SHAPE_DOMAINS, schema: SHAPE_SCHEMA, kinds: SHAPE_KINDS, space: "tree", name: "shapesOf", fuse: true, lists });
   if (!m.ok) throw new Error(m.reason);
   // oxlint-disable-next-line typescript/no-implied-eval -- the source comes from emitSheetModule, as in the build of ireko.
   const load = new Function(`${m.source.replaceAll(/^export /gm, "")}\nreturn shapesOf;`) as () => TreeRun;
   return load();
-});
+};
 
-const shapesCase = (branch: number, depth: number): Case => {
+// With `lists` at "envelope", the module makes a list envelope with a key and a result for each band, in three columns.
+// The hand code gives arrays of bands and makes no envelope. With "plain", the module gives arrays too, so both arms do
+// the same work (COMPILE.MODULE.SHEET.SPEED).
+const shapesCase = (branch: number, depth: number, lists: "envelope" | "plain"): Case => {
   // A root and `depth` levels of `branch` children. Each node wants its shape, and each mode is linked.
   const n = Array.from({ length: depth + 1 }, (_, d) => branch ** d).reduce((a, b) => a + b, 0);
   const records = Array.from({ length: n }, (_, i): ShapeRecord => {
@@ -156,8 +160,8 @@ const shapesCase = (branch: number, depth: number): Case => {
   });
   const parents = records.map((r) => r.p);
   const vars = { limit: MAX_BANDS };
-  const shapes = shapesModule();
-  return { title: `the shapes module of ireko, a tree of ${String(n)} nodes`, compiled: { run: () => shapes(records, vars, parents), tier: 2, fallbacks: () => 0 }, hand: () => shapesTree(records, MAX_BANDS), limits: limitsOf("shapes"), nodes: n };
+  const shapes = shapesModule(lists);
+  return { title: `the shapes module of ireko${lists === "plain" ? " with plain lists" : ""}, a tree of ${String(n)} nodes`, compiled: { run: () => shapes(records, vars, parents), tier: 2, fallbacks: () => 0 }, hand: () => shapesTree(records, MAX_BANDS), limits: limitsOf(lists === "plain" ? "shapesPlain" : "shapes"), nodes: n };
 };
 
 // The ablation of RADIALGAP (step 3, predictions vex-radialgap-ablation-1102, -2 and -3): with GATE_ABLATE=1,
@@ -238,11 +242,11 @@ const CASES_BASE: readonly (() => Case)[] = [
   () => radialCase(12, "linked"),
   () => radialCase(60, "nested"),
   () => treeCase(1000),
-  () => shapesCase(10, 3),
+  () => shapesCase(10, 3, "envelope"),
 ];
 const CASES_ABLATE: readonly (() => Case)[] = process.env["GATE_ABLATE"] === "1" ? [() => ablationCase("hand sum", handSum), () => ablationCase("hand pairs", handPairs), () => ablationCase("hand both", handBoth)] : [];
 const CASES_WALK: readonly (() => Case)[] = process.env["GATE_LIMIT_WALK"] === "1" ? [() => walkCase(10, 3), () => walkCase(10, 4)] : [];
-const CASES: readonly (() => Case)[] = [...CASES_BASE, ...CASES_ABLATE, ...CASES_WALK, schemaCase, defaultCase];
+const CASES: readonly (() => Case)[] = [...CASES_BASE, ...CASES_ABLATE, ...CASES_WALK, schemaCase, defaultCase, () => shapesCase(10, 3, "plain")];
 
 // With the case n as the first argument, or else GATE_CASE=n, the process measures only case n (from 0, and CASES.length
 // is the growth case), so no other case changes its heap. gate-processes.ts gives the argument, and a person can give either. Measured cases before the tree case made V8 tenure an allocation site in 9 of 40 processes (run

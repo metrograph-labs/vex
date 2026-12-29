@@ -108,7 +108,9 @@ describe("COMPILE.MODULE.FUSE.PIPE: a chain of list ops is one loop", () => {
     for (const options of [[], [STRICT], [lit({ by: "negate" })]]) {
       const chain = op("sortBy", op("append", mapped, more), ...options);
       const source = runOf(chain);
-      expect({ loops: loops(source), arrays: arrays(source) }).toStrictEqual({ loops: 1, arrays: 1 });
+      // The steps have one loop. With the option `by`, the sort has a loop for its sort values (COMPILE.MODULE.SORT.KEYS).
+      const values = source.match(/\bconst k\d+ = new Array\(o\d+\.length\);\n\s+for \(/g)?.length ?? 0;
+      expect({ loops: loops(source) - values, arrays: arrays(source), values }).toStrictEqual({ loops: 1, arrays: 1, values: options.some((o) => o !== STRICT) ? 1 : 0 });
       // The sort takes the array of the loop, so it makes no copy.
       expect(source).toMatch(/\b(?:SBI|SKN|SKI)\(o\d+/);
       // Without fusion, each step has its own array.

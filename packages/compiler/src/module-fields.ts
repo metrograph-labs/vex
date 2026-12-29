@@ -112,16 +112,57 @@ const opens = (line: string, start: string): boolean => line.includes(start) && 
 /** This function gives the spaces at the start of a line. */
 const padOf = (line: string): string => " ".repeat(indentOf(line));
 
+/** The checks of a state: the test of each one, and the checks that each value of the state passed before. */
+interface Checks {
+  readonly tests: ReadonlyMap<string, string>;
+  readonly held: ReadonlySet<string>;
+}
+
+/**
+ * This function gives the checks that a value passed. The code is a call of a check, or the read `G(c1)` of a constant with
+ * such a call. Each other code gives no check, so its state keeps each test. The constant of a run is `T(() => value)`. It
+ * holds the value or the error sentinel, and `G` stops at the sentinel. Thus the name `c1` with no `G` gives no check.
+ */
+function passedBy(lines: readonly string[], code: string): readonly string[] {
+  const node = parseExpressionAt(code, 0, { ecmaVersion: "latest" });
+  if (node.type !== "CallExpression" || node.callee.type !== "Identifier" || node.arguments.length !== 1) return [];
+  const [arg] = node.arguments as [Expression];
+  const inner = (x: Expression): readonly string[] => passedBy(lines, code.slice(x.start, x.end));
+  if (node.callee.name.startsWith("k_")) return [node.callee.name, ...inner(arg)];
+  if (node.callee.name !== "G" || arg.type !== "Identifier") return [];
+  const start = `const ${arg.name} = T(() => k_`;
+  const line = lines.find((x) => opens(x, start));
+  return line === undefined || !line.endsWith(");") ? [] : passedBy(lines, line.slice(indentOf(line) + start.length - "k_".length, -2));
+}
+
+/** This function gives the parts of a test that `&&` joins. A part in parentheses keeps them, so `&&` can join the parts again. */
+function partsOf(test: string): readonly string[] {
+  const parts = (x: Expression): readonly Expression[] => {
+    const bare = x.type === "ParenthesizedExpression" ? x.expression : x;
+    return bare.type === "LogicalExpression" && bare.operator === "&&" ? [...parts(bare.left), ...parts(bare.right)] : [x];
+  };
+  return parts(parseExpressionAt(test, 0, { ecmaVersion: "latest", preserveParens: true })).map((x) => test.slice(x.start, x.end));
+}
+
 /** This function gives the statements of a step on the names of the fields. A failed check leaves each name as it was. */
-function printed(step: Step, state: string, fields: readonly string[], tests: ReadonlyMap<string, string>, pad: string): readonly string[] {
+function printed(step: Step, state: string, fields: readonly string[], checks: Checks, pad: string): readonly string[] {
   const own: Names = (f) => `${state}_${f}`;
   if ("test" in step) {
-    const [yes, no] = [step.yes, step.no].map((x) => printed(x, state, fields, tests, `${pad}  `)) as [readonly string[], readonly string[]];
+    const [yes, no] = [step.yes, step.no].map((x) => printed(x, state, fields, checks, `${pad}  `)) as [readonly string[], readonly string[]];
     return [`${pad}if (${named(step.test, state, own)}) {`, ...yes, `${pad}} else {`, ...no, `${pad}}`];
   }
-  const checksOn = (names: Names): readonly string[] => step.checks.filter((k) => k !== ANY_VALUE).map((k) => `${pad}if (!${named(tests.get(k) as string, "x", names)}) F();`);
+  // The state passed a held check, so only the parts of its test that read a changed field can fail now.
+  const checksOn = (names: Names, changed: readonly string[]): readonly string[] =>
+    step.checks.flatMap((k) => {
+      if (k === ANY_VALUE) return [];
+      const test = checks.tests.get(k) as string;
+      const all = partsOf(test);
+      const open = checks.held.has(k) ? all.filter((x) => readsOf(x, "x").some((f) => changed.includes(f as string))) : all;
+      const left = open.length === all.length ? test : `(${open.join(" && ")})`;
+      return open.length === 0 ? [] : [`${pad}if (!${named(left, "x", names)}) F();`];
+    });
   if ("from" in step) {
-    if (step.from === state) return checksOn(own);
+    if (step.from === state) return checksOn(own, []);
     return [...step.checks.map((k) => `${pad}${k}(${step.from});`), ...fields.map((f) => `${pad}${own(f)} = ${step.from}.${f};`)];
   }
   const next: Names = (f) => `n${state.slice(1)}_${f}`;
@@ -129,7 +170,7 @@ function printed(step: Step, state: string, fields: readonly string[], tests: Re
   const now: Names = (f) => (changed.includes(f) ? next(f) : own(f));
   // The fields run in the order of the record, because the first failure ends the step.
   const values = [...step.fields].filter(([f]) => changed.includes(f)).map(([f, code]) => `${pad}const ${next(f)} = ${named(code, state, own)};`);
-  return [...values, ...checksOn(now), ...changed.map((f) => `${pad}${own(f)} = ${next(f)};`)];
+  return [...values, ...checksOn(now, changed), ...changed.map((f) => `${pad}${own(f)} = ${next(f)};`)];
 }
 
 /** This function gives the code of each choice of a step. */
@@ -177,10 +218,13 @@ function split(lines: readonly string[], at: number, state: string, init: string
   const tests = testsOf(decls, new Set(leaves.flatMap((x) => x.checks.filter((k) => k !== ANY_VALUE))), has);
   if (tests === undefined) return undefined;
   const own: Names = (f) => `${state}_${f}`;
+  // Each other leaf sets the state, so a check is held when the first value and each other leaf passed it.
+  const from = leaves.filter((x) => !("from" in x && x.from === state));
+  const held = new Set(passedBy(lines, init).filter((k) => from.every((x) => x.checks.includes(k))));
   return [
     ...lines.slice(0, at),
     `${padOf(lines[at] as string)}let { ${fields.map((f) => `${f}: ${own(f)}`).join(", ")} } = ${init};`,
-    ...lines.slice(at + 1, end).flatMap((x) => (opens(x, sets) ? printed(step, state, fields, tests, padOf(x)) : [named(x, state, own)])),
+    ...lines.slice(at + 1, end).flatMap((x) => (opens(x, sets) ? printed(step, state, fields, { tests, held }, padOf(x)) : [named(x, state, own)])),
     ...lines.slice(end),
   ];
 }
