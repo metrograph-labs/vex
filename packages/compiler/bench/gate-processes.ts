@@ -15,6 +15,7 @@
  * A process that ends with another code, or that prints a read line that is not valid, is broken. Its case gets no read
  * of it, the other cases go on, and the gate fails at the end.
  * With GATE_RECORD_DIR, a run of all the cases with no flag also writes its gate-run/1 record (gate-run.ts of the core).
+ * With GATE_VERDICT_FILE, a run with no broken process writes its verdict: pass, block or no-read.
  * Start: node packages/compiler/bench/gate-processes.ts
  *
  * Three optional settings help to find the cause of a spread (GATEGC):
@@ -26,7 +27,7 @@
 import { processCaseLine, processVerdict, type CaseProcesses, type CpuEntry, type GateRecordCase, type ProcessLimits, type ProcessRead } from "@mark1russell7/rigor-bench";
 import { startProcess, type ChildExit } from "@mark1russell7/rigor-bench/fresh";
 import { fileURLToPath } from "node:url";
-import { saveGateRun } from "../../core/bench/gate-run.ts";
+import { saveGateRun, saveGateVerdict } from "../../core/bench/gate-run.ts";
 import { envLine } from "../../core/bench/measure.ts";
 import { GC_ON, gcSummary, parseGc, type ArmGc } from "./gc.ts";
 import { BROKEN_ROW, parseReads, processRead, processRecordCase } from "./gate-reads.ts";
@@ -118,4 +119,6 @@ for (const [c, run] of runs.entries()) {
 if (broken) console.info("FAIL a process of the gate did not end normally, or gave a read line that is not valid");
 // A run of some cases, or with flags of Node.js, looks for a cause. It is not a run of the gate, so it keeps no record.
 if (only.length === 0 && flags.length === 0) saveGateRun({ gate: "compiler-speed", title: "Generated code against hand-written loops" }, broken ? [...rows, BROKEN_ROW] : rows);
+// A broken process is a fault, not noise, so such a run writes no verdict.
+if (!broken) saveGateVerdict(rows);
 process.exit(broken || !decided ? 1 : 0);
