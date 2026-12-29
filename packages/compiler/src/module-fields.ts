@@ -5,9 +5,11 @@
  *
  * The rule reads the lines of a printed run, as `module-tidy.ts` does. A line that the rule does not know stops it. A word
  * in a text also counts as a use of the state, so a text can stop the rule. No text changes.
+ *
+ * The rule reads a step by its brackets and its signs, and it starts no parser. A print is most often the first run of
+ * its code, and the first run of the parser took 12 % of the print of a small module (COMPILE.MODULE.COST).
  */
-import { type Expression, parseExpressionAt } from "acorn";
-import { codeOf, indentOf, inWord, wordAt } from "./module-lines.ts";
+import { bareOf, codeOf, indentOf, inWord, outerOf, type Part, textOf, wordAt } from "./module-lines.ts";
 
 /** The start of the declaration of a loop state. */
 const LET = "let l";
@@ -59,31 +61,84 @@ type Leaf = { readonly fields: ReadonlyMap<string, string>; readonly checks: rea
 /** A step: a leaf, or a choice between two steps. */
 type Step = Leaf | { readonly test: string; readonly yes: Step; readonly no: Step };
 
+/** The words that are a value and not a name. */
+const VALUE_WORDS: ReadonlySet<string> = new Set(["true", "false", "null", "this"]);
+
+/** This function tells if a text is a name. */
+function isName(text: string): boolean {
+  let at = 0;
+  while (inWord(text, at)) at++;
+  return at > 0 && at === text.length && !(text >= "0" && text < ":") && !VALUE_WORDS.has(text);
+}
+
+/** This function gives a part of the whole of a code. */
+const partOf = (line: string): Part => bareOf({ line, code: codeOf(line), from: 0, to: line.length });
+
+/** This function gives the parts between the signs `sign` of a part. A sign inside brackets does not count. */
+function between(part: Part, outer: string, sign: string): readonly Part[] {
+  const parts: Part[] = [];
+  let from = 0;
+  for (let at = outer.indexOf(sign); at >= 0; at = outer.indexOf(sign, from)) {
+    parts.push(bareOf(part, from, at));
+    from = at + sign.length;
+  }
+  return [...parts, bareOf(part, from)];
+}
+
+/** This function gives the name and the argument of a call with one argument, or `undefined` for another code. */
+function callOf(part: Part, outer: string): { readonly name: string; readonly arg: Part } | undefined {
+  const open = outer.indexOf("(");
+  const name = outer.slice(0, open);
+  if (open < 0 || !isName(name) || outer.indexOf(")") !== outer.length - 1) return undefined;
+  const arg = bareOf(part, open + 1, outer.length - 1);
+  return arg.from === arg.to || outerOf(arg).includes(",") ? undefined : { name, arg };
+}
+
 /** This function gives the fields of a new record, or `undefined` for a record with another form of a field. */
-function fieldsOf(code: string, node: Expression & { type: "ObjectExpression" }): ReadonlyMap<string, string> | undefined {
+function fieldsOf(record: Part): ReadonlyMap<string, string> | undefined {
   const fields = new Map<string, string>();
-  for (const p of node.properties) {
-    if (p.type !== "Property" || p.computed || p.method || p.kind !== "init" || p.key.type !== "Identifier" || !FIELD().test(p.key.name) || fields.has(p.key.name)) return undefined;
-    fields.set(p.key.name, code.slice(p.value.start, p.value.end));
+  const inside = bareOf(record, 1, record.to - record.from - 1);
+  for (const field of between(inside, outerOf(inside), ",")) {
+    const colon = outerOf(field).indexOf(": ");
+    const name = field.line.slice(field.from, field.from + colon);
+    const value = bareOf(field, colon + 1);
+    // A comma in the parentheses of a value has no place in the statement of a name.
+    if (colon < 0 || !FIELD().test(name) || fields.has(name) || outerOf(value).includes(",")) return undefined;
+    fields.set(name, textOf(value));
   }
   return fields;
 }
 
+/** This function gives the place of the sign ` : ` that ends the first way of the choice at the place `from`. */
+function elseOf(outer: string, from: number): number {
+  let at = outer.indexOf(" : ", from);
+  // Each choice in the first way has a sign of its own before the end of that way.
+  for (let next = outer.indexOf(" ? ", from + 1); next >= 0 && next < at; next = outer.indexOf(" ? ", next + 1)) at = outer.indexOf(" : ", at + 1);
+  return at;
+}
+
+/** The signs that end the forms of a step: a second value, a function, a second statement and an assignment. */
+const OTHER_STEP: readonly string[] = [",", "=>", ";", " = "];
+
 /** This function reads the value of a step. The result is `undefined` for a form that the rule does not know. */
-function stepOf(code: string, node: Expression, checks: readonly string[]): Step | undefined {
-  if (node.type === "Identifier") return { from: node.name, checks };
-  if (node.type === "ConditionalExpression") {
-    const yes = stepOf(code, node.consequent, checks);
-    const no = stepOf(code, node.alternate, checks);
-    return yes === undefined || no === undefined ? undefined : { test: code.slice(node.test.start, node.test.end), yes, no };
+function stepOf(part: Part, checks: readonly string[]): Step | undefined {
+  const outer = outerOf(part);
+  if (OTHER_STEP.some((sign) => outer.includes(sign))) return undefined;
+  const ask = outer.indexOf(" ? ");
+  if (ask >= 0) {
+    const other = elseOf(outer, ask);
+    const yes = stepOf(bareOf(part, ask + 3, other), checks);
+    const no = stepOf(bareOf(part, other + 3), checks);
+    return yes === undefined || no === undefined ? undefined : { test: textOf(bareOf(part, 0, ask)), yes, no };
   }
-  if (node.type === "ObjectExpression") {
-    const fields = fieldsOf(code, node);
+  if (isName(outer)) return { from: outer, checks };
+  if (outer.startsWith("{") && outer.indexOf("}") === outer.length - 1) {
+    const fields = fieldsOf(part);
     return fields === undefined ? undefined : { fields, checks };
   }
   // A call of a check has one argument. An op has another name, so it stops the rule.
-  if (node.type !== "CallExpression" || node.callee.type !== "Identifier" || !node.callee.name.startsWith("k_") || node.arguments.length !== 1) return undefined;
-  return stepOf(code, node.arguments[0] as Expression, [node.callee.name, ...checks]);
+  const call = callOf(part, outer);
+  return call?.name.startsWith("k_") === true ? stepOf(call.arg, [call.name, ...checks]) : undefined;
 }
 
 /** This function gives the leaves of a step. */
@@ -123,25 +178,25 @@ interface Checks {
  * such a call. Each other code gives no check, so its state keeps each test. The constant of a run is `T(() => value)`. It
  * holds the value or the error sentinel, and `G` stops at the sentinel. Thus the name `c1` with no `G` gives no check.
  */
-function passedBy(lines: readonly string[], code: string): readonly string[] {
-  const node = parseExpressionAt(code, 0, { ecmaVersion: "latest" });
-  if (node.type !== "CallExpression" || node.callee.type !== "Identifier" || node.arguments.length !== 1) return [];
-  const [arg] = node.arguments as [Expression];
-  const inner = (x: Expression): readonly string[] => passedBy(lines, code.slice(x.start, x.end));
-  if (node.callee.name.startsWith("k_")) return [node.callee.name, ...inner(arg)];
-  if (node.callee.name !== "G" || arg.type !== "Identifier") return [];
-  const start = `const ${arg.name} = T(() => k_`;
+function passedBy(lines: readonly string[], part: Part): readonly string[] {
+  const call = callOf(part, outerOf(part));
+  if (call === undefined) return [];
+  if (call.name.startsWith("k_")) return [call.name, ...passedBy(lines, call.arg)];
+  const constant = textOf(call.arg);
+  if (call.name !== "G" || !isName(constant)) return [];
+  const start = `const ${constant} = T(() => k_`;
   const line = lines.find((x) => opens(x, start));
-  return line === undefined || !line.endsWith(");") ? [] : passedBy(lines, line.slice(indentOf(line) + start.length - "k_".length, -2));
+  return line === undefined || !line.endsWith(");") ? [] : passedBy(lines, partOf(line.slice(indentOf(line) + start.length - "k_".length, -2)));
 }
 
-/** This function gives the parts of a test that `&&` joins. A part in parentheses keeps them, so `&&` can join the parts again. */
-function partsOf(test: string): readonly string[] {
-  const parts = (x: Expression): readonly Expression[] => {
-    const bare = x.type === "ParenthesizedExpression" ? x.expression : x;
-    return bare.type === "LogicalExpression" && bare.operator === "&&" ? [...parts(bare.left), ...parts(bare.right)] : [x];
-  };
-  return parts(parseExpressionAt(test, 0, { ecmaVersion: "latest", preserveParens: true })).map((x) => test.slice(x.start, x.end));
+/** The signs that bind their sides less than `&&`. A test with one of them needs parentheses beside `&&`. */
+const LOOSER: readonly string[] = ["||", "??", " ? ", ",", " = "];
+
+/** This function gives the parts of a test that `&&` joins. A part with a sign of `LOOSER` has parentheses, so `&&` can join the parts again. */
+function partsOf(test: Part): readonly string[] {
+  const outer = outerOf(test);
+  if (LOOSER.some((sign) => outer.includes(sign))) return [`(${textOf(test)})`];
+  return outer.includes(" && ") ? between(test, outer, " && ").flatMap(partsOf) : [textOf(test)];
 }
 
 /** This function gives the statements of a step on the names of the fields. A failed check leaves each name as it was. */
@@ -156,7 +211,7 @@ function printed(step: Step, state: string, fields: readonly string[], checks: C
     step.checks.flatMap((k) => {
       if (k === ANY_VALUE) return [];
       const test = checks.tests.get(k) as string;
-      const all = partsOf(test);
+      const all = partsOf(partOf(test));
       const open = checks.held.has(k) ? all.filter((x) => readsOf(x, "x").some((f) => changed.includes(f as string))) : all;
       const left = open.length === all.length ? test : `(${open.join(" && ")})`;
       return open.length === 0 ? [] : [`${pad}if (!${named(left, "x", names)}) F();`];
@@ -190,7 +245,8 @@ function split(lines: readonly string[], at: number, state: string, init: string
   for (; end < lines.length && indentOf(lines[end] as string) >= indent; end++) {
     const line = lines[end] as string;
     if (opens(line, sets)) {
-      if (set !== undefined || !line.endsWith(";")) return undefined;
+      // Most states are numbers or lists. A step with no record ends the walk, before the rule reads the step.
+      if (set !== undefined || !line.endsWith(";") || !line.includes("{")) return undefined;
       set = line;
       continue;
     }
@@ -200,10 +256,7 @@ function split(lines: readonly string[], at: number, state: string, init: string
     }
   }
   if (set === undefined) return undefined;
-  const code = set.slice(indentOf(set) + sets.length, -1);
-  const value = parseExpressionAt(code, 0, { ecmaVersion: "latest" });
-  // The parse ends at the first statement, so a line with a second one stops the rule. Only the end of brackets can follow.
-  const step = code.slice(value.end).replaceAll(")", "") === "" ? stepOf(code, value, []) : undefined;
+  const step = stepOf(partOf(set.slice(indentOf(set) + sets.length, -1)), []);
   if (step === undefined) return undefined;
   const leaves = leavesOf(step);
   const made = leaves.flatMap((x) => ("fields" in x ? [x] : []));
@@ -220,7 +273,7 @@ function split(lines: readonly string[], at: number, state: string, init: string
   const own: Names = (f) => `${state}_${f}`;
   // Each other leaf sets the state, so a check is held when the first value and each other leaf passed it.
   const from = leaves.filter((x) => !("from" in x && x.from === state));
-  const held = new Set(passedBy(lines, init).filter((k) => from.every((x) => x.checks.includes(k))));
+  const held = new Set(passedBy(lines, partOf(init)).filter((k) => from.every((x) => x.checks.includes(k))));
   return [
     ...lines.slice(0, at),
     `${padOf(lines[at] as string)}let { ${fields.map((f) => `${f}: ${own(f)}`).join(", ")} } = ${init};`,

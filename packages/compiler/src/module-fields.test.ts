@@ -5,9 +5,13 @@
 import { app, axes, defineDomain, evaluate, fold, lit, ref, space, v, vexList, type AnyDomain, type Expr } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain } from "@mark1russell7/vex-domains";
 import * as fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { parse, parseExpressionAt } from "acorn";
+import { describe, expect, it, vi } from "vitest";
 import { fieldStates } from "./module-fields.ts";
 import { emitModule, type ModuleOptions } from "./module.ts";
+
+// The tests count the calls of the parser. Each call still gives its tree.
+vi.mock("acorn", { spy: true });
 
 interface Range {
   readonly lo: number;
@@ -300,6 +304,39 @@ describe("COMPILE.MODULE.FIELDS: the lines", () => {
 
   const step = "k_domain_P({ a: l1.a + 1, b: 2 })";
 
+  it("COMPILE.MODULE.FIELDS: the rule starts no parser, because the first run of a parser is a large part of a small print", () => {
+    vi.mocked(parseExpressionAt).mockClear();
+    vi.mocked(parse).mockClear();
+    const decls = new Map([["k_domain_P", "const k_domain_P = (x) => ((x.a > 0 && (x.b < 9 || x.b > 20)) ? x : F());"]]);
+    const lines = [...PASSED, ...loopOf(`l1.a > 1 ? ${step} : y2`)];
+    expect(fieldStates(decls, lines)).not.toStrictEqual(lines);
+    for (const other of ["l1 + 1", "k_number(l1 + f(2))", "op_1({ a: 1, b: 2 })"]) expect(fieldStates(decls, loopOf(other))).toStrictEqual(loopOf(other));
+    expect(parseExpressionAt).not.toHaveBeenCalled();
+    expect(parse).not.toHaveBeenCalled();
+  });
+
+  it("COMPILE.MODULE.FIELDS: a step has the same parts as in the tree of a parser", () => {
+    // A choice in the test, in the first way and in the second way. The names of the ways are in the text of the rule.
+    const block = (code: string): string => stepOf(code).map((x) => x.trim()).filter((x) => !x.includes("F()") && !x.startsWith("const ") && !/^l1_. = /.test(x)).join(" ");
+    expect(block(`p ? q ? ${step} : l1 : r ? l1 : ${step}`)).toBe("if (p) { if (q) { } else { } } else { if (r) { } else { } }");
+    expect(block(`p ? (q ? r ? l1 : ${step} : l1) : l1`)).toBe("if (p) { if (q) { if (r) { } else { } } else { } } else { }");
+    expect(block(`(p ? q : r) ? ${step} : l1`)).toBe("if (p ? q : r) { } else { }");
+    expect(block(`f(p ? 1 : 2) ? ${step} : l1`)).toBe("if (f(p ? 1 : 2)) { } else { }");
+    // A text and a record in a value can have the signs of the rule.
+    expect(stepOf('k_domain_P({ a: f(" ? , : }", { a: 1 }), b: [1, 2][0] })').slice(0, 2)).toStrictEqual(['    const n1_a = f(" ? , : }", { a: 1 });', "    const n1_b = [1, 2][0];"]);
+    // A value with a choice or a function stays in its field.
+    expect(stepOf("k_domain_P({ a: p ? 1 : 2, b: g((x) => x) })").slice(0, 2)).toStrictEqual(["    const n1_a = p ? 1 : 2;", "    const n1_b = g((x) => x);"]);
+    // Two parentheses beside each other are not one pair.
+    expect(stepOf("k_domain_P({ a: (p) + (q), b: ((q)) })").slice(0, 2)).toStrictEqual(["    const n1_a = (p) + (q);", "    const n1_b = q;"]);
+  });
+
+  it("COMPILE.MODULE.FIELDS.HELD: a part keeps its parentheses when a sign in it binds less than &&", () => {
+    const checkOf = (body: string): readonly string[] => fieldStates(new Map([["k_domain_P", `const k_domain_P = (x) => ((${body}) ? x : F());`]]), [...PASSED, ...loopOf("k_domain_P({ a: l1.a, b: y2.b })")]).filter((x) => x.includes("F()"));
+    expect(checkOf("x.a > 0 && (x.b > 0 || x.a > 1) && (x.b < 9 && x.a < 9)")).toStrictEqual(["    if (!((n1_b > 0 || l1_a > 1) && n1_b < 9)) F();"]);
+    expect(checkOf("x.a > 0 && (x.b ?? x.a)")).toStrictEqual(["    if (!((n1_b ?? l1_a))) F();"]);
+    expect(checkOf("x.a > 0 && (x.b ? x.a : false)")).toStrictEqual(["    if (!((n1_b ? l1_a : false))) F();"]);
+  });
+
   it("COMPILE.MODULE.FIELDS: another use of the state stops the rule", () => {
     expect(fieldStates(DECLS, loopOf(step))).not.toStrictEqual(loopOf(step));
     for (const read of ["use(l1);", "use([...l1]);", "use(l1?.a);", "use(l1.c);", "l1 = y2;", "use(`${l1}`);", "return l1;", "use({ l1: 0 });"]) expect(fieldStates(DECLS, loopOf(step, read))).toStrictEqual(loopOf(step, read));
@@ -315,6 +352,17 @@ describe("COMPILE.MODULE.FIELDS: the lines", () => {
       "op_1({ a: 1, b: 2 })",
       "o.k_domain_P({ a: 1, b: 2 })",
       "k_domain_P({ a: 1, b: 2 }, 1)",
+      "k_domain_P()",
+      "{ a: 1, b: 2 }.c",
+      "true ? l1 : { a: 1, b: 2 }.c",
+      `p ? ${step} : this`,
+      `p ? ${step} : null`,
+      `p ? ${step} : 1`,
+      `p ? ${step} : f({})(y2)`,
+      "() => ({ a: 1, b: 2 })",
+      "y2 = { a: 1, b: 2 }",
+      "k_domain_P({ a: 1, b: (2, 3) })",
+      "k_domain_P({ a: 1, b })",
       "k_domain_P({ a: 1, b: 2 }); f()",
       "k_domain_P([{ a: 1, b: 2 }])",
       "k_domain_P({ ...y2, a: 1, b: 2 })",

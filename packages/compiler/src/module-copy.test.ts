@@ -1,6 +1,6 @@
 /** The check of the copy of a function of a domain (`copied`): its calls on the samples, and its comparison of two results. */
 import { afterEach, describe, expect, it } from "vitest";
-import { copied } from "./module-copy.ts";
+import { copied, readsOnlyParams } from "./module-copy.ts";
 
 /** A place on the global object. A function and its copy can both read it, because the copy has the global names only. */
 interface Shared {
@@ -42,6 +42,88 @@ class Point {
 
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "copyTest");
+});
+
+/** This function gives a sample that counts the reads of its field `n`. */
+function counted(n: number): { readonly n: number; readonly reads: () => number } {
+  let reads = 0;
+  const sample = { reads: () => reads };
+  Object.defineProperty(sample, "n", { get: () => (reads++, n) });
+  return sample as { readonly n: number; readonly reads: () => number };
+}
+
+describe("COMPILE.MODULE.TEXT.CLOSED: a function that reads only its parameters", () => {
+  it("COMPILE.MODULE.TEXT.CLOSED: calls the function for each sample, and not for each list of samples", () => {
+    type N = { readonly n: number };
+    const closed = (a: N, b: N): { from: number; to: number } => ({ from: a.n, to: b.n });
+    const outside = 1;
+    const open = (a: N, b: N): { from: number; to: number } => ({ from: a.n, to: b.n * outside });
+    const samples = (n: number): readonly ReturnType<typeof counted>[] => Array.from({ length: n }, (_, i) => counted(i));
+    const readsOf = (f: typeof closed, first: number, second: number): readonly (readonly number[])[] => {
+      const each = [samples(first), samples(second)];
+      try {
+        copied(f, each, "the op");
+      } catch {
+        // The copy of the open function gives an exception.
+      }
+      return each.map((values) => values.map((x) => x.reads()));
+    };
+    // The function and its copy each read a sample one time in a list. The two lists of the second parameter turn.
+    expect(readsOf(closed, 4, 2)).toStrictEqual([[2, 2, 2, 2], [4, 4]]);
+    expect(readsOf(closed, 1, 3)).toStrictEqual([[6], [2, 2, 2]]);
+    expect(readsOf(closed, 0, 3)).toStrictEqual([[], [0, 0, 0]]);
+    expect(readsOf(open, 4, 2)).toStrictEqual([[2, 0, 0, 0], [2, 0]]);
+  });
+
+  it("COMPILE.MODULE.TEXT.CLOSED: calls a function without parameters one time, and compares each result", () => {
+    expect(copied(() => 1, [], "the op")).toBe("() => 1");
+    // The last sample gives another value at each read, so the function and its copy differ for it only.
+    let reads = 0;
+    const last = { get n(): number { return reads++; } };
+    const field = (a: { readonly n: number }): number => a.n;
+    expect(() => copied(field, [[{ n: 1 }, { n: 2 }]], "the op")).not.toThrow();
+    expect(() => copied(field, [[{ n: 1 }, { n: 2 }, last]], "the op")).toThrow(REFUSED);
+  });
+
+  it("COMPILE.MODULE.TEXT.CLOSED: knows the texts with only parameters, fields, keys, numbers and fixed words", () => {
+    for (const text of [
+      "() => 1",
+      "(a) => a",
+      "a => a",
+      "(a, b) => a + b.a.c",
+      "(from, to) => ({ from, to })",
+      "(a) => ({ at: a, z9: 1.5e3, $k: null })",
+      "(a) => [...a, true, false]",
+      "(a, b) => a === b && !a || ~a < -2",
+    ]) expect([text, readsOnlyParams(text)]).toStrictEqual([text, true]);
+  });
+
+  it("COMPILE.MODULE.TEXT.CLOSED: refuses a text with a name, a sign or a form that the walk does not know", () => {
+    for (const text of [
+      "a",
+      "(a) => b",
+      "(a) => ab",
+      "(a) => a + Math.PI",
+      "(a) => ({ a, b })",
+      "(a) => ({ at: b })",
+      "(a) => [...b]",
+      "(a) => this",
+      "(a) => undefined",
+      "(a) => (b) => b",
+      '(a) => "a"',
+      "(a) => 'a'",
+      "(a) => `a`",
+      "(a) => a / 2",
+      "(a) => a ? b : a",
+      "(a) => a \\ a",
+      "(a) => a.é",
+      "(a = b) => a",
+      "(...a) => a",
+      "({ a }) => a",
+      "async a => a",
+      "function f(a) { return a; }",
+    ]) expect([text, readsOnlyParams(text)]).toStrictEqual([text, false]);
+  });
 });
 
 describe("COMPILE.MODULE.TEXT: the check of the copy of a function", () => {

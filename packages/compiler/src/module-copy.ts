@@ -5,6 +5,7 @@
  */
 import type { AnyDomain, PrimitiveKind } from "@mark1russell7/vex";
 import { functionText } from "./fn-text.ts";
+import { inWord } from "./module-lines.ts";
 import { NotStandalone } from "./scope-key.ts";
 import { sameValue } from "@mark1russell7/coeval";
 
@@ -98,6 +99,56 @@ function call(f: AnyFn, args: readonly unknown[]): unknown {
   }
 }
 
+/** The words of an expression that are a value in each place. */
+const FIXED_WORDS: ReadonlySet<string> = new Set(["true", "false", "null"]);
+
+/** This function tells if a text is one word. */
+function isWord(text: string): boolean {
+  let at = 0;
+  while (inWord(text, at)) at++;
+  return at === text.length;
+}
+
+/**
+ * This function tells if the text of a function shows that it reads only its parameters (COMPILE.MODULE.TEXT.CLOSED). The
+ * text has the form of `functionText`. Such a function has no name outside itself, so its copy gives the same values. A
+ * text with a sign or a word that the walk does not know is not such a text: a string, a choice or a global name.
+ */
+export function readsOnlyParams(src: string): boolean {
+  const at = src.indexOf(" => ");
+  const params = src.slice(0, Math.max(at, 0)).replace("(", "").replace(")", "").split(", ");
+  if (at < 0 || !params.every(isWord)) return false;
+  const body = src.slice(at + " => ".length);
+  for (let i = 0; i < body.length; i++) {
+    const c = body.charCodeAt(i);
+    // A letter outside ASCII can be a part of a name. A choice has a colon after a value, and a colon tells a key here.
+    if (c > 126 || "\"'`/\\?".includes(body[i] as string)) return false;
+    if (!inWord(body, i)) continue;
+    const start = i;
+    while (inWord(body, i + 1)) i++;
+    const word = body.slice(start, i + 1);
+    const isField = body[start - 1] === "." && body[start - 2] !== ".";
+    const isNumber = c >= 48 && c <= 57;
+    if (!isField && !isNumber && body[i + 1] !== ":" && !params.includes(word) && !FIXED_WORDS.has(word)) return false;
+  }
+  return true;
+}
+
+/**
+ * This function tells if a function and its copy give the same for a few lists of samples: each sample of each parameter
+ * is in one list or more. The text of the function shows that the copy is the same function, so these lists only examine
+ * the text itself. All the lists of an op of four numbers are 2401, and they took 3 ms of a print (COMPILE.MODULE.COST).
+ */
+function sameOnEach(f: AnyFn, copy: AnyFn, each: readonly (readonly unknown[])[]): boolean {
+  if (each.some((values) => values.length === 0)) return true;
+  const lists = Math.max(1, ...each.map((values) => values.length));
+  for (let i = 0; i < lists; i++) {
+    const args = each.map((values) => values[i % values.length]);
+    if (!same(call(f, args), call(copy, args))) return false;
+  }
+  return true;
+}
+
 /**
  * This function tells if a function and its copy give the same value, or an exception in both, for each list of
  * samples. A list has one sample of each parameter. The indices count through the lists, with the last parameter
@@ -125,7 +176,7 @@ function sameOnSamples(f: AnyFn, copy: AnyFn, each: readonly (readonly unknown[]
  * This function gives the source of a function of a domain, for a copy in a module. The source must be an expression:
  * the source of a native function or of a method does not compile as one. A copy must give the values of the function:
  * a function that reads a name outside itself gives an exception in the copy. Thus the copy and the function must give
- * the same for the samples of their kinds.
+ * the same for the samples of their kinds. A function that reads only its parameters needs only a few of these lists.
  */
 export function copied(f: (...a: never[]) => unknown, each: readonly (readonly unknown[])[], what: string): string {
   const src = functionText(f);
@@ -137,7 +188,8 @@ export function copied(f: (...a: never[]) => unknown, each: readonly (readonly u
   } catch {
     throw new NotStandalone(`${what} has no source that a module can copy`);
   }
-  if (!sameOnSamples(f as AnyFn, copy, each)) throw new NotStandalone(`${what} reads a name outside itself, so a module cannot copy it`);
+  const agree = readsOnlyParams(src) ? sameOnEach : sameOnSamples;
+  if (!agree(f as AnyFn, copy, each)) throw new NotStandalone(`${what} reads a name outside itself, so a module cannot copy it`);
   return src;
 }
 

@@ -49,3 +49,43 @@ export function blockEnd(lines: readonly string[], at: number): number {
   while (end < lines.length && indentOf(lines[end] as string) >= indent) end++;
   return end;
 }
+
+/** A part of a line: its code with a space at the place of each text (`codeOf`), its first place and the place after its end. */
+export interface Part {
+  readonly line: string;
+  readonly code: string;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** This function gives the text of a part, with its texts. */
+export const textOf = (part: Part): string => part.line.slice(part.from, part.to);
+
+/**
+ * This function gives the code of a part with a space at the place of each character inside brackets. The outer brackets
+ * and each other character keep their places, so a sign in the result is a sign of the part itself. It reads the
+ * characters with no parser: the first run of the parser costs 3 ms (COMPILE.MODULE.COST).
+ */
+export function outerOf({ code, from, to }: Part): string {
+  let out = "";
+  let depth = 0;
+  for (let at = from; at < to; at++) {
+    const c = code[at] as string;
+    if (c === ")" || c === "]" || c === "}") depth--;
+    out += depth > 0 ? " " : c;
+    if (c === "(" || c === "[" || c === "{") depth++;
+  }
+  return out;
+}
+
+/** This function gives a part of a part, from two places in the text of that part, with no spaces and no parentheses around it. */
+export function bareOf(part: Part, from = 0, to = part.to - part.from): Part {
+  const { line, code } = part;
+  let first = part.from + from;
+  let last = part.from + to;
+  while (first < last && code[first] === " " && line[first] === " ") first++;
+  while (first < last && code[last - 1] === " " && line[last - 1] === " ") last--;
+  const own = { line, code, from: first, to: last };
+  // The first closing bracket at the end closes the first bracket, so the pair holds the whole part.
+  return code[first] === "(" && outerOf(own).indexOf(")") === last - first - 1 ? bareOf(own, 1, last - first - 1) : own;
+}
