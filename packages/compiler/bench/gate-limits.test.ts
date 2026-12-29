@@ -2,7 +2,7 @@ import { cpuEntry, processLimits, processVerdict, type ProcessLimits, type Proce
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MINIMUM } from "../../core/bench/limit-rows.ts";
-import { compilerJob, deriveCase, DERIVED as derived, K, readJobs, readsOf, TWO_MODES, type LimitJob, type Read } from "./derive-limits.ts";
+import { caughtOf, compilerJob, deriveCase, DERIVED as derived, K, otherCheck, readJobs, readsOf, TWO_MODES, type LimitJob, type Read } from "./derive-limits.ts";
 import { LIMITS, RULE_CASES } from "./gate-limits.ts";
 import { readLine } from "./gate-reads.ts";
 
@@ -34,6 +34,9 @@ const heldOutcomes = (limits: ProcessLimits, change: number): readonly (string |
     const changed = reads.map(([p, ratio, low, high]): ProcessRead => ({ process: `p${String(p)}`, case: "linked", ratio: ratio * change, aa: [low, high] }));
     return processVerdict(changed, { k: K, limits }).cases[0]?.outcome;
   });
+
+/** This function gives the count of the good jobs of each case that fail `other` with their CPU model held out. */
+const heldOutFails = (slowRule: "range" | "within"): readonly number[] => derived.map((c) => otherCheck(jobs, c, slowRule).falseFails);
 
 describe("the limits of the compiler gate", () => {
   it("has the reads of each derived case in each job", () => {
@@ -109,6 +112,31 @@ describe("the limits of the compiler gate", () => {
     const table = deriveCase(two, "nearest");
     expect(Object.keys(table).toSorted()).toEqual(["7763", "9V45", "other"]);
     expect([table["7763"]?.limit, table["9V45"]?.limit, table["other"]?.limit]).toEqual([1, 1.5, 1.5]);
+  });
+
+  it("passes each job that gave the limits of `other`", () => {
+    const failed = derived.flatMap((c) =>
+      jobs
+        .filter((j) => j.only !== "model" && processVerdict(readsOf(j, c).reads, { k: K, limits: LIMITS[c].other }).cases[0]?.outcome === "beyond")
+        .map((j) => `${c} ${j.job}`),
+    );
+    expect(failed).toEqual([]);
+  });
+
+  it("takes the slow line of `other` from the rule with the fewest false fails on held-out CPU models", () => {
+    expect(derived).toEqual(["nearest", "life", "linked", "nested", "tree", "shapes", "share"]);
+    // Each number is out of 20 good jobs: 9 of 140 against 12 of 140.
+    expect({ range: heldOutFails("range"), within: heldOutFails("within") }).toEqual({ range: [1, 0, 2, 5, 0, 0, 1], within: [1, 1, 4, 5, 0, 0, 1] });
+  });
+
+  it("gives the smallest regression that a row catches: the change that fails half of its jobs", () => {
+    // Each job has the median 1, so a limit of 1.2 fails each of them after a change of more than 20 %.
+    const five = [1, 2, 3, 4, 5].map((n) => job(n, "AMD EPYC 7763 64-Core Processor", 1));
+    const slower = [6, 7, 8, 9, 10].map((n) => job(n, "AMD EPYC 9V45 96-Core Processor", 1.5));
+    expect(caughtOf([...five, ...slower], "nearest", "7763", { limit: 1.2, slow: 1.2 })).toBeCloseTo(0.2, 10);
+    expect(caughtOf([...five, ...slower], "nearest", "9V45", { limit: 1.8, slow: 1.8 })).toBeCloseTo(0.2, 10);
+    // The check of rigor-bench reads limits with one mode only.
+    expect(caughtOf(jobs, "linked", "9V74", LIMITS.linked["9V74"])).toBeUndefined();
   });
 
   it("reads a job from the lines of its log, and refuses a log with too few reads", () => {
