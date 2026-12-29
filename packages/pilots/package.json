@@ -17,6 +17,7 @@
     "@mark1russell7/cue": "^8.0.0",
     "@mark1russell7/rigor-bench": "^0.5.1",
     "@mark1russell7/rigor-statistics": "^0.2.11",
+    "@mark1russell7/rigor-testkit": "^0.3.14",
     "@mark1russell7/vex-compiler": "workspace:*",
     "@mark1russell7/vex-mcp": "workspace:*",
     "@mark1russell7/vex-testkit": "workspace:*",
