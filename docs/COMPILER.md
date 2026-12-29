@@ -254,6 +254,12 @@ The parser is a runtime dependency, because the option `domains` takes a domain 
 
 The test `packages/pilots/src/runner-text.test.ts` prints each module of ireko with Node, with `tsx` and in Vitest, and compares the bytes. The test also has the case `(a && b) || c`, because a formatter keeps these parentheses and `tsx` removes them.
 
+##### A function that reads only its parameters (COMPILE.MODULE.TEXT.CLOSED)
+
+A copy must give the values of its function. So a print runs the function and its copy for each list of samples. An op with four numbers has 2401 lists, and these lists took 3 ms of the print of `shape`.
+
+A function can read only its parameters, their fields, numbers and the words `true`, `false` and `null`. Then its text shows that a copy is the same function. The function `readsOnlyParams` reads the text for this. Such a function runs for a few lists: each sample of each parameter is in one list or more. A text with another word, a string, a choice, a division or a function inside it keeps all the lists.
+
 #### The growth of a print (COMPILE.GROWTH)
 
 A key of a place holds what each read of an expression means at that place. A table in `scope-key.ts` walks each expression once. It keeps the form of the expression: the number of its structure and a shared list of its reads. A key at a new place reads that list, so its cost is linear in the reads and the binders of the expression.
@@ -374,7 +380,7 @@ Twelve reads of CI from 2026-12-24 and 2026-12-25 hold 216 pairs of a module and
 
 Each read writes `module-cost.jsonl`, and the job saves it with its text output (`COMPILE.MODULE.RECORD`). The log also shows the rows of the steps that test the gate, and these rows hold added work. So a read of a cost uses `gateRecords` on the record, and not the log.
 
-Each speed gate also writes its run as a `gate-run/1` record of `@mark1russell7/rigor-bench`: `core-speed`, `compiler-speed`, `compiler-growth` and `module-cost`. The writer is `packages/core/bench/gate-run.ts`. The speed gate and the nightly run upload the records in artifacts with a name that starts with `gate-run`. A record holds the outcome, the value and the limit of each case. A row with a known cost has the kind `catch`, so `gateRows` leaves it out of a comparison of two runs. With no `GATE_RECORD_DIR`, a gate writes no record.
+Each speed gate also writes its run as a `gate-run/1` record of `@mark1russell7/rigor-bench`: `core-speed`, `compiler-speed`, `compiler-growth`, `module-cost` and `module-cost-day`. The writer is `packages/core/bench/gate-run.ts`. The speed gate and the nightly run upload the records in artifacts with a name that starts with `gate-run`. A record holds the outcome, the value and the limit of each case. A row with a known cost has the kind `catch`, so `gateRows` leaves it out of a comparison of two runs. With no `GATE_RECORD_DIR`, a gate writes no record.
 
 The workflow holds the base as a fixed commit, so the base does not move with main. Only a pull request moves it, with a ruling on its reason and new limits from new reads. A move hides each cost that came since the old base. So the pull request states the ratio of the new base to the old base on the row `build`.
 
@@ -423,6 +429,68 @@ The same check made `radial` and `place` slower: 1.030 to 1.079 and 1.064 to 1.0
 That cut is the text of an op. The printer took the text of each op from a parser. The first run of the parser is a large part of a small print. After the cut, a small op, for example `(a, b) => a + b`, gets its text with no parser (`smallText` in `fn-text.ts`). In 12 of the 16 modules, no op text starts the parser. The heap bytes are 11 % lower for `between` and `place`, and 16 % lower for `bounds`.
 
 Three jobs of 2026-12-25 on 3 CPU models read the code after this cut. They read `measure` at 0.936 to 0.951 and `label` at 1.017 to 1.029. The worst read plus the spread is 0.97 and 1.05, so the median limit of the two modules is the target, 1.10. The table `TAIL_LINES` keeps the second pair limits of the old lines, 1.17 and 1.10, because the limit of the class is looser. They read `radial` at 0.975 to 0.986 and `place` at 0.890 to 0.922, so these modules need no line. The same jobs read `bounds` and `between` at 0.803 to 0.821.
+
+#### The time of a print against the main of the day (COMPILE.MODULE.COST.DAY)
+
+The limits of COMPILE.MODULE.COST read against one fixed commit. An earlier gain gives room under such a limit, and a later loss can use that room. On 2026-12-29 two merges made the print of `measure` 12 % slower, and each merge passed its gate. Only the third request failed, and it had no change of the printer.
+
+The gate `packages/pilots/bench/module-cost-day.ts` reads the branch against the last commit of main. The arms, the turns and the fresh processes are the ones of `module-cost.ts`. The steps of the job `modules` are in `notes/module-cost-day.patch`. Until a person applies that patch, CI does not start this gate.
+
+- **The limit.** The median ratio of each module is 1.03 or less. The A/A arm has the same rounds. When a module of that arm is more than 3 % from 1, the limit of the run is that distance.
+- **The looks.** The first look has 16 or 18 rounds, and each of two more looks adds 18. The run stops after a look with no module over 1.03 and a quiet A/A arm.
+- **A no read.** A module over 1.03 and under the limit of a loud run does not block. The check shows it as a warning, and the record has no pass for it.
+- **The last ten merges.** The first look has one more arm: the tenth merge before the main of the day. The ratio of the two ends is the sum of the ten losses, because the commits between them cancel. The summary shows the sum of each module and the mean. A sum over the limit is a warning. It does not block, because an earlier merge made that loss.
+- **A new module.** The main of the day has no time of such a module, so the check shows a warning. The fixed limits hold the module after the next move of the base.
+
+The rounds come from CI. The A/A arms of 49 jobs from 2026-12-24 to 2026-12-29 have 882 rows with 7 rounds. The median distance of a module from 1 was 0.6 % to 1.5 %, and the largest one was 7.2 %. So 7 rounds cannot hold a limit of 3 %. The table gives a simulation that draws its rounds from these reads, with 588 draws for each line.
+
+| Loss of one module | The gate blocks that module | The gate blocks another module | Looks |
+|---|---|---|---|
+| none | 0 % | 2.6 % | 1.6 |
+| 4 % | 82 % | 2.9 % | 2.8 |
+| 5 % | 98.6 % | 3.6 % | 3.0 |
+| 6 % | 99.8 % | 3.6 % | 3.0 |
+
+The flag `--catch` tests the gate. It adds 6 % of work to `grid` and `shape`, and the gate must fail the two modules. The gate also failed the merge that made the loss. It read #628 against the commit before it, on a local computer with 52 rounds. The ratio of `measure` was 1.130 and the ratio of `shape` was 1.037.
+
+A request can need a larger loss for a good reason. That is a ruling of the owner, as a move of the fixed base is. There is no table of exceptions, because an exception lets the next loss through.
+
+#### The passes of a print
+
+The table gives the time of each pass in ms before #628, after #628, after #630 and after this change. Each value is the median of 31 prints, each in a fresh process on one local computer (AMD Ryzen 9 9950X, Node.js v26.15.0). Compare the values of one line only. A pass can start another pass, so the lines have no sum. The passes with less than 0.2 ms are not in the table.
+
+| Pass | `measure` before | after #628 | after #630 | this change | `shape` before | after #628 | after #630 | this change |
+|---|---|---|---|---|---|---|---|---|
+| `total` | 19.91 | 22.83 | 23.11 | 20.50 | 38.85 | 39.72 | 40.66 | 38.48 |
+| `placesRead` | 0.40 | 0.35 | 0.35 | 0.39 | 0.40 | 0.37 | 0.36 | 0.41 |
+| `shapeError` | 0.75 | 0.76 | 0.76 | 0.79 | 0.45 | 0.44 | 0.43 | 0.44 |
+| `nestingError` | 0.18 | 0.18 | 0.20 | 0.18 | 0.15 | 0.14 | 0.15 | 0.15 |
+| `sizeError` | 0.39 | 0.41 | 0.41 | 0.40 | 7.01 | 6.32 | 6.47 | 6.32 |
+| `copied` | 1.12 | 1.11 | 1.15 | 1.24 | 6.25 | 7.13 | 7.34 | 5.73 |
+| `functionText` | 0.43 | 0.41 | 0.43 | 0.42 | 4.05 | 4.09 | 4.23 | 4.23 |
+| `treeText` | 0.00 | 0.00 | 0.00 | 0.00 | 3.49 | 3.52 | 3.66 | 3.65 |
+| `nameFault` | 1.86 | 2.69 | 1.90 | 1.86 | 1.49 | 1.65 | 1.68 | 1.66 |
+| `printModule` | 5.01 | 8.83 | 8.91 | 6.29 | 11.18 | 11.87 | 12.38 | 11.47 |
+| `tidy` | 2.30 | 5.15 | 5.23 | 3.52 | 7.53 | 8.17 | 8.75 | 7.93 |
+| `tidyLines` | 2.00 | 2.12 | 2.15 | 2.13 | 4.63 | 4.69 | 4.71 | 4.40 |
+| `deadKeys` | 0.19 | 0.19 | 0.22 | 0.20 | 0.25 | 0.23 | 0.25 | 0.23 |
+| `aliases` | 0.79 | 0.83 | 0.83 | 0.83 | 2.03 | 2.06 | 1.99 | 1.84 |
+| `deadConstants` | 0.29 | 0.31 | 0.31 | 0.31 | 0.33 | 0.32 | 0.32 | 0.33 |
+| `onceCells` | 0.00 | 0.00 | 0.00 | 0.00 | 0.36 | 0.36 | 0.42 | 0.37 |
+| `onceColumns` | 0.00 | 0.00 | 0.00 | 0.00 | 0.60 | 0.63 | 0.60 | 0.57 |
+| `literals` | 0.20 | 0.20 | 0.21 | 0.21 | 0.00 | 0.00 | 0.00 | 0.00 |
+| `stores` | 0.22 | 0.23 | 0.24 | 0.23 | 0.38 | 0.38 | 0.37 | 0.34 |
+| `copies` | 0.00 | 0.00 | 0.00 | 0.00 | 0.41 | 0.42 | 0.43 | 0.41 |
+| `liveDecls` | 0.10 | 0.11 | 0.11 | 0.11 | 0.66 | 0.34 | 0.35 | 0.31 |
+| `inlineOps` | 0.07 | 0.08 | 0.08 | 0.08 | 1.84 | 1.85 | 1.98 | 1.79 |
+| `fieldStates` | 0.00 | 2.70 | 2.74 | 0.22 | 0.00 | 0.95 | 1.33 | 1.14 |
+
+- **`fieldStates`** is the pass that #628 added. It parsed the step of each state with `acorn`. The program `measure` has two states, and the two are numbers. So the pass started the parser for the first time, took 2.7 ms and then refused the two states. This change reads a step by its brackets and its signs, and a step with no record ends the pass at once.
+- **`copied`** ran an op with four numbers for each of its 2401 lists of samples. COMPILE.MODULE.TEXT.CLOSED cut that.
+- **`inlineOps`** made a pattern for each op on each line. This change makes a pattern only for a line with a call of the op.
+- **`tidy` of `measure`** still reads 1.2 ms over the first column. That is one garbage collection at another place. With a new space of 32 MB, the total is 20.31 ms before #628 and 20.32 ms with this change.
+
+The text of each of the 16 modules is the same byte for byte as after #630, with each value of `faults`. So the finished modules keep their speed. The gate of the heap bytes (`print-alloc.test.ts`) holds each of the three cuts, because a count of bytes has almost no noise.
 
 #### What the gate holds
 
@@ -2338,7 +2406,7 @@ The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its l
 | COMPILE.MODULE.SIZE.COPY | A loop pushes into the list of the loop around it, with no list between the two | The first list has only pushes and writes of its length. The code between does not read the second list, and it does not leave the loop. Each `try` between restores the length of the second list first. |
 | COMPILE.MODULE.SIZE.KEEP | A filter in place ends with `while (a.length > n) a.pop();` | No declaration of the module keeps a note on an array. |
 | COMPILE.MODULE.SIZE.INLINE | An op with one call prints its body at the call | Each argument is a name. The body is an expression that reads only its parameters and globals, and it has no assignment or function. |
-| COMPILE.MODULE.FIELDS | A fold that makes a new record at each item keeps the fields of the record in names | Each value of the state is the first value, the state or a record with the same fields. No other code reads the whole state, in the loop or after it. The step is an op with one call (COMPILE.MODULE.SIZE.INLINE). |
+| COMPILE.MODULE.FIELDS | A fold that makes a new record at each item keeps the fields of the record in names, and the rule starts no parser | Each value of the state is the first value, the state or a record with the same fields. No other code reads the whole state, in the loop or after it. The step is an op with one call (COMPILE.MODULE.SIZE.INLINE). |
 | COMPILE.MODULE.FIELDS.HELD | A step tests only the parts of the check that read a changed field | The first value and each step passed the same check. The code shows a call of the check for the first value. |
 | COMPILE.MODULE.NAMES | The printer refuses a module that reads a name with no declaration | The result is `{ ok: false }` with the name in its reason. A read before the declaration in the same function is a refusal too. A name that a copy of a function of a domain reads from its host is not a refusal. |
 | COMPILE.MODULE.FAULT | With `faults` at `throw`, a fault of the printed code leaves the run | Each copy of a function of a domain has a wrapper that gives the error of Vex for each exception. Each other catch rethrows each value that is not the error of Vex. No op prints at its call. |

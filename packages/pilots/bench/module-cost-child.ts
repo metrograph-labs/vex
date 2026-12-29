@@ -8,6 +8,9 @@
  * The flag `--add` is for the read that tests the gate. It holds the share of added work of each module, for example
  * `grid:0.15,shape:0.15`, and the child spins for that share of its time. Only the branch arm of that read has the flag.
  *
+ * The flag `--skip-new` is for the gate `module-cost-day.ts`. With it, a module that the table of this commit does not
+ * have gives a skip line. Without it, such a module is a fault.
+ *
  * The flag `--add-first` holds a count and a folder, for example `2:/tmp/counts`. The child adds the work only in that count
  * of its first starts on a module. It counts the starts in a file of the folder, before the measured time.
  */
@@ -18,7 +21,12 @@ import { irekoSource, isIrekoModule } from "../src/ireko-modules.ts";
 const input = process.argv[process.argv.indexOf("--input") + 1] ?? "";
 const names = input.split(",");
 const modules = names.filter(isIrekoModule);
-if (modules.length !== names.length) throw new Error(`module-cost: the table of this commit does not have each module of "${names.join(",")}".`);
+if (modules.length !== names.length) {
+  const reason = `the table of this commit does not have each module of "${names.join(",")}"`;
+  if (!process.argv.includes("--skip-new")) throw new Error(`module-cost: ${reason}.`);
+  console.info(JSON.stringify({ skipped: reason }));
+  process.exit(0);
+}
 const addAt = process.argv.indexOf("--add");
 const adds = addAt < 0 ? [] : (process.argv[addAt + 1] ?? "").split(",").map((part) => part.split(":"));
 const share = Number(adds.find(([name]) => name === input)?.[1] ?? 0);

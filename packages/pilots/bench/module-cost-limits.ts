@@ -187,10 +187,11 @@ export interface ModuleTimes {
 export const RECORD_FORMAT = 2;
 
 /**
- * The kinds of a row. A row of the kind `fault` comes from a step that tests the gate. Its branch arm does added work, so
+ * The kinds of a row. A row of the kind `gate` reads against the fixed commit, and a row of the kind `day` reads against the
+ * main of the day. A row of the kind `fault` comes from a step that tests the gate. Its branch arm does added work, so
  * it states no cost of the code. The log of a job shows all rows, so a read of a cost uses the record and not the log.
  */
-export const ROW_KINDS = ["gate", "fault"] as const;
+export const ROW_KINDS = ["gate", "day", "fault"] as const;
 
 /** The kind of one row. */
 export type RowKind = (typeof ROW_KINDS)[number];
@@ -198,11 +199,14 @@ export type RowKind = (typeof ROW_KINDS)[number];
 /** The step of the gate that gives a read. */
 export type ReadStep = "gate" | "catch" | "rounds";
 
+/** The step of a line of the record. The steps `day` and `day-catch` are the ones of `module-cost-day.ts`. */
+export type RecordStep = ReadStep | "day" | "day-catch";
+
 /** One line of the record of the gate: the times of one module in one read. */
 export interface ModuleRecord extends ModuleTimes {
   readonly format: 1 | typeof RECORD_FORMAT;
   readonly kind: RowKind;
-  readonly step: ReadStep;
+  readonly step: RecordStep;
   /** The number of the read in its step, from 0. */
   readonly read: number;
   /** This value is true when the home rule decided this read. A read that did not decide does not count. */
@@ -215,6 +219,8 @@ export interface ModuleRecord extends ModuleTimes {
   readonly commit: string;
   /** The commit of the base arm. */
   readonly baseCommit: string;
+  /** The commit of the tenth merge before the main of the day, in a line of the step `day` that has its times. */
+  readonly mergesCommit?: string;
 }
 
 /** The values of one row of the gate. */
@@ -258,7 +264,7 @@ export function readStep(flags: { readonly catch: boolean; readonly rounds: bool
 
 /** This function gives the lines of the record for one read, with one line for each row and a new line after each. The step gives the kind of each row. */
 export function recordLines(read: Omit<ModuleRecord, keyof ModuleTimes | "format" | "kind">, rows: readonly ModuleTimes[]): string {
-  const kind: RowKind = read.step === "gate" ? "gate" : "fault";
+  const kind: RowKind = read.step === "gate" || read.step === "day" ? read.step : "fault";
   return rows.map((row) => `${JSON.stringify({ format: RECORD_FORMAT, kind, ...read, ...row })}\n`).join("");
 }
 
