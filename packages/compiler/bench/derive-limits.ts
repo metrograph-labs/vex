@@ -36,6 +36,18 @@ const DECIDE = 0.95;
 /** The decimals of a limit. */
 const DIGITS = 2;
 
+/**
+ * The rows with a limit for each of two modes: the CPU models of each case. A row is here only when a second set of jobs,
+ * which did not give the limits, shows the same two modes and passes the limits.
+ *
+ * - `linked` on the 9V74: the 5 jobs of the table show two modes at the cut 1.76, and 14 nightly jobs before 2026-12-23
+ *   show them at 1.75. These 14 jobs and one later job all pass. A change of 5 % is beyond in 14 of the 15 jobs, and in 5
+ *   with one limit. The 15 jobs are in `held-out-jobs.json`, and `gate-limits.test.ts` reads them.
+ * - `tree` on the 6975P-C is not here: the search finds two modes in its 8 jobs, but not without one of 3 of these jobs. The
+ *   limits from 7 of the jobs fail the job that is left out one time.
+ */
+export const TWO_MODES: Readonly<Partial<Record<LimitCase, readonly string[]>>> = { linked: ["9V74"] };
+
 /** The cases with limits from jobs, in the order of the cases of `gate.ts`. */
 export const DERIVED: readonly LimitCase[] = (Object.keys(LIMITS) as LimitCase[]).filter((c) => !RULE_CASES.includes(c));
 
@@ -68,11 +80,11 @@ function groupCap(c: string, group: readonly LimitJob[]): number | undefined {
   return cap.source === "jobs" && cap.decideRate >= DECIDE ? cap.cap : undefined;
 }
 
-/** This function gives the limits of one case from the jobs of one group, with a noise cap. */
-function groupLimits(c: string, group: readonly LimitJob[], noiseCap: number | undefined): ProcessLimits {
+/** This function gives the limits of one case from the jobs of one group, with a noise cap. With `modes`, it searches for two modes. */
+function groupLimits(c: string, group: readonly LimitJob[], noiseCap: number | undefined, modes = false): ProcessLimits {
   const fit = processLimits(
     group.map((j) => readsOf(j, c)),
-    { k: K, minimum: MINIMUM, digits: DIGITS, ...(noiseCap === undefined ? {} : { noiseCap }) },
+    { k: K, minimum: MINIMUM, digits: DIGITS, modes, ...(noiseCap === undefined ? {} : { noiseCap }) },
   );
   if (fit.source !== "jobs") throw new RangeError(`The case ${c} has fewer than ${String(MINIMUM)} jobs.`);
   return fit.limits;
@@ -89,6 +101,7 @@ function jobMedian(job: LimitJob, c: string, noiseCap: number | undefined): numb
  * - A model with 5 jobs or more has its own limits from its jobs.
  * - A model with marked jobs (`"only": "model"`) has at least the noise cap of `other`. Its own cap comes from a few quiet
  *   jobs, so it is narrow by chance: with it, the gate cannot decide in some normal jobs.
+ * - A model of `TWO_MODES` has a limit for each of the two modes of its reads. The row `other` never has modes.
  * - The row `other` has the noise cap, the slow line and the slow count from all the jobs with no mark. Its limit is the
  *   limit of `otherLimit`: the worst job median plus the largest spread of the job medians in one model.
  */
@@ -96,12 +109,13 @@ export function deriveCase(jobs: readonly LimitJob[], c: string): Readonly<Recor
   const byModel = jobsByModel(jobs);
   const shared = jobs.filter((j) => j.only !== "model");
   const capOfAll = groupCap(c, shared);
+  const twoModes: readonly string[] = (TWO_MODES as Readonly<Record<string, readonly string[] | undefined>>)[c] ?? [];
   const rows = byModel
     .filter(([, group]) => group.length >= MINIMUM)
     .map(([model, group]) => {
       const own = groupCap(c, group);
       const later = group.some((j) => j.only === "model");
-      return [model, groupLimits(c, group, later && own !== undefined && capOfAll !== undefined ? Math.max(own, capOfAll) : own)] as const;
+      return [model, groupLimits(c, group, later && own !== undefined && capOfAll !== undefined ? Math.max(own, capOfAll) : own, twoModes.includes(model))] as const;
     });
   const all = groupLimits(c, shared, capOfAll);
   const medians = byModel.map(([, group]) => group.filter((j) => j.only !== "model").map((j) => jobMedian(j, c, capOfAll)).filter((m) => Number.isFinite(m)));
