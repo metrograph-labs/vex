@@ -14,13 +14,14 @@
  * the bound of `limitVerdict` and the limits. The limits and the noise caps come from these lines.
  *
  * With GATE_RECORD_DIR, the gate also writes its run as a gate-run/1 record (gate-run.ts). Its rows hold the last read of each case.
+ * With GATE_VERDICT_FILE, it writes its verdict: pass, block or no-read.
  * Start: node packages/core/bench/gate.ts
  */
 import { aaStats, cpuEntry, limitVerdict, type GateRecordCase } from "@mark1russell7/rigor-bench";
 import { benchEnv } from "@mark1russell7/rigor-bench/fresh";
 import { withFault } from "./fault.ts";
 import { BATCH_LIMIT, CORE_CASES, CORE_LIMITS, coreReadLine, coreRecordCase, decide, MOST_READS, noiseReason, type CoreCase, type CoreLimits } from "./gate-limits.ts";
-import { saveGateRun } from "./gate-run.ts";
+import { saveGateRun, saveGateVerdict } from "./gate-run.ts";
 import { envLine } from "./measure.ts";
 import { batchMs, paired } from "./paired.ts";
 import { LIFE, NEAREST } from "./programs.ts";
@@ -57,4 +58,5 @@ function readCase(name: CoreCase, last: boolean): boolean | undefined {
 console.info(envLine("process"));
 const decisions = CORE_CASES.map((name) => decide(MOST_READS, (last) => readCase(name, last)));
 saveGateRun({ gate: "core-speed", title: "Vex against hand-written loops" }, [...rows.values()]);
+saveGateVerdict([...rows.values()]);
 process.exit(decisions.every((ok) => ok === true) ? 0 : 1);
