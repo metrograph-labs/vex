@@ -42,7 +42,7 @@ import { LIMIT, mergePairs, openCases, readShapes, recordRows, type ShapePairs, 
 const CHILDREN = 16_000;
 /**
  * A batch of a slow case or of a slow arm makes a part of these calls, and its time is scaled to all the calls. A node on
- * different levels takes 4 times the time of a node on one level. A module with no fusion takes 4 to 7 times the time of ireko.
+ * different levels takes 4 times the time of a node on one level. A module with no fusion takes 4 to 6 times the time of ireko.
  */
 const LESS_MIXED = 4;
 const LESS_UNFUSED = 8;
@@ -79,7 +79,7 @@ const FUSED = process.env["FUSE"] !== "off";
 async function armOf(id: string, base: string): Promise<Arm> {
   if (id === "ireko") return (kids) => joinShapes([boxShape(VARS.w, VARS.h), ...kids.map((c) => moveShape(c.shape, c.ox, c.oy))], VARS.limit);
   if (id === "fast") return (kids) => nodeShapeByHand(kids, VARS.w, VARS.h, VARS.limit);
-  const source = id === "base" ? readFileSync(base, "utf8") : irekoSource("shape", "throw", id === "module" && FUSED);
+  const source = id === "base" ? readFileSync(base, "utf8") : irekoSource("shape", "value", id === "module" && FUSED);
   const { nodeShape } = (await import(`data:text/javascript,${encodeURIComponent(source)}`)) as { readonly nodeShape: (records: unknown, vars: unknown) => readonly unknown[] };
   return (kids) => {
     const [rows, columns] = nodeShape(kids.map(plainRecord), VARS)[0] as [Shape["rows"], Shape["columns"]];
@@ -145,7 +145,7 @@ function report(read: ShapeRead, run: FreshRun | undefined): void {
     if (line !== undefined) writeGateLine(line);
   }
   writeGateVerdict(read.outcome);
-  saveGateRun({ gate: "vex-shape-speed", title: "The module of the shape against the code of ireko" }, recordRows(read, FUSED), process.env, run?.env);
+  saveGateRun({ gate: "vex-shape-speed", title: "The build print of the shape against the code of ireko" }, recordRows(read, FUSED), process.env, run?.env);
   if (read.outcome === "block") process.exitCode = 1;
 }
 
