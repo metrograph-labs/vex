@@ -6,12 +6,13 @@
  * - Start: node packages/compiler/bench/derive-limits.ts [<run>-<job>.txt ...]
  * - A log comes from: gh api repos/<owner>/<repo>/actions/jobs/<job>/logs
  *
- * The script prints the table of `gate-limits.ts`. `gate-limits.test.ts` gives the same table from the same jobs.
+ * The script prints the table of `gate-limits.ts`, with the smallest regression that each row catches (`caughtOf`).
+ * `gate-limits.test.ts` gives the same table from the same jobs.
  */
-import { cpuEntry, processLimits, processNoiseCap, processVerdict, type JobReads, type ProcessLimits } from "@mark1russell7/rigor-bench";
+import { cpuEntry, heldOutCheck, heldOutRowText, processLimits, processNoiseCap, type HeldOutCheck, type JobReads, type MixedRule, type ProcessLimits } from "@mark1russell7/rigor-bench";
 import { readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
-import { addJobs, jobsByModel, jobsText, MINIMUM, otherLimit, readLog, type JobFacts, type JobLog } from "../../core/bench/limit-rows.ts";
+import { addJobs, jobsByModel, jobsText, MINIMUM, modelKey, readLog, type JobFacts, type JobLog } from "../../core/bench/limit-rows.ts";
 import { LIMITS, RULE_CASES, type LimitCase } from "./gate-limits.ts";
 import { parseReads } from "./gate-reads.ts";
 
@@ -82,18 +83,49 @@ function groupCap(c: string, group: readonly LimitJob[]): number | undefined {
 
 /** This function gives the limits of one case from the jobs of one group, with a noise cap. With `modes`, it searches for two modes. */
 function groupLimits(c: string, group: readonly LimitJob[], noiseCap: number | undefined, modes = false): ProcessLimits {
-  const fit = processLimits(
-    group.map((j) => readsOf(j, c)),
-    { k: K, minimum: MINIMUM, digits: DIGITS, modes, ...(noiseCap === undefined ? {} : { noiseCap }) },
-  );
-  if (fit.source !== "jobs") throw new RangeError(`The case ${c} has fewer than ${String(MINIMUM)} jobs.`);
-  return fit.limits;
+  const reads = group.map((j) => readsOf(j, c));
+  return limitsOf(c, processLimits(reads, { k: K, minimum: MINIMUM, digits: DIGITS, modes, ...(noiseCap === undefined ? {} : { noiseCap }) }));
 }
 
-/** This function gives the median ratio of one case in one job, over its first valid processes, as the gate takes it. */
-function jobMedian(job: LimitJob, c: string, noiseCap: number | undefined): number {
-  const verdict = processVerdict(readsOf(job, c).reads, { k: K, limits: { limit: Number.MAX_VALUE, ...(noiseCap === undefined ? {} : { noiseCap }) } }).cases[0];
-  return verdict?.median ?? Number.NaN;
+/** This function gives the CPU model of each job by the name of the job. */
+function modelsOf(jobs: readonly LimitJob[]): (reads: JobReads) => string {
+  const models = new Map(jobs.map((j) => [j.job, modelKey(j.cpu)]));
+  return (reads) => models.get(reads.job) ?? "";
+}
+
+/** The rules of the row `other`: the spread that the limit takes, and the spread that the slow line and the slow count take. */
+export interface OtherRules {
+  readonly limit: MixedRule;
+  readonly slow: MixedRule;
+}
+
+/**
+ * The rules of the row `other`. The limit and the slow line take `between-and-within`: the spread between the models
+ * together with the spread within one model.
+ *
+ * The held-out check chooses this rule by its false fails: 1 of 140 good jobs. With `range` 2 jobs fail, with `between` 3 and
+ * with `within` 12. The rule has a price: the row catches less. The median smallest regression caught is 15.4 %, and a smaller
+ * value is better. With the limit from `within` and the slow line from `range`, 9 jobs fail, and it is 10.1 %.
+ *
+ * Two pairs of different rules also have 1 false fail, and they catch 14.2 % and 15.0 %. The row keeps one rule for its two
+ * lines, because 140 jobs do not show that a mixed pair is better. `gate-limits.test.ts` holds these numbers.
+ */
+export const OTHER_RULES: OtherRules = { limit: "between-and-within", slow: "between-and-within" };
+
+/**
+ * This function gives the limits of a CPU model with no row, from the jobs of more than one model. The group of a job is its
+ * model, and `rules` gives the spread.
+ */
+function mixedLimits(c: string, reads: readonly JobReads[], group: (reads: JobReads) => string, noiseCap: number | undefined, rules: OtherRules = OTHER_RULES): ProcessLimits {
+  const of = (mixed: MixedRule): ProcessLimits =>
+    limitsOf(c, processLimits(reads, { k: K, minimum: MINIMUM, digits: DIGITS, group, mixed, ...(noiseCap === undefined ? {} : { noiseCap }) }));
+  return { ...of(rules.slow), limit: of(rules.limit).limit };
+}
+
+/** This function gives the limits of a derivation, and it throws when the case has too few jobs. */
+function limitsOf(c: string, fit: ReturnType<typeof processLimits>): ProcessLimits {
+  if (fit.source !== "jobs") throw new RangeError(`The case ${c} has fewer than ${String(MINIMUM)} jobs.`);
+  return fit.limits;
 }
 
 /**
@@ -102,8 +134,7 @@ function jobMedian(job: LimitJob, c: string, noiseCap: number | undefined): numb
  * - A model with marked jobs (`"only": "model"`) has at least the noise cap of `other`. Its own cap comes from a few quiet
  *   jobs, so it is narrow by chance: with it, the gate cannot decide in some normal jobs.
  * - A model of `TWO_MODES` has a limit for each of the two modes of its reads. The row `other` never has modes.
- * - The row `other` has the noise cap, the slow line and the slow count from all the jobs with no mark. Its limit is the
- *   limit of `otherLimit`: the worst job median plus the largest spread of the job medians in one model.
+ * - The row `other` comes from all the jobs with no mark, by `mixedLimits`.
  */
 export function deriveCase(jobs: readonly LimitJob[], c: string): Readonly<Record<string, ProcessLimits>> {
   const byModel = jobsByModel(jobs);
@@ -117,10 +148,51 @@ export function deriveCase(jobs: readonly LimitJob[], c: string): Readonly<Recor
       const later = group.some((j) => j.only === "model");
       return [model, groupLimits(c, group, later && own !== undefined && capOfAll !== undefined ? Math.max(own, capOfAll) : own, twoModes.includes(model))] as const;
     });
-  const all = groupLimits(c, shared, capOfAll);
-  const medians = byModel.map(([, group]) => group.filter((j) => j.only !== "model").map((j) => jobMedian(j, c, capOfAll)).filter((m) => Number.isFinite(m)));
-  return { ...Object.fromEntries(rows), other: { ...all, limit: otherLimit(medians, DIGITS) } };
+  const reads = shared.map((j) => readsOf(j, c));
+  return { ...Object.fromEntries(rows), other: mixedLimits(c, reads, modelsOf(shared), capOfAll) };
 }
+
+/**
+ * This function gives the held-out check of the row `other` of one case. It holds out each CPU model in turn. The jobs of the
+ * other models give the limits, and the jobs of the held-out model meet them, as the jobs of a model with no row do.
+ * The noise cap comes from all the jobs, also from the jobs of the held-out model. So the check reads the limits, not the cap.
+ * A model has no limits when the other models have too few jobs. Its jobs are then in the count `none` of the check.
+ */
+export function otherCheck(jobs: readonly LimitJob[], c: string, rules: OtherRules = OTHER_RULES): HeldOutCheck {
+  return otherChecks(jobs, c)(rules);
+}
+
+/** This function gives `otherCheck` of one case for any rules. It finds the noise cap one time only, because the cap is slow to find and does not depend on the rules. */
+export function otherChecks(jobs: readonly LimitJob[], c: string): (rules: OtherRules) => HeldOutCheck {
+  const shared = jobs.filter((j) => j.only !== "model");
+  const noiseCap = groupCap(c, shared);
+  const group = modelsOf(shared);
+  const reads = shared.map((j) => readsOf(j, c));
+  return (rules) =>
+    heldOutCheck(reads, group, (rest) => (rest.length < MINIMUM ? undefined : mixedLimits(c, rest, group, noiseCap, rules)), {
+      k: K,
+      ...(noiseCap === undefined ? {} : { noiseCap }),
+    });
+}
+
+/**
+ * This function gives the smallest regression that a row catches, as a share: 0.05 is 5 % slower. It is the change that
+ * fails half of the jobs.
+ * - For the row of a model, the jobs are the jobs of that model, and the limits are the limits of the row. The same jobs gave
+ *   these limits, so a new job can need a larger regression. With 5 jobs, no job can be held out.
+ * - For the row `other`, it is the median of the held-out models of `otherCheck`.
+ * - A row with two modes has no value, because `heldOutCheck` reads limits with one mode only.
+ */
+export function caughtOf(jobs: readonly LimitJob[], c: string, model: string, limits: ProcessLimits): number | undefined {
+  if (model === "other") return otherCheck(jobs, c).caught?.median;
+  if (limits.modes !== undefined) return undefined;
+  const own = jobs.filter((j) => modelKey(j.cpu) === model).map((j) => readsOf(j, c));
+  const { noiseCap } = limits;
+  return heldOutCheck(own, () => model, () => limits, { k: K, hold: "job", ...(noiseCap === undefined ? {} : { noiseCap }) }).caught?.median;
+}
+
+/** This function gives the text of the column "smallest regression caught". */
+const caughtText = (caught: number | undefined): string => (caught === undefined ? "no value" : `${(100 * caught).toFixed(1)} %`);
 
 /** The file of the jobs. */
 const JOBS_FILE = new URL("limit-jobs.json", import.meta.url);
@@ -140,7 +212,10 @@ if (import.meta.main) {
     const table = deriveCase(jobs, c);
     for (const [model, limits] of Object.entries(table)) {
       const own = jobs.filter((j) => cpuEntry(table as { readonly other: ProcessLimits }, j.cpu).model === model).length;
-      console.info(`  ${JSON.stringify(model)}: ${JSON.stringify(limits)}, from ${String(own)} jobs of its own`);
+      console.info(`  ${JSON.stringify(model)}: ${JSON.stringify(limits)}, from ${String(own)} jobs of its own, smallest regression caught: ${caughtText(caughtOf(jobs, c, model, limits))}`);
     }
+    const check = otherCheck(jobs, c);
+    console.info(`  "other" on held-out models: ${String(check.falseFails)} false fails of ${String(check.jobs)} jobs`);
+    for (const row of check.rows) console.info(`    ${heldOutRowText(row)}`);
   }
 }

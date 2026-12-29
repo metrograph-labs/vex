@@ -1,8 +1,9 @@
-import { cpuEntry, processLimits, processVerdict, type ProcessLimits, type ProcessRead } from "@mark1russell7/rigor-bench";
+import { cpuEntry, processLimits, processVerdict, type MixedRule, type ProcessLimits, type ProcessRead } from "@mark1russell7/rigor-bench";
+import { median } from "@mark1russell7/rigor-statistics";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MINIMUM } from "../../core/bench/limit-rows.ts";
-import { compilerJob, deriveCase, DERIVED as derived, K, readJobs, readsOf, TWO_MODES, type LimitJob, type Read } from "./derive-limits.ts";
+import { caughtOf, compilerJob, deriveCase, DERIVED as derived, K, OTHER_RULES, otherCheck, otherChecks, readJobs, readsOf, TWO_MODES, type LimitJob, type OtherRules, type Read } from "./derive-limits.ts";
 import { LIMITS, RULE_CASES } from "./gate-limits.ts";
 import { readLine } from "./gate-reads.ts";
 
@@ -34,6 +35,18 @@ const heldOutcomes = (limits: ProcessLimits, change: number): readonly (string |
     const changed = reads.map(([p, ratio, low, high]): ProcessRead => ({ process: `p${String(p)}`, case: "linked", ratio: ratio * change, aa: [low, high] }));
     return processVerdict(changed, { k: K, limits }).cases[0]?.outcome;
   });
+
+/** The held-out check of `other` in each case, for any rules. */
+const checksOf = derived.map((c) => otherChecks(jobs, c));
+
+/** This function gives the held-out check of `other` with some rules: the good jobs of each case that fail, and the median smallest regression caught in percent. */
+const heldOutRow = (rules: OtherRules): { readonly fails: readonly number[]; readonly caught: string } => {
+  const checks = checksOf.map((check) => check(rules));
+  return { fails: checks.map((check) => check.falseFails), caught: (100 * median(checks.flatMap((check) => check.rows.flatMap((r) => r.caught ?? [])))).toFixed(1) };
+};
+
+/** This function gives the count of good held-out jobs that fail with some rules, over all the cases. */
+const heldOutFails = (rules: OtherRules): number => heldOutRow(rules).fails.reduce((all, fails) => all + fails, 0);
 
 describe("the limits of the compiler gate", () => {
   it("has the reads of each derived case in each job", () => {
@@ -103,12 +116,62 @@ describe("the limits of the compiler gate", () => {
     expect(found).toEqual(["linked 9V74", "tree 6975P-C"]);
   });
 
-  it("does not let the difference between two models make the limit of `other` higher", () => {
+  it("puts the difference between two models into the limit of `other`, and not into the limit of a model", () => {
     // One group of jobs is 1.5 times slower than the other. In each group, the medians are the same.
     const two = [1, 2, 3, 4, 5].flatMap((n) => [job(n, "AMD EPYC 7763 64-Core Processor", 1), job(n + 5, "AMD EPYC 9V45 96-Core Processor", 1.5)]);
     const table = deriveCase(two, "nearest");
     expect(Object.keys(table).toSorted()).toEqual(["7763", "9V45", "other"]);
-    expect([table["7763"]?.limit, table["9V45"]?.limit, table["other"]?.limit]).toEqual([1, 1.5, 1.5]);
+    // A third model can be as far from the slower model as the slower model is from the faster one.
+    expect([table["7763"]?.limit, table["9V45"]?.limit, table["other"]?.limit]).toEqual([1, 1.5, 2]);
+  });
+
+  it("passes each job that gave the limits of `other`", () => {
+    const failed = derived.flatMap((c) =>
+      jobs
+        .filter((j) => j.only !== "model" && processVerdict(readsOf(j, c).reads, { k: K, limits: LIMITS[c].other }).cases[0]?.outcome === "beyond")
+        .map((j) => `${c} ${j.job}`),
+    );
+    expect(failed).toEqual([]);
+  });
+
+  it("has the false fails and the smallest regression caught of the rules of `other`, with each CPU model held out", () => {
+    expect(derived).toEqual(["nearest", "life", "linked", "nested", "tree", "shapes", "share"]);
+    // Each number of `fails` is out of 20 good jobs. A smaller value of `caught` is better.
+    expect(heldOutRow(OTHER_RULES)).toEqual({ fails: [0, 0, 0, 0, 0, 0, 1], caught: "15.4" });
+    expect(heldOutRow({ limit: "range", slow: "range" })).toEqual({ fails: [0, 0, 1, 0, 0, 0, 1], caught: "14.2" });
+    expect(heldOutRow({ limit: "between", slow: "between" })).toEqual({ fails: [0, 1, 1, 0, 0, 0, 1], caught: "13.0" });
+    expect(heldOutRow({ limit: "within", slow: "range" })).toEqual({ fails: [1, 0, 2, 5, 0, 0, 1], caught: "10.1" });
+    expect(heldOutRow({ limit: "within", slow: "within" })).toEqual({ fails: [1, 1, 4, 5, 0, 0, 1], caught: "8.3" });
+  });
+
+  it("takes rules for `other` that no pair of rules beats in the count of good held-out jobs that fail", () => {
+    const mixed: readonly MixedRule[] = ["range", "between", "within", "between-and-within"];
+    const pairs = mixed.flatMap((limit) => mixed.map((slow) => ({ limit, slow, fails: heldOutFails({ limit, slow }), caught: heldOutRow({ limit, slow }).caught })));
+    const fewest = Math.min(...pairs.map((p) => p.fails));
+    expect(heldOutFails(OTHER_RULES)).toBe(fewest);
+    // Two pairs of different rules have the same count and catch a little more. Of the pairs with one rule, only the rule in use has it.
+    expect(pairs.filter((p) => p.fails === fewest)).toEqual([
+      { limit: "range", slow: "between-and-within", fails: 1, caught: "15.0" },
+      { limit: "between", slow: "between-and-within", fails: 1, caught: "14.2" },
+      { ...OTHER_RULES, fails: 1, caught: "15.4" },
+    ]);
+  });
+
+  it("counts the jobs of a held-out model with no limits, when the other models have too few jobs", () => {
+    const few = [1, 2, 3, 4, 5].map((n) => job(n, "AMD EPYC 7763 64-Core Processor", 1));
+    const check = otherCheck([...few, job(6, "AMD EPYC 9V45 96-Core Processor", 1)], "nearest");
+    // Without the 7763, one job is left. Without the 9V45, 5 jobs are left.
+    expect({ none: check.none, jobs: check.jobs }).toEqual({ none: 5, jobs: 1 });
+  });
+
+  it("gives the smallest regression that a row catches: the change that fails half of its jobs", () => {
+    // Each job has the median 1, so a limit of 1.2 fails each of them after a change of more than 20 %.
+    const five = [1, 2, 3, 4, 5].map((n) => job(n, "AMD EPYC 7763 64-Core Processor", 1));
+    const slower = [6, 7, 8, 9, 10].map((n) => job(n, "AMD EPYC 9V45 96-Core Processor", 1.5));
+    expect(caughtOf([...five, ...slower], "nearest", "7763", { limit: 1.2, slow: 1.2 })).toBeCloseTo(0.2, 10);
+    expect(caughtOf([...five, ...slower], "nearest", "9V45", { limit: 1.8, slow: 1.8 })).toBeCloseTo(0.2, 10);
+    // The check of rigor-bench reads limits with one mode only.
+    expect(caughtOf(jobs, "linked", "9V74", LIMITS.linked["9V74"])).toBeUndefined();
   });
 
   it("reads a job from the lines of its log, and refuses a log with too few reads", () => {
