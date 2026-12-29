@@ -32,7 +32,7 @@ import { type FreshArm, type FreshRun, freshRun } from "@mark1russell7/rigor-ben
 import { median } from "@mark1russell7/rigor-statistics";
 import { saveGateRun } from "../../core/bench/gate-run.ts";
 import { context, envLine } from "../../core/bench/measure.ts";
-import { plainRecord, shapeRow, type ShapeChild } from "../src/inputs.ts";
+import { plainRecord, shapeRow, treeShape, type ShapeChild } from "../src/inputs.ts";
 import { irekoSource } from "../src/ireko-modules.ts";
 import { nodeShapeByHand } from "../src/ireko-shapes-hand.ts";
 import { boxShape, joinShapes, MAX_BANDS, moveShape, type Shape } from "../src/ireko-shapes.ts";
@@ -65,22 +65,6 @@ interface Case {
 function nodeCase(count: number, mixed: boolean): Case {
   const kids = shapeRow(count, mixed);
   return { name: `${String(count)} children on ${mixed ? "different levels" : "one level"}`, children: count, less: mixed ? LESS_MIXED : 1, shape: (arm) => arm(kids) };
-}
-
-/** The boxes of the 1,000 leaves of the tree. An arm does not make them. */
-const LEAVES = Array.from({ length: 1000 }, (_, i) => boxShape(40 + ((i * 37) % 80), 20 + ((i * 17) % 40)));
-
-/**
- * This function gives the shape of the root of a tree of 1,111 nodes, with 10 children for each inner node. The arm makes
- * the shape of each of the 111 inner nodes from the shapes of its children, from the leaves to the root.
- */
-function treeShape(arm: Arm): Shape {
-  let level: readonly Shape[] = LEAVES;
-  for (let step = 90; level.length > 1; step *= 10) {
-    const kids = level;
-    level = Array.from({ length: kids.length / 10 }, (_, node) => arm(kids.slice(node * 10, node * 10 + 10).map((shape, i) => ({ ox: i * step, oy: 60 + (i % 3) * 15, shape }))));
-  }
-  return level[0] ?? boxShape(0, 0);
 }
 
 const CASES: readonly Case[] = [nodeCase(3, false), nodeCase(12, false), nodeCase(200, false), nodeCase(200, true), { name: "a tree of 1,111 nodes", children: 1110, less: 1, shape: treeShape }];

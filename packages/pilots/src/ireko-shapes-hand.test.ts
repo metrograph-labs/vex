@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Band } from "./ireko-band.ts";
-import { bandLimit, NODE_FIXED_KIDS, NODE_INFINITE, plainRecord, shapeChild, type ShapeChild, shapeExtent, shapeRow } from "./inputs.ts";
+import { bandLimit, NODE_FIXED_KIDS, NODE_INFINITE, plainRecord, shapeChild, type ShapeChild, shapeExtent, shapeRow, treeShape } from "./inputs.ts";
 import { irekoSource, loadModule } from "./ireko-modules.ts";
 import { nodeShapeByHand } from "./ireko-shapes-hand.ts";
 import { boxShape, joinShapes, MAX_BANDS, moveShape, type Shape } from "./ireko-shapes.ts";
@@ -62,6 +62,12 @@ describe("the shape of a node by hand, the base of the bench of the module", () 
       // The hand code sorts its own list, and it changes no input.
       expect(JSON.stringify(kids)).toBe(before);
     }
+  });
+
+  it("gives the shape of the tree of 1,111 nodes of the bench", () => {
+    const [expected, ...shapes] = [ireko, nodeShapeByHand, fused, plain].map((shape) => treeShape((kids) => shape(kids, 100, 40, MAX_BANDS)));
+    expect(expected?.rows.length).toBeGreaterThan(5);
+    expect(shapes).toStrictEqual([expected, expected, expected]);
   });
 
   it("gives the shapes of the fixed nodes, of infinite ends, of no band and of a cut at -0", () => {
