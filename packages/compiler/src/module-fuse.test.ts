@@ -592,7 +592,7 @@ describe("COMPILE.MODULE.FUSE: flat over an each is one loop", () => {
     // Each list of the children has a loop over the children and a loop over the bands of one child. UNSORTED has one loop.
     expect(source.match(/\.length = m\d+;/g)?.length).toBe(5);
     // The filter of the open bands moves the kept bands down in the array of the loop (COMPILE.MODULE.APPEND.KEEP).
-    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?\1\.length = \4;[\s\S]*? = AWC\(G\(b\d+\), \3\);/);
+    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?while \(\1\.length > \4\) \1\.pop\(\);[\s\S]*? = AWC\(G\(b\d+\), \3\);/);
   });
 });
 

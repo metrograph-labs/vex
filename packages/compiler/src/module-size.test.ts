@@ -633,11 +633,11 @@ describe("COMPILE.MODULE.SIZE.COPY: an output that a loop copies into the output
 });
 
 describe("COMPILE.MODULE.SIZE.KEEP: the end of a filter in place", () => {
-  const KS = "function KS(l, n) { l.length = n; if (l.ix !== undefined) l.ix = undefined; if (l.vl !== undefined) l.vl = undefined; }";
+  const KS = "function KS(l, n) { while (l.length > n) l.pop(); if (l.ix !== undefined) l.ix = undefined; if (l.vl !== undefined) l.vl = undefined; }";
   const parts = (...more: (readonly [string, string])[]): Tidied => ({ decls: new Map([["KS", KS], ...more]), lines: ["  KS(o1, n2);", "  use(o1);"] });
 
-  it("COMPILE.MODULE.SIZE.KEEP: a module with no cache of an array writes the length", () => {
-    expect(keepsLength(parts(["F", "function F() { throw E; }"]), "")).toStrictEqual({ decls: new Map([["F", "function F() { throw E; }"]]), lines: ["  o1.length = n2;", "  use(o1);"] });
+  it("COMPILE.MODULE.SIZE.KEEP: a module with no cache of an array drops the last items in its own loop", () => {
+    expect(keepsLength(parts(["F", "function F() { throw E; }"]), "")).toStrictEqual({ decls: new Map([["F", "function F() { throw E; }"]]), lines: ["  while (o1.length > n2) o1.pop();", "  use(o1);"] });
   });
 
   it("COMPILE.MODULE.SIZE.KEEP: a module that writes a cache keeps the helper", () => {

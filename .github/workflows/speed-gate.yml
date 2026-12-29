@@ -202,11 +202,66 @@ jobs:
         with:
           mode: upload
 
+  # The module of the shape of one node of ireko takes at most 1.4 times the time of the code of ireko
+  # (COMPILE.MODULE.SHAPE.SPEED). Each read also shows that the gate fails the module with fusion off.
+  shape:
+    if: ${{ !inputs.case && github.event_name != 'schedule' }}
+    name: Shape speed ${{ matrix.rep }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        rep: ${{ fromJSON(inputs.reps == '5' && '[1, 2, 3, 4, 5]' || '[1]') }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: node scripts/workflow-gate.ts
+      - uses: mark1russell7/template/.github/actions/pnpm-install@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+      - uses: mark1russell7/template/.github/actions/gate-record@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+        with:
+          mode: start
+      - run: BENCH_OUT=shape-speed.json node packages/pilots/bench/shape-speed.ts | tee shape-speed.txt
+      - if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "### The shape module against the code of ireko (time ratios: lower is better)"
+            echo
+            echo '```'
+            grep -E "^(runner|again|module|fusion off|ok|FAIL|no verdict)" shape-speed.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shape-speed-${{ matrix.rep }}
+          path: |
+            shape-speed.txt
+            shape-speed.json
+          retention-days: 90
+      # A gate that blocks also keeps its record.
+      - if: always()
+        uses: mark1russell7/template/.github/actions/gate-record@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+        with:
+          mode: upload
+
   # On a pull request, the job "Speed gate OK" of gates.yml gives the result.
   speed-gate-ok:
     name: Speed gate OK
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
-    needs: [gates, modules]
+    needs: [gates, modules, shape]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # The read of the last result of a skipped job needs the check runs of the commit.

@@ -315,7 +315,7 @@ const KeyFill = defineDomain({
 });
 
 /** The end of a filter in place: the helper KS in a module with a cache of an array, or a write of the length (COMPILE.MODULE.SIZE.KEEP). */
-const KEEPS = /\bKS\(o\d+, n\d+\);|\bo\d+\.length = n\d+;/g;
+const KEEPS = /\bKS\(o\d+, n\d+\);|\bwhile \((o\d+)\.length > n\d+\) \1\.pop\(\);/g;
 
 const inPlace = (source: string): boolean => /const (o\d+) = (l\d+) === w\d+ \? \2 : \[\];/.test(source) && source.search(KEEPS) >= 0;
 
@@ -355,7 +355,7 @@ describe("COMPILE.MODULE.APPEND.KEEP: a filter of the list of the name in a bran
   it("COMPILE.MODULE.APPEND.KEEP: the filter of the sweep puts the kept pair at the next position, with no undo and no copy", () => {
     const sweep = folded(NONE, let_({ base: op("if", b, kept(acc), acc) }, op("if", op("gt", n, lit(-1)), op("append", base, one(n)), base)));
     const source = sourceOf(sweep);
-    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?\1\.length = \4;/);
+    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?while \(\1\.length > \4\) \1\.pop\(\);/);
     expect(source).not.toMatch(/\.length = m\d+;/);
     // A new value of the item gets a new pair. A value that can fail increments n after the put, as the old undo.
     const value = (x: Expr): string => sourceOf(folded(NONE, op("if", b, keep(acc, PASS.some, one(x)), op("append", acc, one(n)))));
