@@ -3,7 +3,7 @@ import { median } from "@mark1russell7/rigor-statistics";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MINIMUM } from "../../core/bench/limit-rows.ts";
-import { caughtOf, compilerJob, deriveCase, DERIVED as derived, K, OTHER_RULES, otherCheck, readJobs, readsOf, TWO_MODES, type LimitJob, type OtherRules, type Read } from "./derive-limits.ts";
+import { caughtOf, compilerJob, deriveCase, DERIVED as derived, K, OTHER_RULES, otherCheck, otherChecks, readJobs, readsOf, TWO_MODES, type LimitJob, type OtherRules, type Read } from "./derive-limits.ts";
 import { LIMITS, RULE_CASES } from "./gate-limits.ts";
 import { readLine } from "./gate-reads.ts";
 
@@ -36,9 +36,12 @@ const heldOutcomes = (limits: ProcessLimits, change: number): readonly (string |
     return processVerdict(changed, { k: K, limits }).cases[0]?.outcome;
   });
 
+/** The held-out check of `other` in each case, for any rules. */
+const checksOf = derived.map((c) => otherChecks(jobs, c));
+
 /** This function gives the held-out check of `other` with some rules: the good jobs of each case that fail, and the median smallest regression caught in percent. */
 const heldOutRow = (rules: OtherRules): { readonly fails: readonly number[]; readonly caught: string } => {
-  const checks = derived.map((c) => otherCheck(jobs, c, rules));
+  const checks = checksOf.map((check) => check(rules));
   return { fails: checks.map((check) => check.falseFails), caught: (100 * median(checks.flatMap((check) => check.rows.flatMap((r) => r.caught ?? [])))).toFixed(1) };
 };
 
@@ -143,9 +146,22 @@ describe("the limits of the compiler gate", () => {
 
   it("takes rules for `other` that no pair of rules beats in the count of good held-out jobs that fail", () => {
     const mixed: readonly MixedRule[] = ["range", "between", "within", "between-and-within"];
-    const pairs = mixed.flatMap((limit) => mixed.map((slow) => heldOutFails({ limit, slow })));
-    expect(pairs).toHaveLength(16);
-    expect(heldOutFails(OTHER_RULES)).toBe(Math.min(...pairs));
+    const pairs = mixed.flatMap((limit) => mixed.map((slow) => ({ limit, slow, fails: heldOutFails({ limit, slow }), caught: heldOutRow({ limit, slow }).caught })));
+    const fewest = Math.min(...pairs.map((p) => p.fails));
+    expect(heldOutFails(OTHER_RULES)).toBe(fewest);
+    // Two pairs of different rules have the same count and catch a little more. Of the pairs with one rule, only the rule in use has it.
+    expect(pairs.filter((p) => p.fails === fewest)).toEqual([
+      { limit: "range", slow: "between-and-within", fails: 1, caught: "15.0" },
+      { limit: "between", slow: "between-and-within", fails: 1, caught: "14.2" },
+      { ...OTHER_RULES, fails: 1, caught: "15.4" },
+    ]);
+  });
+
+  it("counts the jobs of a held-out model with no limits, when the other models have too few jobs", () => {
+    const few = [1, 2, 3, 4, 5].map((n) => job(n, "AMD EPYC 7763 64-Core Processor", 1));
+    const check = otherCheck([...few, job(6, "AMD EPYC 9V45 96-Core Processor", 1)], "nearest");
+    // Without the 7763, one job is left. Without the 9V45, 5 jobs are left.
+    expect({ none: check.none, jobs: check.jobs }).toEqual({ none: 5, jobs: 1 });
   });
 
   it("gives the smallest regression that a row catches: the change that fails half of its jobs", () => {

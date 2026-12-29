@@ -103,9 +103,12 @@ export interface OtherRules {
  * The rules of the row `other`. The limit and the slow line take `between-and-within`: the spread between the models
  * together with the spread within one model.
  *
- * The held-out check chooses this rule by its false fails. With it, 1 of 140 good jobs fails, and no other rule has fewer.
- * The rule has a price: the row catches less. The median smallest regression caught is 15.4 %, and a smaller value is better.
- * With the limit from `within` and the slow line from `range`, 9 jobs fail, and it is 10.1 %. `gate-limits.test.ts` holds these numbers.
+ * The held-out check chooses this rule by its false fails: 1 of 140 good jobs. With `range` 2 jobs fail, with `between` 3 and
+ * with `within` 12. The rule has a price: the row catches less. The median smallest regression caught is 15.4 %, and a smaller
+ * value is better. With the limit from `within` and the slow line from `range`, 9 jobs fail, and it is 10.1 %.
+ *
+ * Two pairs of different rules also have 1 false fail, and they catch 14.2 % and 15.0 %. The row keeps one rule for its two
+ * lines, because 140 jobs do not show that a mixed pair is better. `gate-limits.test.ts` holds these numbers.
  */
 export const OTHER_RULES: OtherRules = { limit: "between-and-within", slow: "between-and-within" };
 
@@ -153,23 +156,30 @@ export function deriveCase(jobs: readonly LimitJob[], c: string): Readonly<Recor
  * This function gives the held-out check of the row `other` of one case. It holds out each CPU model in turn. The jobs of the
  * other models give the limits, and the jobs of the held-out model meet them, as the jobs of a model with no row do.
  * The noise cap comes from all the jobs, also from the jobs of the held-out model. So the check reads the limits, not the cap.
+ * A model has no limits when the other models have too few jobs. Its jobs are then in the count `none` of the check.
  */
 export function otherCheck(jobs: readonly LimitJob[], c: string, rules: OtherRules = OTHER_RULES): HeldOutCheck {
+  return otherChecks(jobs, c)(rules);
+}
+
+/** This function gives `otherCheck` of one case for any rules. It finds the noise cap one time only, because the cap is slow to find and does not depend on the rules. */
+export function otherChecks(jobs: readonly LimitJob[], c: string): (rules: OtherRules) => HeldOutCheck {
   const shared = jobs.filter((j) => j.only !== "model");
   const noiseCap = groupCap(c, shared);
   const group = modelsOf(shared);
-  return heldOutCheck(
-    shared.map((j) => readsOf(j, c)),
-    group,
-    (rest) => mixedLimits(c, rest, group, noiseCap, rules),
-    { k: K, ...(noiseCap === undefined ? {} : { noiseCap }) },
-  );
+  const reads = shared.map((j) => readsOf(j, c));
+  return (rules) =>
+    heldOutCheck(reads, group, (rest) => (rest.length < MINIMUM ? undefined : mixedLimits(c, rest, group, noiseCap, rules)), {
+      k: K,
+      ...(noiseCap === undefined ? {} : { noiseCap }),
+    });
 }
 
 /**
  * This function gives the smallest regression that a row catches, as a share: 0.05 is 5 % slower. It is the change that
  * fails half of the jobs.
- * - For the row of a model, the jobs are the jobs of that model, and the limits are the limits of the row.
+ * - For the row of a model, the jobs are the jobs of that model, and the limits are the limits of the row. The same jobs gave
+ *   these limits, so a new job can need a larger regression. With 5 jobs, no job can be held out.
  * - For the row `other`, it is the median of the held-out models of `otherCheck`.
  * - A row with two modes has no value, because `heldOutCheck` reads limits with one mode only.
  */
@@ -182,7 +192,7 @@ export function caughtOf(jobs: readonly LimitJob[], c: string, model: string, li
 }
 
 /** This function gives the text of the column "smallest regression caught". */
-const caughtText = (caught: number | undefined): string => (caught === undefined ? "not read, two modes" : `${(100 * caught).toFixed(1)} %`);
+const caughtText = (caught: number | undefined): string => (caught === undefined ? "no value" : `${(100 * caught).toFixed(1)} %`);
 
 /** The file of the jobs. */
 const JOBS_FILE = new URL("limit-jobs.json", import.meta.url);
