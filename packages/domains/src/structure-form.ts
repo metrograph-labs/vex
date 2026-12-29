@@ -1,8 +1,7 @@
 /**
  * The form of the structures of the domains, as types. It is the form of a type library of the package
- * `@mark1russell7/structures`, entry `/catalog`. The fields, the levels and the names of the laws are the same. The check
- * of that package thus reads the entry `/structure` with no adapter. That package is not on npm, so the types are
- * here. One field is new: `tolerances`, the laws that hold for floats only within a bound.
+ * `@mark1russell7/structures`, entry `/catalog`. The fields, the levels and the names of the laws are the same. That
+ * package is not on npm, so the types are here, and no test compares the two forms. One field is new: `tolerances`, the laws that hold for floats only within a bound.
  */
 
 /** The seeded source of the samples. `Random` of `@mark1russell7/rigor-generators` has these functions. */
@@ -65,7 +64,7 @@ export type CodecLaw = "encodesToJson" | "decodesBack" | "refusesForeign";
 /** The laws that a structure claims. A law that does not hold is not a claim. */
 export type Claims<L extends string> = { readonly [K in L]?: true };
 
-/** A law that does not hold, with the values that break it. */
+/** A law that does not hold, with the values that break it. A law with no claim and no refutation tells nothing. */
 export interface Refutation<T, L extends string> {
   readonly law: L;
   readonly arguments: readonly T[];
@@ -154,8 +153,8 @@ export interface Tolerance<T> {
    * `|a * b| + |a * c|`.
    */
   readonly scale: "sum" | "product" | "products";
-  /** The numbers of a value. Each one has the bound. */
-  readonly parts: (a: T) => readonly number[];
+  /** The numbers of a value, by the name of the part. A part that is not there is 0. Each part has the bound. */
+  readonly parts: (a: T) => ReadonlyMap<string, number>;
   /** The values that the claim covers: no step overflows, and no product underflows. */
   readonly sample: (random: Draw) => T;
   readonly note: string;

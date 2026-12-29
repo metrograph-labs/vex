@@ -72,7 +72,7 @@ The entry is apart from the main entry, so a bundle without amounts does not get
 
 ## The structures of the domains
 
-The entry `@mark1russell7/vex-domains/structure` gives the laws of each domain as data. `TYPES` tells which structures the ops of a domain are, for example a lattice of `min` and `max`. Each structure has the laws that hold, and values that break each law that does not hold. `WITHOUT_STRUCTURE` gives the domains with no structure, each with its reason.
+The entry `@mark1russell7/vex-domains/structure` gives the laws of each domain as data. `TYPES` tells which structures the ops of a domain are, for example a lattice of `min` and `max`. Each structure has the laws that hold. For some laws that a reader can expect, it has values that break them. No claim and no such values means that the entry tells nothing about the law. `WITHOUT_STRUCTURE` gives the domains with no structure, each with its reason.
 
 A float add rounds, so `(0.1 + 0.2) + 0.3` and `0.1 + (0.2 + 0.3)` are different numbers. The field `tolerances` gives the bound of each law that only the rounding breaks. The bounds apply when no step overflows and no product underflows.
 
@@ -91,7 +91,7 @@ num?.structures.map((structure) => structure.level); // => ["unital-magma", "uni
 num?.tolerances[0]?.tolerance; // => 5 * 2 ** -53
 ```
 
-The claims have the form of a type library of `@mark1russell7/structures`, so the check of that package reads this entry. The field `laws` of an op is a different claim: it lets a reduction change its order.
+The claims have the form of a type library of `@mark1russell7/structures`. The field `laws` of an op is a different claim: it lets a reduction change its order.
 
 ## The schema of JSON documents
 

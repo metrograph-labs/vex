@@ -169,22 +169,35 @@ describe.each(CLAIMS)("the structures of %s", (_name, claims) => {
   }
 });
 
-/** This function gives the size of one part. A part that is not there is NaN, and NaN is within no bound. */
-const sizeAt = (parts: readonly number[], i: number): number => Math.abs(parts[i] ?? Number.NaN);
-
 /** This function gives the two results of a law and the scale of each part. */
 function sidesOf({ law, op, over, scale, parts }: Tolerance<Value>, a: unknown, b: unknown, c: unknown): readonly (readonly [number, number, number])[] {
   const f = op.apply;
   const g = over?.apply ?? f;
   const [left, right] = law === "associative" ? [f(f(a, b), c), f(a, f(b, c))] : law === "commutative" ? [f(a, b), f(b, a)] : [f(a, g(b, c)), g(f(a, b), f(a, c))];
   const [pa, pb, pc, pl, pr] = [parts(a), parts(b), parts(c), parts(left), parts(right)] as const;
-  return pl.map((l: number, i: number) => {
-    const [x, y, z] = [sizeAt(pa, i), sizeAt(pb, i), law === "commutative" ? 0 : sizeAt(pc, i)];
-    return [l, pr[i] ?? Number.NaN, scale === "sum" ? x + y + z : scale === "product" ? x * y * z : x * y + x * z];
+  // A value has only the parts that are not 0, so the names come from each value.
+  const names = new Set([pa, pb, pc, pl, pr].flatMap((part) => [...part.keys()]));
+  return [...names].map((name) => {
+    const at = (part: ReadonlyMap<string, number>): number => part.get(name) ?? 0;
+    const [x, y, z] = [Math.abs(at(pa)), Math.abs(at(pb)), law === "commutative" ? 0 : Math.abs(at(pc))];
+    return [at(pl), at(pr), scale === "sum" ? x + y + z : scale === "product" ? x * y * z : x * y + x * z];
   });
 }
 
 const TOLERANCES = TYPES.flatMap((type) => type.tolerances.map((claim) => ({ name: `${type.name}.${claim.op.name}`, law: claim.law, claim })));
+
+test("the order of named vectors reads each name, also a name that no sample has", () => {
+  for (const type of TYPES.filter((t) => t.name.endsWith("NDVector"))) {
+    const lattice = type.structures.find((s) => "leq" in s) as OrderStructure<Value>;
+    const leq = lattice.leq.apply;
+    const [five, one] = [new domains.NDVector({ other: 5 }), new domains.NDVector({ other: 1 })];
+    expect([leq(five, one), leq(one, five)]).toEqual([false, true]);
+    expect([leq(domains.NDVector.zero(), one), leq(one, domains.NDVector.zero())]).toEqual([true, false]);
+    expect(type.tolerances.map((t) => t.parts(five).get("other"))).toEqual(type.tolerances.map(() => 5));
+    // An op loses a component with the name of the prototype, so the carrier refuses such a vector.
+    expect(type.domain.contains(new domains.NDVector(JSON.parse('{"__proto__": 1}') as Record<string, number>))).toBe(false);
+  }
+});
 
 describe("the laws of floats with a tolerance", () => {
   test.each(TOLERANCES)("$name: $law within the bound", async ({ claim }) => {

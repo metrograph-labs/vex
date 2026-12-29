@@ -731,7 +731,7 @@ interface Tolerance<T> {
   readonly over?: Binary<T, T, T>;
   readonly tolerance: number;
   readonly scale: "sum" | "product" | "products";
-  readonly parts: (a: T) => readonly number[];
+  readonly parts: (a: T) => ReadonlyMap<string, number>;
   readonly sample: (random: Draw) => T;
   readonly note: string;
 }

@@ -1,6 +1,6 @@
 /**
  * The structures of the domains, as data: the entry `@mark1russell7/vex-domains/structure`. For each domain, `TYPES` tells
- * which algebraic structures its ops are, which laws hold, and which laws do not hold. `WITHOUT_STRUCTURE` gives each
+ * which algebraic structures its ops are, which laws hold, and values that break a law that a reader can expect. `WITHOUT_STRUCTURE` gives each
  * other domain, with the reason.
  *
  * The field `laws` of an op is a different claim. It lets a reduction change its order, and it is a law of real numbers.
@@ -41,12 +41,12 @@ const TWO_STEPS: number = 5 * UNIT_ROUNDOFF;
 const AMOUNT_STEPS: number = 2 ** -50;
 
 /** This function gives op `name` of a domain as an operation. It finds the op as the interpreter does. */
-function opOf<T, R = T>(domain: AnyDomain, name: string, symbol: string): Binary<T, T, R> {
+function opOf<A, B = A, R = A>(domain: AnyDomain, name: string, symbol: string): Binary<A, B, R> {
   return {
     name,
     symbol,
     arity: 2,
-    apply: (a: T, b: T): R => {
+    apply: (a: A, b: B): R => {
       const op = resolveOp(domain, a, name);
       if (op === undefined) throw new Error(`${domain.name} has no op "${name}"`);
       return op.call([b]) as R;
@@ -112,7 +112,7 @@ const readFloat = (json: unknown): number | undefined => {
 interface FloatParts<T> {
   readonly domain: AnyDomain;
   readonly name: string;
-  readonly parts: (a: T) => readonly number[];
+  readonly parts: (a: T) => ReadonlyMap<string, number>;
   readonly of: (parts: readonly number[]) => T;
   readonly count: number;
   readonly encode: (a: T) => unknown;
@@ -120,11 +120,15 @@ interface FloatParts<T> {
   readonly foreign: readonly unknown[];
 }
 
-const textOf = (parts: readonly number[]): string => `(${parts.map(floatText).join(", ")})`;
+/** This function gives the parts of a value by their names. */
+const partsOf = (names: readonly string[], parts: readonly number[]): ReadonlyMap<string, number> => new Map(names.map((name, i) => [name, parts[i] as number]));
+
+/** This function gives the text of the parts of a value. */
+const showParts = (parts: ReadonlyMap<string, number>): string => `(${[...parts.values()].map(floatText).join(", ")})`;
 
 /** This function gives the values that a domain accepts, also with parts that are not finite. */
 function floats<T>({ domain, name, parts, of, count }: FloatParts<T>): Carrier<T> {
-  const show = (a: T): string => textOf(parts(a));
+  const show = (a: T): string => showParts(parts(a));
   return {
     name,
     description: `each value that ${domain.name} accepts, also with a part that is not finite`,
@@ -200,9 +204,17 @@ function lattice<T>(domain: AnyDomain, carrier: Carrier<T>, leq: Binary<T, T, bo
   };
 }
 
-/** This function gives the order of each part. */
-function eachPart<T>(parts: (a: T) => readonly number[]): Binary<T, T, boolean> {
-  return { name: "each part", symbol: "≤", arity: 2, apply: (a, b) => parts(a).every((x, i) => x <= (parts(b)[i] as number)) };
+/** This function gives the order of each part. A part that is not there is 0. */
+function eachPart<T>(parts: (a: T) => ReadonlyMap<string, number>): Binary<T, T, boolean> {
+  return {
+    name: "each part",
+    symbol: "≤",
+    arity: 2,
+    apply: (a, b) => {
+      const [low, high] = [parts(a), parts(b)];
+      return [...low.keys(), ...high.keys()].every((name) => (low.get(name) ?? 0) <= (high.get(name) ?? 0));
+    },
+  };
 }
 
 /** This function reads a JSON list of `count` floats. */
@@ -229,7 +241,7 @@ const when = <A, B>(value: A | undefined, f: (a: A) => B): B | undefined => (val
 const NUM: FloatParts<number> = {
   domain: NumDomain,
   name: "numbers",
-  parts: (a) => [a],
+  parts: (a) => partsOf(["value"], [a]),
   of: ([n]) => n as number,
   count: 1,
   encode: floatJson,
@@ -246,7 +258,7 @@ const num: DomainStructures<number> = {
     rounded(NUM, NUMBERS, "add", "+", ADD_NOTE),
     rounded(NUM, NUMBERS, "multiply", "×", MULTIPLY_NOTE),
     // The order is the op `lte` of the domain. NaN is not in the carrier, because it is not below itself.
-    lattice(NumDomain, finite(NUMBERS, NUM), opOf<number, boolean>(NumDomain, "lte", "≤"), undefined),
+    lattice(NumDomain, finite(NUMBERS, NUM), opOf<number, number, boolean>(NumDomain, "lte", "≤"), undefined),
   ],
   maps: [],
   tolerances: [addTolerance(NUM), ...multiplyTolerances(NUM)],
@@ -349,7 +361,7 @@ function plane<T extends XY>(facts: FloatParts<T>): DomainStructures<T> {
 }
 
 const PLANE = {
-  parts: (a: XY): readonly number[] => [a.x, a.y],
+  parts: (a: XY): ReadonlyMap<string, number> => partsOf(["x", "y"], [a.x, a.y]),
   count: 2,
   encode: (a: XY): unknown => ({ x: floatJson(a.x), y: floatJson(a.y) }),
   foreign: [{ x: 1 }, { x: 1, y: "2" }, { x: 1, y: 2, z: 3 }, { y: 2, x: 1 }, [1, 2], null, 1],
@@ -375,7 +387,7 @@ const insetsOf = ([startX, startY, endX, endY]: readonly number[]): Insets => ({
 const insets: DomainStructures<Insets> = onlyAdd({
   domain: InsetsDomain,
   name: "insets",
-  parts: (a) => SIDES.map((side) => a[side]),
+  parts: (a) => partsOf(SIDES, SIDES.map((side) => a[side])),
   of: insetsOf,
   count: 4,
   encode: (a) => Object.fromEntries(SIDES.map((side) => [side, floatJson(a[side])])),
@@ -386,7 +398,7 @@ const insets: DomainStructures<Insets> = onlyAdd({
 const angle: DomainStructures<Angle> = onlyAdd({
   domain: AngleDomain,
   name: "angles",
-  parts: (a) => [a.radians],
+  parts: (a) => partsOf(["radians"], [a.radians]),
   of: ([radians]) => new Angle(radians as number),
   count: 1,
   encode: (a) => floatJson(a.radians),
@@ -399,7 +411,7 @@ const colorOf = ([r, g, b, a]: readonly number[]): Color => new Color(r as numbe
 const COLOR: FloatParts<Color> = {
   domain: ColorDomain,
   name: "colors",
-  parts: (a) => a.toArray(),
+  parts: (a) => partsOf(["r", "g", "b", "a"], a.toArray()),
   of: colorOf,
   count: 4,
   encode: (a) => a.toArray().map(floatJson),
@@ -415,7 +427,10 @@ const COLORS: Carrier<Color> = {
 };
 const color: DomainStructures<Color> = onlyAdd(COLOR, COLORS);
 
-const NAMES: readonly string[] = ["a", "b", "c", "__proto__"];
+/** The names in the samples. An object inherits `toString`, so this name finds a read that is not of an own field. */
+const NAMES: readonly string[] = ["a", "b", "c", "toString"];
+/** An op loses a component with this name, because it writes the name of the prototype. So the carrier does not have it. */
+const LOST_NAME = "__proto__";
 /** This function gives the components that are not 0, in the order of their names. */
 const nonZero = (a: NDVector): readonly (readonly [string, number])[] => [...a.keys()].toSorted().flatMap((name) => (a.get(name) === 0 ? [] : [[name, a.get(name)] as const]));
 /** This function draws a vector with some of the names. */
@@ -428,17 +443,17 @@ const showVector = (a: NDVector): string => `{${nonZero(a).map(([key, n]) => `${
 function named(domain: AnyDomain, name: string): DomainStructures<NDVector> {
   const all: Carrier<NDVector> = {
     name,
-    description: "the vectors with named components, also with a part that is not finite. A component that is not there counts as 0",
+    description: `the vectors with named components, also with a part that is not finite. A component that is not there counts as 0. No component has the name ${LOST_NAME}`,
     exact: true,
     equals: (a, b) => showVector(a) === showVector(b),
-    contains: (a) => domain.is(a),
+    contains: (a) => domain.is(a) && !a.keys().includes(LOST_NAME),
     sample: (random) => drawVector(random, drawDouble),
     show: showVector,
   };
   const facts: FloatParts<NDVector> = {
     domain,
     name,
-    parts: (a) => NAMES.map((key) => a.get(key)),
+    parts: (a) => new Map(nonZero(a)),
     of: (parts) => NDVector.of(NAMES.map((key, i) => [key, parts[i] as number] as const)),
     count: NAMES.length,
     encode: (a) => nonZero(a).map(([key, n]) => [key, floatJson(n)]),
@@ -447,10 +462,10 @@ function named(domain: AnyDomain, name: string): DomainStructures<NDVector> {
       const entries = json.map((entry: unknown) => (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string" ? when(readFloat(entry[1]), (n) => [entry[0] as string, n] as const) : undefined));
       return entries.every((entry) => entry !== undefined) ? NDVector.of(entries) : undefined;
     },
-    foreign: [[["a", 0]], [["b", 1], ["a", 1]], [["a", "1"]], [["a"]], { a: 1 }, null],
+    foreign: [[[LOST_NAME, 1]], [["a", 0]], [["b", 1], ["a", 1]], [["a", "1"]], [["a"]], { a: 1 }, null],
   };
   const { identity: _identity, ...product } = rounded(facts, all, "add", "+", ADD_NOTE);
-  const valid: Carrier<NDVector> = { ...all, name: `finite ${name}`, description: "the vectors with finite components", contains: (a) => domain.is(a) && domain.valid?.(a) === true, sample: (random) => drawVector(random, drawFinite) };
+  const valid: Carrier<NDVector> = { ...all, name: `finite ${name}`, description: "the vectors with finite components", contains: (a) => all.contains(a) && domain.valid?.(a) === true, sample: (random) => drawVector(random, drawFinite) };
   return {
     name: domain.name,
     domain: all,
@@ -494,7 +509,7 @@ const date: DomainStructures<LocalDate> = {
       level: "order",
       name: "dates (≤)",
       carrier: DATES,
-      leq: opOf<LocalDate, boolean>(DateDomain, "lte", "≤"),
+      leq: opOf<LocalDate, LocalDate, boolean>(DateDomain, "lte", "≤"),
       claims: { reflexive: true, antisymmetric: true, transitive: true, total: true },
     },
   ],
@@ -508,7 +523,7 @@ const LENGTHS: Carrier<Quantity> = {
   name: "lengths",
   description: "the finite lengths, each in its unit. Two amounts of different kinds have no order, so one kind is the carrier",
   exact: true,
-  equals: opOf<Quantity, boolean>(QuantityDomain, "eq", "=").apply,
+  equals: opOf<Quantity, Quantity, boolean>(QuantityDomain, "eq", "=").apply,
   contains: (a) => QuantityDomain.is(a) && Number.isFinite(a.value) && kindOfQuantity(a) === "length",
   sample: (random) => drawLength(random, drawFinite),
   // The exact amount in meters: 1 cm and 10 mm have one text.
@@ -520,7 +535,7 @@ const lengthTolerance = (law: "associative" | "commutative", op: string, symbol:
   op: opOf(QuantityDomain, op, symbol),
   tolerance: AMOUNT_STEPS,
   scale: "sum",
-  parts: (a) => [valueIn(a, "m")],
+  parts: (a) => partsOf(["m"], [valueIn(a, "m")]),
   sample: (random) => drawLength(random, drawMiddle),
   note,
 });
@@ -541,7 +556,7 @@ const quantity: DomainStructures<Quantity> = {
       level: "order",
       name: "lengths (≤)",
       carrier: LENGTHS,
-      leq: opOf<Quantity, boolean>(QuantityDomain, "lte", "≤"),
+      leq: opOf<Quantity, Quantity, boolean>(QuantityDomain, "lte", "≤"),
       claims: { reflexive: true, antisymmetric: true, transitive: true, total: true },
     },
   ],
@@ -574,9 +589,9 @@ const maybe: DomainStructures<MaybeNumber> = {
       name: "maybe a number (chain)",
       carrier: MAYBE_NUMBERS,
       element: NUMBERS,
-      map: { name: "map", symbol: "map", arity: 2, apply: (a, f) => a.map((x) => f(x as number)) },
+      map: opOf<MaybeNumber, (n: number) => number, MaybeNumber>(MaybeDomain, "map", "map"),
       of: { name: "top", symbol: "top", arity: 1, apply: (n) => Maybe.top(n) },
-      flatMap: { name: "chain", symbol: "≫=", arity: 2, apply: (a, f) => a.chain((x) => f(x as number)) },
+      flatMap: opOf<MaybeNumber, (n: number) => MaybeNumber, MaybeNumber>(MaybeDomain, "chain", "≫="),
       functions: [
         { name: "double", symbol: "×2", arity: 1, apply: (n) => n * 2 },
         { name: "sine", symbol: "sin", arity: 1, apply: Math.sin },
