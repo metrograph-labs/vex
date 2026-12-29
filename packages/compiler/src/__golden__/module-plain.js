@@ -23,23 +23,33 @@ function LA(x, t) {
   }
   return o;
 }
-function LPC(l, h) { return l.map(h > 0 ? (x) => LPC(x, h - 1) : (x) => x); }
-function SKN(l, f) {
+function LPC(l, h) { return h > 0 ? l.map((x) => LPC(x, h - 1)) : l.slice(); }
+function SKN(l, k) {
   const n = l.length;
-  let k = new Array(n), b = new Array(n), h = new Array(n);
-  for (let i = 0; i < n; i++) k[i] = f(l[i]);
-  for (let c = 2; c > 1; [l, b, k, h] = [b, l, h, k]) {
-    c = 0;
-    for (let i = 0; i < n; c++) {
-      let m = i + 1;
-      while (m < n && k[m - 1] <= k[m]) m++;
-      let p = i, q = m, e = m + 1;
-      while (e < n && k[e - 1] <= k[e]) e++;
-      for (e = Math.min(e, n); i < e; i++) {
-        const s = p < m && (q >= e || k[p] <= k[q]) ? p++ : q++;
-        h[i] = k[s]; b[i] = l[s];
-      }
+  if (n <= 48) {
+    for (let i = 1; i < n; i++) {
+      const v = k[i], x = l[i];
+      let j = i;
+      for (; j > 0 && k[j - 1] > v; j--) { k[j] = k[j - 1]; l[j] = l[j - 1]; }
+      k[j] = v; l[j] = x;
     }
+    return l;
+  }
+  let r = [0];
+  for (let i = 1; i < n; i++) if (k[i - 1] > k[i]) r.push(i);
+  if (r.length < 2) return l;
+  let b = new Array(n), h = new Array(n);
+  for (r.push(n); r.length > 2; [l, b, k, h] = [b, l, h, k]) {
+    const s = [0];
+    for (let j = 1, i = 0; j < r.length; j += 2) {
+      const m = r[j], e = j + 1 < r.length ? r[j + 1] : m;
+      for (let p = i, q = m; i < e; i++) {
+        const t = p < m && (q >= e || k[p] <= k[q]) ? p++ : q++;
+        h[i] = k[t]; b[i] = l[t];
+      }
+      s.push(e);
+    }
+    r = s;
   }
   return l;
 }
@@ -58,10 +68,10 @@ export function nodeShape(records, vars) {
   const R = records;
   const n = R.length;
   const LF3 = [];
-  const LF82 = [];
+  const LF87 = [];
   for (let i = 0; i < n; i++) {
     const r = R[i];
-    if (typeof r !== "object" || r === null || typeof r["ox"] !== "number" || typeof r["oy"] !== "number" || (LF3[i] = LA(r["rows"], is_3)) === undefined || (LF82[i] = LA(r["cols"], is_3)) === undefined) C(`the record ${i} does not keep the schema`);
+    if (typeof r !== "object" || r === null || typeof r["ox"] !== "number" || typeof r["oy"] !== "number" || (LF3[i] = LA(r["rows"], is_3)) === undefined || (LF87[i] = LA(r["cols"], is_3)) === undefined) C(`the record ${i} does not keep the schema`);
   }
   if (typeof vars !== "object" || vars === null || typeof vars["w"] !== "number" || typeof vars["h"] !== "number" || typeof vars["limit"] !== "number") C("the variables do not keep the schema");
   const v0 = vars["h"];
@@ -96,11 +106,10 @@ export function nodeShape(records, vars) {
     c16 = E;
   }
   const c20 = T(() => k_domain_Band(op_2_2(0)));
-  const fn77 = (p17) => {
-    let b30;
+  const fn82 = (p17) => {
+    let b35;
     try {
       const o21 = [];
-      o21.push(G(c20));
       const A23 = G(p17);
       for (let q24 = 0; q24 < A23.length; q24++) {
         const y25 = A23[q24];
@@ -114,135 +123,147 @@ export function nodeShape(records, vars) {
           o21.length = m27;
         }
       }
-      b30 = SKN(SKN(o21, ((x28) => k_number((Number.isFinite(x28.from) ? x28.from : 0)))), ((x29) => k_number((x29.to < x29.from ? 2 : Number.isFinite(x29.from) ? 0 : x29.from < 0 ? -1 : 1))));
+      o21.push(G(c20));
+      const k29 = new Array(o21.length);
+      for (let q30 = 0; q30 < o21.length; q30++) {
+        const x28 = o21[q30];
+        k29[q30] = k_number((x28.to < x28.from ? Number.MAX_VALUE : Number.isFinite(x28.from) ? x28.from : 0));
+      }
+      const a32 = SKN(o21, k29);
+      const k33 = new Array(a32.length);
+      for (let q34 = 0; q34 < a32.length; q34++) {
+        const x31 = a32[q34];
+        k33[q34] = k_number((x31.to < x31.from ? 2 : Number.isFinite(x31.from) ? 0 : x31.from < 0 ? -1 : 1));
+      }
+      b35 = SKN(a32, k33);
     } catch {
-      b30 = E;
+      b35 = E;
     }
-    let b64;
+    let b69;
     try {
-      let l31 = G(c20);
-      let l32 = [];
-      let l33 = G(c20);
-      let l34 = G(c20);
-      let l35 = [];
-      let w57 = l32;
-      let w50 = l35;
-      const A37 = G(b30);
-      for (let q38 = 0; q38 < A37.length; q38++) {
-        const y39 = A37[q38];
-        let t47;
-        if ((!(op_3_7(y39, l31)))) {
-          let { from: l41_from, to: l41_to, min: l41_min, max: l41_max } = G(c20);
-          for (let q44 = 0; q44 < l32.length; q44++) {
-            const y45 = l32[q44];
-            const n41_min = l41_max < l41_min || y45.min < l41_min ? y45.min : l41_min;
-            const n41_max = l41_max < l41_min || y45.max > l41_max ? y45.max : l41_max;
-            if (!(!Number.isNaN(l41_from) && !Number.isNaN(l41_to) && !Number.isNaN(n41_min) && !Number.isNaN(n41_max))) F();
-            l41_min = n41_min;
-            l41_max = n41_max;
+      let l36 = G(c20);
+      let l37 = [];
+      let l38 = G(c20);
+      let l39 = G(c20);
+      let l40 = [];
+      let w62 = l37;
+      let w55 = l40;
+      const A42 = G(b35);
+      for (let q43 = 0; q43 < A42.length; q43++) {
+        const y44 = A42[q43];
+        let t52;
+        if ((!(op_3_7(y44, l36)))) {
+          let { from: l46_from, to: l46_to, min: l46_min, max: l46_max } = G(c20);
+          for (let q49 = 0; q49 < l37.length; q49++) {
+            const y50 = l37[q49];
+            const n46_min = l46_max < l46_min || y50.min < l46_min ? y50.min : l46_min;
+            const n46_max = l46_max < l46_min || y50.max > l46_max ? y50.max : l46_max;
+            if (!(!Number.isNaN(n46_min) && !Number.isNaN(n46_max))) F();
+            l46_min = n46_min;
+            l46_max = n46_max;
           }
-          t47 = k_domain_Band((({ from: l31.from + 0, to: y39.from + 0, min: l41_min, max: l41_max })));
+          t52 = k_domain_Band((({ from: l36.from + 0, to: y44.from + 0, min: l46_min, max: l46_max })));
         } else {
-          t47 = G(c20);
+          t52 = G(c20);
         }
-        const t49 = (op_3_3(l33) ? (op_3_11(l34, l33) ? k_domain_Band((({ from: l34.from, to: l33.to, min: l34.min, max: l34.max }))) : l33) : l34);
-        const t51 = ((op_3_3(l33) && (op_3_3(l34) && (!(op_3_11(l34, l33))))) ? (l35.push(l34), w50) : l35);
-        let b60;
+        const t54 = (op_3_3(l38) ? (op_3_11(l39, l38) ? k_domain_Band((({ from: l39.from, to: l38.to, min: l39.min, max: l39.max }))) : l38) : l39);
+        const t56 = ((op_3_3(l38) && (op_3_3(l39) && (!(op_3_11(l39, l38))))) ? (l40.push(l39), w55) : l40);
+        let b65;
         try {
-          if ((!(op_3_7(y39, l31)))) {
-            const o56 = l32 === w57 ? l32 : [];
-            let n58 = 0;
-            for (let q54 = 0; q54 < l32.length; q54++) {
-              const y55 = l32[q54];
+          if ((!(op_3_7(y44, l36)))) {
+            const o61 = l37 === w62 ? l37 : [];
+            let n63 = 0;
+            for (let q59 = 0; q59 < l37.length; q59++) {
+              const y60 = l37[q59];
               try {
-                if ((y55.to > y39.from)) {
-                  o56[n58++] = y55;
+                if ((y60.to > y44.from)) {
+                  o61[n63++] = y60;
                 }
               } catch {
               }
             }
-            while (o56.length > n58) o56.pop();
-            b60 = o56;
+            while (o61.length > n63) o61.pop();
+            b65 = o61;
           } else {
-            b60 = l32;
+            b65 = l37;
           }
         } catch {
-          b60 = E;
+          b65 = E;
         }
-        const o61 = AWC(G(b60), w57);
-        if (op_3_3(y39)) {
-          o61.push(y39);
+        const o66 = AWC(G(b65), w62);
+        if (op_3_3(y44)) {
+          o66.push(y44);
         }
-        w57 = o61;
-        l31 = y39;
-        l33 = t47;
-        l34 = t49;
-        l35 = t51;
-        l32 = o61;
+        w62 = o66;
+        l36 = y44;
+        l38 = t52;
+        l39 = t54;
+        l40 = t56;
+        l37 = o66;
       }
-      if (op_3_3(l34)) {
-        l35.push(l34);
+      if (op_3_3(l39)) {
+        l40.push(l39);
       }
-      b64 = l35;
+      b69 = l40;
     } catch {
-      b64 = E;
+      b69 = E;
     }
-    let l65 = G(b64);
-    for (let k76 = 0; ; k76++) {
-      if (((l65.length) <= (v2))) break;
-      if (k76 === 64) F();
-      let l66 = G(c20);
-      let l67 = [];
-      let w73 = l67;
-      const A69 = l65;
-      for (let q70 = 0; q70 < A69.length; q70++) {
-        const y71 = A69[q70];
-        const t72 = (op_3_3(l66) ? G(c20) : y71);
-        l67 = (op_3_3(l66) ? (l67.push(k_domain_Band((({ from: l66.from, to: y71.to, min: Math.min(l66.min, y71.min), max: Math.max(l66.max, y71.max) })))), w73) : l67);
-        l66 = t72;
+    let l70 = G(b69);
+    for (let k81 = 0; ; k81++) {
+      if (((l70.length) <= (v2))) break;
+      if (k81 === 64) F();
+      let l71 = G(c20);
+      let l72 = [];
+      let w78 = l72;
+      const A74 = l70;
+      for (let q75 = 0; q75 < A74.length; q75++) {
+        const y76 = A74[q75];
+        const t77 = (op_3_3(l71) ? G(c20) : y76);
+        l72 = (op_3_3(l71) ? (l72.push(k_domain_Band((({ from: l71.from, to: y76.to, min: Math.min(l71.min, y76.min), max: Math.max(l71.max, y76.max) })))), w78) : l72);
+        l71 = t77;
       }
-      l65 = (op_3_3(l66) ? (l67.push(l66), w73) : l67);
+      l70 = (op_3_3(l71) ? (l72.push(l71), w78) : l72);
     }
-    return l65;
+    return l70;
   };
-  let c95;
+  let c100;
   try {
-    const o79 = [];
-    o79.push(k_domain_Band(op_2_0(0, v1, 0, v0)));
-    for (let j80 = 0; j80 < n; j80++) {
-      const m94 = o79.length;
+    const o84 = [];
+    o84.push(k_domain_Band(op_2_0(0, v1, 0, v0)));
+    for (let j85 = 0; j85 < n; j85++) {
+      const m99 = o84.length;
       try {
-        const b83 = LF82[j80];
-        const b84 = R[j80]["ox"];
-        const b85 = R[j80]["oy"];
-        for (let q88 = 0; q88 < b83.length; q88++) {
-          const m91 = o79.length;
+        const b88 = LF87[j85];
+        const b89 = R[j85]["ox"];
+        const b90 = R[j85]["oy"];
+        for (let q93 = 0; q93 < b88.length; q93++) {
+          const m96 = o84.length;
           try {
-            if (b83[q88] === E) F();
-            const y89 = b83[q88];
-            o79.push(k_domain_Band(op_3_1(y89, b84, b85)));
+            if (b88[q93] === E) F();
+            const y94 = b88[q93];
+            o84.push(k_domain_Band(op_3_1(y94, b89, b90)));
           } catch {
-            o79.length = m91;
+            o84.length = m96;
           }
         }
       } catch {
-        o79.length = m94;
+        o84.length = m99;
       }
     }
-    c95 = o79;
+    c100 = o84;
   } catch {
-    c95 = E;
+    c100 = E;
   }
-  const c98 = L(() => {
-    const o97 = [];
-    o97.push(G(fn77(c16)));
-    o97.push(G(fn77(c95)));
-    return o97;
+  const c103 = L(() => {
+    const o102 = [];
+    o102.push(G(fn82(c16)));
+    o102.push(G(fn82(c100)));
+    return o102;
   });
   const out = new Array(n);
   for (let o = 0; o < n; o++) {
     try {
-      out[o] = LPC(G(c98()), 1);
+      out[o] = LPC(G(c103()), 1);
     } catch {
       out[o] = VEX_ERROR;
     }

@@ -84,9 +84,9 @@ describe("COMPILE.MODULE.FUSE.OFF: the option fuse", () => {
     // The hashes of the shapes of ireko in version 0.10 of the compiler, before step 3 of COMPILE-FUSE, with the writes of
     // TREEALLOC to the array of a run. With fuse false, each key has its own list, so the list is not frozen
     // (COMPILE.MODULE.LIST.RESULT). The two programs have the op `hull` since the smaller merge of the bands. The compiler
-    // before COMPILE.MODULE.FIELDS gives the same two hashes for the ops `hull`, `side` and `nothing` of today.
-    expect(hash(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })))).toBe("9253db7073b008d6");
-    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })))).toBe("2c4857733eb743b1");
+    // before COMPILE.MODULE.FIELDS gives the same two hashes for the ops `hull`, `side`, `place` and `nothing` of today.
+    expect(hash(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })))).toBe("8282466e78ba09f8");
+    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })))).toBe("1a5615b67f0d262e");
     // The clean form changes the text of both modules.
     expect(sourceOf(emitModule(NODE_SHAPE, node))).not.toBe(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })));
     expect(sourceOf(emitSheetModule(SHAPE_COLUMNS, shapes))).not.toBe(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })));

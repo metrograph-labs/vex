@@ -282,12 +282,14 @@ describe("the band domain of ireko", () => {
     }));
   });
 
-  it("gives the start of a cut and the place of a sort with no -0 and no infinite value", () => {
+  it("gives the start of a cut and the place of a sort with no -0 and no infinite value, and `nothing` comes last", () => {
     const { cut, pair, place } = BandDomain.ops;
     const box: Band = { from: -0, to: 8, min: -0, max: 3 };
     // The `Set` of the cuts of ireko changes -0 to 0. The interval keeps its -0.
     expect(cut.fn(box, box, { ...box, from: -0 })).toStrictEqual({ from: 0, to: 0, min: -0, max: 3 });
-    expect([-0.5, 7, Infinity, -Infinity].map((from) => place.fn({ ...box, from }))).toStrictEqual([-0.5, 7, 0, 0]);
+    expect([-0.5, 7, Infinity, -Infinity].map((from) => place.fn({ ...box, from, to: Infinity }))).toStrictEqual([-0.5, 7, 0, 0]);
+    // A band that ends before its start is the event `nothing`, and it comes after each other event. A point is not such a band.
+    expect([place.fn(BandNumDomain.ops.nothing.fn(0)), place.fn({ ...box, from: 9 }), place.fn({ ...box, from: 8 })]).toStrictEqual([Number.MAX_VALUE, Number.MAX_VALUE, 8]);
     // coarsen of ireko joins two bands with Math.min and Math.max.
     expect(pair.fn({ from: 0, to: 2, min: 0, max: -0 }, { from: 1, to: 9, min: -0, max: 0 })).toStrictEqual({ from: 0, to: 9, min: -0, max: 0 });
     expect(pair.fn({ from: 0, to: 2, min: -4, max: 1 }, { from: 3, to: 9, min: 2, max: 6 })).toStrictEqual({ from: 0, to: 9, min: -4, max: 6 });

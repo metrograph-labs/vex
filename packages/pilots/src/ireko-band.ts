@@ -75,7 +75,8 @@ export type BandOps = {
  * - `side(b)` gives -1 for a `from` of `-Infinity`, 1 for a `from` of `Infinity` and 0 for a finite `from`. It gives 2 for
  *   a band that ends before its start, so the band `nothing` comes after each event.
  * - `place(b)` gives a finite `from`, and 0 for an infinite `from`. A sort by `place` and then by `side` gives the
- *   order of the positions.
+ *   order of the positions. A band that ends before its start gets the largest number, so the band `nothing` is last after
+ *   the first sort. Then the second sort finds a sorted list, unless a position is infinite.
  * - `aligned(a, b)` tells if the two bands start at the same position.
  * - `outlasts(a, b)` tells if the band `a` ends after the start of the band `b`.
  * - `widen(a, b)` gives `a` with the lower `min` and the higher `max` of the two bands. It keeps the field of `a` for two
@@ -137,7 +138,7 @@ export const BandDomain: Domain<"Band", Band, BandOps> = defineDomain<"Band", Ba
     sized: { fn: (a: Band): boolean => a.to > a.from && a.max >= a.min, params: [], returns: "boolean" },
     end: { fn: (a: Band): Band => ({ from: a.to, to: a.to, min: 0, max: 0 }), params: [], returns: "domain" },
     side: { fn: (a: Band): number => (a.to < a.from ? 2 : Number.isFinite(a.from) ? 0 : a.from < 0 ? -1 : 1), params: [], returns: "number" },
-    place: { fn: (a: Band): number => (Number.isFinite(a.from) ? a.from : 0), params: [], returns: "number" },
+    place: { fn: (a: Band): number => (a.to < a.from ? Number.MAX_VALUE : Number.isFinite(a.from) ? a.from : 0), params: [], returns: "number" },
     aligned: { fn: (a: Band, b: Band): boolean => a.from === b.from, laws: ["commutative"], params: ["domain"], returns: "boolean" },
     outlasts: { fn: (a: Band, b: Band): boolean => a.to > b.from, params: ["domain"], returns: "boolean" },
     widen: { fn: (a: Band, b: Band): Band => ({ from: a.from, to: a.to, min: b.min < a.min ? b.min : a.min, max: b.max > a.max ? b.max : a.max }), params: ["domain"], returns: "domain" },
