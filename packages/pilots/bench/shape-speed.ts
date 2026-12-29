@@ -145,7 +145,7 @@ function report(read: ShapeRead, run: FreshRun | undefined): void {
     if (line !== undefined) writeGateLine(line);
   }
   writeGateVerdict(read.outcome);
-  saveGateRun({ gate: "vex-shape-speed", title: "The module of the shape against the code of ireko" }, recordRows(read, FUSED), process.env, run?.env);
+  saveGateRun({ gate: "vex-shape-speed", title: "The build print of the shape against the code of ireko" }, recordRows(read, FUSED), process.env, run?.env);
   if (read.outcome === "block") process.exitCode = 1;
 }
 

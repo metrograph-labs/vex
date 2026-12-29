@@ -2428,7 +2428,7 @@ The repair is the rule COMPILE.MODULE.SIZE.KEEP: a filter in place pops its last
 
 ##### The records of a fold (COMPILE.MODULE.FIELDS)
 
-The remaining cost was the memory of one fold. For each child, the module folds the bands that are open at the same time into one band. The code by hand keeps the four numbers of that band in names. The module made a new record at each step. The state lives from one step to the next, so V8 can not remove these records.
+On a wide node, one fold made the module slower than the code by hand, because of its memory. For each child, the module folds the bands that are open at the same time into one band. The code by hand keeps the four numbers of that band in names. The module made a new record at each step. The state lives from one step to the next, so V8 can not remove these records.
 
 Its first value made each record larger. The first value was the empty band `{ from: Infinity, to: -Infinity, min: Infinity, max: -Infinity }`. V8 gives one hidden class to all the records with these fields. One field with `Infinity` makes each number of each band a separate object on the heap.
 
@@ -2448,4 +2448,15 @@ The ratio is almost the same at each count, so the loss was a cost for each chil
 
 A print with `faults` at `throw` has no such rule, because it prints no op at its call. The op `hull` makes a band at each step there, and before the repair it returned one of its two bands when it could. For children on one level, that print makes 16 % fewer bytes than before. For 25 and 100 children on different levels, it makes 1.33 and 1.80 times the bytes. The interpreter also makes a band at each step.
 
-The bytes are not a time. The gate `shape-speed.ts` reads the time in CI. Its reads before this repair were of a print with `faults` at `throw`. That print has a wrapper for each function of a domain, and it prints no op at its call. The build of ireko has `faults` at `value`, so the gate reads that print. The ratios in the table of the nightly runs are of the print with `throw`.
+The bytes are not a time. A local run on an AMD Ryzen 9 9950X gave these times in relation to the code of ireko. The run has the inputs of the bench of ireko, 9 paired rounds and an A/A ratio of 1.002. A local run is not a basis for a limit.
+
+| Module | 25 | 200 | 800 |
+|---|---|---|---|
+| The module in ireko on 2026-12-29 | 0.93 | 1.06 | 1.07 |
+| The same module, with only the fold changed by hand to keep its fields in names | 0.89 | 0.98 | 0.99 |
+| The print before this repair | 0.86 | 0.98 | 0.99 |
+| The print after this repair | 0.72 | 0.81 | 0.88 |
+
+The second row shows the cause: the change of the fold alone removes the loss. No run in CI has these prints yet.
+
+The gate `shape-speed.ts` reads the time in CI. Its reads before this repair were of a print with `faults` at `throw`. That print has a wrapper for each function of a domain, and it prints no op at its call. The build of ireko has `faults` at `value`, so the gate reads that print. The ratios in the table of the nightly runs are of the print with `throw`.
