@@ -1834,7 +1834,7 @@ With `fuse`, a branch of another list of COMPILE.MODULE.APPEND.OTHER can be a fi
 - The body of the `each` does not read the name.
 - Each value of the body has at most one item. The body is `fill(0, x)`, `fill(1, x)`, a literal of at most one item or an `if` of such lists. `fill` is the op of the language.
 
-The output of the filter is the array of its list when that array is `w`. Each other list gets a new array, as before. The loop puts each kept item at the position `n`, and `n` then increases. Each item puts at most one item, at its end, so a put does not come before the read of the item at its position. `KS` sets the length to `n` after the loop.
+The output of the filter is the array of its list when that array is `w`. Each other list gets a new array, as before. The loop puts each kept item at the position `n`, and `n` then increases. Each item puts at most one item, at its end, so a put does not come before the read of the item at its position. `KS` drops the items after the position `n` when the loop ends. It uses `pop`, because a write of a shorter length goes to the runtime of V8 at each call.
 
 These rules keep the values of the interpreter:
 
@@ -2335,7 +2335,7 @@ The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its l
 | COMPILE.MODULE.SIZE.STORE | A fresh name that carries a value to `x` is not printed, and the statement writes to `x` | The write is the last step of each way through the statement. No other code reads the fresh name. |
 | COMPILE.MODULE.SIZE.HELD | A value in a `try` prints at its read `G(b)` | The value has one read, in the next statement and not in a loop or a function. The value and the statement change no list. The module has no search for the cycles of a sheet. |
 | COMPILE.MODULE.SIZE.COPY | A loop pushes into the list of the loop around it, with no list between the two | The first list has only pushes and writes of its length. The code between does not read the second list, and it does not leave the loop. Each `try` between restores the length of the second list first. |
-| COMPILE.MODULE.SIZE.KEEP | A filter in place ends with `a.length = n;` | No declaration of the module keeps a note on an array. |
+| COMPILE.MODULE.SIZE.KEEP | A filter in place ends with `while (a.length > n) a.pop();` | No declaration of the module keeps a note on an array. |
 | COMPILE.MODULE.SIZE.INLINE | An op with one call prints its body at the call | Each argument is a name. The body is an expression that reads only its parameters and globals, and it has no assignment or function. |
 | COMPILE.MODULE.NAMES | The printer refuses a module that reads a name with no declaration | The result is `{ ok: false }` with the name in its reason. A read before the declaration in the same function is a refusal too. A name that a copy of a function of a domain reads from its host is not a refusal. |
 | COMPILE.MODULE.FAULT | With `faults` at `throw`, a fault of the printed code leaves the run | Each copy of a function of a domain has a wrapper that gives the error of Vex for each exception. Each other catch rethrows each value that is not the error of Vex. No op prints at its call. |
@@ -2393,3 +2393,36 @@ The script `packages/pilots/bench/shape-speed.ts` gave these times on one runner
 | 200 on different levels | 1.317 | 1.000 | 0.76 |
 
 Thus the new merge is faster for a wide node. A node with three children takes 9 % more time.
+
+#### The module of the shape against code by hand (COMPILE.MODULE.SHAPE.SPEED)
+
+The target of the module is at most 1.4 times the time of code by hand. There are two versions by hand, and they give different answers:
+
+- `joinShapes` is the code of ireko that the module replaces. The gate `shape-speed.ts` holds the limit against it.
+- `nodeShapeByHand` is a version for speed only. It has one list for each axis, and it sorts that list in place. The module does not hold the limit against it.
+
+Five nightly runs from 2026-12-24 to 2026-12-28 gave the first ratio, before the repair below. Each cell is the median of 6 rounds in fresh processes.
+
+| Processor | 3 children | 12 children | 200 on one level | 200 on different levels |
+|---|---|---|---|---|
+| AMD EPYC 7763 | 1.047 | 1.058 | 1.172 | 0.969 |
+| AMD EPYC 7763, a second run | 1.050 | 1.049 | 1.194 | 0.970 |
+| AMD EPYC 9V74 | 1.052 | 1.079 | 1.226 | 0.992 |
+| Intel Xeon 6973P-C | 1.087 | 1.072 | 1.200 | 1.017 |
+| Intel Xeon Platinum 8573C | 1.060 | 1.097 | 1.317 | 1.000 |
+
+With the rule of the gate, each case of these runs is within 1.4, other than 200 children on one level on the 6973P-C. That case has too much noise at 6 rounds.
+
+The speed gate of the compiler reads the module of the whole sheet of the shapes on 1,111 nodes. Its base is the pass of ireko. Before the repair, the medians of the same five nightly runs were 1.164 to 1.426. The highest one is on the 8573C, over 1.4. The gate `shape-speed.ts` has a tree of 1,111 nodes too, with the module of one node. Its first read in CI is not made yet.
+
+No run of CI has the second ratio yet. A local run is not a basis for a limit, and it gave 1.8 to 2.2 after the repair. The next nightly run prints this ratio for each case, with the verdict `beyond` or `within`.
+
+A profile of the lines of the module shows where the time goes. No single part is the cause:
+
+- The sort of the events and of the bands takes approximately 37 % of a node with 12 children. A sort with insertion, a sort of numbers and a test for a sorted list gave no gain.
+- The loop of `hull` over the open bands takes approximately 25 % of a node with 200 children on different levels. Each step makes a band or tests one. The code by hand keeps the four numbers of the band in names.
+- The largest line was the end of the filter in place, `o56.length = n58;`, with 8 % of a node with 12 children. V8 sends each write of a shorter length to its runtime.
+
+The repair is the rule COMPILE.MODULE.SIZE.KEEP: a filter in place pops its last items. The rule is for each filter in place, not for this module only. In local runs, the module took 8 % to 19 % less time, and it is 8 bytes larger with gzip. A filter that drops nearly all of 100,000 items is slower: the pops took 0.06 ms where one write of the length took 0.001 ms. The loop of that filter took 0.16 ms.
+
+The next gain is a fold that keeps the fields of its record in names, with no record between two steps. A trial by hand on the print moved the ratio of 200 children on different levels from 2.35 to 1.46. That is a new rule of the printer, and this change does not have it.

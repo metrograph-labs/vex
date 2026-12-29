@@ -34,17 +34,17 @@ export type Faults = "value" | "throw";
 interface IrekoRow {
   readonly name: string;
   readonly exprs: readonly Expr[];
-  readonly print: (faults: Faults) => Emitted;
+  readonly print: (faults: Faults, fuse?: boolean) => Emitted;
 }
 
 /** This function gives the row of a module of one program. Its expressions and its print come from one value. */
 function moduleRow(name: string, program: Expr, options: Omit<ModuleOptions, "name" | "faults">): IrekoRow {
-  return { name, exprs: [program], print: (faults) => emitModule(program, { ...options, name, faults }) };
+  return { name, exprs: [program], print: (faults, fuse = true) => emitModule(program, { ...options, name, faults, fuse }) };
 }
 
 /** This function gives the row of a module of a sheet. Its expressions and its print come from one value. */
 function sheetRow(name: string, columns: ReadonlyMap<string, Expr>, options: Omit<SheetModuleOptions, "name" | "faults">): IrekoRow {
-  return { name, exprs: [...columns.values()], print: (faults) => emitSheetModule(columns, { ...options, name, faults }) };
+  return { name, exprs: [...columns.values()], print: (faults, fuse = true) => emitSheetModule(columns, { ...options, name, faults, fuse }) };
 }
 
 /** The name of a module of ireko. */
@@ -99,9 +99,12 @@ export function irekoExprs(which: IrekoModule): readonly Expr[] {
   return ROWS[which].exprs;
 }
 
-/** This function gives the text of a module of ireko. A build takes `value`, and a value test takes `throw`. */
-export function irekoSource(which: IrekoModule, faults: Faults): string {
-  const m = ROWS[which].print(faults);
+/**
+ * This function gives the text of a module of ireko. A build takes `value`, and a value test takes `throw`. With `fuse`
+ * false, the module makes each list between two steps. No build prints this form: a test and a bench compare with it.
+ */
+export function irekoSource(which: IrekoModule, faults: Faults, fuse = true): string {
+  const m = ROWS[which].print(faults, fuse);
   if (!m.ok) throw new Error(m.reason);
   return m.source;
 }

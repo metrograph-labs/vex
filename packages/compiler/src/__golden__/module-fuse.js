@@ -163,7 +163,7 @@ export function nodeShape(records, vars) {
               } catch {
               }
             }
-            o56.length = n58;
+            while (o56.length > n58) o56.pop();
             b60 = o56;
           } else {
             b60 = l32;

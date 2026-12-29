@@ -968,12 +968,13 @@ const KEEP_FIRST = (): RegExp => /^(\s*)KS\((\w+), (\w+)\);$/;
 const CACHE_WRITE = (): RegExp => /\.(?:ix|vl) = (?!undefined)/;
 
 /**
- * This function prints the end of a filter in place as a write of the length (COMPILE.MODULE.SIZE.KEEP). The helper `KS`
- * also removes the caches of the array. A module where no declaration writes a cache has none to remove.
+ * This function prints the end of a filter in place with no call (COMPILE.MODULE.SIZE.KEEP). The helper `KS` also removes
+ * the caches of the array. A module where no declaration writes a cache has none to remove. The loop pops the last items,
+ * because V8 has a fast path for `pop`. A write of a shorter length goes to the runtime of V8 at each call.
  */
 export function keepsLength(parts: Tidied, kept: string): Tidied {
   if (!parts.decls.has("KS") || [kept, ...parts.decls.values(), ...parts.lines].some((x) => CACHE_WRITE().test(x))) return parts;
-  return { decls: new Map([...parts.decls].filter(([name]) => name !== "KS")), lines: parts.lines.map((x) => x.replace(KEEP_FIRST(), "$1$2.length = $3;")) };
+  return { decls: new Map([...parts.decls].filter(([name]) => name !== "KS")), lines: parts.lines.map((x) => x.replace(KEEP_FIRST(), "$1while ($2.length > $3) $2.pop();")) };
 }
 
 /** The kinds of statement where a rule of the pass can start. */

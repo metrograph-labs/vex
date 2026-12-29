@@ -1119,7 +1119,7 @@ function helperTexts4() {
     AIC: () => "function AIC(l, x, w) { if (l !== w) { const o = []; for (let i = 0; i < l.length; i++) o.push(l[i]); l = o; } l.push(x); return l; }",
     // The end of a filter of the array of a loop in place (COMPILE.MODULE.APPEND.KEEP): the array keeps its first n items.
     // GT and LV count only the pushes of their array, so the filter removes their caches. VW of the array is the array.
-    KS: () => "function KS(l, n) { l.length = n; if (l.ix !== undefined) l.ix = undefined; if (l.vl !== undefined) l.vl = undefined; }",
+    KS: () => "function KS(l, n) { while (l.length > n) l.pop(); if (l.ix !== undefined) l.ix = undefined; if (l.vl !== undefined) l.vl = undefined; }",
     AOC: () => "function AOC(l, o, w) { if (l !== w) return l.concat(o); const n = o.length; for (let i = 0; i < n; i++) l.push(o[i]); return l; }",
     WOC: () => [
       "function WOC(l, o) {",
