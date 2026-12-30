@@ -23,8 +23,9 @@ function definedIn(name: string): readonly string[] {
   const files = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
   return files.flatMap((f) => {
     const text = readFileSync(new URL(f.replaceAll("\\", "/"), folder), "utf8");
-    // The first field `name` after the start of a call is the name of its domain.
-    return [...text.matchAll(/= defineDomain\b(?:[\s\S]*?\bname: "([^"]+)")?/g)].map((m) => m[1] ?? `a domain with no name in ${name}/${f}`);
+    // Each call counts, also `export default defineDomain(…)` and a call in an array. The text before it on its line tells
+    // the definition of the function and a comment. The first field `name` after the start is the name of the domain.
+    return [...text.matchAll(/^(?!\s*(?:\/\/|\/?\*|export function )).*?(?<![\w`])defineDomain(?:<[^(]*>)?\((?:[\s\S]*?\bname: "([^"]+)")?/gm)].map((m) => m[1] ?? `a domain with no name in ${name}/${f}`);
   });
 }
 

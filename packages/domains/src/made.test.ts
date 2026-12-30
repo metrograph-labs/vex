@@ -148,7 +148,7 @@ describe("the stated sizes of the lists", () => {
       }
     }
     expect(leavesSize(shared(40, 1), 100).items).toBe(2 ** 40);
-    for (const [bad, depth] of [["x", 1], [[1], 1], [one, 0], [one, 101], [one, Number.NaN]]) expect(stated(JsonDomain, "leaves", bad, depth)).toEqual({});
+    for (const [bad, depth] of [["x", 1], [[1], 1], [one, 0], [one, 101], [one, 1.5], [one, Number.NaN]]) expect(stated(JsonDomain, "leaves", bad, depth)).toEqual({});
   });
 
   it("depthFirst and aStar: the size counts the nodes and the arcs [WORK.OP]", () => {
@@ -170,6 +170,8 @@ describe("the stated sizes of the lists", () => {
       expect(stated(d, "withKeys", p, new Set(["y", "z"]))).toEqual({ items: 4 });
       expect(stated(d, "pick", q, ["y"])).toEqual({ items: 1 });
       expect(stated(d, "pick", q, undefined)).toEqual({ items: 0 });
+      // An iterator does not tell its number of names, so its size has no bound.
+      expect([stated(d, "pick", q, ["y"].values()), stated(d, "withKeys", q, ["y"].values())]).toEqual([{ items: Number.NaN }, { items: Number.NaN }]);
     }
     expect(stated(NumRecordDomain, "toNDVector", { a: 1, b: 2 })).toEqual({ items: 2 });
   });

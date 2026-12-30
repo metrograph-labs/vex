@@ -220,6 +220,20 @@ describe("the law checker finds a false claim (V-016)", () => {
     expect(results.filter((r) => r.ok).map((r) => r.name)).toEqual(sized(["list", "array", "text", "record", "twice"]));
   });
 
+  it("WORK.OP: the size of an object of a class is the number of the parts of its largest field [WORK.OP]", async () => {
+    const arb = fc.dictionary(fc.constantFrom("x", "y", "z"), fc.integer({ min: 1, max: 9 }), { minKeys: 1 }).map((c) => new NDVector(c));
+    const Vectors = defineDomain({
+      name: "Vectors",
+      is: (u: unknown): u is NDVector => u instanceof NDVector,
+      ops: {
+        same: { fn: (a: NDVector): NDVector => a.scale(2), makes: (a: NDVector) => ({ items: a.keys().length }) },
+        short: { fn: (a: NDVector): NDVector => a.scale(2), makes: () => ({ items: 0 }) },
+      },
+    });
+    const results = await checkLaws(Vectors, { arb, numRuns: 20 });
+    expect(results.map((r) => [r.name, r.ok])).toEqual([["Vectors.same makes at most its stated size", true], ["Vectors.short makes at most its stated size", false]]);
+  });
+
   it("WORK.OP: unstatedOps names each op that has no fixed result and no stated size [WORK.OP]", () => {
     const Band = defineDomain({ name: "Band", is: isNumber, size: "fixed", ops: {} });
     const Ops = defineDomain({

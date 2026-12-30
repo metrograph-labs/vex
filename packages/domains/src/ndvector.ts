@@ -144,8 +144,13 @@ const bothKeys = (v: NDVector, o: NDVector): MadeSize => ({ items: v.keys().leng
 /** The size of a vector with the keys of one vector (WORK.OP). */
 const sameKeys = (v: NDVector): MadeSize => ({ items: v.keys().length });
 
-/** The number of the names in the argument of `pick` and `withKeys`. A value with no names gives an error in the op. */
-const namesIn = (names: { readonly length?: number; readonly size?: number } | null | undefined): number => names?.length ?? names?.size ?? 0;
+/**
+ * The number of the names in the argument of `pick` and `withKeys`. An iterator does not tell its number, and a count
+ * uses its items. So it gives `NaN`, and a run with a limit stops (WORK.OP). A value with no names gives an error in
+ * the op.
+ */
+const namesIn = (names: { readonly length?: number; readonly size?: number; readonly [Symbol.iterator]?: unknown } | null | undefined): number =>
+  names?.length ?? names?.size ?? (names?.[Symbol.iterator] === undefined ? 0 : Number.NaN);
 
 const ndOps = {
   add: { laws: ["commutative", "associative"], identity: (): NDVector => NDVector.zero(), params: ["domain"], size: KEYS, makes: bothKeys },

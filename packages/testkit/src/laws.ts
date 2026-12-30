@@ -133,13 +133,17 @@ function argumentsOf<D>(spec: OpSpec<unknown>, arb: fc.Arbitrary<D>): fc.Arbitra
 
 /**
  * This function gives the size of a result as WORK.OP counts it. The size of a text is its code units. The size of a list
- * or a plain record is its items.
+ * or a plain record is its items. An object of a class has the size of its largest field, for example the components of a
+ * vector. The function does not measure a text in a list or in a record.
  */
 function sizeOf(u: unknown): Required<MadeSize> {
   if (typeof u === "string") return { items: 0, text: u.length };
   if (isVexList(u)) return { items: u.items.length, text: 0 };
   if (Array.isArray(u)) return { items: u.length, text: 0 };
-  return { items: typeof u === "object" && u !== null && Object.getPrototypeOf(u) === Object.prototype ? Object.keys(u).length : 0, text: 0 };
+  if (typeof u !== "object" || u === null) return { items: 0, text: 0 };
+  if (Object.getPrototypeOf(u) === Object.prototype) return { items: Object.keys(u).length, text: 0 };
+  // A text in a field is no list, although `Object.keys` gives its code units.
+  return { items: Math.max(0, ...Object.values(u).map((part: unknown) => (typeof part === "object" && part !== null ? Object.keys(part).length : 0))), text: 0 };
 }
 
 /** This function gives the property of `makes`: no result of the op is larger than the size that the op states (WORK.OP). */

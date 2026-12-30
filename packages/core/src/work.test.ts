@@ -242,6 +242,8 @@ describe("the limit of the work", () => {
   it("WORK.OP: a statement that is not a size stops each run with a limit, and one that throws is the error of the op [WORK.OP]", () => {
     for (const op of ["negative", "noNumber", "noText"]) {
       for (const r of tiers(onText(op), { ...at, ...texts, maxWork: 1e9 })) expect([op, error(r).code, r.work]).toEqual([op, "#WORK!", 1e9]);
+      // The limit `Infinity` measures a run and stops none, so the count shows the bad statement.
+      expect(workOf(onText(op), texts)).toBe(Number.POSITIVE_INFINITY);
       for (const r of tiers(onText(op), { ...at, ...texts })) expect(value(r)).toBe("ab");
     }
     for (const r of tiers(onText("throws"), { ...at, ...texts, maxWork: 9 })) expect([error(r).code, r.work]).toEqual(["#CALC!", 0]);

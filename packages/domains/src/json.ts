@@ -135,7 +135,7 @@ export const JsonDomain: Domain<"Json", JsonValue, JsonOps> = defineDomain<"Json
       // fixed factor.
       size: { size: ["scaled", 0], keys: "position" },
       // An array and a text have no leaves, and a depth out of its range gives an error, so the call makes no list.
-      makes: (o: JsonValue, depth: number) => (typeof o === "object" && !Array.isArray(o) && depth >= 1 && depth <= 100 ? leavesSize(o, depth) : {}),
+      makes: (o: JsonValue, depth: number) => (typeof o === "object" && !Array.isArray(o) && Number.isInteger(depth) && depth >= 1 && depth <= 100 ? leavesSize(o, depth) : {}),
     },
   },
 });
