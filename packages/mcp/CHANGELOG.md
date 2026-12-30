@@ -1,5 +1,18 @@
 # @mark1russell7/vex-mcp
 
+## 0.20.0
+
+### Minor Changes
+
+- e901b06: An op of a domain can make a very long text or list. The tools `vex_evaluate` and `vex_explain` stop such a program. The step is a minor: a program that stayed under the limit of the tools before can give `#WORK!`.
+
+### Patch Changes
+
+- Updated dependencies [e901b06]
+  - @mark1russell7/vex@0.26.0
+  - @mark1russell7/vex-domains@0.26.0
+  - @mark1russell7/vex-compiler@0.26.0
+
 ## 0.19.21
 
 ### Patch Changes
