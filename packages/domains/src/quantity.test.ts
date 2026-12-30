@@ -23,6 +23,12 @@ function value(e: Expr, record: unknown): unknown {
   return r.value;
 }
 
+/** This function gives the code and the reason of the error of a program over one record. */
+function reason(e: Expr, record: unknown): string {
+  const r = run(e, record);
+  return `${r.error?.code ?? "a value"} ${String(r.error?.thrown)}`;
+}
+
 const a = ref("a");
 const b = ref("b");
 
@@ -46,6 +52,14 @@ describe("the value of QuantityDomain (QTY.VALUE)", () => {
     expect(QuantityDomain.valid?.(q(Number.NaN, "m"))).toBe(false);
     expect(QuantityDomain.valid?.(q(Number.POSITIVE_INFINITY, "m"))).toBe(false);
     expect(QuantityDomain.valid?.(q(-3, "m"))).toBe(true);
+  });
+
+  it("reads a unit text with a very large power inside the time limit of a test (QTY.VALUE)", () => {
+    // Before, one such text needed the exact power of the factor, a number of 300 million digits.
+    for (const unit of ["km^100000000", "km^-100000000", "km^999999999", "kg^100000000·m", "m/ms^100000000"]) {
+      expect([unit, isQuantityValue(q(1, unit))]).toEqual([unit, false]);
+      expect(run(app("convert", a, lit(unit)), { a: q(155, "mm") }).error?.code).toBe("#CALC!");
+    }
   });
 
   it("decodes another spelling of a unit to its canonical spelling, and encodes plain data", () => {
@@ -123,6 +137,41 @@ describe("the arithmetic of QuantityDomain (QTY.ARITH)", () => {
     const parts = space.array([{ w: q(65, "W") }, { w: q(0.1, "kW") }, { w: q(35, "W") }]);
     const total = app("reduce", each(axes.all, ref("w")), lit("add"));
     expect(evaluate(total, { space: parts, origin: "0", domains: DOMAINS })).toEqual({ ok: true, value: q(200, "W") });
+  });
+});
+
+describe("the amounts with no sum or ratio (QTY.POINT)", () => {
+  it("gives an error with the reason for a sum, a difference and a ratio of two levels", () => {
+    for (const op of ["add", "subtract", "ratio"]) expect(reason(app(op, a, b), { a: q(3, "dB"), b: q(3, "dB") })).toMatch(/^#CALC! .*of levels in dB/);
+  });
+
+  it("gives an error with the reason for a ratio of two absolute temperatures, also to 0", () => {
+    for (const to of [10, 0]) expect(reason(app("ratio", a, b), { a: q(20, "degC"), b: q(to, "degC") })).toMatch(/^#CALC! .*absolute temperatures in degC/);
+    expect(value(app("ratio", a, b), { a: q(300, "K"), b: q(150, "K") })).toBe(2);
+  });
+
+  it("gives an error with the reason for a sum of two absolute temperatures, also in a reduction", () => {
+    for (const [one, two] of [["degC", "degC"], ["degF", "degC"]] as const) {
+      expect(reason(app("add", a, b), { a: q(20, one), b: q(20, two) })).toMatch(/^#CALC! .*sum of absolute temperatures in deg[CF]/);
+    }
+    const sum = evaluate(app("reduce", each(axes.all, ref("t")), lit("add")), { space: space.array([{ t: q(20, "degC") }, { t: q(5, "degC") }]), origin: "0", domains: DOMAINS });
+    expect(sum).toMatchObject({ ok: false, error: { code: "#CALC!" } });
+  });
+
+  it("gives the difference of two absolute temperatures in K, and adds a difference to a temperature", () => {
+    expect(value(app("subtract", a, b), { a: q(20, "degC"), b: q(15, "degC") })).toEqual(q(5, "K"));
+    expect(value(app("subtract", a, b), { a: q(68, "degF"), b: q(15, "degC") })).toEqual(q(5, "K"));
+    expect(value(app("add", a, b), { a: q(20, "degC"), b: q(5, "K") })).toEqual(q(25, "degC"));
+    expect(value(app("add", a, b), { a: q(5, "K"), b: q(20, "degC") })).toEqual(q(25, "degC"));
+    expect(value(app("subtract", a, b), { a: q(20, "degC"), b: q(5, "K") })).toEqual(q(15, "degC"));
+    expect(reason(app("subtract", a, b), { a: q(300, "K"), b: q(20, "degC") })).toMatch(/^#CALC! .*absolute temperature in degC/);
+  });
+
+  it("gives an error with the reason for a multiple, a part, an opposite and a size of an absolute temperature", () => {
+    for (const e of [app("multiply", a, lit(2)), app("divide", a, lit(2)), app("negate", a), app("abs", a)]) {
+      expect(reason(e, { a: q(-20, "degC") })).toMatch(/^#CALC! .*absolute temperature in degC/);
+      expect(run(e, { a: q(-20, "K") }).ok).toBe(true);
+    }
   });
 });
 
