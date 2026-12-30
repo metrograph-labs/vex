@@ -98,6 +98,7 @@ export function dayTimesOf(run: Pick<FreshRun, "pairs" | "orders" | "skipped">, 
     const merges = Array.from({ length: rounds }, (_r, round) => own.filter((r) => r.round === round).map((r) => r.b)).flat();
     if (merges.length === 0) return row;
     if (merges.length !== rounds) throw new RangeError(`${row.module}: the arm of the tenth merge has ${String(merges.length)} of ${String(rounds)} rounds`);
+    if (own.some((r) => r.a !== row.base[r.round])) throw new RangeError(`${row.module}: the arm of the tenth merge has another time of the main of the day`);
     return { ...row, merges };
   });
   return { times, fresh: rows.filter((row) => !known.includes(row)).map((row) => row.module) };
@@ -145,6 +146,12 @@ export function mergeSums(rows: readonly DayTimes[]): readonly MergeSum[] {
     return [{ module, merges: against(row.base), withBranch: against(row.branch) }];
   });
 }
+
+/**
+ * This function tells if a fault of a look is a fault of the arm of the tenth merge. That arm does not block. A fault of
+ * another arm must stop the gate, so its text must not go into a warning about the sum of the losses.
+ */
+export const isMergesFault = (message: string): boolean => message.includes('the arm "merges"') || message.includes("the arm of the tenth merge");
 
 /** This function gives the mean of ratios on the scale of a logarithm. */
 export function meanRatio(ratios: readonly number[]): number {

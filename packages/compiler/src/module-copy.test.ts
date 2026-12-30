@@ -44,39 +44,59 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, "copyTest");
 });
 
-/** This function gives a sample that counts the reads of its field `n`. */
-function counted(n: number): { readonly n: number; readonly reads: () => number } {
-  let reads = 0;
-  const sample = { reads: () => reads };
-  Object.defineProperty(sample, "n", { get: () => (reads++, n) });
-  return sample as { readonly n: number; readonly reads: () => number };
+type Sample = { readonly n: number };
+
+/** This function gives a list of samples for each count. Each read of the field `n` of a sample goes in `reads`. */
+function samplesOf(counts: readonly number[]): { readonly each: readonly (readonly Sample[])[]; readonly reads: number[] } {
+  const reads: number[] = [];
+  const sample = (n: number): Sample => Object.defineProperty({}, "n", { get: () => (reads.push(n), n) }) as Sample;
+  return { each: counts.map((count) => Array.from({ length: count }, (_, i) => sample(i))), reads };
 }
 
-const samples = (n: number): readonly ReturnType<typeof counted>[] => Array.from({ length: n }, (_, i) => counted(i));
+const three = (a: Sample, b: Sample, c: Sample): object => ({ a: a.n, b: b.n, c: c.n });
+
+/** This function gives the lists of samples that `copied` uses for `three`. The function and its copy read each list one time. */
+function listsOf(counts: readonly [number, number, number]): readonly (readonly number[])[] {
+  const { each, reads } = samplesOf(counts);
+  copied(three, each, "the op");
+  const calls = Array.from({ length: reads.length / 3 }, (_, i) => reads.slice(i * 3, i * 3 + 3));
+  const own = calls.filter((_call, i) => i % 2 === 0);
+  expect(calls.filter((_call, i) => i % 2 === 1)).toStrictEqual(own);
+  return own;
+}
+
+/** This function gives the number of different texts. */
+const distinct = (texts: readonly string[]): number => new Set(texts).size;
 const field = (a: { readonly n: number }): number => a.n;
 
 describe("COMPILE.MODULE.TEXT.CLOSED: a function that reads only its parameters", () => {
-  it("COMPILE.MODULE.TEXT.CLOSED: calls the function for each sample, and not for each list of samples", () => {
-    type N = { readonly n: number };
-    const closed = (a: N, b: N): { from: number; to: number } => ({ from: a.n, to: b.n });
+  it("COMPILE.MODULE.TEXT.CLOSED: each sample is in a list, with equal and different samples beside each other, and with no walk over all the lists", () => {
+    const lists = listsOf([7, 7, 7]);
+    // Two parameters beside each other have samples at a distance of no place, one place or two places.
+    expect(lists).toStrictEqual(Array.from({ length: 21 }, (_, i) => [0, 1, 2].map((k) => (Math.floor(i / 3) + k * (i % 3)) % 7)));
+    for (const counts of [[2, 5, 4], [5, 3, 2], [2, 2, 7]] as const) {
+      const some = listsOf(counts);
+      expect(some).toHaveLength(3 * Math.max(...counts));
+      for (const k of [0, 1, 2] as const) expect(distinct(some.map((xs) => String(xs[k])))).toBe(counts[k]);
+    }
+    // Two parameters with two samples get each of the four pairs.
+    expect(distinct(listsOf([2, 2, 7]).map(([a, b]) => `${String(a)} ${String(b)}`))).toBe(4);
+  });
+
+  it("COMPILE.MODULE.TEXT.CLOSED: a small count of lists has each list one time, and an empty list of samples gives no call", () => {
+    for (const counts of [[5, 3, 1], [1, 5, 2], [1, 1, 1]] as const) {
+      const lists = listsOf(counts);
+      expect(lists).toHaveLength(counts[0] * counts[1] * counts[2]);
+      expect(distinct(lists.map((xs) => xs.join(" ")))).toBe(lists.length);
+    }
+    expect(listsOf([3, 3, 0])).toStrictEqual([]);
+  });
+
+  it("COMPILE.MODULE.TEXT.CLOSED: a function with a name outside itself stops at the first list", () => {
     const outside = 1;
-    const open = (a: N, b: N): { from: number; to: number } => ({ from: a.n, to: b.n * outside });
-    const readsOf = (f: typeof closed, first: number, second: number): readonly (readonly number[])[] => {
-      const each = [samples(first), samples(second)];
-      try {
-        copied(f, each, "the op");
-      } catch {
-        // The copy of the open function gives an exception.
-      }
-      return each.map((values) => values.map((x) => x.reads()));
-    };
-    // The function and its copy each read a sample one time in a list. The two lists of the second parameter turn.
-    expect(readsOf(closed, 4, 2)).toStrictEqual([[2, 2, 2, 2], [4, 4]]);
-    expect(readsOf(closed, 1, 3)).toStrictEqual([[6], [2, 2, 2]]);
-    expect(readsOf(closed, 0, 3)).toStrictEqual([[], [0, 0, 0]]);
-    // An empty list of samples gives no call: the second parameter has no read, and this function reads it first.
-    expect(readsOf((a, b) => ({ from: b.n, to: a.n }), 0, 3)).toStrictEqual([[], [0, 0, 0]]);
-    expect(readsOf(open, 4, 2)).toStrictEqual([[2, 0, 0, 0], [2, 0]]);
+    const { each, reads } = samplesOf([3, 3, 3]);
+    expect(() => copied((a: Sample, b: Sample, c: Sample) => a.n + b.n + c.n + outside, each, "the op")).toThrow(REFUSED);
+    expect(reads).toStrictEqual([0, 0, 0, 0, 0, 0]);
   });
 
   it("COMPILE.MODULE.TEXT.CLOSED: calls a function without parameters one time, and compares each result", () => {

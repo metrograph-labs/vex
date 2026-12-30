@@ -24,7 +24,7 @@ import { placesRead } from "../../compiler/src/unshared.ts";
 import { addCatchRows, saveGateRun } from "../../core/bench/gate-run.ts";
 import { envLine } from "../../core/bench/measure.ts";
 import { IREKO_MODULES, irekoExprs } from "../src/ireko-modules.ts";
-import { changeOf, DAY_ADD, DAY_LOOKS, dayCatchFaults, dayFaults, dayNoReads, dayRecordCases, dayTimesOf, dayVerdict, meanRatio, mergeSums, roundsOf, SUM_MERGES, sumWarnings, withLook, type DayTimes, type DayVerdict } from "./module-cost-day-limits.ts";
+import { changeOf, DAY_ADD, DAY_LOOKS, dayCatchFaults, dayFaults, dayNoReads, dayRecordCases, dayTimesOf, dayVerdict, isMergesFault, meanRatio, mergeSums, roundsOf, SUM_MERGES, sumWarnings, withLook, type DayTimes, type DayVerdict } from "./module-cost-day-limits.ts";
 import { cpuFacts, recordLines, type ReadRow } from "./module-cost-limits.ts";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { merges: { type: "string" }, turn: { type: "string", default: "0" }, catch: { type: "boolean", default: false }, record: { type: "string" } } });
@@ -85,7 +85,9 @@ async function firstLook(folder: string): Promise<Look> {
   try {
     return await takeLook(0, folder);
   } catch (fault) {
-    warn("no read", `the sum of the last ${String(SUM_MERGES)} merges has no read: ${(fault instanceof Error ? fault.message : String(fault)).replaceAll("\n", " ").slice(0, 300)}`);
+    const message = fault instanceof Error ? fault.message : String(fault);
+    if (!isMergesFault(message)) throw fault;
+    warn("no read", `the sum of the last ${String(SUM_MERGES)} merges has no read: ${message.replaceAll("\n", " ").slice(0, 300)}`);
     return takeLook(0, undefined);
   }
 }

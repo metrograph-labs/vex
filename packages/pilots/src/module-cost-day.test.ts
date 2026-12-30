@@ -4,8 +4,9 @@
  */
 import { armOrder, balancedRounds, gateRecordOutcome, gateRows } from "@mark1russell7/rigor-bench";
 import { freshRun, type FreshRun } from "@mark1russell7/rigor-bench/fresh";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { changeOf, DAY_ADD, DAY_LIMIT, DAY_LOOKS, dayCatchFaults, dayFaults, dayNoReads, dayRecordCases, dayTimesOf, dayVerdict, meanRatio, mergeSums, roundsOf, sumWarnings, withLook, type DayTimes } from "../bench/module-cost-day-limits.ts";
+import { changeOf, DAY_ADD, DAY_LIMIT, DAY_LOOKS, dayCatchFaults, dayFaults, dayNoReads, dayRecordCases, dayTimesOf, dayVerdict, isMergesFault, meanRatio, mergeSums, roundsOf, sumWarnings, withLook, type DayTimes } from "../bench/module-cost-day-limits.ts";
 import { ARMS, gateRecords, medianLimit, moduleVerdict, recordLines, SHARED_LIMIT, TAIL_LINES, type ReadRow } from "../bench/module-cost-limits.ts";
 import { IREKO_MODULES } from "./ireko-modules.ts";
 
@@ -135,6 +136,26 @@ describe("COMPILE.MODULE.COST.DAY: the times of a run", () => {
     const full = await run([input], 2);
     const cut = { ...full, pairs: { ...full.pairs, merges: (full.pairs["merges"] ?? []).slice(1) } };
     expect(() => dayTimesOf(cut, rows, 2)).toThrow("old: the arm of the tenth merge has 1 of 2 rounds");
+    const moved = { ...full, pairs: { ...full.pairs, merges: (full.pairs["merges"] ?? []).map((r) => ({ ...r, a: r.a + 1 })) } };
+    expect(() => dayTimesOf(moved, rows, 2)).toThrow("old: the arm of the tenth merge has another time of the main of the day");
+  });
+
+  it("COMPILE.MODULE.COST.DAY: a fault of the tenth merge does not block, and a fault of another arm stops the gate", async () => {
+    const rows: readonly ReadRow[] = [{ module: "old", input: inputOf(10, 11, 8), shares: true }];
+    const faultOf = async (arm: string): Promise<string> => {
+      const broken = (id: string): readonly string[] => (id === arm ? [process.execPath, "-e", "process.exit(3)", "--"] : child(id));
+      return freshRun({ base: { id: "base", command: broken("base") }, candidates: ["branch", "merges"].map((id) => ({ id, command: broken(id) })), cases: rows.map((r) => r.input), rounds: 1, order: "arms", skipScope: "child", args: (input) => ["--input", input] }).then(() => "no fault", (fault: unknown) => String(fault));
+    };
+    const faults = [await faultOf("merges"), await faultOf("branch"), await faultOf("base"), "old: the arm of the tenth merge has 1 of 2 rounds"];
+    expect(faults.slice(0, 3).every((text) => text.includes("exited with the code 3"))).toBe(true);
+    expect(faults.map(isMergesFault)).toEqual([true, false, false, true]);
+  });
+
+  it("COMPILE.MODULE.COST.DAY: the child of the gate gives a skip line for a module that its table does not have", async () => {
+    const own = fileURLToPath(new URL("../bench/module-cost-child.ts", import.meta.url));
+    const childRun = async (flags: readonly string[]): Promise<FreshRun> => freshRun({ base: { id: "base", command: [process.execPath, own] }, candidates: [], cases: ["no such module"], rounds: 1, order: "arms", skipScope: "child", args: (input) => ["--input", input, ...flags] });
+    expect((await childRun(["--skip-new"])).skipped.map((skip) => skip.arm)).toContain("base");
+    await expect(childRun([])).rejects.toThrow("the table of this commit does not have each module");
   });
 });
 

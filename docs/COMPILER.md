@@ -258,7 +258,7 @@ The test `packages/pilots/src/runner-text.test.ts` prints each module of ireko w
 
 A copy must give the values of its function. So a print runs the function and its copy for each list of samples. An op with four numbers has 2401 lists, and these lists took 3 ms of the print of `shape`.
 
-A function can read only its parameters, their fields, numbers and the words `true`, `false` and `null`. Then its text shows that a copy is the same function. The function `readsOnlyParams` reads the text for this. Such a function runs for a few lists: each sample of each parameter is in one list or more. A text with another word, a string, a choice, a division or a function inside it keeps all the lists.
+A function can read only its parameters, their fields, numbers and the words `true`, `false` and `null`. Then its text shows that a copy is the same function. The function `readsOnlyParams` reads the text for this. Such a function runs for `3 × n` lists at most, where `n` is the count of samples of the longest list. Each sample is in one list or more. Two parameters beside each other get samples at the same place, one place apart and two places apart. So a copy with two names in the wrong order gives another value. An op with four numbers runs for 21 lists. A text with another word, a string, a choice, a division or a function inside it keeps all the lists.
 
 #### The growth of a print (COMPILE.GROWTH)
 
@@ -461,34 +461,37 @@ The table gives the time of each pass in ms before #628, after #628, after #630 
 
 | Pass | `measure` before | after #628 | after #630 | this change | `shape` before | after #628 | after #630 | this change |
 |---|---|---|---|---|---|---|---|---|
-| `total` | 19.91 | 22.83 | 23.11 | 20.50 | 38.85 | 39.72 | 40.66 | 38.48 |
-| `placesRead` | 0.40 | 0.35 | 0.35 | 0.39 | 0.40 | 0.37 | 0.36 | 0.41 |
-| `shapeError` | 0.75 | 0.76 | 0.76 | 0.79 | 0.45 | 0.44 | 0.43 | 0.44 |
-| `nestingError` | 0.18 | 0.18 | 0.20 | 0.18 | 0.15 | 0.14 | 0.15 | 0.15 |
-| `sizeError` | 0.39 | 0.41 | 0.41 | 0.40 | 7.01 | 6.32 | 6.47 | 6.32 |
-| `copied` | 1.12 | 1.11 | 1.15 | 1.24 | 6.25 | 7.13 | 7.34 | 5.73 |
-| `functionText` | 0.43 | 0.41 | 0.43 | 0.42 | 4.05 | 4.09 | 4.23 | 4.23 |
-| `treeText` | 0.00 | 0.00 | 0.00 | 0.00 | 3.49 | 3.52 | 3.66 | 3.65 |
-| `nameFault` | 1.86 | 2.69 | 1.90 | 1.86 | 1.49 | 1.65 | 1.68 | 1.66 |
-| `printModule` | 5.01 | 8.83 | 8.91 | 6.29 | 11.18 | 11.87 | 12.38 | 11.47 |
-| `tidy` | 2.30 | 5.15 | 5.23 | 3.52 | 7.53 | 8.17 | 8.75 | 7.93 |
-| `tidyLines` | 2.00 | 2.12 | 2.15 | 2.13 | 4.63 | 4.69 | 4.71 | 4.40 |
-| `deadKeys` | 0.19 | 0.19 | 0.22 | 0.20 | 0.25 | 0.23 | 0.25 | 0.23 |
-| `aliases` | 0.79 | 0.83 | 0.83 | 0.83 | 2.03 | 2.06 | 1.99 | 1.84 |
-| `deadConstants` | 0.29 | 0.31 | 0.31 | 0.31 | 0.33 | 0.32 | 0.32 | 0.33 |
-| `onceCells` | 0.00 | 0.00 | 0.00 | 0.00 | 0.36 | 0.36 | 0.42 | 0.37 |
-| `onceColumns` | 0.00 | 0.00 | 0.00 | 0.00 | 0.60 | 0.63 | 0.60 | 0.57 |
-| `literals` | 0.20 | 0.20 | 0.21 | 0.21 | 0.00 | 0.00 | 0.00 | 0.00 |
-| `stores` | 0.22 | 0.23 | 0.24 | 0.23 | 0.38 | 0.38 | 0.37 | 0.34 |
-| `copies` | 0.00 | 0.00 | 0.00 | 0.00 | 0.41 | 0.42 | 0.43 | 0.41 |
-| `liveDecls` | 0.10 | 0.11 | 0.11 | 0.11 | 0.66 | 0.34 | 0.35 | 0.31 |
-| `inlineOps` | 0.07 | 0.08 | 0.08 | 0.08 | 1.84 | 1.85 | 1.98 | 1.79 |
-| `fieldStates` | 0.00 | 2.70 | 2.74 | 0.22 | 0.00 | 0.95 | 1.33 | 1.14 |
+| `total` | 20.25 | 23.61 | 23.68 | 21.01 | 38.39 | 39.45 | 40.88 | 38.77 |
+| `placesRead` | 0.40 | 0.35 | 0.35 | 0.41 | 0.40 | 0.38 | 0.37 | 0.42 |
+| `shapeError` | 0.77 | 0.80 | 0.78 | 0.78 | 0.43 | 0.43 | 0.43 | 0.43 |
+| `nestingError` | 0.18 | 0.20 | 0.20 | 0.18 | 0.15 | 0.14 | 0.16 | 0.15 |
+| `sizeError` | 0.39 | 0.40 | 0.41 | 0.42 | 7.01 | 6.46 | 6.58 | 6.48 |
+| `copied` | 1.14 | 1.16 | 1.15 | 1.27 | 6.18 | 7.09 | 7.57 | 5.88 |
+| `functionText` | 0.43 | 0.42 | 0.44 | 0.42 | 4.09 | 4.04 | 4.28 | 4.24 |
+| `treeText` | 0.00 | 0.00 | 0.00 | 0.00 | 3.51 | 3.50 | 3.69 | 3.68 |
+| `nameFault` | 1.90 | 2.33 | 1.98 | 1.89 | 1.48 | 1.65 | 1.68 | 1.66 |
+| `printModule` | 5.06 | 9.02 | 9.03 | 6.51 | 11.12 | 11.78 | 12.38 | 11.42 |
+| `tidy` | 2.34 | 5.25 | 5.34 | 3.64 | 7.40 | 8.21 | 8.70 | 7.93 |
+| `tidyLines` | 2.06 | 2.18 | 2.18 | 2.16 | 4.61 | 4.75 | 4.66 | 4.37 |
+| `deadKeys` | 0.19 | 0.20 | 0.19 | 0.19 | 0.25 | 0.23 | 0.25 | 0.23 |
+| `aliases` | 0.80 | 0.85 | 0.84 | 0.82 | 2.02 | 2.07 | 1.94 | 1.85 |
+| `deadConstants` | 0.31 | 0.32 | 0.32 | 0.32 | 0.32 | 0.33 | 0.32 | 0.33 |
+| `onceCells` | 0.00 | 0.00 | 0.00 | 0.00 | 0.35 | 0.37 | 0.40 | 0.39 |
+| `onceColumns` | 0.00 | 0.00 | 0.00 | 0.00 | 0.61 | 0.62 | 0.60 | 0.58 |
+| `literals` | 0.20 | 0.21 | 0.21 | 0.22 | 0.00 | 0.00 | 0.00 | 0.00 |
+| `stores` | 0.23 | 0.25 | 0.23 | 0.23 | 0.38 | 0.38 | 0.37 | 0.34 |
+| `copies` | 0.00 | 0.00 | 0.00 | 0.00 | 0.42 | 0.43 | 0.42 | 0.40 |
+| `liveDecls` | 0.10 | 0.11 | 0.11 | 0.11 | 0.56 | 0.35 | 0.35 | 0.31 |
+| `keepsLength` | 0.02 | 0.02 | 0.02 | 0.02 | 0.18 | 0.18 | 0.20 | 0.19 |
+| `inlineOps` | 0.07 | 0.08 | 0.08 | 0.09 | 1.87 | 1.84 | 1.96 | 1.75 |
+| `fieldStates` | 0.00 | 2.71 | 2.69 | 0.22 | 0.00 | 0.95 | 1.35 | 1.13 |
 
 - **`fieldStates`** is the pass that #628 added. It parsed the step of each state with `acorn`. The program `measure` has two states, and the two are numbers. So the pass started the parser for the first time, took 2.7 ms and then refused the two states. This change reads a step by its brackets and its signs, and a step with no record ends the pass at once.
 - **`copied`** ran an op with four numbers for each of its 2401 lists of samples. COMPILE.MODULE.TEXT.CLOSED cut that.
 - **`inlineOps`** made a pattern for each op on each line. This change makes a pattern only for a line with a call of the op.
-- **`tidy` of `measure`** still reads 1.2 ms over the first column. That is one garbage collection at another place. With a new space of 32 MB, the total is 20.31 ms before #628 and 20.32 ms with this change.
+- **`tidy` of `measure`** still reads 1.3 ms over the first column. That is one garbage collection at another place. With a new space of 32 MB, the total is 20.05 ms before #628 and 20.12 ms with this change.
+
+That computer also read the two modules against the fixed base in 60 paired rounds. The ratio of `measure` was 0.925 before #628, 1.070 after #630 and 0.950 with this change. The ratio of `shape` was 0.913, 0.966 and 0.927. The A/A arm read 0.993 and 1.006.
 
 The text of each of the 16 modules is the same byte for byte as after #630, with each value of `faults`. So the finished modules keep their speed. The gate of the heap bytes (`print-alloc.test.ts`) holds each of the three cuts, because a count of bytes has almost no noise.
 
