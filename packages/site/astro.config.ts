@@ -59,7 +59,7 @@ export default defineConfig({
         "./src/styles/tokens.css",
         "./src/styles/theme.css",
       ],
-      components: { Hero: "./src/components/Hero.astro" },
+      components: { Hero: "./src/components/Hero.astro", Search: "./src/components/Search.astro" },
       expressiveCode: { plugins: [focusablePre] },
       sidebar: [
         { label: "Learn", items: ["learn/tour", "learn/concepts", "learn/spreadsheet", "learn/sheets", "learn/axes", "learn/vectors", "learn/errors"] },
