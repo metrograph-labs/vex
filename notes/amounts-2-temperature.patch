@@ -1,0 +1,138 @@
+diff --git a/.changeset/amounts-range.md b/.changeset/amounts-range.md
+index 548c9454..d7d63ed1 100644
+--- a/.changeset/amounts-range.md
++++ b/.changeset/amounts-range.md
+@@ -2,6 +2,8 @@
+ "@mark1russell7/vex-domains": patch
+ ---
+ 
+-`QuantityDomain` takes `@mark1russell7/quantity` from 0.6.3. A unit text with a very large power is not a unit, and the domain reads it in a short time. A sum, a difference or a ratio of levels gives an error with the reason, as a ratio of absolute temperatures does (QTY.POINT).
++`QuantityDomain` takes `@mark1russell7/quantity` from 0.7.0. A unit text with a very large power is not a unit, and the domain reads it in a short time. A sum, a difference or a ratio of levels gives an error with the reason, as a ratio of absolute temperatures does (QTY.POINT).
++
++An absolute temperature in `degC` or `degF` is a point. A sum of two points gives an error with the reason. Before, it gave a wrong number. The difference of two points is in `K`, and a point plus a difference in `K` is a point.
+ 
+ The step is a patch: before 1.0.0 a fix raises the last number.
+diff --git a/packages/domains/package.json b/packages/domains/package.json
+index a1f2370f..2ce87b71 100644
+--- a/packages/domains/package.json
++++ b/packages/domains/package.json
+@@ -75,7 +75,7 @@
+     "vitest": "^5.0.3"
+   },
+   "dependencies": {
+-    "@mark1russell7/quantity": "^0.6.3",
++    "@mark1russell7/quantity": "^0.7.0",
+     "@mark1russell7/vex": "workspace:*"
+   }
+ }
+diff --git a/packages/domains/src/quantity.test.ts b/packages/domains/src/quantity.test.ts
+index dfd856be..e1233794 100644
+--- a/packages/domains/src/quantity.test.ts
++++ b/packages/domains/src/quantity.test.ts
+@@ -149,6 +149,30 @@ describe("the amounts with no sum or ratio (QTY.POINT)", () => {
+     for (const to of [10, 0]) expect(reason(app("ratio", a, b), { a: q(20, "degC"), b: q(to, "degC") })).toMatch(/^#CALC! .*absolute temperatures in degC/);
+     expect(value(app("ratio", a, b), { a: q(300, "K"), b: q(150, "K") })).toBe(2);
+   });
++
++  it("gives an error with the reason for a sum of two absolute temperatures, also in a reduction", () => {
++    for (const [one, two] of [["degC", "degC"], ["degF", "degC"]] as const) {
++      expect(reason(app("add", a, b), { a: q(20, one), b: q(20, two) })).toMatch(/^#CALC! .*sum of absolute temperatures in deg[CF]/);
++    }
++    const sum = evaluate(app("reduce", each(axes.all, ref("t")), lit("add")), { space: space.array([{ t: q(20, "degC") }, { t: q(5, "degC") }]), origin: "0", domains: DOMAINS });
++    expect(sum).toMatchObject({ ok: false, error: { code: "#CALC!" } });
++  });
++
++  it("gives the difference of two absolute temperatures in K, and adds a difference to a temperature", () => {
++    expect(value(app("subtract", a, b), { a: q(20, "degC"), b: q(15, "degC") })).toEqual(q(5, "K"));
++    expect(value(app("subtract", a, b), { a: q(68, "degF"), b: q(15, "degC") })).toEqual(q(5, "K"));
++    expect(value(app("add", a, b), { a: q(20, "degC"), b: q(5, "K") })).toEqual(q(25, "degC"));
++    expect(value(app("add", a, b), { a: q(5, "K"), b: q(20, "degC") })).toEqual(q(25, "degC"));
++    expect(value(app("subtract", a, b), { a: q(20, "degC"), b: q(5, "K") })).toEqual(q(15, "degC"));
++    expect(reason(app("subtract", a, b), { a: q(300, "K"), b: q(20, "degC") })).toMatch(/^#CALC! .*absolute temperature in degC/);
++  });
++
++  it("gives an error with the reason for a multiple, a part, an opposite and a size of an absolute temperature", () => {
++    for (const e of [app("multiply", a, lit(2)), app("divide", a, lit(2)), app("negate", a), app("abs", a)]) {
++      expect(reason(e, { a: q(-20, "degC") })).toMatch(/^#CALC! .*absolute temperature in degC/);
++      expect(run(e, { a: q(-20, "K") }).ok).toBe(true);
++    }
++  });
+ });
+ 
+ describe("the conversions of QuantityDomain (QTY.CONVERT)", () => {
+diff --git a/packages/domains/src/quantity.ts b/packages/domains/src/quantity.ts
+index 461a84f0..792e1a39 100644
+--- a/packages/domains/src/quantity.ts
++++ b/packages/domains/src/quantity.ts
+@@ -61,6 +61,12 @@ const plain = (u: unknown): u is { readonly value?: unknown; readonly unit?: unk
+ export const isQuantityValue = (u: unknown): u is Quantity =>
+   plain(u) && Object.keys(u).length === 2 && typeof u.value === "number" && typeof u.unit === "string" && isCanonicalUnit(u.unit);
+ 
++/**
++ * This function gives an amount of the unit of `a`. An absolute temperature has no multiple and no opposite, so `scale`
++ * refuses it, also with the factor 1 (QTY.POINT).
++ */
++const multiple = (a: Quantity, amount: number): Quantity => ({ value: amount, unit: scale(a, 1).unit });
++
+ /**
+  * This function gives the ratio a / b of two amounts of one kind, exactly. Each amount is in its own unit. The ratio to
+  * 0 is `NaN`, after the rule of the units: a level and an absolute temperature have no ratio (QTY.POINT).
+@@ -75,11 +81,14 @@ const ratioOf = (a: Quantity, b: Quantity): number => {
+  * The domain of amounts in units. Each op does its unit arithmetic with `@mark1russell7/quantity`.
+  *
+  * - `add`, `subtract`, `min` and `max` give the result in the unit of the receiver. They convert the argument exactly.
++ * - An absolute temperature in `degC` or `degF` is a point (QTY.POINT). A sum of two points gives an error with the reason.
++ *   The difference of two points is in `K`, and a point plus a difference in `K` is a point.
+  * - The comparisons convert exactly too. Thus `lte` of 155 mm and 16 cm is `true`.
+  * - Two amounts of different kinds, for example a length and a mass, give an error value with the reason.
+  * - `multiply` and `divide` take a number. `ratio` divides two amounts of one kind, and it gives a number.
+  * - No op lifts a number: a number has no unit.
+- * - A sum or a ratio of levels, for example in `dB`, and a ratio of absolute temperatures give an error with the reason.
++ * - A sum or a ratio of levels, for example in `dB`, and a ratio of absolute temperatures give an error with the
++ *   reason.
+  * - A value that is not finite is not valid, so an op that gives one gives `#NUM!`.
+  *
+  * Put `QuantityDomain` before `NumRecordDomain` and `JsonDomain`, because they accept the same objects.
+@@ -114,10 +123,10 @@ export const QuantityDomain: Domain<"Quantity", Quantity, QuantityOps> = defineD
+     subtract: { fn: (a: Quantity, b: Quantity): Quantity => sub(a, b), params: ["domain"], returns: "domain" },
+     multiply: { fn: (a: Quantity, k: number): Quantity => scale(a, k), params: ["number"], returns: "domain" },
+     // A division by 0 gives a value that is not finite, so the check of the result gives #NUM!.
+-    divide: { fn: (a: Quantity, k: number): Quantity => ({ value: a.value / k, unit: a.unit }), params: ["number"], returns: "domain" },
++    divide: { fn: (a: Quantity, k: number): Quantity => multiple(a, a.value / k), params: ["number"], returns: "domain" },
+     ratio: { fn: ratioOf, params: ["domain"], returns: "number" },
+-    negate: { fn: (a: Quantity): Quantity => ({ value: -a.value, unit: a.unit }), params: [], returns: "domain" },
+-    abs: { fn: (a: Quantity): Quantity => ({ value: Math.abs(a.value), unit: a.unit }), params: [], returns: "domain" },
++    negate: { fn: (a: Quantity): Quantity => multiple(a, -a.value), params: [], returns: "domain" },
++    abs: { fn: (a: Quantity): Quantity => multiple(a, Math.abs(a.value)), params: [], returns: "domain" },
+     min: { fn: (a: Quantity, b: Quantity): Quantity => convert(min(a, b), a.unit), params: ["domain"], returns: "domain" },
+     max: { fn: (a: Quantity, b: Quantity): Quantity => convert(max(a, b), a.unit), params: ["domain"], returns: "domain" },
+     compare: { fn: (a: Quantity, b: Quantity): number => compare(a, b), params: ["domain"], returns: "number" },
+diff --git a/spec/README.md b/spec/README.md
+index 83491a7d..7de5b718 100644
+--- a/spec/README.md
++++ b/spec/README.md
+@@ -372,9 +372,9 @@ A force separation pushes two boxes apart along the axis of their smallest overl
+ - **[QTY.VALUE]** A value is a plain object with exactly the fields `value` and `unit`. `value` is a number, and `unit` is the canonical spelling of a unit of `@mark1russell7/quantity`. Thus `{ value: 2, unit: "hr" }` is not a value, and the decoder of a document gives `{ value: 2, unit: "h" }` for it. Put `QuantityDomain` before `JsonDomain`, which accepts the same objects.
+ - **[QTY.FINITE]** A value that is not finite is not valid, so an op that gives one gives `#NUM!`. Thus a division by 0 gives `#NUM!`.
+ - **[QTY.COMPARE]** `lt`, `lte`, `gt`, `gte`, `eq` and `compare` compare two amounts of one kind exactly, each in its own unit. Thus `lte` of 155 mm and 16 cm is `true`. `min` and `max` give the result in the unit of the receiver.
+-- **[QTY.ARITH]** `add` and `subtract` give the result in the unit of the receiver, exactly for decimal inputs. `multiply` and `divide` take a number. `ratio` divides two amounts of one kind, and it gives a number. No op lifts a number, because a number has no unit.
++- **[QTY.ARITH]** `add` and `subtract` give the result in the unit of the receiver, exactly for decimal inputs. The absolute temperatures have their own rule (QTY.POINT). `multiply` and `divide` take a number. `ratio` divides two amounts of one kind, and it gives a number. No op lifts a number, because a number has no unit.
+ - **[QTY.KIND]** Two amounts of different kinds, for example a length and a mass, give `#CALC!` with the reason of `@mark1russell7/quantity`. A unit of `convert` or `valueIn` with another kind, or a unit that does not exist, gives `#CALC!` too.
+-- **[QTY.POINT]** Some amounts have a zero that is not the zero of the amount. They are the levels, for example in `dB`, and the absolute temperatures in `degC` or `degF`. A sum, a difference or a ratio of two levels gives `#CALC!` with the reason. A ratio of two absolute temperatures gives `#CALC!` with the reason too. Convert the temperatures to `K` before a ratio.
++- **[QTY.POINT]** Some amounts have a zero that is not the zero of the amount. They are the levels, for example in `dB`, and the absolute temperatures in `degC` or `degF`. A sum, a difference or a ratio of two levels gives `#CALC!` with the reason. An absolute temperature is a point. A sum, a ratio, a multiple or a size of points gives `#CALC!` with the reason too. The difference of two points is an amount in `K`. A point plus or minus an amount in `K` is a point. Thus `add` of 20 `degC` and 5 `K` is 25 `degC`, in each order. An amount in `K` less a point gives `#CALC!`. An amount in `K` has no mark that tells a point from a difference. Thus do not convert a point to `K` before a sum.
+ - **[QTY.CONVERT]** `convert(a, unit)` gives the amount in another unit of the same kind, and `valueIn(a, unit)` gives its number. `value`, `unit` and `kind` give the parts of an amount.
+ 
+ ### 7.6 The domain `DigraphDomain`
+diff --git a/tools/mutation/package.json b/tools/mutation/package.json
+index 68d96fa2..58161b92 100644
+--- a/tools/mutation/package.json
++++ b/tools/mutation/package.json
+@@ -15,7 +15,7 @@
+   },
+   "dependencies": {
+     "@mark1russell7/coeval": "^0.42.1",
+-    "@mark1russell7/quantity": "^0.6.3",
++    "@mark1russell7/quantity": "^0.7.0",
+     "@mark1russell7/rigor-bench": "^0.5.1",
+     "@mark1russell7/rigor-generators": "^0.2.10",
+     "@mark1russell7/text": "^0.0.52",
