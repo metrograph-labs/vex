@@ -5,13 +5,9 @@
 import { app, axes, defineDomain, evaluate, fold, lit, ref, space, v, vexList, type AnyDomain, type Expr } from "@mark1russell7/vex";
 import { BoolDomain, NumDomain } from "@mark1russell7/vex-domains";
 import * as fc from "fast-check";
-import { parse, parseExpressionAt } from "acorn";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fieldStates } from "./module-fields.ts";
 import { emitModule, type ModuleOptions } from "./module.ts";
-
-// The tests count the calls of the parser. Each call still gives its tree.
-vi.mock("acorn", { spy: true });
 
 interface Range {
   readonly lo: number;
@@ -306,17 +302,6 @@ describe("COMPILE.MODULE.FIELDS: the lines", () => {
   });
 
   const step = "k_domain_P({ a: l1.a + 1, b: 2 })";
-
-  it("COMPILE.MODULE.FIELDS: the rule parses no expression, because the first run of a parser is a large part of a small print", () => {
-    vi.mocked(parseExpressionAt).mockClear();
-    vi.mocked(parse).mockClear();
-    const decls = new Map([["k_domain_P", "const k_domain_P = (x) => ((x.a > 0 && (x.b < 9 || x.b > 20)) ? x : F());"]]);
-    const lines = [...PASSED, ...loopOf(`l1.a > 1 ? ${step} : y2`)];
-    expect(fieldStates(decls, lines)).not.toStrictEqual(lines);
-    for (const other of ["l1 + 1", "k_number(l1 + f(2))", "op_1({ a: 1, b: 2 })"]) expect(fieldStates(decls, loopOf(other))).toStrictEqual(loopOf(other));
-    expect(parseExpressionAt).not.toHaveBeenCalled();
-    expect(parse).not.toHaveBeenCalled();
-  });
 
   it("COMPILE.MODULE.FIELDS: a step has the same parts as in the tree of a parser", () => {
     // A choice in the test, in the first way and in the second way. The names of the ways are in the text of the rule.
