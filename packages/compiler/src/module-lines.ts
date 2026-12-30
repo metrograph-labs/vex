@@ -32,6 +32,16 @@ export function inWord(text: string, at: number): boolean {
   return (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || c === 95 || c === 36;
 }
 
+/** This function tells if each character of a text is a part of a word. */
+export function isWord(text: string): boolean {
+  let at = 0;
+  while (inWord(text, at)) at++;
+  return at === text.length;
+}
+
+/** This function tells if the word at a place is the field of a value. The word after `...` is not a field. */
+export const isField = (code: string, at: number): boolean => code[at - 1] === "." && code[at - 2] !== ".";
+
 /** This function gives the next place of a whole word in a text from the place `from`, or -1. It makes no object, because a print starts it for each name and line. */
 export function wordAt(text: string, name: string, from: number): number {
   let at = text.indexOf(name, from);

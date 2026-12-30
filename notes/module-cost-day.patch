@@ -1,5 +1,5 @@
 diff --git a/.github/workflows/speed-gate.yml b/.github/workflows/speed-gate.yml
-index 15a5ea79..30c757ac 100644
+index 15a5ea79..87aec7ff 100644
 --- a/.github/workflows/speed-gate.yml
 +++ b/.github/workflows/speed-gate.yml
 @@ -127,7 +127,7 @@ jobs:
@@ -11,7 +11,7 @@ index 15a5ea79..30c757ac 100644
      permissions:
        contents: read
      defaults:
-@@ -157,6 +157,23 @@ jobs:
+@@ -157,6 +157,25 @@ jobs:
          with:
            args: --frozen-lockfile --filter @vex/pilots...
            working-directory: ../base
@@ -28,14 +28,16 @@ index 15a5ea79..30c757ac 100644
 +        with:
 +          args: --frozen-lockfile --filter @vex/pilots...
 +          working-directory: ../day
++      # The sum of the losses does not block, so a fault of this install must not stop the gate. The gate then gives a warning.
 +      - uses: mark1russell7/template/.github/actions/pnpm-install@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
++        continue-on-error: true
 +        with:
 +          args: --frozen-lockfile --filter @vex/pilots...
 +          working-directory: ../merges
        # The steps with a known cost add rows of the kind catch to the record of the gate. A reader keeps them apart.
        - uses: mark1russell7/template/.github/actions/gate-record@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
          with:
-@@ -178,13 +195,23 @@ jobs:
+@@ -178,13 +197,23 @@ jobs:
        - name: The gate fails a cost in 2 rounds
          if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.catch) }}
          run: pnpm --filter @vex/pilots run module-cost "$(dirname "$PWD")/base" --rounds --record "$PWD/module-cost.jsonl" | tee -a module-cost.txt

@@ -6,10 +6,11 @@
  * The rule reads the lines of a printed run, as `module-tidy.ts` does. A line that the rule does not know stops it. A word
  * in a text also counts as a use of the state, so a text can stop the rule. No text changes.
  *
- * The rule reads a step by its brackets and its signs, and it starts no parser. A print is most often the first run of
+ * The rule reads a step by its brackets and its signs, and it parses no expression. A line with
+ * a division or a special text still needs the tokens of `codeOf`. A print is most often the first run of
  * its code. The first run of the parser took 12 % of the print of a small module (COMPILE.MODULE.COST).
  */
-import { bareOf, codeOf, indentOf, inWord, outerOf, type Part, partText, wordAt } from "./module-lines.ts";
+import { bareOf, codeOf, indentOf, inWord, isField, isWord, outerOf, type Part, partText, wordAt } from "./module-lines.ts";
 
 /** The start of the declaration of a loop state. */
 const LET = "let l";
@@ -29,9 +30,6 @@ function readsOf(line: string, name: string): readonly (string | undefined)[] {
   for (let at = wordAt(line, name, 0); at >= 0; at = wordAt(line, name, at + 1)) if (!isField(line, at)) fields.push(fieldAfter(line, at + name.length));
   return fields;
 }
-
-/** This function tells if the word at a place is the field of a value. The word after `...` is not a field. */
-const isField = (code: string, at: number): boolean => code[at - 1] === "." && code[at - 2] !== ".";
 
 /** This function gives the field in the form `.field` at a place, or `undefined`. */
 function fieldAfter(code: string, at: number): string | undefined {
@@ -66,9 +64,7 @@ const VALUE_WORDS: ReadonlySet<string> = new Set(["true", "false", "null", "this
 
 /** This function tells if a text is a name. */
 function isName(text: string): boolean {
-  let at = 0;
-  while (inWord(text, at)) at++;
-  return at > 0 && at === text.length && !(text >= "0" && text < ":") && !VALUE_WORDS.has(text);
+  return text !== "" && isWord(text) && !(text >= "0" && text < ":") && !VALUE_WORDS.has(text);
 }
 
 /** This function gives a part of the whole of a code. */
@@ -245,8 +241,10 @@ function split(lines: readonly string[], at: number, state: string, init: string
   for (; end < lines.length && indentOf(lines[end] as string) >= indent; end++) {
     const line = lines[end] as string;
     if (opens(line, sets)) {
+      if (set !== undefined || !line.endsWith(";")) return undefined;
       // Most states are numbers or lists. A step with no record ends the walk, before the rule reads the step.
-      if (set !== undefined || !line.endsWith(";") || !line.includes("{")) return undefined;
+      // Stryker disable next-line ConditionalExpression,StringLiteral: the rule also refuses such a step after its read, so this test only saves the read.
+      if (!line.includes("{")) return undefined;
       set = line;
       continue;
     }

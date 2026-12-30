@@ -16,6 +16,7 @@
  */
 import { aaSpread, balancedRounds, caseRatios, type GateRecordCase } from "@mark1russell7/rigor-bench";
 import type { FreshRun } from "@mark1russell7/rigor-bench/fresh";
+import { mean } from "@mark1russell7/rigor-statistics";
 import { moduleTimesOf, recordsOf, type ModuleTimes, type ReadRow } from "./module-cost-limits.ts";
 
 /** The most that the median ratio of a module to the main of the day can be. */
@@ -147,7 +148,7 @@ export function mergeSums(rows: readonly DayTimes[]): readonly MergeSum[] {
 
 /** This function gives the mean of ratios on the scale of a logarithm. */
 export function meanRatio(ratios: readonly number[]): number {
-  return Math.exp(ratios.reduce((sum, r) => sum + Math.log(r), 0) / ratios.length);
+  return Math.exp(mean(ratios.map((r) => Math.log(r))));
 }
 
 /** This function gives a ratio as a change with a sign, for example `+4.2 %`. */

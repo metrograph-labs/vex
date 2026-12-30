@@ -307,7 +307,7 @@ describe("COMPILE.MODULE.FIELDS: the lines", () => {
 
   const step = "k_domain_P({ a: l1.a + 1, b: 2 })";
 
-  it("COMPILE.MODULE.FIELDS: the rule starts no parser, because the first run of a parser is a large part of a small print", () => {
+  it("COMPILE.MODULE.FIELDS: the rule parses no expression, because the first run of a parser is a large part of a small print", () => {
     vi.mocked(parseExpressionAt).mockClear();
     vi.mocked(parse).mockClear();
     const decls = new Map([["k_domain_P", "const k_domain_P = (x) => ((x.a > 0 && (x.b < 9 || x.b > 20)) ? x : F());"]]);

@@ -5,7 +5,7 @@
  */
 import type { AnyDomain, PrimitiveKind } from "@mark1russell7/vex";
 import { functionText } from "./fn-text.ts";
-import { inWord } from "./module-lines.ts";
+import { inWord, isField, isWord } from "./module-lines.ts";
 import { NotStandalone } from "./scope-key.ts";
 import { sameValue } from "@mark1russell7/coeval";
 
@@ -102,23 +102,16 @@ function call(f: AnyFn, args: readonly unknown[]): unknown {
 /** The words of an expression that are a value in each place. */
 const FIXED_WORDS: ReadonlySet<string> = new Set(["true", "false", "null"]);
 
-/** This function tells if a text is one word. */
-function isWord(text: string): boolean {
-  let at = 0;
-  while (inWord(text, at)) at++;
-  return at === text.length;
-}
-
 /**
  * This function tells if the text of a function shows that it reads only its parameters (COMPILE.MODULE.TEXT.CLOSED). The
  * text has the form of `functionText`. Such a function has no name outside itself, so its copy gives the same values. A
- * string, a choice or a global name in the text stops the walk with the value false.
+ * string, a choice, a function or a global name in the text stops the walk with the value false.
  */
 export function readsOnlyParams(src: string): boolean {
   const at = src.indexOf(" => ");
   const params = src.slice(0, Math.max(at, 0)).replace("(", "").replace(")", "").split(", ");
-  if (at < 0 || !params.every(isWord)) return false;
   const body = src.slice(at + " => ".length);
+  if (at < 0 || !params.every(isWord) || body.includes("=>")) return false;
   for (let i = 0; i < body.length; i++) {
     const c = body.charCodeAt(i);
     // A letter outside ASCII can be a part of a name. A choice has a colon after a value, and a colon tells a key here.
@@ -127,9 +120,9 @@ export function readsOnlyParams(src: string): boolean {
     const start = i;
     while (inWord(body, i + 1)) i++;
     const word = body.slice(start, i + 1);
-    const isField = body[start - 1] === "." && body[start - 2] !== ".";
+    const isRead = isField(body, start);
     const isNumber = c >= 48 && c <= 57;
-    if (!isField && !isNumber && body[i + 1] !== ":" && !params.includes(word) && !FIXED_WORDS.has(word)) return false;
+    if (!isRead && !isNumber && body[i + 1] !== ":" && !params.includes(word) && !FIXED_WORDS.has(word)) return false;
   }
   return true;
 }

@@ -74,6 +74,8 @@ describe("COMPILE.MODULE.TEXT.CLOSED: a function that reads only its parameters"
     expect(readsOf(closed, 4, 2)).toStrictEqual([[2, 2, 2, 2], [4, 4]]);
     expect(readsOf(closed, 1, 3)).toStrictEqual([[6], [2, 2, 2]]);
     expect(readsOf(closed, 0, 3)).toStrictEqual([[], [0, 0, 0]]);
+    // An empty list of samples gives no call: the second parameter has no read, and this function reads it first.
+    expect(readsOf((a, b) => ({ from: b.n, to: a.n }), 0, 3)).toStrictEqual([[], [0, 0, 0]]);
     expect(readsOf(open, 4, 2)).toStrictEqual([[2, 0, 0, 0], [2, 0]]);
   });
 
@@ -111,6 +113,7 @@ describe("COMPILE.MODULE.TEXT.CLOSED: a function that reads only its parameters"
       "(a) => this",
       "(a) => undefined",
       "(a) => (b) => b",
+      "(a, b) => (b) => a",
       '(a) => "a"',
       "(a) => 'a'",
       "(a) => `a`",

@@ -9,7 +9,8 @@
  *
  * A look adds rounds to all the modules. The gate stops after the first look when no module is over 1.03 and the A/A arm is
  * quiet. The arm of the tenth merge is only in the first look, because the sum of the losses of the last merges does not
- * block. An earlier merge made that loss, and not this branch. A sum over the limit is a warning of the check.
+ * block. An earlier merge made that loss, and not this branch. A sum over the limit is a warning of the check. A fault of that
+ * arm is also a warning: the look then starts again with no such arm.
  *
  * The flag `--catch` tests the gate. The arm of the main of the day is then this branch, and the branch arm does the added
  * work of `DAY_ADD`. The gate must fail each module of that table.
@@ -38,6 +39,7 @@ const ownChild = fileURLToPath(new URL("module-cost-child.ts", import.meta.url))
 
 /** This function gives the command of the child of a checkout. */
 const childOf = (folder: string): readonly string[] => [process.execPath, join(folder, "packages/pilots/bench/module-cost-child.ts")];
+const baseCommand = testsTheGate ? [process.execPath, ownChild] : childOf(dayFolder);
 
 /** This function shows a result that is no pass and no block as a warning of the check. */
 function warn(title: string, text: string): void {
@@ -53,15 +55,19 @@ const [commit, dayCommit, mergesCommit] = await Promise.all([repoCommit("HEAD"),
 console.info(envLine("fresh"));
 console.info(`${step} main of the day ${dayCommit}, tenth merge before it ${mergesCommit ?? "not read"}`);
 
-let times: readonly DayTimes[] = [];
-let verdict: DayVerdict | undefined;
-for (let look = 0; look < DAY_LOOKS && verdict?.settled !== true; look++) {
-  const older = merges === undefined || look > 0 ? [] : [{ id: "merges", command: childOf(merges) }];
+/** The rounds and the times of one look. */
+interface Look {
+  readonly rounds: number;
+  readonly times: readonly DayTimes[];
+  readonly fresh: readonly string[];
+}
+
+/** This function takes the times of one look. The arm of the tenth merge is in it when `folder` gives its checkout. */
+async function takeLook(look: number, folder: string | undefined): Promise<Look> {
+  const older = folder === undefined ? [] : [{ id: "merges", command: childOf(folder) }];
   const rounds = roundsOf(3 + older.length);
-  // The looks run one at a time: two looks at one time change the times of each other.
-  // oxlint-disable-next-line no-await-in-loop
   const run = await freshRun({
-    base: { id: "base", command: testsTheGate ? [process.execPath, ownChild] : childOf(dayFolder) },
+    base: { id: "base", command: baseCommand },
     candidates: [{ id: "branch", command: [process.execPath, ownChild, ...add] }, ...older],
     cases: rows.map((r) => r.input),
     rounds,
@@ -71,7 +77,25 @@ for (let look = 0; look < DAY_LOOKS && verdict?.settled !== true; look++) {
     firstCase: Number(values.turn) + look,
     args: (input) => ["--input", input, "--warmup", "0", "--skip-new"],
   });
-  const read = dayTimesOf(run, rows, rounds);
+  return { rounds, ...dayTimesOf(run, rows, rounds) };
+}
+
+/** This function takes the first look. A fault of the arm of the tenth merge must not block, so the look then starts again without it. */
+async function firstLook(folder: string): Promise<Look> {
+  try {
+    return await takeLook(0, folder);
+  } catch (fault) {
+    warn("no read", `the sum of the last ${String(SUM_MERGES)} merges has no read: ${(fault instanceof Error ? fault.message : String(fault)).replaceAll("\n", " ").slice(0, 300)}`);
+    return takeLook(0, undefined);
+  }
+}
+
+let times: readonly DayTimes[] = [];
+let verdict: DayVerdict | undefined;
+for (let look = 0; look < DAY_LOOKS && verdict?.settled !== true; look++) {
+  // The looks run one at a time: two looks at one time change the times of each other.
+  // oxlint-disable-next-line no-await-in-loop
+  const read = await (look === 0 && merges !== undefined ? firstLook(merges) : takeLook(look, undefined));
   if (look === 0 && read.fresh.length > 0) warn("no read", `the main of the day does not have ${read.fresh.join(", ")}`);
   times = withLook(times, read.times);
   verdict = dayVerdict(times);

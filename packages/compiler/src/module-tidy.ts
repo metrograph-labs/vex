@@ -854,6 +854,7 @@ function opForm(text: string, globals: ReadonlySet<string>): OpForm | undefined 
  */
 function withSite(text: string, f: OpForm): string | undefined {
   // The walk reads each line for each op, and most lines have no call of the op. Such a line needs no pattern (COMPILE.MODULE.COST).
+  // Stryker disable next-line ConditionalExpression,StringLiteral: the pattern finds no call in a line without the name, so this test only saves the pattern.
   if (!text.includes(`${f.name}(`)) return undefined;
   const site = new RegExp(`(?<![\\w$.])${f.name}\\(([A-Za-z_$][\\w$]*(?:, [A-Za-z_$][\\w$]*)*)\\)`, "g");
   const out = rewritten(text, site, (match) => {
