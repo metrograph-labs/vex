@@ -127,7 +127,7 @@ jobs:
       max-parallel: 3
       matrix:
         rep: ${{ fromJSON(inputs.reps == '5' && '[1, 2, 3, 4, 5]' || '[1]') }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
     defaults:
@@ -157,6 +157,25 @@ jobs:
         with:
           args: --frozen-lockfile --filter @vex/pilots...
           working-directory: ../base
+      # The main of the day is the commit of main that this code joins. On main itself it is the commit before this one.
+      # The other folder is the tenth merge before it, for the sum of the losses (COMPILE.MODULE.COST.DAY).
+      - name: The main of the day
+        run: |
+          day="$(git merge-base HEAD origin/main)"
+          if [ "$day" = "$(git rev-parse HEAD)" ]; then day="$(git rev-parse HEAD^1)"; fi
+          git worktree add -q ../day "$day"
+          git worktree add -q ../merges "$day~10"
+          for folder in ../day ../merges; do cp packages/pilots/bench/module-cost-child.ts "$folder/packages/pilots/bench/"; done
+      - uses: mark1russell7/template/.github/actions/pnpm-install@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+        with:
+          args: --frozen-lockfile --filter @vex/pilots...
+          working-directory: ../day
+      # The sum of the losses does not block, so a fault of this install must not stop the gate. The gate then gives a warning.
+      - uses: mark1russell7/template/.github/actions/pnpm-install@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+        continue-on-error: true
+        with:
+          args: --frozen-lockfile --filter @vex/pilots...
+          working-directory: ../merges
       # The steps with a known cost add rows of the kind catch to the record of the gate. A reader keeps them apart.
       - uses: mark1russell7/template/.github/actions/gate-record@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
         with:
@@ -178,13 +197,23 @@ jobs:
       - name: The gate fails a cost in 2 rounds
         if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.catch) }}
         run: pnpm --filter @vex/pilots run module-cost "$(dirname "$PWD")/base" --rounds --record "$PWD/module-cost.jsonl" | tee -a module-cost.txt
+      # Each module takes at most 1.03 times the time of the main of the day, so small losses do not add up under the fixed
+      # limits. The summary shows the sum of the losses of the last ten merges.
+      - name: The time against the main of the day
+        if: ${{ !cancelled() }}
+        run: pnpm --filter @vex/pilots run module-cost-day "$(dirname "$PWD")/day" --merges "$(dirname "$PWD")/merges" --turn "$((REP - 1))" --record "$PWD/module-cost.jsonl" | tee -a module-cost.txt
+        env:
+          REP: ${{ matrix.rep }}
+      - name: The gate of the day fails a known cost
+        if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.catch) }}
+        run: pnpm --filter @vex/pilots run module-cost-day "$(dirname "$PWD")/day" --catch --record "$PWD/module-cost.jsonl" | tee -a module-cost.txt
       - if: ${{ !cancelled() }}
         run: |
           {
             echo "### The time of a print of each module (ratios against $BASE: lower is better)"
             echo
             echo '```'
-            grep -E "^(runner|order|ok|FAIL|undecided|UNDECIDED|false-fail|gain|no read|(catch|rounds) (order|ok|FAIL|fault|undecided|UNDECIDED))" module-cost.txt
+            grep -E "^(runner|order|ok|FAIL|undecided|UNDECIDED|false-fail|gain|no read|(catch|rounds) (order|ok|FAIL|fault|undecided|UNDECIDED)|day |day-catch )" module-cost.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       # The reads of each model add up over weeks, so the record stays for the longest time that the repository gives.

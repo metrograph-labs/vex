@@ -32,6 +32,16 @@ export function inWord(text: string, at: number): boolean {
   return (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || c === 95 || c === 36;
 }
 
+/** This function tells if each character of a text is a part of a word. */
+export function isWord(text: string): boolean {
+  let at = 0;
+  while (inWord(text, at)) at++;
+  return at === text.length;
+}
+
+/** This function tells if the word at a place is the field of a value. The word after `...` is not a field. */
+export const isField = (code: string, at: number): boolean => code[at - 1] === "." && code[at - 2] !== ".";
+
 /** This function gives the next place of a whole word in a text from the place `from`, or -1. It makes no object, because a print starts it for each name and line. */
 export function wordAt(text: string, name: string, from: number): number {
   let at = text.indexOf(name, from);
@@ -48,4 +58,44 @@ export function blockEnd(lines: readonly string[], at: number): number {
   let end = at + 1;
   while (end < lines.length && indentOf(lines[end] as string) >= indent) end++;
   return end;
+}
+
+/** A part of a line. The code has a space at the place of each text (`codeOf`), and `to` is the place after the end. */
+export interface Part {
+  readonly line: string;
+  readonly code: string;
+  readonly from: number;
+  readonly to: number;
+}
+
+/** This function gives the text of a part, with its texts. */
+export const partText = (part: Part): string => part.line.slice(part.from, part.to);
+
+/**
+ * This function gives the code of a part with a space at the place of each character inside brackets. The outer brackets
+ * and each other character keep their places, so a sign in the result is a sign of the part itself. It reads the
+ * characters with no parser: the first run of the parser costs 3 ms (COMPILE.MODULE.COST).
+ */
+export function outerOf({ code, from, to }: Part): string {
+  let out = "";
+  let depth = 0;
+  for (let at = from; at < to; at++) {
+    const c = code[at] as string;
+    if (c === ")" || c === "]" || c === "}") depth--;
+    out += depth > 0 ? " " : c;
+    if (c === "(" || c === "[" || c === "{") depth++;
+  }
+  return out;
+}
+
+/** This function gives a part of a part, from two places in the text of that part, with no spaces and no parentheses around it. */
+export function bareOf(part: Part, from = 0, to: number = part.to - part.from): Part {
+  const { line, code } = part;
+  let first = part.from + from;
+  let last = part.from + to;
+  while (first < last && code[first] === " " && line[first] === " ") first++;
+  while (first < last && code[last - 1] === " " && line[last - 1] === " ") last--;
+  const own = { line, code, from: first, to: last };
+  // The first closing bracket at the end closes the first bracket, so the pair holds the whole part.
+  return code[first] === "(" && outerOf(own).indexOf(")") === last - first - 1 ? bareOf(own, 1, last - first - 1) : own;
 }

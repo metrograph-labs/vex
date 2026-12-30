@@ -36,6 +36,10 @@
     "comment": "// Stryker disable next-line ConditionalExpression: a line without the text does not start with it, so the first test only saves an object."
   },
   {
+    "file": "packages/compiler/src/module-fields.ts",
+    "comment": "// Stryker disable next-line ConditionalExpression,StringLiteral: the rule also refuses such a step after its read, so this test only saves the read."
+  },
+  {
     "file": "packages/compiler/src/module-tidy.ts",
     "comment": "// Stryker disable next-line ConditionalExpression: a line without the name, or with reads only, has no declaration of it, so this test only saves the pattern."
   },
@@ -46,6 +50,10 @@
   {
     "file": "packages/compiler/src/module-tidy.ts",
     "comment": "// Stryker disable next-line ConditionalExpression: a line without the name stays as it is, so this test only saves the pattern."
+  },
+  {
+    "file": "packages/compiler/src/module-tidy.ts",
+    "comment": "// Stryker disable next-line ConditionalExpression,StringLiteral: the pattern finds no call in a line without the name, so this test only saves the pattern."
   },
   {
     "file": "packages/compiler/src/module.ts",
