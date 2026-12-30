@@ -37,8 +37,24 @@ One point is one application of a body. The table gives each kind of application
 | `fill(n, value)` | `n` |
 | A list op that makes a list or an array, for example `append`, `flat`, `take`, `sortBy` or `values` | 1 for each item of the new list |
 | Each list op | 1 for each 100 items that it reads, rounded down |
+| An op of a domain that makes a list or a record, for example `codePoints` | 1 for each item of the largest result |
+| An op that makes a text, for example `concat`, `upper` or `join` | 1 for each 100 code units of the largest text, rounded down |
 
-An op and a read cost nothing. `maxWork` is a count of the program, not a time. The items of the new lists are in the count. Without them, a list that doubles at each `let` fills the memory with a few lines. The count does not change with the computer, the engine or the tier.
+Each other op costs nothing, and a read costs nothing. `maxWork` is a count of the program, not a time. The new lists and the new texts are in the count. Without them, a list or a text that doubles at each `let` fills the memory with a few lines. The count does not change with the computer, the engine or the tier.
+
+## State the size of your own op
+
+An op of your own domain states the largest size of its result in the field `makes`. The run spends the points before the op starts.
+
+```ts
+defineDomain({
+  name: "Text",
+  is: (u: unknown): u is string => typeof u === "string",
+  ops: { repeat: { fn: (a: string, n: number): string => a.repeat(n), params: ["number"], returns: "string", makes: (a: string, n: number) => ({ text: a.length * n }) } },
+});
+```
+
+An op without `makes` costs nothing. The function `unstatedOps` of `@mark1russell7/vex-testkit` names the ops that need it. `checkLaws` tests that no result is larger than its stated size.
 
 ## Measure a program
 

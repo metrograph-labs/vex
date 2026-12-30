@@ -22,9 +22,11 @@ class OldColor {
   }
 }
 
-const OldColorDomain = defineDomain<"OldColor", OldColor, OpTable<OldColor, "add">>({
+/** The domain of the old color. A test of the site holds its op table (WORK.OP). */
+export const OldColorDomain = defineDomain<"OldColor", OldColor, OpTable<OldColor, "add">>({
   name: "OldColor",
   is: (u: unknown): u is OldColor => u instanceof OldColor,
+  size: "fixed",
   ops: { add: { laws: ["commutative"] } },
 });
 

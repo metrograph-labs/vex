@@ -3,6 +3,7 @@
  * spreadsheet, and of the formula language of the sheet app.
  */
 import { defineDomain, type Domain, type FnOp, type VexList } from "@mark1russell7/vex";
+import { jsonUnits, stringUnits } from "./made.ts";
 
 type TextFn1 = (a: string) => string;
 
@@ -21,6 +22,15 @@ export type TextOps = {
   readonly eq: FnOp<string, (a: string, b: string) => boolean>;
 };
 
+/** This function tells if `concat` writes the JSON text of a value: a plain record. */
+const isRecord = (b: unknown): boolean => typeof b === "object" && b !== null && Object.getPrototypeOf(b) === Object.prototype;
+
+/** This function gives the position of `slice` for a number: a negative number counts from the end of the text. */
+const placeOf = (n: number, length: number): number => {
+  const whole = Math.trunc(n) || 0;
+  return whole < 0 ? Math.max(length + whole, 0) : Math.min(whole, length);
+};
+
 /** The domain of texts. */
 export const TextDomain: Domain<"Text", string, TextOps> = defineDomain<"Text", string, TextOps>({
   name: "Text",
@@ -30,10 +40,11 @@ export const TextDomain: Domain<"Text", string, TextOps> = defineDomain<"Text", 
   // LOOP.SIZE.OPS: `concat` adds the JSON text of a value that is not a text. `upper` and `lower` can make a text
   // longer, for example "ß" becomes "SS". The new letters do not change again, so a text grows at most three times in
   // total, and not at each step.
+  // WORK.OP: each op that makes a text or a list states its largest size.
   ops: {
     // A text stays, and a plain record gives its JSON text. Another value, for example a number or a `Vec2`, gives its
     // own text. The function reads no name outside itself, so a module can copy it.
-    concat: { fn: (a: string, b: unknown): string => a + (typeof b === "object" && b !== null && Object.getPrototypeOf(b) === Object.prototype ? JSON.stringify(b) : String(b)), params: ["any"], returns: "string", size: { size: [1, "text"] } },
+    concat: { fn: (a: string, b: unknown): string => a + (typeof b === "object" && b !== null && Object.getPrototypeOf(b) === Object.prototype ? JSON.stringify(b) : String(b)), params: ["any"], returns: "string", size: { size: [1, "text"] }, makes: (a: string, b: unknown) => ({ text: a.length + (isRecord(b) ? jsonUnits(b) : stringUnits(b)) }) },
     // The length counts UTF-16 code units, like the function LEN of a spreadsheet.
     length: { fn: (a: string): number => a.length, returns: "number" },
     // The list has one item for each code point, so a pair of surrogates is one item, and a lone surrogate is an item
@@ -47,6 +58,7 @@ export const TextDomain: Domain<"Text", string, TextOps> = defineDomain<"Text", 
         }),
       returns: "list:number",
       size: { size: [1], inner: [0], item: [0], keys: "position" },
+      makes: (a: string) => ({ items: a.length }),
     },
     // The milliseconds since 1970-01-01T00:00:00Z of an ISO 8601 time, so the ops of numbers compare times
     // (TEXT.EPOCHMILLIS). A time needs `Z` or an offset, because a local time depends on the computer. A `t` and a `z` in
@@ -70,14 +82,20 @@ export const TextDomain: Domain<"Text", string, TextOps> = defineDomain<"Text", 
       params: [],
       returns: "number",
     },
-    upper: { fn: (a: string): string => a.toUpperCase(), returns: "string", size: { size: [1] } },
-    lower: { fn: (a: string): string => a.toLowerCase(), returns: "string", size: { size: [1] } },
-    trim: { fn: (a: string): string => a.trim(), returns: "string", size: { size: [1] } },
+    upper: { fn: (a: string): string => a.toUpperCase(), returns: "string", size: { size: [1] }, makes: (a: string) => ({ text: 3 * a.length }) },
+    lower: { fn: (a: string): string => a.toLowerCase(), returns: "string", size: { size: [1] }, makes: (a: string) => ({ text: 3 * a.length }) },
+    trim: { fn: (a: string): string => a.trim(), returns: "string", size: { size: [1] }, makes: (a: string) => ({ text: a.length }) },
     contains: { fn: (a: string, b: string): boolean => a.includes(b), params: ["string"], returns: "boolean" },
     startsWith: { fn: (a: string, b: string): boolean => a.startsWith(b), params: ["string"], returns: "boolean" },
     // The positions count UTF-16 code units, like `length`. Without `end`, the part goes to the end of the text
     // (TEXT.SLICE). A part is not longer than its text, and the numbers add nothing to its size.
-    slice: { fn: (a: string, start: number, end?: number): string => a.slice(start, end), params: ["number", "number"], returns: "string", size: { size: [1, 0, 0] } },
+    slice: {
+      fn: (a: string, start: number, end?: number): string => a.slice(start, end),
+      params: ["number", "number"],
+      returns: "string",
+      size: { size: [1, 0, 0] },
+      makes: (a: string, start: number, end: number = a.length) => ({ text: Math.max(0, placeOf(end, a.length) - placeOf(start, a.length)) }),
+    },
     eq: { fn: (a: string, b: string): boolean => a === b, laws: ["commutative"], params: ["string"], returns: "boolean" },
   },
 });

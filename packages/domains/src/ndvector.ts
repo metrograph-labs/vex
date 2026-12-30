@@ -1,4 +1,4 @@
-import { defineDomain, type Domain, type FnOp, type OpTable, type SizeRule } from "@mark1russell7/vex";
+import { defineDomain, type Domain, type FnOp, type MadeSize, type OpTable, type SizeRule } from "@mark1russell7/vex";
 
 /**
  * An immutable vector with named components. The type parameter `K` is the set of component names. Ops that
@@ -138,24 +138,33 @@ const KEYS = { size: [1, 1], union: true } as const satisfies SizeRule;
 /** The size rule of an op that lifts a number to the vector `{ scalar: n }`: the keys of both, and maybe one key more. */
 const LIFTED = { size: [1, 1], union: true, constant: true } as const satisfies SizeRule;
 
+/** The size of a vector with the keys of both vectors (WORK.OP). Each component is an item. */
+const bothKeys = (v: NDVector, o: NDVector): MadeSize => ({ items: v.keys().length + o.keys().length });
+
+/** The size of a vector with the keys of one vector (WORK.OP). */
+const sameKeys = (v: NDVector): MadeSize => ({ items: v.keys().length });
+
+/** The number of the names in the argument of `pick` and `withKeys`. A value with no names gives an error in the op. */
+const namesIn = (names: { readonly length?: number; readonly size?: number } | null | undefined): number => names?.length ?? names?.size ?? 0;
+
 const ndOps = {
-  add: { laws: ["commutative", "associative"], identity: (): NDVector => NDVector.zero(), params: ["domain"], size: KEYS },
-  subtract: { params: ["domain"], size: KEYS },
-  multiply: { laws: ["commutative", "associative"], params: ["domain"], size: KEYS },
-  min: { laws: ["commutative", "associative", "idempotent"], params: ["domain"], size: KEYS },
-  max: { laws: ["commutative", "associative", "idempotent"], params: ["domain"], size: KEYS },
-  mergePreferNonZero: { laws: ["associative", "idempotent"], params: ["domain"], size: KEYS },
-  scale: { params: ["number"], size: { size: [1, 0] } },
-  clamp: { params: ["number", "number"], size: { size: [1, 0, 0] } },
+  add: { laws: ["commutative", "associative"], identity: (): NDVector => NDVector.zero(), params: ["domain"], size: KEYS, makes: bothKeys },
+  subtract: { params: ["domain"], size: KEYS, makes: bothKeys },
+  multiply: { laws: ["commutative", "associative"], params: ["domain"], size: KEYS, makes: bothKeys },
+  min: { laws: ["commutative", "associative", "idempotent"], params: ["domain"], size: KEYS, makes: bothKeys },
+  max: { laws: ["commutative", "associative", "idempotent"], params: ["domain"], size: KEYS, makes: bothKeys },
+  mergePreferNonZero: { laws: ["associative", "idempotent"], params: ["domain"], size: KEYS, makes: bothKeys },
+  scale: { params: ["number"], size: { size: [1, 0] }, makes: sameKeys },
+  clamp: { params: ["number", "number"], size: { size: [1, 0, 0] }, makes: sameKeys },
   dot: { laws: ["commutative"], params: ["domain"], size: "scalar" },
   length: { size: "scalar" },
   norm1: { size: "scalar" },
   normInf: { size: "scalar" },
   equals: { laws: ["commutative"], params: ["domain"], size: "scalar" },
-  pick: { size: { size: [1, 1, 0], union: true } },
-  withKeys: { size: KEYS },
+  pick: { size: { size: [1, 1, 0], union: true }, makes: (_v: NDVector, names: readonly string[]): MadeSize => ({ items: namesIn(names) }) },
+  withKeys: { size: KEYS, makes: (v: NDVector, names: readonly string[]): MadeSize => ({ items: v.keys().length + namesIn(names) }) },
   get: { params: ["string"], size: "scalar" },
-  set: { params: ["string", "number"], size: { size: [1, 1, 0], union: true } },
+  set: { params: ["string", "number"], size: { size: [1, 1, 0], union: true }, makes: (v: NDVector): MadeSize => ({ items: v.keys().length + 1 }) },
 } as const satisfies NDVectorOps;
 
 const isNDVector = (u: unknown): u is NDVector => u instanceof NDVector;
@@ -211,6 +220,6 @@ export const NumRecordDomain: Domain<"NumRecord", NumRecord, NumRecordOps> = def
   name: "NumRecord",
   is: isNumRecord,
   ops: {
-    toNDVector: { fn: (r: NumRecord): NDVector => new NDVector(r), size: { size: [1] } },
+    toNDVector: { fn: (r: NumRecord): NDVector => new NDVector(r), size: { size: [1] }, makes: (r: NumRecord): MadeSize => ({ items: Object.keys(r).length }) },
   },
 });

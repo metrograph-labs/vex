@@ -36,7 +36,7 @@ import {
 } from "@mark1russell7/coeval";
 import { asList, fillList, isFillCount, isIndexValue, listOfArray } from "./array-list.ts";
 import { decodeExt, decodeValue } from "./codec.ts";
-import type { AnyDomain } from "./domain.ts";
+import type { AnyDomain, OpSpec } from "./domain.ts";
 import { vexError, type ErrorCode, type ErrorDetails, type ErrorKind, type VexError } from "./errors.ts";
 import { limitError, overLimitMessage, worstError } from "./limit-error.ts";
 import type { CompileOptions } from "./evaluate.ts";
@@ -46,7 +46,7 @@ import { MAX_ITERATIONS, type Axis, type FixJoin, type FixedMove } from "./ir.ts
 import { isVexList, LIST_OPS, vexList, type ListItem } from "./list.ts";
 import { fail as vexFail, ok as vexOk, type Result } from "./result.ts";
 import { isVexError } from "./same.ts";
-import { madePoints, readPoints, spendKernel } from "./work.ts";
+import { isMetered, joinPoints, madePoints, opPoints, readPoints, spendKernel } from "./work.ts";
 import { applyMove, axisTargets, type Space } from "./space.ts";
 
 // ---------------------------------------------------------------- the contracts
@@ -789,6 +789,8 @@ function callFound(found: Found, op: string, self: unknown, args: readonly unkno
       }
     });
   }
+  // WORK.OP: the points of the largest result come before the call.
+  if (isMetered()) spend(opPoints(spec as OpSpec<unknown> | undefined, self, rest));
   const out = spec?.fn !== undefined ? spec.fn(self, ...rest) : (found.method as (...a: unknown[]) => unknown).call(self, ...rest);
   return checked(out, op, domains);
 }
@@ -933,7 +935,9 @@ function applyListOp(op: string, items: readonly ListItem[], rest: readonly unkn
       // The texts of the items with the text sep between them (LIST.JOIN).
       const sep = rest[0];
       if (typeof sep !== "string") return stop("kind-mismatch", `"join" needs a text separator, not a ${describe(sep)}`);
-      return vs.every((x) => typeof x === "string") ? vs.join(sep) : stop("kind-mismatch", '"join" needs texts');
+      if (!vs.every((x) => typeof x === "string")) return stop("kind-mismatch", '"join" needs texts');
+      if (isMetered()) spend(joinPoints(vs, sep));
+      return vs.join(sep);
     }
     case "indexOf": {
       // The position of the first value, among the items with a value (LIST.INDEXOF).

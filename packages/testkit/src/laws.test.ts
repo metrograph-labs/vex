@@ -3,7 +3,7 @@ import { Angle, AngleDomain, BoolDomain, Color, ColorDomain, DateDomain, Digraph
 import { QuantityDomain } from "@mark1russell7/vex-domains/quantity";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { assertLaws, checkLaws, structuralEqual } from "./laws.ts";
+import { assertLaws, checkLaws, structuralEqual, unstatedOps } from "./laws.ts";
 
 const small = fc.integer({ min: -20, max: 20 });
 
@@ -30,6 +30,14 @@ const pairDomain = (fields: readonly string[], is: (u: unknown) => u is Pair) =>
 
 /** This function tells if the check of the fields of a domain holds for the values of `arb`. */
 const fieldsHold = async (d: Parameters<typeof checkLaws>[0], arb: fc.Arbitrary<unknown>): Promise<boolean | undefined> => (await checkLaws(d, { arb }))[0]?.ok;
+
+/** This function gives a list of `count` numbers. */
+const listOf = (count: number): unknown => vexList(Array.from({ length: count }, (_x, i) => ({ key: String(i), result: { ok: true as const, value: i } })));
+/** This function gives a record of `count` fields. */
+const recordOf = (count: number): unknown => Object.fromEntries(Array.from({ length: count }, (_x, i) => [`k${String(i)}`, i]));
+/** This function gives the names of the size claims of ops of the domain `Sizes`. */
+const sized = (ops: readonly string[]): readonly string[] => ops.map((op) => `Sizes.${op} makes at most its stated size`);
+const isNumber = (u: unknown): u is number => typeof u === "number";
 
 describe("P4 DOMAIN.LAWS: each declared law of each domain holds", () => {
   it("Vec2", async () => {
@@ -76,7 +84,8 @@ describe("P4 DOMAIN.LAWS: each declared law of each domain holds", () => {
   it("Json: kind gives a text, and field gives a value", async () => {
     const arb = fc.oneof(fc.string({ maxLength: 4 }), small, fc.boolean(), fc.array(small, { maxLength: 3 }), fc.dictionary(fc.string({ maxLength: 2 }), small, { maxKeys: 3 }));
     const results = await checkLaws(JsonDomain, { arb, numRuns: 50 });
-    expect(results.map((r) => r.name)).toEqual(["Json.kind returns string", "Json.field returns any"]);
+    const made = ["kinds", "fields", "leaves"].map((op) => `Json.${op} makes at most its stated size`);
+    expect(results.map((r) => r.name).toSorted()).toEqual(["Json.kind returns string", "Json.field returns any", ...made].toSorted());
     expect(results.filter((r) => !r.ok)).toEqual([]);
   });
   it("KIND.RETURNS: a result of the kind domain:Name is a value of the domain Name of the option domains", async () => {
@@ -187,6 +196,48 @@ describe("the law checker finds a false claim (V-016)", () => {
     const results = await checkLaws(Ints, { arb: fc.integer({ min: -9, max: 9 }), numRuns: 100 });
     expect(results.filter((r) => !r.ok).map((r) => r.name)).toEqual(["Ints primitive number", "Ints.half returns domain", "Ints.name returns number"]);
     expect(results.map((r) => r.name)).toEqual(expect.arrayContaining(["Ints.flag returns boolean", "Ints.plus returns domain", "Ints.scale returns number"]));
+  });
+
+  it("WORK.OP: an op that makes more than its stated size fails, for a list, a text and a record [WORK.OP]", async () => {
+    const Sizes = defineDomain({
+      name: "Sizes",
+      is: (u: unknown): u is number => typeof u === "number",
+      ops: {
+        list: { fn: listOf, makes: (n: number) => ({ items: n }) },
+        array: { fn: (n: number): unknown => Array.from({ length: n }), makes: (n: number) => ({ items: n }) },
+        text: { fn: (n: number): string => "x".repeat(n), makes: (n: number) => ({ text: n }) },
+        record: { fn: recordOf, makes: (n: number) => ({ items: n }) },
+        twice: { fn: (n: number, m: number): string => "x".repeat(n * m), params: ["number"], makes: (n: number, m: number) => ({ text: Math.abs(n * m) }) },
+        shortList: { fn: listOf, makes: (n: number) => ({ items: n - 1, text: 9 }) },
+        shortArray: { fn: (n: number): unknown => Array.from({ length: n }), makes: () => ({ text: 9 }) },
+        shortText: { fn: (n: number): string => "x".repeat(n), makes: (n: number) => ({ items: 9, text: n - 1 }) },
+        shortRecord: { fn: recordOf, makes: (n: number) => ({ items: n - 1 }) },
+        same: { fn: (n: number): unknown => [n], makes: "none" },
+      },
+    });
+    const results = await checkLaws(Sizes, { arb: fc.integer({ min: 1, max: 8 }), numRuns: 100 });
+    expect(results.filter((r) => !r.ok).map((r) => r.name)).toEqual(sized(["shortList", "shortArray", "shortText", "shortRecord"]));
+    expect(results.filter((r) => r.ok).map((r) => r.name)).toEqual(sized(["list", "array", "text", "record", "twice"]));
+  });
+
+  it("WORK.OP: unstatedOps names each op that has no fixed result and no stated size [WORK.OP]", () => {
+    const Band = defineDomain({ name: "Band", is: isNumber, size: "fixed", ops: {} });
+    const Ops = defineDomain({
+      name: "Ops",
+      is: isNumber,
+      ops: {
+        list: { fn: (n: number): unknown => [n] },
+        text: { fn: String, returns: "string" },
+        number: { fn: (n: number): number => n, returns: "number" },
+        band: { fn: (n: number): unknown => n, returns: "domain:Band" },
+        stated: { fn: String, returns: "string", makes: () => ({ text: 25 }) },
+        same: { fn: (n: number): unknown => n, makes: "none" },
+      },
+    });
+    expect(unstatedOps([Ops, Band])).toEqual(["Ops.list", "Ops.text"]);
+    // Without the domain of its result, an op has no fixed result.
+    expect(unstatedOps([Ops])).toEqual(["Ops.list", "Ops.text", "Ops.band"]);
+    expect(unstatedOps([])).toEqual([]);
   });
 
   it("a law of an op that the values do not have fails", async () => {
