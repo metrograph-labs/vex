@@ -159,7 +159,10 @@ function makesProperty<D>(domain: AnyDomain, name: string, spec: OpSpec<unknown>
       }
       const real = sizeOf(r);
       const { items = 0, text = 0 } = makes(self, ...xs);
-      return real.items <= items && real.text <= text;
+      // With an argument that is not finite, a statement can be `NaN`. A run with a limit then stops, so the size has no
+      // bound to break. With finite arguments, `NaN` is a fault of the statement.
+      const open = xs.some((x) => typeof x === "number" && !Number.isFinite(x));
+      return [[real.items, items] as const, [real.text, text] as const].every(([made, stated]) => made <= stated || (open && Number.isNaN(stated)));
     }),
   );
 }

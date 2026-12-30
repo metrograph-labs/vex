@@ -208,6 +208,7 @@ describe("the law checker finds a false claim (V-016)", () => {
         text: { fn: (n: number): string => "x".repeat(n), makes: (n: number) => ({ text: n }) },
         record: { fn: fieldsUpTo, makes: (n: number) => ({ items: n }) },
         twice: { fn: (n: number, m: number): string => "x".repeat(n * m), params: ["number"], makes: (n: number, m: number) => ({ text: Math.abs(n * m) }) },
+        noNumber: { fn: (n: number): string => "x".repeat(n), makes: () => ({ text: Number.NaN }) },
         shortList: { fn: listOf, makes: (n: number) => ({ items: n - 1, text: 9 }) },
         shortArray: { fn: (n: number): unknown => Array.from({ length: n }), makes: () => ({ text: 9 }) },
         shortText: { fn: (n: number): string => "x".repeat(n), makes: (n: number) => ({ items: 9, text: n - 1 }) },
@@ -215,8 +216,8 @@ describe("the law checker finds a false claim (V-016)", () => {
         same: { fn: (n: number): unknown => [n], makes: "none" },
       },
     });
-    const results = await checkLaws(Sizes, { arb: fc.integer({ min: 1, max: 8 }), numRuns: 100 });
-    expect(results.filter((r) => !r.ok).map((r) => r.name)).toEqual(sized(["shortList", "shortArray", "shortText", "shortRecord"]));
+    const results = await checkLaws(Sizes, { arb: fc.integer({ min: 1, max: 8 }), numRuns: 2000 });
+    expect(results.filter((r) => !r.ok).map((r) => r.name)).toEqual(sized(["noNumber", "shortList", "shortArray", "shortText", "shortRecord"]));
     expect(results.filter((r) => r.ok).map((r) => r.name)).toEqual(sized(["list", "array", "text", "record", "twice"]));
   });
 
