@@ -1,5 +1,14 @@
 # @mark1russell7/vex-mcp
 
+## 0.20.1
+
+### Patch Changes
+
+- Updated dependencies [4443108]
+  - @mark1russell7/vex-domains@0.27.0
+  - @mark1russell7/vex-compiler@0.27.0
+  - @mark1russell7/vex@0.27.0
+
 ## 0.20.0
 
 ### Minor Changes
