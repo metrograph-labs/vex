@@ -321,8 +321,8 @@ importers:
   packages/domains:
     dependencies:
       '@mark1russell7/quantity':
-        specifier: ^0.4.0
-        version: 0.4.8(zod@4.6.7)
+        specifier: ^0.7.0
+        version: 0.7.0(zod@4.6.7)
       '@mark1russell7/vex':
         specifier: workspace:*
         version: link:../core
@@ -763,8 +763,8 @@ importers:
         specifier: ^0.42.1
         version: 0.42.3(@opentelemetry/context-async-hooks@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/core@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-logs-otlp-http@0.301.2(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-logs-otlp-proto@0.301.2(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-metrics-otlp-http@0.301.2(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-metrics-otlp-proto@0.301.2(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-http@0.301.2(@opentelemetry/api@1.10.0))(@opentelemetry/exporter-trace-otlp-proto@0.301.2(@opentelemetry/api@1.10.0))(@opentelemetry/resources@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-logs@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-metrics@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace@3.2.0(@opentelemetry/api@1.10.0))(@opentelemetry/semantic-conventions@1.45.0)(zod@4.6.7)
       '@mark1russell7/quantity':
-        specifier: ^0.4.0
-        version: 0.4.8(zod@4.6.7)
+        specifier: ^0.7.0
+        version: 0.7.0(zod@4.6.7)
       '@mark1russell7/rigor-bench':
         specifier: ^0.5.1
         version: 0.5.8(esbuild@0.28.2)
@@ -2103,6 +2103,15 @@ packages:
 
   '@mark1russell7/quantity@0.6.2':
     resolution: {integrity: sha512-9haQFEfFst68abZIsJulIuTbknJp0hnfLNkPJGQaK2JbaqrSU4UxQySXTZnOjREjvlT/dnHgjE6niaLORz3S6g==}
+    engines: {node: '>=22.19'}
+    peerDependencies:
+      zod: ^4.1.0
+    peerDependenciesMeta:
+      zod:
+        optional: true
+
+  '@mark1russell7/quantity@0.7.0':
+    resolution: {integrity: sha512-oQcE2A7o55eQkc0T/b/NsOlIcCeKF6JtkYDXrXCK55IkRKJn2zy1S2GBt7jpaGAeatIaRR1YI8O2JFkI/oyIUg==}
     engines: {node: '>=22.19'}
     peerDependencies:
       zod: ^4.1.0
@@ -6802,6 +6811,12 @@ snapshots:
       zod: 4.6.7
 
   '@mark1russell7/quantity@0.6.2(zod@4.6.7)':
+    dependencies:
+      '@mark1russell7/rational': 0.1.8
+    optionalDependencies:
+      zod: 4.6.7
+
+  '@mark1russell7/quantity@0.7.0(zod@4.6.7)':
     dependencies:
       '@mark1russell7/rational': 0.1.8
     optionalDependencies:
