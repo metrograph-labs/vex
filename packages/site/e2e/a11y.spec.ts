@@ -12,14 +12,7 @@ type Result = Awaited<ReturnType<AxeBuilder["analyze"]>>;
 /**
  * The findings that the check accepts. Each entry accepts one rule on one element only, and it gives its reason and end.
  */
-const accepted: readonly { readonly rule: string; readonly target: string; readonly reason: string }[] = [
-  {
-    rule: "label-content-name-mismatch",
-    target: 'button[data-open-modal=""]',
-    // Starlight closed withastro/starlight#4260 as not planned. Remove this entry when Starlight or axe-core changes.
-    reason: "The shortcut hint of the Starlight search button is not a part of its label. aria-keyshortcuts gives the hint.",
-  },
-];
+const accepted: readonly { readonly rule: string; readonly target: string; readonly reason: string }[] = [];
 
 /** This function gives one line for each rule with a violation: the count of elements and the first 3. It ignores the accepted findings. */
 function found(result: Result): string[] {
