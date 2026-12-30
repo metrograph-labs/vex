@@ -434,7 +434,7 @@ Three jobs of 2026-12-25 on 3 CPU models read the code after this cut. They read
 
 The limits of COMPILE.MODULE.COST read against one fixed commit. An earlier gain gives room under such a limit, and a later loss can use that room. On 2026-12-29 two merges made the print of `measure` 12 % slower, and each merge passed its gate. Only the third request failed, and it had no change of the printer.
 
-The gate `packages/pilots/bench/module-cost-day.ts` reads the branch against the last commit of main. The arms, the turns and the fresh processes are the ones of `module-cost.ts`. The steps of the job `modules` are in `notes/module-cost-day.patch`. Until a person applies that patch, CI does not start this gate.
+The gate `packages/pilots/bench/module-cost-day.ts` reads the branch against the last commit of main. The arms, the turns and the fresh processes are the ones of `module-cost.ts`. The job `modules` of the workflow "Speed gate" starts it.
 
 - **The limit.** The median ratio of each module is 1.03 or less. The A/A arm has the same rounds. When a module of that arm is more than 3 % from 1, the limit of the run is that distance.
 - **The looks.** The first look has 16 or 18 rounds, and each of two more looks adds 18. The run stops after a look with no module over 1.03 and a quiet A/A arm.
