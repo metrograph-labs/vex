@@ -38,23 +38,27 @@ export interface LawProperty {
   readonly check: (numRuns: number) => Promise<LawResult>;
 }
 
-function lawProperty<Ts extends [unknown, ...unknown[]]>(name: string, property: fc.Property<Ts>): LawProperty {
-  return {
-    name,
-    check: async (numRuns: number): Promise<LawResult> => {
-      try {
-        // A false law is a result here and not a failure of the test, so no global plugin sees this run. The default
-        // reporter stays: it throws the report of a failed run.
-        await fc.assert(property, { numRuns, noGlobalPlugins: true });
-        return { name, ok: true };
-      } catch (error) {
-        // The report does not give the error that the property threw, so the message adds it: for example the name of an
-        // op that the values do not have. A property can also throw a value that is not an Error, for example a text.
-        const { message, cause } = error as Error;
-        return { name, ok: false, message: `${message}\nCause: ${cause instanceof Error ? cause.message : String(cause)}` };
-      }
-    },
-  };
+/** One claim of a domain: the name of its law, and the property that examines it. */
+interface Claim {
+  readonly name: string;
+  readonly property: Parameters<typeof fc.assert>[0];
+}
+
+const lawProperty = <Ts extends [unknown, ...unknown[]]>(name: string, property: fc.Property<Ts>): Claim => ({ name, property });
+
+/** This function runs the property of a claim and gives the result. It has a name in the module, so a check of the source finds its callers. */
+async function checkClaim({ name, property }: Claim, numRuns: number): Promise<LawResult> {
+  try {
+    // A false law is a result here and not a failure of the test, so no global plugin sees this run. The default
+    // reporter stays: it throws the report of a failed run.
+    await fc.assert(property, { numRuns, noGlobalPlugins: true });
+    return { name, ok: true };
+  } catch (error) {
+    // The report does not give the error that the property threw, so the message adds it: for example the name of an
+    // op that the values do not have. A property can also throw a value that is not an Error, for example a text.
+    const { message, cause } = error as Error;
+    return { name, ok: false, message: `${message}\nCause: ${cause instanceof Error ? cause.message : String(cause)}` };
+  }
 }
 
 /** This function compares two values by structure: primitives with `Object.is`, objects by their fields. */
@@ -124,7 +128,7 @@ function argsOf<D>(kind: ParamKind, arb: fc.Arbitrary<D>): fc.Arbitrary<unknown>
  * not accept some results, for example `undefined` or a number that is not finite. Such a result is an error of Vex,
  * so it does not count. An exception is the error `#CALC!`, so it does not count either.
  */
-function returnsProperty<D>(domain: AnyDomain, name: string, spec: OpSpec<unknown>, kind: ReturnKind, arb: fc.Arbitrary<D>, others: readonly AnyDomain[]): LawProperty {
+function returnsProperty<D>(domain: AnyDomain, name: string, spec: OpSpec<unknown>, kind: ReturnKind, arb: fc.Arbitrary<D>, others: readonly AnyDomain[]): Claim {
   // Without params, each argument is a value of the domain, one for each parameter of the function after the receiver.
   const kinds: readonly ParamKind[] = spec.params ?? Array.from({ length: Math.max(0, (spec.fn?.length ?? 1) - 1) }, (): ParamKind => "domain");
   const args = fc.tuple(...kinds.map((k) => argsOf(k, arb)));
@@ -150,10 +154,10 @@ function hasFields(u: unknown, fields: readonly string[]): boolean {
   return (proto === Object.prototype || proto === null) && keys.length === fields.length && fields.every((name) => keys.includes(name));
 }
 
-/** This function gives one property for each law that the ops of `domain` declare. */
-export function lawProperties<D>(domain: AnyDomain, opts: LawOptions<D>): readonly LawProperty[] {
+/** This function gives one claim for each law that the ops of `domain` declare. */
+function claimsOf<D>(domain: AnyDomain, opts: LawOptions<D>): readonly Claim[] {
   const eq = opts.eq ?? structuralEqual;
-  const out: LawProperty[] = [];
+  const out: Claim[] = [];
   const primitive = domain.primitive;
   if (primitive !== undefined) {
     // The domain accepts each value of its type, and no other value: also the values of the domain arbitrary.
@@ -195,10 +199,15 @@ export function lawProperties<D>(domain: AnyDomain, opts: LawOptions<D>): readon
   return out;
 }
 
+/** This function gives one property for each law that the ops of `domain` declare. */
+export function lawProperties<D>(domain: AnyDomain, opts: LawOptions<D>): readonly LawProperty[] {
+  return claimsOf(domain, opts).map((claim) => ({ name: claim.name, check: (numRuns: number): Promise<LawResult> => checkClaim(claim, numRuns) }));
+}
+
 /** This function checks each declared law of `domain`. It gives one result for each law, and does not throw. */
 export async function checkLaws<D>(domain: AnyDomain, opts: LawOptions<D>): Promise<readonly LawResult[]> {
   const out: LawResult[] = [];
-  for (const p of lawProperties(domain, opts)) out.push(await p.check(opts.numRuns ?? 200));
+  for (const claim of claimsOf(domain, opts)) out.push(await checkClaim(claim, opts.numRuns ?? 200));
   return out;
 }
 
