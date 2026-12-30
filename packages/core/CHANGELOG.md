@@ -1,5 +1,9 @@
 # @mark1russell7/vex
 
+## 0.25.6
+
+No changes in this release.
+
 ## 0.25.5
 
 No changes in this release.
