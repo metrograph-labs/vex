@@ -1,5 +1,12 @@
 # @mark1russell7/vex-compiler
 
+## 0.26.0
+
+### Patch Changes
+
+- Updated dependencies [e901b06]
+  - @mark1russell7/vex@0.26.0
+
 ## 0.25.6
 
 ### Patch Changes
