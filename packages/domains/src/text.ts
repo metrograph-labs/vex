@@ -23,7 +23,7 @@ export type TextOps = {
 };
 
 /** This function tells if `concat` writes the JSON text of a value: a plain record. */
-const isRecord = (b: unknown): boolean => typeof b === "object" && b !== null && Object.getPrototypeOf(b) === Object.prototype;
+const writesJson = (b: unknown): boolean => typeof b === "object" && b !== null && Object.getPrototypeOf(b) === Object.prototype;
 
 /** This function gives the position of `slice` for a number: a negative number counts from the end of the text. */
 const placeOf = (n: number, length: number): number => {
@@ -44,7 +44,7 @@ export const TextDomain: Domain<"Text", string, TextOps> = defineDomain<"Text", 
   ops: {
     // A text stays, and a plain record gives its JSON text. Another value, for example a number or a `Vec2`, gives its
     // own text. The function reads no name outside itself, so a module can copy it.
-    concat: { fn: (a: string, b: unknown): string => a + (typeof b === "object" && b !== null && Object.getPrototypeOf(b) === Object.prototype ? JSON.stringify(b) : String(b)), params: ["any"], returns: "string", size: { size: [1, "text"] }, makes: (a: string, b: unknown) => ({ text: a.length + (isRecord(b) ? jsonUnits(b) : stringUnits(b)) }) },
+    concat: { fn: (a: string, b: unknown): string => a + (typeof b === "object" && b !== null && Object.getPrototypeOf(b) === Object.prototype ? JSON.stringify(b) : String(b)), params: ["any"], returns: "string", size: { size: [1, "text"] }, makes: (a: string, b: unknown) => ({ text: a.length + (writesJson(b) ? jsonUnits(b) : stringUnits(b)) }) },
     // The length counts UTF-16 code units, like the function LEN of a spreadsheet.
     length: { fn: (a: string): number => a.length, returns: "number" },
     // The list has one item for each code point, so a pair of surrogates is one item, and a lone surrogate is an item

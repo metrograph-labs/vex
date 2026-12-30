@@ -34,7 +34,7 @@ const fieldsHold = async (d: Parameters<typeof checkLaws>[0], arb: fc.Arbitrary<
 /** This function gives a list of `count` numbers. */
 const listOf = (count: number): unknown => vexList(Array.from({ length: count }, (_x, i) => ({ key: String(i), result: { ok: true as const, value: i } })));
 /** This function gives a record of `count` fields. */
-const recordOf = (count: number): unknown => Object.fromEntries(Array.from({ length: count }, (_x, i) => [`k${String(i)}`, i]));
+const fieldsUpTo = (count: number): unknown => Object.fromEntries(Array.from({ length: count }, (_x, i) => [`k${String(i)}`, i]));
 /** This function gives the names of the size claims of ops of the domain `Sizes`. */
 const sized = (ops: readonly string[]): readonly string[] => ops.map((op) => `Sizes.${op} makes at most its stated size`);
 const isNumber = (u: unknown): u is number => typeof u === "number";
@@ -206,12 +206,12 @@ describe("the law checker finds a false claim (V-016)", () => {
         list: { fn: listOf, makes: (n: number) => ({ items: n }) },
         array: { fn: (n: number): unknown => Array.from({ length: n }), makes: (n: number) => ({ items: n }) },
         text: { fn: (n: number): string => "x".repeat(n), makes: (n: number) => ({ text: n }) },
-        record: { fn: recordOf, makes: (n: number) => ({ items: n }) },
+        record: { fn: fieldsUpTo, makes: (n: number) => ({ items: n }) },
         twice: { fn: (n: number, m: number): string => "x".repeat(n * m), params: ["number"], makes: (n: number, m: number) => ({ text: Math.abs(n * m) }) },
         shortList: { fn: listOf, makes: (n: number) => ({ items: n - 1, text: 9 }) },
         shortArray: { fn: (n: number): unknown => Array.from({ length: n }), makes: () => ({ text: 9 }) },
         shortText: { fn: (n: number): string => "x".repeat(n), makes: (n: number) => ({ items: 9, text: n - 1 }) },
-        shortRecord: { fn: recordOf, makes: (n: number) => ({ items: n - 1 }) },
+        shortRecord: { fn: fieldsUpTo, makes: (n: number) => ({ items: n - 1 }) },
         same: { fn: (n: number): unknown => [n], makes: "none" },
       },
     });
