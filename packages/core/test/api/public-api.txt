@@ -85,6 +85,7 @@ LoopVars: .#LoopVars
 MAX_DOCUMENT_DEPTH: .#MAX_DOCUMENT_DEPTH
 MAX_ITERATIONS: .#MAX_ITERATIONS
 MAX_NESTING: .#MAX_NESTING
+MadeSize: .#MadeSize
 Merge: .#Merge
 MethodKeys: .#MethodKeys
 ModuleForm: .#ModuleForm
@@ -857,6 +858,12 @@ export declare const MAX_ITERATIONS = 1e5;
 ### .#MAX_NESTING
 export declare const MAX_NESTING = 500;
 
+### .#MadeSize
+export interface MadeSize {
+  readonly items?: number;
+  readonly text?: number;
+}
+
 ### .#Merge
 export type Merge<O> = { readonly [P in AllKeys<O>]: FieldType<O, P>; };
 
@@ -935,6 +942,7 @@ export interface OpSpec<D = never> {
   readonly params?: readonly ParamKind[];
   readonly returns?: ReturnKind;
   readonly size?: SizeRule;
+  readonly makes?: "none" | ((self: D, ...args: never[]) => MadeSize);
   readonly monotone?: readonly Monotone[];
   readonly slopes?: readonly PartialSlope[];
 }

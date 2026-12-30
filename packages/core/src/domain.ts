@@ -84,6 +84,16 @@ export interface SizeTerms {
   readonly byParts?: SizeTerms;
 }
 
+/**
+ * The largest size of the result of one call of an op (WORK.OP). `items` is the number of the items of the lists and of
+ * the fields of the records that the op makes. `text` is the number of the UTF-16 code units of the texts that the op
+ * makes. A field that is not there is 0.
+ */
+export interface MadeSize {
+  readonly items?: number;
+  readonly text?: number;
+}
+
 /** The description of one op of a domain. */
 export interface OpSpec<D = never> {
   /**
@@ -112,6 +122,14 @@ export interface OpSpec<D = never> {
    * loop cannot use its result in the size of a list name (LOOP.SIZE).
    */
   readonly size?: SizeRule;
+  /**
+   * The largest size of the result, from the values of the call (WORK.OP). A run with a limit of its work starts this
+   * function before each call and spends the points of the size. The function gets the arguments that the op gets, and it
+   * does not make the result to measure it. With `"none"`, the op gives a value that is there already, for example a field
+   * of a record. An op with the size rule `"scalar"` or `"fixed"` does not need this field. Each other op needs it: without
+   * it, the result costs nothing.
+   */
+  readonly makes?: "none" | ((self: D, ...args: never[]) => MadeSize);
   /**
    * This field gives the direction of the result of the op for each argument, with the receiver first (FIX.OPS). `up`
    * means that the result does not fall as the argument rises. `down` means that the result does not rise. An op without

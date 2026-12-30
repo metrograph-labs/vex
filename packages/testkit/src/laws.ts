@@ -2,9 +2,10 @@
  * The law checker. A domain declares laws for its ops (`commutative`, `associative`, `idempotent`, and an
  * `identity`). The law checker turns each claim into a fast-check property. A false claim gives a
  * counterexample. It also checks the kinds that a domain declares for a compiler. These are the primitive type of its
- * values (KIND.PRIMITIVE), its field names (KIND.FIELDS) and the kind of the result of each op (KIND.RETURNS).
+ * values (KIND.PRIMITIVE), its field names (KIND.FIELDS) and the kind of the result of each op (KIND.RETURNS). For an op
+ * that states the largest size of its result, it checks that no result is larger (WORK.OP).
  */
-import { isVexList, listItemKind, resolveOp, type AnyDomain, type Law, type OpSpec, type ParamKind, type ReturnKind } from "@mark1russell7/vex";
+import { isVexList, listItemKind, resolveOp, ruleOf, type AnyDomain, type Law, type MadeSize, type OpSpec, type ParamKind, type ReturnKind } from "@mark1russell7/vex";
 import * as fc from "fast-check";
 
 /** The options of the law checker. */
@@ -123,18 +124,76 @@ function argsOf<D>(kind: ParamKind, arb: fc.Arbitrary<D>): fc.Arbitrary<unknown>
   }
 }
 
+/** This function gives the arbitrary of the arguments of an op after its receiver. */
+function argumentsOf<D>(spec: OpSpec<unknown>, arb: fc.Arbitrary<D>): fc.Arbitrary<unknown[]> {
+  // Without params, each argument is a value of the domain, one for each parameter of the function after the receiver.
+  const kinds: readonly ParamKind[] = spec.params ?? Array.from({ length: Math.max(0, (spec.fn?.length ?? 1) - 1) }, (): ParamKind => "domain");
+  return fc.tuple(...kinds.map((k) => argsOf(k, arb)));
+}
+
+/**
+ * This function gives the size of a result as WORK.OP counts it. The size of a text is its code units. The size of a list
+ * or a plain record is its items. An object of a class has the size of its largest field, for example the components of a
+ * vector. The function does not measure a text in a list or in a record.
+ */
+function sizeOf(u: unknown): Required<MadeSize> {
+  if (typeof u === "string") return { items: 0, text: u.length };
+  if (isVexList(u)) return { items: u.items.length, text: 0 };
+  if (Array.isArray(u)) return { items: u.length, text: 0 };
+  if (typeof u !== "object" || u === null) return { items: 0, text: 0 };
+  if (Object.getPrototypeOf(u) === Object.prototype) return { items: Object.keys(u).length, text: 0 };
+  // A text in a field is no list, although `Object.keys` gives its code units.
+  return { items: Math.max(0, ...Object.values(u).map((part: unknown) => (typeof part === "object" && part !== null ? Object.keys(part).length : 0))), text: 0 };
+}
+
+/** This function gives the property of `makes`: no result of the op is larger than the size that the op states (WORK.OP). */
+function makesProperty<D>(domain: AnyDomain, name: string, spec: OpSpec<unknown>, makes: (self: unknown, ...args: unknown[]) => MadeSize, arb: fc.Arbitrary<D>): Claim {
+  return lawProperty(
+    `${domain.name}.${name} makes at most its stated size`,
+    fc.property(arb, argumentsOf(spec, arb), (self, xs) => {
+      let r: unknown;
+      try {
+        r = call(domain, name, self, xs);
+      } catch {
+        return true;
+      }
+      const real = sizeOf(r);
+      const { items = 0, text = 0 } = makes(self, ...xs);
+      // With an argument that is not finite, a statement can be `NaN`. A run with a limit then stops, so the size has no
+      // bound to break. With finite arguments, `NaN` is a fault of the statement.
+      const open = xs.some((x) => typeof x === "number" && !Number.isFinite(x));
+      return [[real.items, items] as const, [real.text, text] as const].every(([made, stated]) => made <= stated || (open && Number.isNaN(stated)));
+    }),
+  );
+}
+
+/**
+ * This function gives the ops of the domains that can make a large value and do not state its size (WORK.OP). Such an op
+ * has no size rule `"scalar"` or `"fixed"`, and no field `makes`. A run with a limit does not count the result of such an
+ * op. Thus a host that accepts the programs of others gives no domain with one.
+ *
+ * A domain with `methods: "all"` gives each method of its values as an op, and a method states no size. Such a domain is in
+ * the result with the name `Domain.*`.
+ */
+export function unstatedOps(domains: readonly AnyDomain[]): readonly string[] {
+  return domains.flatMap((d) => [
+    ...Object.entries(d.ops).flatMap(([name, spec]) => {
+      const rule = ruleOf(d, spec, domains);
+      return rule === "scalar" || rule === "fixed" || spec.makes !== undefined ? [] : [`${d.name}.${name}`];
+    }),
+    ...(d.methods === "all" ? [`${d.name}.*`] : []),
+  ]);
+}
+
 /**
  * This function gives the property of `returns`: each result of the op has the declared kind. The interpreter does
  * not accept some results, for example `undefined` or a number that is not finite. Such a result is an error of Vex,
  * so it does not count. An exception is the error `#CALC!`, so it does not count either.
  */
 function returnsProperty<D>(domain: AnyDomain, name: string, spec: OpSpec<unknown>, kind: ReturnKind, arb: fc.Arbitrary<D>, others: readonly AnyDomain[]): Claim {
-  // Without params, each argument is a value of the domain, one for each parameter of the function after the receiver.
-  const kinds: readonly ParamKind[] = spec.params ?? Array.from({ length: Math.max(0, (spec.fn?.length ?? 1) - 1) }, (): ParamKind => "domain");
-  const args = fc.tuple(...kinds.map((k) => argsOf(k, arb)));
   return lawProperty(
     `${domain.name}.${name} returns ${kind}`,
-    fc.property(arb, args, (self, xs) => {
+    fc.property(arb, argumentsOf(spec, arb), (self, xs) => {
       let r: unknown;
       try {
         r = call(domain, name, self, xs);
@@ -178,6 +237,7 @@ function claimsOf<D>(domain: AnyDomain, opts: LawOptions<D>): readonly Claim[] {
     // A result of another domain needs that domain in the option domains.
     const others = opts.domains ?? [];
     if (spec?.returns !== undefined && (!spec.returns.startsWith("domain:") || domainOfKind(domain, spec.returns, others) !== undefined)) out.push(returnsProperty(domain, name, spec, spec.returns, opts.arb, others));
+    if (typeof spec?.makes === "function") out.push(makesProperty(domain, name, spec, spec.makes as (self: unknown, ...args: unknown[]) => MadeSize, opts.arb));
     const laws = lawsOf(domain, name);
     const label = `${domain.name}.${name}`;
     for (const law of laws) {

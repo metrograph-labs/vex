@@ -1,4 +1,5 @@
 import { defineDomain, type Domain, type FnOp } from "@mark1russell7/vex";
+import { leavesSize } from "./made.ts";
 
 /**
  * A JSON value that `JsonDomain` accepts: a text, a finite number, a boolean, an array or a plain object. The items of
@@ -31,6 +32,9 @@ export type JsonOps = {
   readonly leaves: FnOp<JsonValue, (o: JsonValue, depth: number) => readonly JsonLeaf[]>;
 };
 
+/** This function gives the number of the items of an array or of the fields of an object. Another value has none. */
+const partsIn = (v: JsonValue): number => (typeof v !== "object" ? 0 : Array.isArray(v) ? v.length : Object.keys(v).length);
+
 /**
  * The domain of JSON values, for example the documents of a database. Each op is a function of plain data, so a
  * standalone module can copy the domain. Put `JsonDomain` last in the list of domains. Then `add`, `eq` and the other
@@ -52,6 +56,7 @@ export const JsonDomain: Domain<"Json", JsonValue, JsonOps> = defineDomain<"Json
       [Object.prototype, null].includes(Object.getPrototypeOf(u) as object | null) &&
       !((u as { readonly kind?: unknown }).kind === "vex.list" && Array.isArray((u as { readonly items?: unknown }).items))),
   samples: (): readonly JsonValue[] => [{ a: 1, b: [true, null], c: { d: "x" } }, [1, "x", null, [2]], "x", 2, false],
+  // WORK.OP: each op that makes a list states its largest size.
   // LOOP.SIZE.OPS: each op gives a part of its value, or a list with one item for each field or leaf of its value.
   ops: {
     // Each op reads no name outside itself, so a module can copy its text.
@@ -69,6 +74,7 @@ export const JsonDomain: Domain<"Json", JsonValue, JsonOps> = defineDomain<"Json
       },
       params: [],
       size: { size: ["scaled"], keys: "position" },
+      makes: (c: JsonValue) => ({ items: partsIn(c) }),
     },
     fields: {
       fn: (o: JsonValue): readonly string[] => {
@@ -77,6 +83,7 @@ export const JsonDomain: Domain<"Json", JsonValue, JsonOps> = defineDomain<"Json
       },
       params: [],
       size: { size: [1], keys: "position" },
+      makes: (o: JsonValue) => ({ items: partsIn(o) }),
     },
     field: {
       fn: (o: JsonValue, k: unknown): unknown => {
@@ -94,6 +101,7 @@ export const JsonDomain: Domain<"Json", JsonValue, JsonOps> = defineDomain<"Json
         size: [1, 0],
         byParts: { size: [[1, "item"], 0], count: [[1, "item"], 0], inner: [[1, "item"], 0], item: [[1, "part"], 0], part: [[1, "part"], 0] },
       },
+      makes: "none",
     },
     // The walk of a schema as a flat list (JSON.LEAVES). The function reads no name outside itself, so a
     // module can copy it. A stack of the objects, not recursion, keeps the order of a recursive walk.
@@ -126,6 +134,8 @@ export const JsonDomain: Domain<"Json", JsonValue, JsonOps> = defineDomain<"Json
       // A path repeats the keys above it, at most 100 levels, so the size of the list is the size of the object times a
       // fixed factor.
       size: { size: ["scaled", 0], keys: "position" },
+      // An array and a text have no leaves, and a depth out of its range gives an error, so the call makes no list.
+      makes: (o: JsonValue, depth: number) => (typeof o === "object" && !Array.isArray(o) && Number.isInteger(depth) && depth >= 1 && depth <= 100 ? leavesSize(o, depth) : {}),
     },
   },
 });

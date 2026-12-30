@@ -66,6 +66,7 @@ sheetCellsOf: .#sheetCellsOf
 sheetColumnsOf: .#sheetColumnsOf
 sheetRowsOf: .#sheetRowsOf
 structuralEqual: .#structuralEqual
+unstatedOps: .#unstatedOps
 
 ## Declarations
 
@@ -417,3 +418,6 @@ export declare const sheetRowsOf: (vs: readonly number[]) => Space;
 
 ### .#structuralEqual
 export declare function structuralEqual(a: unknown, b: unknown): boolean;
+
+### .#unstatedOps
+export declare function unstatedOps(domains: readonly AnyDomain[]): readonly string[];

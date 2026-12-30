@@ -9,7 +9,7 @@ import { compile, evaluate, explain, type EvalOptions } from "./evaluate.ts";
 import { app, axes, call, each, ext, fix, fn, fold, iterate, key, last, let_, lit, ref, v, type Expr } from "./ir.ts";
 import { toVexResult } from "./kernel.ts";
 import { kernelPlan } from "./plan.ts";
-import { vexList } from "./list.ts";
+import { isVexList, LIST_OPS, vexList } from "./list.ts";
 import { ok, type Result } from "./result.ts";
 import { space } from "./space.ts";
 import { error, value } from "./test-support.ts";
@@ -31,6 +31,80 @@ const n = ref("n");
 const inc = app("add", v("s"), lit(1));
 const items = (count: number): Expr => app("fill", lit(count), lit(0));
 const list = (count: number) => ({ t: "list", list: items(count) }) as const;
+
+/** The number of the calls of `letters`. */
+let calls = 0;
+
+/** A domain of texts. Most of its ops state the largest size of their result (WORK.OP). */
+const Text = defineDomain({
+  name: "Text",
+  primitive: "string",
+  is: (u: unknown): u is string => typeof u === "string",
+  ops: {
+    concat: { fn: (a: string, b: string): string => a + b, params: ["string"], returns: "string", makes: (a: string, b: string) => ({ text: a.length + b.length }) },
+    copy: { fn: (a: string): string => a.split("").join(""), returns: "string", makes: (a: string) => ({ text: a.length }) },
+    eq: { fn: (a: string, b: string): boolean => a === b, returns: "boolean", makes: () => ({ items: 7 }) },
+    size: { fn: (a: string): number => a.length, returns: "number" },
+    letters: {
+      fn: (a: string, times: number): readonly string[] => {
+        calls++;
+        return Array.from({ length: times }, () => a.split("")).flat();
+      },
+      params: ["number"],
+      makes: (a: string, times: number) => ({ items: a.length * times }),
+    },
+    same: { fn: (a: string): string => a, makes: "none" },
+    silent: { fn: (a: string): string => a.repeat(500) },
+    half: { fn: (a: string): string => a, makes: () => ({ items: 0.5 }) },
+    negative: { fn: (a: string): string => a, makes: () => ({ items: -1 }) },
+    noNumber: { fn: (a: string): string => a, makes: () => ({ items: Number.NaN }) },
+    noText: { fn: (a: string): string => a, makes: () => ({ text: Number.NaN }) },
+    throws: {
+      fn: (a: string): string => a,
+      makes: () => {
+        throw new Error("no size");
+      },
+    },
+  },
+});
+const texts = { domains: [Num, Text] as readonly AnyDomain[] };
+
+/** A call of an op of `Text` on the text `ab`. */
+const onText = (op: string, ...args: readonly Expr[]): Expr => app(op, lit("ab"), ...args);
+
+/** A text of `units` code units. */
+const long = (units: number): Expr => lit("x".repeat(units));
+
+/** Fifty texts of ten code units, all different. */
+const WORDS = Array.from({ length: 50 }, (_x, i) => String.fromCodePoint(0x4e00 + i).repeat(10));
+
+/** The second argument of each list op that has one, for a call on `WORDS`. */
+const SECOND: Readonly<Record<string, Expr>> = {
+  reduce: lit("concat"),
+  take: lit(50),
+  nth: lit(0),
+  setNth: lit(0),
+  drop: lit(0),
+  append: v("xs"),
+  without: lit([]),
+  get: lit("0"),
+  indexOf: lit(WORDS[0]),
+  group: v("xs"),
+  join: lit(","),
+  includes: lit(WORDS[0]),
+};
+
+/** This function gives the list that an op reads: texts, or the kind of items that the op needs. */
+function listFor(op: string): unknown {
+  if (["sum", "min", "max", "mean"].includes(op)) return WORDS.map((_x, i) => i);
+  if (["any", "all", "none"].includes(op)) return WORDS.map(() => true);
+  if (op === "flat") return [WORDS];
+  if (op !== "errors") return WORDS;
+  return vexList(WORDS.map((word) => ({ key: word, result: { ok: false, error: { code: "#CALC!", kind: "threw", message: "x", path: [] } } })));
+}
+
+/** This function tells if a value is a list, or a text that is not in `WORDS`. */
+const isNew = (made: unknown): boolean => isVexList(made) || Array.isArray(made) || (typeof made === "string" && !WORDS.includes(made));
 
 /** The results of each tier: the closure compiler, a traced run, the plan of the kernel and its reference. */
 function tiers(e: Expr, opts: Omit<EvalOptions, "trace">): readonly (Result<unknown>)[] {
@@ -141,6 +215,73 @@ describe("the limit of the work", () => {
     // The copies of one list, one at each target of an axis.
     const copies = let_({ xs: items(2000) }, app("count", each(list(2000), app("sortBy", v("xs")))));
     for (const r of tiers(copies, { ...at, maxWork: 10_000 })) expect([error(r).code, r.work]).toEqual(["#WORK!", 10_000]);
+  });
+
+  it("WORK.OP: a domain op spends the points of its largest result before the call [WORK.OP]", () => {
+    expect(workOf(onText("letters", lit(3)), texts)).toBe(6);
+    // The op does not start above the limit, so no code of it makes the list.
+    calls = 0;
+    for (const r of tiers(onText("letters", lit(3)), { ...at, ...texts, maxWork: 5 })) expect([error(r).code, r.work]).toEqual(["#WORK!", 5]);
+    expect(calls).toBe(0);
+    for (const r of tiers(onText("letters", lit(3)), { ...at, ...texts, maxWork: 6 })) expect(value(r)).toEqual(["a", "b", "a", "b", "a", "b"]);
+    // A value that is there already, an op with no statement and a call with a wrong argument cost nothing.
+    for (const op of ["same", "silent"]) expect([op, workOf(onText(op), texts)]).toEqual([op, 0]);
+    expect(workOf(onText("letters", lit("x")), texts)).toBe(0);
+  });
+
+  it("WORK.OP: the ops that a list op starts spend their points too [WORK.OP]", () => {
+    const words = lit(["b".repeat(100), "a".repeat(100), "c".repeat(100)]);
+    // The two texts of `reduce` have 200 and 300 code units.
+    expect(workOf(app("reduce", words, lit("concat")), texts)).toBe(2 + 3);
+    // Three new texts, and the three items of the sorted list.
+    expect(workOf(app("sortBy", words, lit({ by: "copy" })), texts)).toBe(3 + 3);
+    // `includes` stops at the second item.
+    expect(workOf(app("includes", words, lit("a".repeat(100))), texts)).toBe(2 * 7);
+  });
+
+  it("WORK.OP: a statement that is not a size stops each run with a limit, and one that throws is the error of the op [WORK.OP]", () => {
+    for (const op of ["negative", "noNumber", "noText"]) {
+      for (const r of tiers(onText(op), { ...at, ...texts, maxWork: 1e9 })) expect([op, error(r).code, r.work]).toEqual([op, "#WORK!", 1e9]);
+      // The limit `Infinity` measures a run and stops none, so the count shows the bad statement.
+      expect(workOf(onText(op), texts)).toBe(Number.POSITIVE_INFINITY);
+      for (const r of tiers(onText(op), { ...at, ...texts })) expect(value(r)).toBe("ab");
+    }
+    for (const r of tiers(onText("throws"), { ...at, ...texts, maxWork: 9 })) expect([error(r).code, r.work]).toEqual(["#CALC!", 0]);
+    // A part of an item is a whole item.
+    expect(workOf(onText("half"), texts)).toBe(1);
+  });
+
+  it("WORK.TEXT: a new text costs one point for each 100 code units, also a text of join [WORK.TEXT]", () => {
+    expect(workOf(app("concat", long(50), long(49)), texts)).toBe(0);
+    expect(workOf(app("concat", long(50), long(50)), texts)).toBe(1);
+    expect(workOf(app("concat", long(150), long(149)), texts)).toBe(2);
+    // The separators count too: 3 texts of 30 and 2 separators of 5.
+    const three = lit(["a", "b", "c"].map((c) => c.repeat(30)));
+    expect(workOf(app("join", three, lit("-----")), texts)).toBe(1);
+    expect(workOf(app("join", three, lit("----")), texts)).toBe(0);
+    expect(workOf(app("join", lit([]), long(500)), texts)).toBe(0);
+    expect(workOf(app("join", lit(["a"]), long(500)), texts)).toBe(0);
+    expect(workOf(app("join", lit([1]), long(500)), texts)).toBe(0);
+  });
+
+  it("WORK.TEXT V-105: a text that doubles at each `let` stops at the limit [WORK.TEXT] [WORK.LIMIT]", () => {
+    const twice: readonly ((x: Expr) => Expr)[] = [(x) => app("concat", x, x), (x) => app("join", app("fill", lit(2), x), lit(""))];
+    for (const grow of twice) {
+      let e: Expr = app("size", v("x40"));
+      for (let i = 40; i > 0; i--) e = let_({ [`x${String(i)}`]: grow(v(`x${String(i - 1)}`)) }, e);
+      for (const r of tiers(let_({ x0: lit("ab") }, e), { ...at, ...texts, maxWork: 1000 })) expect([error(r).code, r.work]).toEqual(["#WORK!", 1000]);
+    }
+  });
+
+  it("WORK.LIST WORK.TEXT V-105: no op of the table of the list ops makes a list or a text for no points [WORK.LIST] [WORK.TEXT]", () => {
+    const results = [...LIST_OPS].map((op) => {
+      const args = [v("xs"), ...(SECOND[op] === undefined ? [] : [SECOND[op]]), ...(op === "setNth" ? [lit("x")] : [])];
+      const r = evaluate(app(op, ...args), { ...at, ...texts, vars: { xs: listFor(op) }, maxWork: Number.POSITIVE_INFINITY });
+      return { op, made: isNew(value(r)), work: r.work };
+    });
+    expect(results.filter((r) => r.made && r.work === 0)).toEqual([]);
+    // The gate reads something: these ops make a new list or a new text.
+    expect(results.filter((r) => r.made).map((r) => r.op)).toEqual(expect.arrayContaining(["reduce", "join", "append", "flat", "group", "errors"]));
   });
 
   it("WORK.READ: a loop that reads a long list at each step stops at the limit [WORK.READ] [WORK.LIMIT]", () => {
