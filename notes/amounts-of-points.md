@@ -15,5 +15,5 @@ The first patch needs no new release, so it can go in alone. When the lockfile h
 2. Start `git apply notes/amounts-1-range.patch`, then `git apply notes/amounts-2-temperature.patch`.
 3. The second patch has the range `^0.7.0`. Put the number of the real release in the two `package.json` files and in the changeset.
 4. Start `pnpm install`, then the tests of `packages/domains`. Three tests fail when the release does not have the rule.
-5. Set the step of the changeset to `minor` with the second patch, because an error in place of a number is a breaking change.
+5. With the second patch, set the step of the changeset to `minor`. An error in place of a number is a breaking change.
 6. Delete this file and the patches in the same pull request.
