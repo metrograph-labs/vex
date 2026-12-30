@@ -1,7 +1,7 @@
 ---
-"@mark1russell7/vex": patch
-"@mark1russell7/vex-domains": patch
-"@mark1russell7/vex-testkit": patch
+"@mark1russell7/vex": minor
+"@mark1russell7/vex-domains": minor
+"@mark1russell7/vex-testkit": minor
 ---
 
 The limit of the work counts the lists and the texts that the ops of the domains make. A run with `maxWork` spends the points before the op starts, so a text that doubles at each `let` stops at the limit.
@@ -13,4 +13,4 @@ The limit of the work counts the lists and the texts that the ops of the domains
 
 A program with long texts, large graphs or vectors can need more points than before, and a program near its limit can give `#WORK!`. Measure it with `maxWork: Infinity`. A run without `maxWork` does not change.
 
-The step is a patch: before 1.0.0 a fix and a new optional field raise the last number. The release that counted the lists of the list ops was a patch too.
+The step is a minor: a program that stayed under its limit before can give `#WORK!`. Before 1.0.0, a breaking change raises the middle number.

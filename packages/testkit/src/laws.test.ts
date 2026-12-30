@@ -253,6 +253,9 @@ describe("the law checker finds a false claim (V-016)", () => {
     // Without the domain of its result, an op has no fixed result.
     expect(unstatedOps([Ops])).toEqual(["Ops.list", "Ops.text", "Ops.band"]);
     expect(unstatedOps([])).toEqual([]);
+    // Each method of a value is an op of this domain, and no method states a size.
+    const Methods = defineDomain({ name: "Methods", is: (u: unknown): u is NDVector => u instanceof NDVector, methods: "all", ops: { keys: { makes: "none" } } });
+    expect(unstatedOps([Methods, Band])).toEqual(["Methods.*"]);
   });
 
   it("a law of an op that the values do not have fails", async () => {

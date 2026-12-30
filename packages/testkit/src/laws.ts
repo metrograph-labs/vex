@@ -171,14 +171,18 @@ function makesProperty<D>(domain: AnyDomain, name: string, spec: OpSpec<unknown>
  * This function gives the ops of the domains that can make a large value and do not state its size (WORK.OP). Such an op
  * has no size rule `"scalar"` or `"fixed"`, and no field `makes`. A run with a limit does not count the result of such an
  * op. Thus a host that accepts the programs of others gives no domain with one.
+ *
+ * A domain with `methods: "all"` gives each method of its values as an op, and a method states no size. Such a domain is in
+ * the result with the name `Domain.*`.
  */
 export function unstatedOps(domains: readonly AnyDomain[]): readonly string[] {
-  return domains.flatMap((d) =>
-    Object.entries(d.ops).flatMap(([name, spec]) => {
+  return domains.flatMap((d) => [
+    ...Object.entries(d.ops).flatMap(([name, spec]) => {
       const rule = ruleOf(d, spec, domains);
       return rule === "scalar" || rule === "fixed" || spec.makes !== undefined ? [] : [`${d.name}.${name}`];
     }),
-  );
+    ...(d.methods === "all" ? [`${d.name}.*`] : []),
+  ]);
 }
 
 /**
