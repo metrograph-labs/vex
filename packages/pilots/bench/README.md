@@ -4,6 +4,7 @@ The pilot EXAMPLE.SCHEMA gives the schema of a collection from sample documents.
 
 - `schema-speed.ts` measures the warm interpreter. Each case runs 40 times after 10 runs, and the script gives the median.
 - `module-cost.ts` is the gate of the time of a print of each module of ireko against a fixed base commit (COMPILE.MODULE.COST). The speed gate runs it.
+- `module-cost-day.ts` is the gate of the same time against the main of the day, with a limit of 3 % for each module (COMPILE.MODULE.COST.DAY). It also gives the sum of the losses of the last ten merges.
 - `schema-cold.ts` measures the first sample in 10 new processes. It gives the median and the range of each part: `import`, `compile`, `first` and `second`.
 
 The job puts the numbers into the artifact `bench-report`, in `bench.txt`, `schema-speed.json` and `schema-cold.json`.

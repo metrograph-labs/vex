@@ -211,6 +211,9 @@ const stateOf = (name: string): readonly string[] => [`    let ${name} = G(c1);`
 /** This function gives the lines of `stateOf` after the rule, for the digits of a name. */
 const namedOf = (name: string): readonly string[] => [`    let { a: l${name}_a, b: l${name}_b } = G(c1);`, `    const n${name}_a = l${name}_b;`, `    ${failed(`n${name}_a`, `l${name}_b`)}`, `    l${name}_a = n${name}_a;`, `    use(l${name}_a);`];
 
+/** This function gives the lines with a test after the rule, for a check with the test `body`. */
+const partsLeft = (body: string): readonly string[] => fieldStates(new Map([["k_domain_P", `const k_domain_P = (x) => ((${body}) ? x : F());`]]), [...PASSED, ...loopOf("k_domain_P({ a: l1.a, b: y2.b })")]).filter((x) => x.includes("F()"));
+
 describe("COMPILE.MODULE.FIELDS: the lines", () => {
   it("COMPILE.MODULE.FIELDS: a new record sets its fields after its check", () => {
     expect(stepOf("k_domain_P(({ a: l1.b, b: l1.a + y2.a }))")).toStrictEqual(["    const n1_a = l1_b;", "    const n1_b = l1_a + y2.a;", `    ${failed("n1_a", "n1_b")}`, "    l1_a = n1_a;", "    l1_b = n1_b;"]);
@@ -300,6 +303,27 @@ describe("COMPILE.MODULE.FIELDS: the lines", () => {
 
   const step = "k_domain_P({ a: l1.a + 1, b: 2 })";
 
+  it("COMPILE.MODULE.FIELDS: a step has the same parts as in the tree of a parser", () => {
+    // A choice in the test, in the first way and in the second way. The names of the ways are in the text of the rule.
+    const block = (code: string): string => stepOf(code).map((x) => x.trim()).filter((x) => !x.includes("F()") && !x.startsWith("const ") && !/^l1_. = /.test(x)).join(" ");
+    expect(block(`p ? q ? ${step} : l1 : r ? l1 : ${step}`)).toBe("if (p) { if (q) { } else { } } else { if (r) { } else { } }");
+    expect(block(`p ? (q ? r ? l1 : ${step} : l1) : l1`)).toBe("if (p) { if (q) { if (r) { } else { } } else { } } else { }");
+    expect(block(`(p ? q : r) ? ${step} : l1`)).toBe("if (p ? q : r) { } else { }");
+    expect(block(`f(p ? 1 : 2) ? ${step} : l1`)).toBe("if (f(p ? 1 : 2)) { } else { }");
+    // A text and a record in a value can have the signs of the rule.
+    expect(stepOf('k_domain_P({ a: f(" ? , : }", { a: 1 }), b: [1, 2][0] })').slice(0, 2)).toStrictEqual(['    const n1_a = f(" ? , : }", { a: 1 });', "    const n1_b = [1, 2][0];"]);
+    // A value with a choice or a function stays in its field.
+    expect(stepOf("k_domain_P({ a: p ? 1 : 2, b: g((x) => x) })").slice(0, 2)).toStrictEqual(["    const n1_a = p ? 1 : 2;", "    const n1_b = g((x) => x);"]);
+    // Two parentheses beside each other are not one pair.
+    expect(stepOf("k_domain_P({ a: (p) + (q), b: ((q)) })").slice(0, 2)).toStrictEqual(["    const n1_a = (p) + (q);", "    const n1_b = q;"]);
+  });
+
+  it("COMPILE.MODULE.FIELDS.HELD: a part keeps its parentheses when a sign in it binds less than &&", () => {
+    expect(partsLeft("x.a > 0 && (x.b > 0 || x.a > 1) && (x.b < 9 && x.a < 9)")).toStrictEqual(["    if (!((n1_b > 0 || l1_a > 1) && n1_b < 9)) F();"]);
+    expect(partsLeft("x.a > 0 && (x.b ?? x.a)")).toStrictEqual(["    if (!((n1_b ?? l1_a))) F();"]);
+    expect(partsLeft("x.a > 0 && (x.b ? x.a : false)")).toStrictEqual(["    if (!((n1_b ? l1_a : false))) F();"]);
+  });
+
   it("COMPILE.MODULE.FIELDS: another use of the state stops the rule", () => {
     expect(fieldStates(DECLS, loopOf(step))).not.toStrictEqual(loopOf(step));
     for (const read of ["use(l1);", "use([...l1]);", "use(l1?.a);", "use(l1.c);", "l1 = y2;", "use(`${l1}`);", "return l1;", "use({ l1: 0 });"]) expect(fieldStates(DECLS, loopOf(step, read))).toStrictEqual(loopOf(step, read));
@@ -315,6 +339,17 @@ describe("COMPILE.MODULE.FIELDS: the lines", () => {
       "op_1({ a: 1, b: 2 })",
       "o.k_domain_P({ a: 1, b: 2 })",
       "k_domain_P({ a: 1, b: 2 }, 1)",
+      "k_domain_P()",
+      "{ a: 1, b: 2 }.c",
+      "true ? l1 : { a: 1, b: 2 }.c",
+      `p ? ${step} : this`,
+      `p ? ${step} : null`,
+      `p ? ${step} : 1`,
+      `p ? ${step} : f({})(y2)`,
+      "() => ({ a: 1, b: 2 })",
+      "y2 = { a: 1, b: 2 }",
+      "k_domain_P({ a: 1, b: (2, 3) })",
+      "k_domain_P({ a: 1, b })",
       "k_domain_P({ a: 1, b: 2 }); f()",
       "k_domain_P([{ a: 1, b: 2 }])",
       "k_domain_P({ ...y2, a: 1, b: 2 })",
