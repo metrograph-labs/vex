@@ -647,8 +647,8 @@ importers:
         specifier: ^5.3.0
         version: 5.3.1
       '@mark1russell7/text':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.2.0
+        version: 0.2.0
       '@mark1russell7/vex':
         specifier: workspace:*
         version: link:../core
@@ -742,8 +742,8 @@ importers:
         specifier: ^0.2.10
         version: 0.2.13
       '@mark1russell7/text':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.2.0
+        version: 0.2.0
       '@mark1russell7/vex-domains':
         specifier: workspace:*
         version: link:../domains
@@ -772,8 +772,8 @@ importers:
         specifier: ^0.2.10
         version: 0.2.13
       '@mark1russell7/text':
-        specifier: ^0.1.0
-        version: 0.1.0
+        specifier: ^0.2.0
+        version: 0.2.0
       '@mark1russell7/vex-domains':
         specifier: workspace:*
         version: link:../../packages/domains
@@ -2331,10 +2331,6 @@ packages:
 
   '@mark1russell7/text@0.0.6':
     resolution: {integrity: sha512-IwKQHx9U+k5AbEzZ8q4CxImQCuYXSFhvzMOSgy5UGYrZRIBO9RES7SYrXDrKqQFtMl5qD2QbibffevUPsrUW+A==}
-    engines: {node: '>=22.12'}
-
-  '@mark1russell7/text@0.1.0':
-    resolution: {integrity: sha512-R8saVzlGUie/wutlnTdX1Wvs49WUv5qe+joEoBFF6ENOecUIjRGRD2+vAD9hThETy6DTAUPFBc6tSOMRNn1pRA==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/text@0.2.0':
@@ -6944,8 +6940,6 @@ snapshots:
   '@mark1russell7/text@0.0.52': {}
 
   '@mark1russell7/text@0.0.6': {}
-
-  '@mark1russell7/text@0.1.0': {}
 
   '@mark1russell7/text@0.2.0': {}
 
