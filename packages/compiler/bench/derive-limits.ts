@@ -1,9 +1,13 @@
 /**
  * This script derives the limits of the compiler gate from the CI jobs in `limit-jobs.json`. With the log of a job of the
  * nightly or of the speed gate as an argument, it first adds the reads of that job to the file.
- * Give only jobs of main: a job of a pull request measures the code of that pull request.
+ * Give only jobs that measure the code of main: a job of a pull request measures the code of that pull request. A job of a
+ * pull request is good when its code of the compiler is the same as on main, as in an update of a dependency.
  *
- * - Start: node packages/compiler/bench/derive-limits.ts [<run>-<job>.txt ...]
+ * - Start: node packages/compiler/bench/derive-limits.ts [--case <case>] [<run>-<job>.txt ...]
+ * - The reads of a case of `OWN_JOBS` go to the file of that case, and the other reads go to `limit-jobs.json`. With
+ *   `--case shapes`, the script adds only the reads of that case.
+ * - A log with too few reads adds nothing. Then the script names the log, and its exit code is 1.
  * - A log comes from: gh api repos/<owner>/<repo>/actions/jobs/<job>/logs
  *
  * The script prints the table of `gate-limits.ts`, with the smallest regression that each row catches (`caughtOf`).
@@ -11,7 +15,7 @@
  */
 import { cpuEntry, heldOutCheck, heldOutRowText, processLimits, processNoiseCap, type HeldOutCheck, type JobReads, type MixedRule, type ProcessLimits } from "@mark1russell7/rigor-bench";
 import { readFileSync, writeFileSync } from "node:fs";
-import process from "node:process";
+import { parseArgs } from "node:util";
 import { addJobs, jobsByModel, jobsText, MINIMUM, modelKey, readLog, type JobFacts, type JobLog } from "../../core/bench/limit-rows.ts";
 import { LIMITS, RULE_CASES, type LimitCase } from "./gate-limits.ts";
 import { parseReads } from "./gate-reads.ts";
@@ -52,6 +56,42 @@ export const TWO_MODES: Readonly<Partial<Record<LimitCase, readonly string[]>>> 
 /** The cases with limits from jobs, in the order of the cases of `gate.ts`. */
 export const DERIVED: readonly LimitCase[] = (Object.keys(LIMITS) as LimitCase[]).filter((c) => !RULE_CASES.includes(c));
 
+/**
+ * The cases with a file of jobs of their own. The reads of `shapes` in `limit-jobs.json` end on 2026-12-20. The module became
+ * faster after that date in more than one change, and the last one is pull request 630 of 2026-12-29. Limits from the earlier
+ * reads let all of that gain go again. `shapes-jobs.json` has reads of the module after pull request 630 only: 2 nightly jobs
+ * of main, 6 jobs of pull request 635 and 5 jobs of updates of dependencies. Pull request 635 did not change the printed text.
+ */
+export const OWN_JOBS: Readonly<Partial<Record<LimitCase, string>>> = { shapes: "shapes-jobs.json" };
+
+/** The cases that the file of a case records next to that case. `shapesPlain` has a rule and no derivation, so its reads are a record. */
+const ALSO: Readonly<Partial<Record<LimitCase, readonly LimitCase[]>>> = { shapes: ["shapesPlain"] };
+
+/** The cases with limits from `limit-jobs.json`. */
+export const SHARED_JOBS: readonly LimitCase[] = DERIVED.filter((c) => OWN_JOBS[c] === undefined);
+
+/**
+ * The cases with no noise cap. The A/A band of `shapes` is wide on a model with a small cache, and its medians are steady: 1.02
+ * to 1.16 in 13 jobs. The cap from the jobs is 0.41. With it, 3 of 11 processes of the job on the 8370C are valid, so the gate
+ * can not decide that job with its 22 processes.
+ */
+export const NO_CAP: readonly LimitCase[] = ["shapes"];
+
+/** The title of each derived case and of each case of `ALSO` in `gate.ts`. The number of a case changes when a case comes before it, and its title does not. */
+const TITLES: readonly (readonly [LimitCase, RegExp])[] = [
+  ["nearest", /^the nearest other box, at each of \d+ keys$/u],
+  ["life", /^one step of the Game of Life /u],
+  ["linked", /^the radial module of ireko, .*, linked$/u],
+  ["nested", /^the radial module of ireko, .*, nested$/u],
+  ["tree", /^a tree module, /u],
+  ["shapes", /^the shapes module of ireko, /u],
+  ["shapesPlain", /^the shapes module of ireko with plain lists, /u],
+  ["share", /^the share of each value in the total$/u],
+];
+
+/** This function gives the case with a title of `gate.ts`, or undefined for a case with no reads in a file of jobs. */
+export const caseOf = (title: string): LimitCase | undefined => TITLES.find(([, form]) => form.test(title))?.[0];
+
 /** This function gives the reads of one case of one job in the form of rigor-bench. */
 export const readsOf = (job: LimitJob, c: string): JobReads => ({
   job: job.job,
@@ -59,27 +99,31 @@ export const readsOf = (job: LimitJob, c: string): JobReads => ({
 });
 
 /**
- * This function gives the record of one job from its log. A line of a process has its case and its number:
- * `  c0 p1 read {...}`. The result is undefined when a case has fewer than `K` reads, as in a run of one case.
+ * This function gives the record of one job from its log, with the reads of the cases `names`. A line of a process has its
+ * number and the title of its case: `  c0 p1 read {...}`. The result is undefined when a case has fewer than `K` reads, as in
+ * a run of one case.
  */
-export function compilerJob({ lines, ...facts }: JobLog): LimitJob | undefined {
-  const cases: Record<string, Read[]> = Object.fromEntries(DERIVED.map((c) => [c, []]));
+export function compilerJob({ lines, ...facts }: JobLog, names: readonly LimitCase[] = DERIVED): LimitJob | undefined {
+  const cases: Record<string, Read[]> = Object.fromEntries(names.map((c) => [c, []]));
   for (const line of lines) {
-    const m = /^ {2}c(\d+) p(\d+) (read .*)$/u.exec(line);
-    const read = parseReads(m?.[3] ?? "").reads[0];
-    if (read !== undefined) cases[DERIVED[Number(m?.[1])] ?? ""]?.push([Number(m?.[2]), read.ratio, ...read.aa]);
+    const m = /^ {2}c\d+ p(\d+) (read .*)$/u.exec(line);
+    const read = parseReads(m?.[2] ?? "").reads[0];
+    if (read !== undefined) cases[caseOf(read.case) ?? ""]?.push([Number(m?.[1]), read.ratio, ...read.aa]);
   }
   return Object.values(cases).every((reads) => reads.length >= K) ? { ...facts, lines: "read", cases } : undefined;
 }
 
 /** This function gives the noise cap of one case from the jobs of one group, or undefined when too few quiet jobs decide with it. */
-function groupCap(c: string, group: readonly LimitJob[]): number | undefined {
+export function groupCap(c: string, group: readonly LimitJob[]): number | undefined {
   const cap = processNoiseCap(
     group.map((j) => readsOf(j, c)),
     { k: K, bootstrap: { runs: 200 } },
   );
   return cap.source === "jobs" && cap.decideRate >= DECIDE ? cap.cap : undefined;
 }
+
+/** This function gives the noise cap of a row of the table: the cap of `groupCap`, or undefined for a case of `NO_CAP`. */
+const rowCap = (c: string, group: readonly LimitJob[]): number | undefined => ((NO_CAP as readonly string[]).includes(c) ? undefined : groupCap(c, group));
 
 /** This function gives the limits of one case from the jobs of one group, with a noise cap. With `modes`, it searches for two modes. */
 function groupLimits(c: string, group: readonly LimitJob[], noiseCap: number | undefined, modes = false): ProcessLimits {
@@ -139,12 +183,12 @@ function limitsOf(c: string, fit: ReturnType<typeof processLimits>): ProcessLimi
 export function deriveCase(jobs: readonly LimitJob[], c: string): Readonly<Record<string, ProcessLimits>> {
   const byModel = jobsByModel(jobs);
   const shared = jobs.filter((j) => j.only !== "model");
-  const capOfAll = groupCap(c, shared);
+  const capOfAll = rowCap(c, shared);
   const twoModes: readonly string[] = (TWO_MODES as Readonly<Record<string, readonly string[] | undefined>>)[c] ?? [];
   const rows = byModel
     .filter(([, group]) => group.length >= MINIMUM)
     .map(([model, group]) => {
-      const own = groupCap(c, group);
+      const own = rowCap(c, group);
       const later = group.some((j) => j.only === "model");
       return [model, groupLimits(c, group, later && own !== undefined && capOfAll !== undefined ? Math.max(own, capOfAll) : own, twoModes.includes(model))] as const;
     });
@@ -162,10 +206,13 @@ export function otherCheck(jobs: readonly LimitJob[], c: string, rules: OtherRul
   return otherChecks(jobs, c)(rules);
 }
 
-/** This function gives `otherCheck` of one case for any rules. It finds the noise cap one time only, because the cap is slow to find and does not depend on the rules. */
-export function otherChecks(jobs: readonly LimitJob[], c: string): (rules: OtherRules) => HeldOutCheck {
+/**
+ * This function gives `otherCheck` of one case for any rules. It finds the noise cap one time only, because the cap is slow to
+ * find and does not depend on the rules. `capOf` gives the cap: the cap of the row, or `groupCap` in the study of the rules.
+ */
+export function otherChecks(jobs: readonly LimitJob[], c: string, capOf: typeof groupCap = rowCap): (rules: OtherRules) => HeldOutCheck {
   const shared = jobs.filter((j) => j.only !== "model");
-  const noiseCap = groupCap(c, shared);
+  const noiseCap = capOf(c, shared);
   const group = modelsOf(shared);
   const reads = shared.map((j) => readsOf(j, c));
   return (rules) =>
@@ -194,21 +241,35 @@ export function caughtOf(jobs: readonly LimitJob[], c: string, model: string, li
 /** This function gives the text of the column "smallest regression caught". */
 const caughtText = (caught: number | undefined): string => (caught === undefined ? "no value" : `${(100 * caught).toFixed(1)} %`);
 
-/** The file of the jobs. */
-const JOBS_FILE = new URL("limit-jobs.json", import.meta.url);
+/** This function gives the file of the jobs of a case, or `limit-jobs.json` with no case. */
+const jobsFile = (c?: LimitCase): URL => new URL((c === undefined ? undefined : OWN_JOBS[c]) ?? "limit-jobs.json", import.meta.url);
 
-/** This function reads the jobs of `limit-jobs.json`. */
-export function readJobs(): readonly LimitJob[] {
-  return (JSON.parse(readFileSync(JOBS_FILE, "utf8")) as { readonly jobs: readonly LimitJob[] }).jobs;
+/** This function reads the jobs that give the limits of the case `c`. With no case, it reads `limit-jobs.json`. */
+export function readJobs(c?: LimitCase): readonly LimitJob[] {
+  return (JSON.parse(readFileSync(jobsFile(c), "utf8")) as { readonly jobs: readonly LimitJob[] }).jobs;
 }
 
 if (import.meta.main) {
-  const logs = process.argv.slice(2).flatMap((path) => compilerJob(readLog(path, readFileSync(path, "utf8"))) ?? []);
-  const jobs = addJobs(readJobs(), logs);
-  if (logs.length > 0) writeFileSync(JOBS_FILE, jobsText(READS, jobs));
-  console.info(`${String(jobs.length)} jobs, ${String(logs.length)} logs`);
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { case: { type: "string" } } });
+  const one = DERIVED.find((c) => c === values.case);
+  if (values.case !== undefined && (one === undefined || OWN_JOBS[one] === undefined)) throw new RangeError(`The case "${values.case}" has no file of its own.`);
+  const logs = positionals.map((path) => readLog(path, readFileSync(path, "utf8")));
+  const withFile = one === undefined ? DERIVED.filter((c) => OWN_JOBS[c] !== undefined) : [one];
+  // Each file of jobs takes the reads of its cases only.
+  for (const c of one === undefined ? [undefined, ...withFile] : withFile) {
+    const names = c === undefined ? SHARED_JOBS : [c, ...(ALSO[c] ?? [])];
+    const made = logs.map((log) => compilerJob(log, names));
+    const found = made.flatMap((j) => j ?? []);
+    if (found.length > 0) writeFileSync(jobsFile(c), jobsText(READS, addJobs(readJobs(c), found)));
+    for (const [i, j] of made.entries()) {
+      if (j !== undefined) continue;
+      console.error(`${positionals[i] ?? ""} has fewer than ${String(K)} reads of one of these cases: ${names.join(", ")}`);
+      process.exitCode = 1;
+    }
+  }
   for (const c of DERIVED) {
-    console.info(c);
+    const jobs = readJobs(c);
+    console.info(`${c}, ${String(jobs.length)} jobs`);
     const table = deriveCase(jobs, c);
     for (const [model, limits] of Object.entries(table)) {
       const own = jobs.filter((j) => cpuEntry(table as { readonly other: ProcessLimits }, j.cpu).model === model).length;

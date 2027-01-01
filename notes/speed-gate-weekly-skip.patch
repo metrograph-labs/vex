@@ -1,0 +1,16 @@
+diff --git a/.github/workflows/speed-gate.yml b/.github/workflows/speed-gate.yml
+index 15919a46..c06f0f7d 100644
+--- a/.github/workflows/speed-gate.yml
++++ b/.github/workflows/speed-gate.yml
+@@ -303,6 +303,8 @@ jobs:
+           needs: ${{ toJSON(needs) }}
+           # On the weekly schedule only the job modules runs (see "on:"), so the job gates is skipped by design. A skip is
+           # green only after a pass: the skip reads the last result of the checks "Speed gates <rep>" on the commit. A
+-          # failure fails the summary, and no result is a no read with a warning. On each other event a skipped job
+-          # gates fails the summary.
+-          last-result: ${{ github.event_name == 'schedule' && 'gates=Speed gates' || '' }}
++          # failure fails the summary, and no result is a no read with a warning. The job shape also does not start on the
++          # schedule, so its skip has the same rule. On each other event a skipped job fails the summary.
++          last-result: |
++            ${{ github.event_name == 'schedule' && 'gates=Speed gates' || '' }}
++            ${{ github.event_name == 'schedule' && 'shape=Shape speed' || '' }}
