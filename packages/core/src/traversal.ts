@@ -1,3 +1,4 @@
+import type { Monoid as FamilyMonoid } from "@mark1russell7/structures";
 import type { AnyDomain } from "./domain.ts";
 import { vexError, type VexError } from "./errors.ts";
 import { evaluateExpr, type FreeFn } from "./evaluate.ts";
@@ -6,16 +7,18 @@ import { vexList, type ListItem } from "./list.ts";
 import { fail, none, ok, toOptional, type Optional, type Result } from "./result.ts";
 import { space as spaces, type Space } from "./space.ts";
 
-/** A monoid: an associative `combine` with an identity element `empty`. */
-export interface Monoid<M> {
-  readonly empty: M;
-  readonly combine: (a: M, b: M) => M;
-}
+/**
+ * A monoid: an associative `combine` with an identity element `empty`. It is the `Monoid` of the family
+ * (`@mark1russell7/structures`), so `fold` takes each monoid of that package. The import is a type import only: the
+ * build copies the type into the declarations, so the package has no runtime dependency.
+ */
+export type Monoid<M> = FamilyMonoid<M>;
 
 /**
  * A monoid with the earlier name of its function, `concat`.
  *
- * @deprecated Use {@link Monoid}, which has the name `combine`. `fold` accepts the two forms.
+ * @deprecated since 0.22.0. Use {@link Monoid}, which has the name `combine`. `fold` accepts the two forms. Version 0.30.0
+ * removes this form, and the name `concat` of each entry of `monoids`.
  */
 export interface ConcatMonoid<M> {
   readonly empty: M;

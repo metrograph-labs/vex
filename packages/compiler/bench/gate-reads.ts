@@ -23,6 +23,9 @@ export interface GateRead {
   readonly limits: CpuEntry<ProcessLimits>;
 }
 
+/** The line of a run of `gate-processes.ts` with a process that broke. It starts with `FAIL`, but it is not the line of a case. */
+export const BROKEN_LINE = "FAIL a process of the gate did not end normally, or gave a read line that is not valid";
+
 /** The start of a read line. */
 const PREFIX = "read ";
 
