@@ -174,6 +174,9 @@ export class Color {
 /** This function gives the color with `f` of each color channel. The alpha does not change. */
 const withChannels = (c: Color, f: (channel: number) => number): Color => new Color(f(c.r), f(c.g), f(c.b), c.a);
 
+/** True if each item is a finite number. */
+const allFinite = (list: readonly unknown[]): boolean => list.every(Number.isFinite);
+
 /** The test for the values of `Color`, also of another copy of this package (DOMAIN.COPIES). */
 const isColor = markOf(Color, "Color");
 
@@ -182,6 +185,9 @@ export type ColorOps = OpTable<Color, "add" | "multiply" | "clamp" | "mix" | "lu
 
 /** An op of two colors, in each order. */
 const SYMMETRIC = { laws: ["commutative"], params: ["domain"], returns: "boolean" } as const;
+
+/** An op that gives a color. */
+const GIVES_COLOR = { returns: "domain" } as const;
 
 /** An op of one color that gives a number. */
 const MEASURE = { params: [], returns: "number" } as const;
@@ -192,16 +198,16 @@ export const ColorDomain: Domain<"Color", Color, ColorOps> = defineDomain<"Color
   // LOOP.SIZE.OPS: each value has a fixed size, so each op has a size rule.
   size: "fixed",
   is: isColor,
-  valid: (c: Color): boolean => c.toArray().every(Number.isFinite) && c.a >= 0 && c.a <= 1,
+  valid: (c: Color): boolean => allFinite(c.toArray()) && c.a >= 0 && c.a <= 1,
   show: String,
   encode: (c: Color): readonly number[] => c.toArray(),
   // COLOR.DECODE: only a list of three items has the alpha 1. Each other value gives the channel NaN, so the color is not valid.
-  decode: (u: unknown): Color => (Array.isArray(u) && [3, 4].includes(u.length) && u.every(Number.isFinite) ? new Color(...(u as [number, number, number, number?])) : Color.gray(Number.NaN)),
+  decode: (u: unknown): Color => (Array.isArray(u) && (u.length === 3 || u.length === 4) && allFinite(u) ? new Color(...(u as [number, number, number, number?])) : Color.gray(Number.NaN)),
   ops: {
-    add: { ...SYMMETRIC, laws: ["commutative", "associative"], identity: (): Color => Color.none, returns: "domain" },
-    multiply: { params: ["number"], returns: "domain" },
-    clamp: { params: ["number", "number"], returns: "domain", optional: 2 },
-    mix: { params: ["domain", "number", "string"], optional: 1, returns: "domain" },
+    add: { ...SYMMETRIC, laws: ["commutative", "associative"], identity: (): Color => Color.none, ...GIVES_COLOR },
+    multiply: { params: ["number"], ...GIVES_COLOR },
+    clamp: { params: ["number", "number"], optional: 2, ...GIVES_COLOR },
+    mix: { params: ["domain", "number", "string"], optional: 1, ...GIVES_COLOR },
     luminance: MEASURE,
     relativeLuminance: MEASURE,
     contrast: { ...SYMMETRIC, returns: "number" },
