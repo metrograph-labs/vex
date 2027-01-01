@@ -20,12 +20,15 @@ import { caseCount, flipVerdict, type Read } from "./flip-read.ts";
 /**
  * The cost of the fault: the measured arm has 4 calls in each call. Each limit of the speed gates is under 4 times its ratio.
  * In 16 CI jobs of 2026-12-29 to 2027-01-01, the case of the default path had the least room. Its smallest ratio times 4 was 1.17 times its limit.
+ * A faster program can take a case under that line. Then its limit lets a loss of 4 times pass, and the cure is a lower limit, not a larger cost.
  */
 const FAULT_TIMES = "4";
 
 /**
  * The count of the processes of each case in the read with the fault. A case fails when more than half of the count is above its
- * limit, and the fault moves each ratio above it. So 3 processes decide, and the read of all cases takes about 4 minutes, not 15.
+ * limit, and the fault moves each ratio above it. So 3 processes decide. A process with the fault takes about 8 seconds, so the read of all cases takes about 5 minutes, not 15.
+ * The clean read has the 11 processes of CI and takes about 6 minutes. Before the flip read each case, the two reads took 4.4 minutes
+ * of a job of 12 to 17 minutes. So the job now takes about 19 to 24 minutes of its 30.
  */
 const FAULT_PROCESSES = "3";
 
@@ -182,7 +185,7 @@ for (const gate of GATES) {
   const { green, red, failed, kept } = flipVerdict(clean, injected, gate.cases);
   console.info(`${red && green ? "ok" : "FAIL"} ${gate.name}: clean exit ${String(clean.code)}, with the fault exit ${String(injected.code)}, ${String(failed)} of ${String(gate.cases)} cases failed`);
   if (!green) console.error(`The clean read did not pass:\n${clean.text}`);
-  if (!red) console.error(`The read with the fault did not fail on each case. The cases that did not fail:\n${kept.join("\n")}\nThe read:\n${injected.text}`);
+  if (!red) console.error(`The read with the fault did not fail on each case. A case that stays ok has a limit that lets the cost pass: make the limit lower. The cases that did not fail:\n${kept.join("\n")}\nThe read:\n${injected.text}`);
   held &&= red && green;
 }
 const RULES: readonly (readonly [string, (dir: string) => FlipReads])[] = [
