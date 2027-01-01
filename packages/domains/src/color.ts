@@ -4,41 +4,38 @@ import { markOf } from "./mark.ts";
 /** The number of the range from `lo` to `hi` that is nearest to `channel`. */
 const within = (channel: number, lo = 0, hi = 255): number => Math.min(hi, Math.max(lo, channel));
 
-/** The two hex digits of a color channel. The channel is rounded and limited to the range from 0 to 255. `NaN` has no digits (COLOR.HEX). */
-const hexPart = (channel: number, name: string): string => {
-  if (Number.isNaN(channel)) throw new RangeError(`the channel ${name} is NaN`);
-  return within(Math.round(channel)).toString(16).padStart(2, "0");
-};
-
 /** This function gives an odd function from its part for the numbers from 0. The value of `-n` is the opposite of the value of `n`. */
 const mirrored = (f: (n: number) => number) => (n: number): number => Math.sign(n) * f(Math.abs(n));
 
-/** The linear value of an sRGB channel. The channel 255 gives 1. A channel below 0 gives the value below 0 of its opposite. */
-const toLinear = mirrored((channel) => {
-  const s = channel / 255;
-  // For integer channels, the sRGB threshold 0.04045 and the WCAG threshold 0.03928 give the same result.
-  return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-});
-
-/** The sRGB channel of a linear value: the inverse of `toLinear`. */
-const fromLinear = mirrored((s) => 255 * (s <= 0.0031308 ? s * 12.92 : 1.055 * s ** (1 / 2.4) - 0.055));
+/**
+ * The linear value of an sRGB part, where 1 is the channel 255. A part below 0 gives the value below 0 of its opposite.
+ * For integer channels, the sRGB threshold 0.04045 and the WCAG threshold 0.03928 give the same result.
+ */
+const toLinear = mirrored((s) => (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4));
 
 /** The linear value of a channel in the range from 0 to 255, for the luminance of WCAG 2.1. */
-const linear = (channel: number): number => toLinear(within(channel));
+const linear = (channel: number): number => toLinear(within(channel) / 255);
 
-/** The three color channels. An alpha after them has no effect. */
-type Triple = readonly [number, number, number, number?];
+/** The sRGB channel of a linear value: the inverse of `toLinear`, times 255. */
+const fromLinear = mirrored((s) => 255 * (s <= 0.0031308 ? s * 12.92 : 1.055 * s ** (1 / 2.4) - 0.055));
+
+/** The three color channels. */
+type Triple = readonly [number, number, number];
+
+/** The three color channels, and possibly an alpha after them. The functions of channels do not read the alpha. */
+type Channels = readonly [number, number, number, number?];
 
 /** The sum of three channels with the Rec. 709 weights. */
-const weigh = ([r, g, b]: Triple): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const weigh = ([r, g, b]: Channels): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
 /** The product of a matrix, as its three rows, and three numbers. */
 const times = (rows: readonly [Triple, Triple, Triple], [x, y, z]: Triple): Triple => rows.map(([a, b, c]) => a * x + b * y + c * z) as [number, number, number];
 
-const mapThree = ([x, y, z]: Triple, f: (n: number) => number): Triple => [f(x), f(y), f(z)];
+/** The three channels after `f`, which also gets the place of the channel. The alpha is not in the result. */
+const mapThree = ([x, y, z]: Channels, f: (n: number, i: number) => number): Triple => [f(x, 0), f(y, 1), f(z, 2)];
 
 /** The three channels as amounts of light. */
-const lightOf = (c: Triple): Triple => mapThree(c, toLinear);
+const lightOf = (c: Channels): Triple => mapThree(c, (n) => toLinear(n / 255));
 /** The three channels of the amounts of light: the inverse of `lightOf`. */
 const channelsOf = (c: Triple): Triple => mapThree(c, fromLinear);
 
@@ -49,7 +46,7 @@ const channelsOf = (c: Triple): Triple => mapThree(c, fromLinear);
 export type ColorSpace = "srgb" | "srgb-linear" | "oklab";
 
 /** The way of the three channels into each color space, and the way back. */
-const SPACES: Readonly<Record<ColorSpace, readonly [(c: Triple) => Triple, (c: Triple) => Triple]>> = {
+const SPACES: Readonly<Record<ColorSpace, readonly [(c: Channels) => Channels, (c: Triple) => Triple]>> = {
   srgb: [(c) => c, (c) => c],
   "srgb-linear": [lightOf, channelsOf],
   // OKLab is a linear map of the cube roots of the cone responses, so a linear mix of the roots is the mix in OKLab.
@@ -88,7 +85,7 @@ export class Color {
    */
   static fromHex(text: string): Color | undefined {
     const hex = text.trim().replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3");
-    const part = (i: number): number => Number.parseInt(hex.slice(i, i + 2), 16);
+    const part = (i: number): number => Number(`0x${hex.slice(i, i + 2)}`);
     return /^#[0-9a-f]{6}$/i.test(hex) ? new Color(part(1), part(3), part(5)) : undefined;
   }
 
@@ -114,11 +111,9 @@ export class Color {
     if (t === 0 || this.eq(o)) return this;
     if (t === 1) return o;
     const [into, back] = SPACES[space];
-    const m = (x: number, y: number): number => x + (y - x) * t;
-    const [x, y, z] = into(this.toArray());
     const to = into(o.toArray());
-    const [r, g, b] = back([m(x, to[0]), m(y, to[1]), m(z, to[2])]);
-    return new Color(r, g, b, m(this.a, o.a));
+    const [r, g, b] = back(mapThree(into(this.toArray()), (x, i) => x + ((to[i] as number) - x) * t));
+    return new Color(r, g, b, this.a + (o.a - this.a) * t);
   }
   /** The relative luminance (Rec. 709 weights) of the color channels. */
   luminance(): number {
@@ -137,9 +132,9 @@ export class Color {
    * background.
    */
   contrast(o: Color): number {
-    const a = this.relativeLuminance();
-    const b = o.relativeLuminance();
-    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const a = this.relativeLuminance() + 0.05;
+    const b = o.relativeLuminance() + 0.05;
+    return a > b ? a / b : b / a;
   }
   /**
    * The candidate with the highest WCAG 2.1 contrast on this color, for text on a colored fill. The first candidate
@@ -150,10 +145,15 @@ export class Color {
   }
   /**
    * The opaque hex text `#rrggbb` of the color. Each channel is rounded and limited to the range from 0 to 255. The
-   * alpha is not in the text. A channel `NaN` throws a `RangeError` that names the channel.
+   * alpha is not in the text. A channel `NaN` has no digits, so it throws a `RangeError` that names the channel (COLOR.HEX).
    */
   toHex(): string {
-    return `#${(["r", "g", "b"] as const).map((name) => hexPart(this[name], name)).join("")}`;
+    return `#${(["r", "g", "b"] as const)
+      .map((name) => {
+        if (Number.isNaN(this[name])) throw new RangeError(`the channel ${name} is NaN`);
+        return within(Math.round(this[name])).toString(16).padStart(2, "0");
+      })
+      .join("")}`;
   }
   /** True if the three channels and the alpha are equal. */
   eq(o: Color): boolean {
@@ -193,15 +193,12 @@ export const ColorDomain: Domain<"Color", Color, ColorOps> = defineDomain<"Color
   size: "fixed",
   is: isColor,
   valid: (c: Color): boolean => c.toArray().every(Number.isFinite) && c.a >= 0 && c.a <= 1,
-  show: (c: Color): string => c.toString(),
+  show: String,
   encode: (c: Color): readonly number[] => c.toArray(),
-  decode: (u: unknown): Color => {
-    // COLOR.DECODE: only a list of three items has the alpha 1. Each other value gives the channel NaN, so the color is not valid.
-    const list: readonly unknown[] = Array.isArray(u) ? u : [];
-    return (list.length === 3 || list.length === 4) && list.every(Number.isFinite) ? new Color(...(list as [number, number, number, number?])) : Color.gray(Number.NaN);
-  },
+  // COLOR.DECODE: only a list of three items has the alpha 1. Each other value gives the channel NaN, so the color is not valid.
+  decode: (u: unknown): Color => (Array.isArray(u) && [3, 4].includes(u.length) && u.every(Number.isFinite) ? new Color(...(u as [number, number, number, number?])) : Color.gray(Number.NaN)),
   ops: {
-    add: { laws: ["commutative", "associative"], identity: (): Color => Color.none, params: ["domain"], returns: "domain" },
+    add: { ...SYMMETRIC, laws: ["commutative", "associative"], identity: (): Color => Color.none, returns: "domain" },
     multiply: { params: ["number"], returns: "domain" },
     clamp: { params: ["number", "number"], returns: "domain", optional: 2 },
     mix: { params: ["domain", "number", "string"], optional: 1, returns: "domain" },

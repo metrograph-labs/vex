@@ -8,5 +8,5 @@
 export function markOf<T extends object>(type: { readonly prototype: T }, name: string): (u: unknown) => u is T {
   const mark = Symbol.for(`@mark1russell7/vex-domains/${name}`);
   Object.defineProperty(type.prototype, mark, { value: true });
-  return (u: unknown): u is T => typeof u === "object" && u !== null && mark in u;
+  return (u: unknown): u is T => (u as Readonly<Record<symbol, unknown>> | null | undefined)?.[mark] === true;
 }
