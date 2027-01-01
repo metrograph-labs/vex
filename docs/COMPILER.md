@@ -624,7 +624,7 @@ The start of an exception tells the two cases, not its class. A `TypeError` of a
 
 Each test of the compiler and of the pilots that compares values runs with `throw`. The file `packages/compiler/test/module-fault.setup.ts` sets the option. A test of the text of a module sets `value`.
 
-The file `packages/pilots/src/ireko-modules.ts` holds the input of each module of ireko. The script `scripts/ireko-module.ts` and the value tests read the same rows, so a value test prints the module of a build with `throw`. The rows of the five committed modules are `measure`, `place`, `shape`, `grid` and `radial`. The rows `layers` and `tree` have no committed file at this time, and their value tests use the table too.
+The file `packages/pilots/src/ireko-modules.ts` holds the input of each module of ireko. The script `scripts/ireko-module.ts` and the value tests read the same rows, so a value test prints the module of a build with `throw`. The six committed modules are `measure`, `place`, `shape`, `grid`, `radial` and `tree`. The other 10 rows have no committed file, and their value tests use the table too.
 
 This check examines the print of the compiler at the same commit. It does not examine the text of a committed file, because that text can be an older print. A fault that an older print holds stays in that file until the next build.
 
@@ -2268,6 +2268,8 @@ A run of a module compares each record, each list and each variable with the sch
 - A plain list that reads no key is one array for all the keys of a run. The caller promises that it does not change that array. For the shape of a node with 200 children, this removes 199 copies.
 - An input that breaks the promise gives a wrong value or an exception. It does not give a `VexContractError`.
 - With `dispatch` at `run`, the code reads the kinds of its input. Thus that option refuses `trust`.
+
+ireko keeps the schema of each input. Thus each module of ireko has `trust`, with two exceptions: `place` and `measure`. Their committed files have the checks, so these two prints change only in one step with the pin of ireko.
 
 #### Plain lists (COMPILE.MODULE.LIST.PLAIN)
 

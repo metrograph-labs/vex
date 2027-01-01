@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fitChild, GRID_LINKED, measureVars, NODE_FIXED_KIDS, placeTreeInput, plainRecord, RADIAL_TWO, treeInput } from "./inputs.ts";
 import { gridRun } from "./ireko-grid.ts";
 import { measureRecords } from "./ireko-measure.ts";
-import { fileText, IREKO_COMMITTED, IREKO_FILES, IREKO_NOT_COMMITTED, irekoName, irekoSource, isIrekoModule, loadModule, moduleDrift, type IrekoModule } from "./ireko-modules.ts";
+import { fileText, IREKO_COMMITTED, IREKO_FILES, IREKO_MODULES, IREKO_NOT_COMMITTED, irekoName, irekoSource, isIrekoModule, loadModule, moduleDrift, type IrekoModule } from "./ireko-modules.ts";
 import { radialRun } from "./ireko-radial.ts";
 import { treeRun } from "./ireko-tree.ts";
 
@@ -111,6 +111,13 @@ describe("the standalone modules of ireko (COMPILE.MODULE.FAULT)", () => {
     expect([...IREKO_COMMITTED, ...IREKO_NOT_COMMITTED].every((which) => !irekoSource(which, "throw").includes("import"))).toBe(true);
     expect(["grid", "layers", "measure", "place", "radial", "shape", "tree"].every(isIrekoModule)).toBe(true);
     expect(isIrekoModule("other")).toBe(false);
+  });
+
+  // ireko keeps the schema of each input, so these checks are only bytes in its bundle. `place` and `measure` lose them with
+  // the next pin of ireko: a print that changes alone makes its committed file old.
+  it("COMPILE.MODULE.INPUT: only the modules place and measure check their input", () => {
+    const checks = IREKO_MODULES.filter((which) => irekoSource(which, "value").includes("the records are not an array"));
+    expect(checks.toSorted()).toStrictEqual(["measure", "place"]);
   });
 
   it.each(IREKO_COMMITTED)("COMPILE.MODULE.FAULT: the module %s has the form with throw, and a build prints the other form", (which) => {

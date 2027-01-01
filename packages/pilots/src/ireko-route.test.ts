@@ -5,20 +5,17 @@ import * as fc from "fast-check";
 import { borderPoint, centerOf, contains } from "ireko";
 import { describe, expect, it } from "vitest";
 import { directedEdge, routeLattice, routeNodes, routerEdge } from "./inputs.ts";
+import { irekoRun } from "./ireko-modules.ts";
 import {
   AVOID_PROGRAM,
-  AVOID_SCHEMA,
   avoidRecords,
   avoidRun,
   cleaned,
   directionRecords,
   EDGE_DIRECTION_PROGRAM,
-  EDGE_DIRECTION_SCHEMA,
   LABEL_BOX_PROGRAM,
-  LABEL_BOX_SCHEMA,
   nodeRecords,
   OBSTACLES_PROGRAM,
-  OBSTACLES_SCHEMA,
   obstaclesRun,
   ORTHOGONAL_PROGRAM,
   ROUTE_DOMAINS,
@@ -567,13 +564,13 @@ describe("the ireko route pilot", () => {
     avoid: { interpreted: compile(AVOID_PROGRAM, { domains: ROUTE_DOMAINS }), generated: tiered(AVOID_PROGRAM, { domains: ROUTE_DOMAINS }) },
   };
   const modules = {
-    straight: moduleOf(STRAIGHT_PROGRAM, ROUTER_SCHEMA),
-    orthogonal: moduleOf(ORTHOGONAL_PROGRAM, ROUTER_SCHEMA),
+    straight: irekoRun("straight") as ModuleRun,
+    orthogonal: irekoRun("orthogonal") as ModuleRun,
     cleaned: moduleOf(cleaned(ORTHOGONAL_PROGRAM), ROUTER_SCHEMA),
-    direction: moduleOf(EDGE_DIRECTION_PROGRAM, EDGE_DIRECTION_SCHEMA),
-    label: moduleOf(LABEL_BOX_PROGRAM, LABEL_BOX_SCHEMA),
-    obstacles: moduleOf(OBSTACLES_PROGRAM, OBSTACLES_SCHEMA),
-    avoid: moduleOf(AVOID_PROGRAM, AVOID_SCHEMA),
+    direction: irekoRun("direction") as ModuleRun,
+    label: irekoRun("label") as ModuleRun,
+    obstacles: irekoRun("obstacles") as ModuleRun,
+    avoid: irekoRun("avoid") as ModuleRun,
   };
 
   it("COMPILE.TIERED: tier 2 takes each program", () => {
