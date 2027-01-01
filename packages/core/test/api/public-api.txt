@@ -894,10 +894,7 @@ export interface ModuleForm {
 }
 
 ### .#Monoid
-export interface Monoid<M> {
-  readonly empty: M;
-  readonly combine: (a: M, b: M) => M;
-}
+export type Monoid<M> = Monoid$1<M>;
 
 ### .#Monotone
 export type Monotone = "up" | "down";

@@ -308,6 +308,9 @@ importers:
       '@mark1russell7/rigor-statistics':
         specifier: ^0.2.11
         version: 0.2.51
+      '@mark1russell7/structures':
+        specifier: ^0.2.0
+        version: 0.2.0
       '@types/node':
         specifier: ^26.6.4
         version: 26.6.12

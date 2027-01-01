@@ -147,9 +147,14 @@ console.info("package check: the tarballs install, import and run");
   await checkColorSize(join(app, "node_modules/@mark1russell7/vex-domains/build/index.js"));
   await checkSheet(join(app, "node_modules/@mark1russell7/vex-sheet"));
   await checkCommand(join(app, "node_modules/@mark1russell7/vex-mcp/build/main.js"));
-  // The type Optional comes from a dev dependency, so the declarations must hold a copy of it, not an import.
-  const dts = readFileSync(join(app, "node_modules/@mark1russell7/vex/build/index.d.ts"), "utf8");
-  if (dts.includes('"@mark1russell7/optional"')) throw new Error("the declarations of @mark1russell7/vex import @mark1russell7/optional");
+  // The types Optional and Monoid come from dev dependencies, so the build must hold a copy of each, not an import.
+  const build = join(app, "node_modules/@mark1russell7/vex/build");
+  for (const file of readdirSync(build).filter((name) => name.endsWith(".d.ts") || name.endsWith(".js"))) {
+    const text = readFileSync(join(build, file), "utf8");
+    for (const name of ["@mark1russell7/optional", "@mark1russell7/structures"]) {
+      if (text.includes(`"${name}"`)) throw new Error(`the file ${file} of @mark1russell7/vex imports ${name}`);
+    }
+  }
   // The kernel of coeval is the one runtime dependency of @mark1russell7/vex (decision D13 in docs/REVIEW.md).
   const manifest = JSON.parse(readFileSync(join(app, "node_modules/@mark1russell7/vex/package.json"), "utf8")) as { readonly dependencies?: Readonly<Record<string, string>> };
   if (JSON.stringify(Object.keys(manifest.dependencies ?? {})) !== JSON.stringify(["@mark1russell7/coeval"])) {

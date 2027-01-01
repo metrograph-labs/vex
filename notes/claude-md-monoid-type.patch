@@ -1,0 +1,13 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index c607e524..ad3149db 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -23,7 +23,7 @@ Write all prose of this repository in the style of ASD-STE100 Simplified Technic
+ - Each package has a `tsconfig.test.json`. `pnpm typecheck` checks the source and the tests.
+ - `@mark1russell7/vex` has one runtime dependency: `@mark1russell7/coeval`, the kernel of the family (decision D13 in `docs/REVIEW.md`). Other packages depend on it, and it depends on none of them.
+ - The kernel checks and analyzes the documents, and it is the reference tier. Do not copy its machinery into Vex. Put each generic part into coeval.
+-- The type `Optional` comes from `@mark1russell7/optional`, the Optional of the family. It is a dev dependency, and the build copies the type into the declarations.
++- The types `Optional` and `Monoid` come from `@mark1russell7/optional` and `@mark1russell7/structures`, the homes of the family. They are dev dependencies, and the build copies the types into the declarations.
+ - The published packages are `@mark1russell7/vex`, `@mark1russell7/vex-domains`, `@mark1russell7/vex-testkit`, `@mark1russell7/vex-compiler` and `@mark1russell7/vex-mcp`. The other packages are private. `@mark1russell7/vex-sheet` is private until its first publish.
+ - The first four packages have one version. `@mark1russell7/vex-mcp` has its own version.
+ 
