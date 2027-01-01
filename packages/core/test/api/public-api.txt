@@ -258,6 +258,7 @@ some: .#some
 space: .#space
 splitLimit: .#splitLimit
 stepError: .#stepError
+takesCount: .#takesCount
 toDocument: .#toDocument
 toKernelError: .#toKernelError
 toOptional: .#toOptional
@@ -940,6 +941,7 @@ export interface OpSpec<D = never> {
   readonly identity?: () => D;
   readonly liftScalar?: boolean | readonly boolean[];
   readonly params?: readonly ParamKind[];
+  readonly optional?: number;
   readonly returns?: ReturnKind;
   readonly size?: SizeRule;
   readonly makes?: "none" | ((self: D, ...args: never[]) => MadeSize);
@@ -1414,6 +1416,7 @@ export declare const errorText: {
   readonly needsArguments: (op: string) => ErrorText;
   readonly notBoolean: (op: string, i: number, value: unknown) => ErrorText;
   readonly badParam: (op: string, i: number, value: unknown, kind: ParamKind, domain: string) => ErrorText;
+  readonly badCount: (op: string, most: number, optional: number, got: number) => ErrorText;
   readonly noValue: (op: string) => ErrorText;
   readonly notFinite: (op: string, value: number) => ErrorText;
   readonly invalid: (op: string, domain: string) => ErrorText;
@@ -1682,6 +1685,9 @@ export declare function splitLimit(e: ExprOf<"iterate">): readonly [ExprOf<"each
 
 ### .#stepError
 export declare function stepError(e: Expr, opts?: StepOptions): string | undefined;
+
+### .#takesCount
+export declare function takesCount(spec: Pick<OpSpec, "params" | "optional">, count: number): boolean;
 
 ### .#toDocument
 export declare function toDocument(e: Expr, domains?: readonly AnyDomain[]): Result<Envelope$1>;

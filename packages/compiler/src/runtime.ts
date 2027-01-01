@@ -31,6 +31,7 @@ import {
   noKeyError,
   resolveAddr,
   safeIs,
+  takesCount,
   vexError,
   vexList,
   worstRow,
@@ -41,6 +42,7 @@ import {
   type ErrorText,
   type FixedMove,
   type FreeFn,
+  type OpSpec,
   type ParamKind,
   type Position,
   type Result,
@@ -117,13 +119,14 @@ const kept = (keys: readonly unknown[]): boolean => keys.every((k) => (typeof k 
  * - `valid`: a check `valid` threw. `a` is the thrown value, and `b` the name of the domain.
  * - `bad`: a result failed its checks, and `a` is the result.
  * - `param`: an argument has the wrong kind, and `a` is a `ParamFailure`.
+ * - `count`: the op does not take the number of the arguments. `a` is the spec of the op, and `b` the number.
  * - `no-op`: no domain and no function has the op. `a` tells if the op has a receiver, and `b` is the receiver.
  * - `no-step`: no domain gives a step of `reduce`, and `a` is the accumulator.
  * - `no-handler`: an extension has no handler.
  * - `foreign`: a handler gave an error, and `a` is the error.
  * - `list`: a list op or `fill` gave an error of its own, and `a` is the error.
  */
-type Detail = "threw" | "lift" | "valid" | "bad" | "param" | "no-op" | "no-step" | "no-handler" | "foreign" | "list";
+type Detail = "threw" | "lift" | "valid" | "bad" | "param" | "count" | "no-op" | "no-step" | "no-handler" | "foreign" | "list";
 
 /** An argument of an op that does not have the kind of its parameter. */
 interface ParamFailure {
@@ -251,9 +254,10 @@ export function createRuntime(options: RuntimeOptions): Runtime {
     return value;
   };
 
-  // The call of an op, as `#call` of the interpreter: the lift of numbers, the kinds of the parameters, the call, and
+  // The call of an op, as `#call` of the interpreter: the number of the arguments, the lift of numbers, the kinds of the parameters, the call, and
   // the checks of the result.
   const invoke = (e: Entry, call: (args: readonly unknown[]) => unknown, rest: readonly unknown[]): unknown => {
+    if (!takesCount(e.spec, rest.length)) return record("count", e.spec, rest.length);
     const lift = e.spec.liftScalar;
     const from = e.domain.fromScalar;
     let args = rest;
@@ -339,6 +343,10 @@ export function createRuntime(options: RuntimeOptions): Runtime {
       case "param": {
         const p = e.a as ParamFailure;
         return at(errorText.badParam(op, p.index, p.value, p.kind, p.domain));
+      }
+      case "count": {
+        const spec = e.a as OpSpec;
+        return at(errorText.badCount(op, spec.params?.length ?? 0, spec.optional ?? 0, e.b as number));
       }
       case "no-step":
         return at(errorText.noStep(op, e.a));

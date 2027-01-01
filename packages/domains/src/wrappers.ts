@@ -1,4 +1,5 @@
 import { defineDomain, type Domain, type OpTable } from "@mark1russell7/vex";
+import { markOf } from "./mark.ts";
 
 /** A wrapper around a function. Its op `invoke` calls the function. It shows how a domain can hold behavior. */
 export class Fn {
@@ -12,14 +13,18 @@ export class Fn {
   }
 }
 
+/** The test for the values of `Fn`, also of another copy of this package (DOMAIN.COPIES). */
+const isFn = markOf(Fn, "Fn");
+
 /** The ops of `FnDomain`. */
 export type FnOps = OpTable<Fn, "invoke">;
 
 /** The domain of function wrappers. */
 export const FnDomain: Domain<"Fn", Fn, FnOps> = defineDomain<"Fn", Fn, FnOps>({
   name: "Fn",
-  is: (u: unknown): u is Fn => u instanceof Fn,
-  // LOOP.SIZE.OPS: `invoke` calls a function of the value, so it has no size rule.
+  is: isFn,
+  // LOOP.SIZE.OPS: `invoke` calls a function of the value, so it has no size rule. CALL.COUNT: the function can take each number of arguments, so the op
+  // declares no parameters.
   ops: { invoke: {} },
 });
 
@@ -58,14 +63,17 @@ export class Maybe<T> {
   }
 }
 
+/** The test for the values of `Maybe`, also of another copy of this package (DOMAIN.COPIES). */
+const isMaybe = markOf(Maybe, "Maybe");
+
 /** The ops of `MaybeDomain`. */
 export type MaybeOps = OpTable<Maybe<unknown>, "isTop" | "isBottom" | "map" | "chain" | "valueOr">;
 
 /** The domain of `Maybe` values. */
 export const MaybeDomain: Domain<"Maybe", Maybe<unknown>, MaybeOps> = defineDomain<"Maybe", Maybe<unknown>, MaybeOps>({
   name: "Maybe",
-  is: (u: unknown): u is Maybe<unknown> => u instanceof Maybe,
+  is: isMaybe,
   // LOOP.SIZE.OPS: `map` and `chain` call a function of the value, so they have no size rule. WORK.OP: `valueOr` gives a
   // value that is there already.
-  ops: { isTop: { size: "scalar" }, isBottom: { size: "scalar" }, map: {}, chain: {}, valueOr: { size: { size: [1, 1] }, makes: "none" } },
+  ops: { isTop: { params: [], size: "scalar" }, isBottom: { params: [], size: "scalar" }, map: { params: ["any"] }, chain: { params: ["any"] }, valueOr: { params: ["any"], size: { size: [1, 1] }, makes: "none" } },
 });

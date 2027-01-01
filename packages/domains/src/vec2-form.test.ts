@@ -38,7 +38,7 @@ describe("the form of Vec2Domain in a module (COMPILE.MODULE.FORM)", () => {
   it("COMPILE.MODULE.FORM: each method op of the domain has a function of the form", () => {
     const methods = Object.entries(Vec2Domain.ops).flatMap(([name, spec]) => ("fn" in spec ? [] : [name]));
     expect(Object.keys(formOps).toSorted()).toStrictEqual(methods.toSorted());
-    expect(methods).toHaveLength(45);
+    expect(methods).toHaveLength(46);
   });
 
   for (const name of Object.keys(formOps)) {

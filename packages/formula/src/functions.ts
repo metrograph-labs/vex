@@ -56,22 +56,37 @@ export const BUILT_IN_NAMES: ReadonlySet<string> = new Set(BUILT_INS.map((f) => 
 const RECEIVER: Readonly<Record<string, string>> = { Num: "number", Bool: "test", Text: "text", Vec2: "vector", Color: "color", Angle: "angle" };
 const PARAM: Readonly<Record<ParamKind, string>> = { domain: "value", number: "number", boolean: "test", string: "text", any: "value" };
 
-/** The op names of the standard domains, by their name in small letters. */
-export const OP_NAMES: ReadonlyMap<string, string> = new Map(FORMULA_DOMAINS.flatMap((d) => Object.keys(d.ops).map((op) => [op.toLowerCase(), op] as const)));
+/**
+ * The ops whose function has another name (FORMULA.ROUNDING). `MOD` and `ROUND` give the answers of a spreadsheet, so they
+ * are the ops `floorMod` and `roundHalfAway`. The ops `mod` and `round` have names of their own.
+ */
+const SPREADSHEET: ReadonlyMap<string, string> = new Map([
+  ["floorMod", "MOD"],
+  ["mod", "TRUNCMOD"],
+  ["roundHalfAway", "ROUND"],
+  ["round", "ROUNDHALFUP"],
+]);
+
+/** This function gives the function name of an op, in capital letters. Each op has one name. */
+export const functionName = (op: string): string => SPREADSHEET.get(op) ?? op.toUpperCase();
+
+/** The op names of the standard domains, by the name of their function in small letters. */
+export const OP_NAMES: ReadonlyMap<string, string> = new Map(FORMULA_DOMAINS.flatMap((d) => Object.keys(d.ops).map((op) => [functionName(op).toLowerCase(), op] as const)));
 
 /** One entry for each op name of the standard domains that is not a built-in function. */
 function opFunctions(): readonly FunctionInfo[] {
   const byName = new Map<string, { signature: string; domains: string[]; op: string }>();
   for (const d of FORMULA_DOMAINS) {
     for (const [op, spec] of Object.entries(d.ops)) {
-      const name = op.toUpperCase();
+      const name = functionName(op);
       if (BUILT_IN_NAMES.has(name)) continue;
       const entry = byName.get(name);
       if (entry !== undefined) {
         entry.domains.push(d.name);
         continue;
       }
-      const params = ((spec as { params?: readonly ParamKind[] }).params ?? []).map((p) => PARAM[p]);
+      const { params: kinds = [], optional = 0 } = spec as { params?: readonly ParamKind[]; optional?: number };
+      const params = kinds.map((p, i) => (i < kinds.length - optional ? PARAM[p] : `[${PARAM[p]}]`));
       byName.set(name, { signature: `${name}(${[RECEIVER[d.name] ?? "value", ...params].join(", ")})`, domains: [d.name], op });
     }
   }

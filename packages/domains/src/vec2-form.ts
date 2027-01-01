@@ -72,5 +72,6 @@ export const VEC2_FORM: ModuleForm = {
     allLessThan: { fn: (a: Plain, n: number): boolean => a.x < n && a.y < n },
     anyGreaterThan: { fn: (a: Plain, n: number): boolean => a.x > n || a.y > n },
     allGreaterThan: { fn: (a: Plain, n: number): boolean => a.x > n && a.y > n },
+    roundHalfAway: { fn: (a: Plain): Plain => ({ x: Math.sign(a.x) * Math.round(Math.abs(a.x)), y: Math.sign(a.y) * Math.round(Math.abs(a.y)) }) },
   },
 };

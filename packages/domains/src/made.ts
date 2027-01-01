@@ -73,6 +73,9 @@ export const stringUnits = (value: unknown): number =>
     (u) => (Array.isArray(u) ? (u as readonly unknown[]) : []),
   );
 
+/** This function gives the length of a key in a path: a point and a backslash get a backslash before them (JSON.LEAVES). */
+const pathUnits = (key: string): number => key.length + key.split(/[.\\]/).length - 1;
+
 /**
  * This function gives the number of the leaves of an object at a depth, and the number of the code units of their paths
  * (JSON.LEAVES). An object that is in many places of the value has one count for each depth.
@@ -91,11 +94,11 @@ export function leavesSize(root: object, depth: number): { readonly items: numbe
       const inner = left > 1 && isObject(x) && !Array.isArray(x) ? at(x, left - 1) : undefined;
       if (inner === undefined || inner.items === 0) {
         items++;
-        text += key.length;
+        text += pathUnits(key);
       } else {
         // The path of an inner leaf has the key and a point before it.
         items += inner.items;
-        text += inner.text + inner.items * (key.length + 1);
+        text += inner.text + inner.items * (pathUnits(key) + 1);
       }
     }
     const size = { items, text };

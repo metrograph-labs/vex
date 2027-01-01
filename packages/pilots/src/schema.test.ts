@@ -28,7 +28,9 @@ describe("the schema pilot", () => {
       { path: "z", kinds: ["array<number|null|string|array|object>", "null"], count: 2 },
       { path: "e", kinds: ["array"], count: 1 },
       { path: "a.b", kinds: ["number"], count: 1 },
-      { path: "x.y", kinds: ["number", "string"], count: 1 },
+      // The key with a point and the two nested keys have different paths (JSON.LEAVES).
+      { path: "x\\.y", kinds: ["number"], count: 1 },
+      { path: "x.y", kinds: ["string"], count: 1 },
     ];
     expect(schemaOf(docs)).toEqual(expected);
     expect(schemaReference(docs)).toEqual(expected);
@@ -38,8 +40,8 @@ describe("the schema pilot", () => {
     const docs = SCHEMA_ODD_KEYS;
     const expected: JsonFieldSchema[] = [
       { path: "__proto__.p", kinds: ["number"], count: 1 },
-      // After an empty key, the path has no dot.
-      { path: "q", kinds: ["array<null>"], count: 1 },
+      // An empty key is a part of the path.
+      { path: ".q", kinds: ["array<null>"], count: 1 },
       { path: "constructor", kinds: ["string"], count: 1 },
     ];
     expect(schemaOf(docs)).toEqual(expected);

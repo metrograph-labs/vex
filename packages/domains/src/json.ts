@@ -118,7 +118,9 @@ export const JsonDomain: Domain<"Json", JsonValue, JsonOps> = defineDomain<"Json
             continue;
           }
           const x = top.at[key];
-          const path = top.prefix === "" ? key : `${top.prefix}.${key}`;
+          // A point and a backslash in a key get a backslash before them, so two paths never have the same text.
+          const name = key.replaceAll("\\", "\\\\").replaceAll(".", "\\.");
+          const path = top.level === 1 ? name : `${top.prefix}.${name}`;
           let kind: JsonItemKind;
           if (x === null || x === undefined) kind = "null";
           else if (Array.isArray(x)) kind = "array";

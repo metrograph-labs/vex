@@ -3,9 +3,10 @@
  * different value in each channel of a color, and the hooks `is`, `encode` and `decode`. Each row gives the exact
  * result, so a change of a comparison or of an arithmetic operator fails a row.
  */
+import { parse } from "@mark1russell7/vex";
 import { describe, expect, it } from "vitest";
 import { Color, ColorDomain } from "./color.ts";
-import { NumRecordDomain } from "./ndvector.ts";
+import { NDVectorDomain, NumRecordDomain } from "./ndvector.ts";
 import { BoolDomain, NumDomain } from "./scalars.ts";
 import { TextDomain } from "./text.ts";
 import { Vec2, Vec2Domain } from "./vec2.ts";
@@ -129,11 +130,34 @@ describe("TextDomain", () => {
 });
 
 describe("Vec2Domain", () => {
-  it("decodes a list, and gives NaN for a missing or wrong component", () => {
+  it("V-107 VEC.DECODE: decodes a list of two finite numbers, and another value gives an error", () => {
     const decode = Vec2Domain.decode;
     if (decode === undefined) throw new Error("Vec2Domain has no decode");
     expect(decode([1, 2])).toEqual(v(1, 2));
-    const bad = decode([1, "2"]);
-    expect([bad.x, Number.isNaN(bad.y)]).toEqual([1, true]);
+    expect(decode([-0, 2.5])).toEqual(v(-0, 2.5));
+    for (const bad of [[1, "2"], ["1", "2"], [1], [1, 2, 3], [], [1, null], [1, Number.NaN], "12", null, { x: 1, y: 2 }]) expect(() => decode(bad), `the value ${JSON.stringify(bad)}`).toThrow("a 2D vector is a list of two finite numbers");
+  });
+});
+
+/** This function parses a program with one value of a domain, and it gives the text of an error. */
+const read = (domain: string, value: unknown): unknown => {
+  const r = parse(JSON.stringify({ tag: "lit", value: { $vex: "domain", domain, value } }), [Vec2Domain, NDVectorDomain]);
+  return r.ok ? "a program" : `${r.error.code} ${String(r.error.thrown)}`;
+};
+
+describe("NDVectorDomain", () => {
+  it("V-107 VEC.DECODE: decodes an object of finite numbers, and another value gives an error", () => {
+    const decode = NDVectorDomain.decode;
+    if (decode === undefined) throw new Error("NDVectorDomain has no decode");
+    expect(decode({ a: 1, b: -2.5 }).toJSON()).toEqual({ a: 1, b: -2.5 });
+    expect(decode({}).keys()).toEqual([]);
+    for (const bad of [null, 5, true, "ab", [], [1, 2], { a: null }, { a: "5" }, { a: 1, b: true }, { a: { b: 1 } }, { a: Number.NaN }]) expect(() => decode(bad), `the value ${JSON.stringify(bad)}`).toThrow("a vector is an object whose values are finite numbers");
+  });
+
+  it("V-107 VEC.DECODE: a program from JSON with a wrong vector is an error, and no vector", () => {
+    expect(read("NDVector", { a: 5 })).toBe("a program");
+    expect(read("Vec2", [1, 2])).toBe("a program");
+    expect(read("NDVector", { a: "5" })).toBe("#CALC! TypeError: a vector is an object whose values are finite numbers");
+    expect(read("Vec2", [1, 2, 3])).toBe("#CALC! TypeError: a 2D vector is a list of two finite numbers");
   });
 });

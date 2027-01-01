@@ -141,6 +141,7 @@ Since decision D13 of coeval, the kernel is the core of Vex. It checks and analy
 - **[CALL.RECEIVER]** A receiver that no domain accepts gives `#VALUE!`, if no free function has the name of the op.
 - **[CALL.FREE]** A free function applies when no domain accepts the receiver.
 - **[CALL.PARAMS]** If an op declares the kinds of its parameters, an argument of the wrong kind gives `#VALUE!`.
+- **[CALL.COUNT]** An op that declares its parameters takes one argument for each parameter. The last `optional` parameters can be absent. Another count of arguments gives `#VALUE!`, and the op does not start. An op without declared parameters takes each count of arguments.
 - **[CALL.LIFT]** If an op declares `liftScalar`, the interpreter changes each number argument into a domain value with `fromScalar`.
 - **[CALL.THROW]** An op that throws gives `#CALC!`. The error keeps the thrown value. A full call stack gives `#DEPTH!` (EVAL.DEPTH).
 - **[CALL.RESULT]** An op result that is `undefined` or `null` gives `#CALC!`. A number that is not finite, or a domain value that fails the `valid` check of its domain, gives `#NUM!`.
@@ -312,6 +313,7 @@ A program can need more time than a host has, although each of its loops is in i
 ## 7. Domains
 
 - **[DOMAIN.OWNED]** A domain owns its op table. `defineDomain` does not change a class or a prototype, and an import has no side effects.
+- **[DOMAIN.COPIES]** A program can load two copies of `@mark1russell7/vex-domains`. Each class of the package has a shared mark, so a domain accepts the values of each copy. A domain refuses plain data with the same fields.
 - **[DOMAIN.LAWS]** Each law that a domain declares holds for the values of the domain. `@mark1russell7/vex-testkit` checks each law with property tests.
 - **[KIND.PRIMITIVE]** A domain with `primitive` accepts each value of that JavaScript type, and no other value. The law checker of the test kit checks it.
 - **[KIND.RETURNS]** An op with `returns` gives a result of that kind, or an error. The law checker checks each such op on random values. The kind `domain:Name` is a value of the domain `Name`, for example the op `xy` of `NumDomain` gives a value of `XYDomain`. The law checker checks such an op when its option `domains` has that domain.
@@ -342,7 +344,7 @@ A layout rule often works along a main axis and a cross axis, for example the to
 - **[JSON.KIND]** `kind(v)` gives the kind of a JSON value: `"boolean"`, `"number"`, `"string"`, `"array"` or `"object"`.
 - **[JSON.KINDS]** `kinds(c)` gives the kind of each item of an array, in order, or of each field of an object, in the order of `fields`. A `null`, an `undefined` or a hole gives `"null"`. The result is an array with the repeats, and the list ops read it (LIST.ARRAY). An item that is not a JSON value gives `#CALC!`.
 - **[JSON.FIELDS]** `fields(o)` gives the keys of the object `o`, in the order of `Object.keys`. An array or another receiver that is not an object gives `#CALC!`.
-- **[JSON.LEAVES]** `leaves(o, depth)` gives the leaves of the object `o`, in the order of a walk over its own fields, as `fields` reads them. The walk goes into an object with fields when the path of its field has fewer than `depth` keys. Each leaf is a record `{ path, kind, value }` with the kind of `kinds`, and a `"null"` leaf has no `value`. A path joins the keys with `.`, but after an empty path it is the key alone. A number `depth` that is not a whole number from 1 to 100 gives `#CALC!`. A receiver that is not an object, and a value that is not JSON, give `#CALC!` too.
+- **[JSON.LEAVES]** `leaves(o, depth)` gives the leaves of the object `o`, in the order of a walk over its own fields, as `fields` reads them. The walk goes into an object with fields when the path of its field has fewer than `depth` keys. Each leaf is a record `{ path, kind, value }` with the kind of `kinds`, and a `"null"` leaf has no `value`. A path joins the keys with `.`. A backslash or a point in a key gets a backslash before it, and an empty key is a part too. Thus two different lists of keys have different paths. A number `depth` that is not a whole number from 1 to 100 gives `#CALC!`. A receiver that is not an object, and a value that is not JSON, give `#CALC!` too.
 - **[JSON.FIELD]** `field(o, k)` gives the value of the own field `k` of the object `o`. A missing key, a field that is `null`, a key that is not a text and a receiver that is not an object give `#CALC!`. Thus an inherited member, for example `constructor`, is not a field.
 
 ### 7.3 The sign and the smallest axis
@@ -390,6 +392,30 @@ A force separation pushes two boxes apart along the axis of their smallest overl
 - **[DIGRAPH.ERRORS]** Wrong data gives `#CALC!`, and the message names the arc or the node. Such data is an arc with an end outside the graph, or a cost that is negative or not finite. An estimate that is not finite is wrong data too. A goal with no path, a `part` with another name and a graph with more than 1000000 nodes give `#CALC!` too.
 - **[DIGRAPH.PURE]** An op does not change its graph, and its list is frozen.
 - **[DIGRAPH.TRACE]** A search is one event of a trace (TRACE.EVENTS). Its result is the list of the op, and the steps of the search are not in the trace.
+
+### 7.7 The rounding and the remainder
+
+The ops of a program follow the math of JavaScript, and a spreadsheet follows other rules for negative numbers and halves. Each rule has its own op, and no op changes its rule. In the table, each row gives the result of the four rounding ops for one number.
+
+| n | `floor` | `ceil` | `round` | `roundHalfAway` |
+|---|---|---|---|---|
+| 2.4 | 2 | 3 | 2 | 2 |
+| 2.5 | 2 | 3 | 3 | 3 |
+| -2.4 | -3 | -2 | -2 | -2 |
+| -2.5 | -3 | -2 | -2 | -3 |
+| -2.6 | -3 | -2 | -3 | -3 |
+
+- **[NUM.FLOOR]** `floor(n)` gives the largest whole number that is not above `n`, as `Math.floor` does. Thus a negative number moves away from 0.
+- **[NUM.CEIL]** `ceil(n)` gives the smallest whole number that is not below `n`, as `Math.ceil` does. A number above -1 and below 0 gives -0.
+- **[NUM.ROUND]** `round(n)` gives the nearest whole number, as `Math.round` does. A half goes up, to the larger number: 2.5 gives 3 and -2.5 gives -2.
+- **[NUM.ROUND-HALF-AWAY]** `roundHalfAway(n)` gives the nearest whole number. A half goes away from 0: 2.5 gives 3 and -2.5 gives -3. This is the rule of `ROUND` in a spreadsheet.
+- **[NUM.MOD]** `mod(a, b)` gives the remainder of the operator `%` of JavaScript. It is `a - b * q`, where `q` is the quotient without its fraction. The result has the sign of `a`: `mod(-7, 3)` is -1 and `mod(7, -3)` is 1.
+- **[NUM.FLOOR-MOD]** `floorMod(a, b)` gives the remainder `a - b * q`, where `q` is the floor of the quotient. A result that is not 0 has the sign of `b`: `floorMod(-7, 3)` is 2 and `floorMod(7, -3)` is -2. This is the rule of `MOD` in a spreadsheet. A divisor of 0 gives `#NUM!` for both remainders.
+- **[VEC.ROUNDING]** `floor`, `ceil`, `round` and `roundHalfAway` of `Vec2Domain` and `XYDomain` give the op of `NumDomain` for each component.
+
+### 7.8 The data form of a vector
+
+- **[VEC.DECODE]** `decode` of `Vec2Domain` accepts a list of two finite numbers. `decode` of `NDVectorDomain` accepts an object whose values are finite numbers. Another value is an error, so a program from JSON with a wrong vector does not parse.
 
 ## 8. The builder
 
@@ -635,7 +661,7 @@ The entry `@mark1russell7/vex/table` calculates a table as a sheet: the formula 
 - **[TABLE.CELLS.CHECK]** The function `check` of a formula column gets each value that fits the type `result`. A reason from it gives `#VALUE!` with that reason, and the error is in `errors`. A check that throws gives `#CALC!` in that cell only. The check is only about the cells of its column: a formula that reads the column gets the value. For a total, a cell with such an error has no value (TABLE.TOTAL.SKIPPED), as a cell with a wrong type has none. The total of an amount reads the cells of its own column. The total of a rate reads the cells of the columns that it divides.
 - **[TABLE.CELLS.ERROR]** The error of a cell has the code of Vex and a sentence for the person who reads the cell. An `#ARGS` error whose causes have one code has that code. `errors` is the count of the cells with an error.
 - **[TABLE.TIME]** The option `time` has a limit in milliseconds and a clock. After the limit, each other cell has the error `#TIME!`, and `late` is their count. The cells before it stay.
-- **[TABLE.TOTAL]** `tableTotals(columns, rows, { domains })` gives the total of each column that has one. The total of a number column is the sum of its cells. The total of a formula that gives an amount is the sum of its cells. A formula gives an amount when an argument of its op is an amount. These ops are `add`, `subtract`, `multiply`, `min`, `max`, `clamp`, `abs`, `negate`, `floor`, `ceil`, `round` and `ifError`. An `if` gives an amount when no result of it is a rate. A `divide` gives one when its divisor is not an amount and its dividend is one.
+- **[TABLE.TOTAL]** `tableTotals(columns, rows, { domains })` gives the total of each column that has one. The total of a number column is the sum of its cells. The total of a formula that gives an amount is the sum of its cells. A formula gives an amount when an argument of its op is an amount. These ops are `add`, `subtract`, `multiply`, `min`, `max`, `clamp`, `abs`, `negate`, `floor`, `ceil`, `round`, `roundHalfAway` and `ifError`. An `if` gives an amount when no result of it is a rate. A `divide` gives one when its divisor is not an amount and its dividend is one.
 - **[TABLE.TOTAL.RATE]** A formula that divides by an amount is a rate. Its total is the sum of the dividends, divided by the sum of the divisors. It is not the mean of the rates. A formula over rates and constants has the same formula over their totals.
 - **[TABLE.TOTAL.SKIPPED]** A row counts in a total only when it has each value that the total needs. For a formula, `skipped` is the count of the other rows. An empty cell of a number column is usual, so its total has no `skipped`.
 - **[TABLE.TOTAL.NONE]** These columns have no total: a column that is not a number, a constant and a rate that an amount divides. A choice between rates and a formula of another op have none too. A column with no row that counts has none.

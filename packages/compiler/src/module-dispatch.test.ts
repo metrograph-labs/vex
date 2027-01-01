@@ -93,6 +93,12 @@ describe("COMPILE.MODULE.DISPATCH: a module that finds the domain of each op in 
     expectSame(parts(op("add", v("b"), lit(1)), op("add", lit(1), v("b")), op("multiply", n, lit(1e300)), op("divide", n, lit(0)), op("subtract", v("b"), x)));
   });
 
+  it("CALL.COUNT: an op with a wrong count of arguments is an error for a receiver of each kind", () => {
+    const wrong = [op("add", x), op("add", x, n, n), op("length", x, n), op("not", x, x), op("swap", x, n), op("slice", x), op("kind", x, n)];
+    expectSame(parts(...wrong, op("slice", x, lit(1)), op("slice", x, lit(0), lit(1), lit(2))));
+    for (const e of wrong) expect(moduleOf(parts(e)).run(RECORDS, VARS), `the program ${JSON.stringify(e)}`).toStrictEqual(RECORDS.map(() => ({ f0: "error" })));
+  });
+
   it("COMPILE.MODULE.DISPATCH.ANY: an op gives a value of each kind, and another op takes it", () => {
     const field = op("field", x, lit("list"));
     expectSame(parts(field, op("count", field), op("nth", field, lit(0)), op("add", op("nth", field, lit(0)), n), op("field", x, lit("kind")), op("concat", op("field", x, lit("kind")), n), op("field", x, ref("s")), op("kind", field)));

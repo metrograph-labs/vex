@@ -1,4 +1,5 @@
 import { defineDomain, type Domain, type FnOp, type MadeSize, type OpTable, type SizeRule } from "@mark1russell7/vex";
+import { markOf } from "./mark.ts";
 
 /**
  * An immutable vector with named components. The type parameter `K` is the set of component names. Ops that
@@ -162,17 +163,18 @@ const ndOps = {
   scale: { params: ["number"], size: { size: [1, 0] }, makes: sameKeys },
   clamp: { params: ["number", "number"], size: { size: [1, 0, 0] }, makes: sameKeys },
   dot: { laws: ["commutative"], params: ["domain"], size: "scalar" },
-  length: { size: "scalar" },
-  norm1: { size: "scalar" },
-  normInf: { size: "scalar" },
+  length: { params: [], size: "scalar" },
+  norm1: { params: [], size: "scalar" },
+  normInf: { params: [], size: "scalar" },
   equals: { laws: ["commutative"], params: ["domain"], size: "scalar" },
-  pick: { size: { size: [1, 1, 0], union: true }, makes: (_v: NDVector, names: readonly string[]): MadeSize => ({ items: namesIn(names) }) },
-  withKeys: { size: KEYS, makes: (v: NDVector, names: readonly string[]): MadeSize => ({ items: v.keys().length + namesIn(names) }) },
+  pick: { params: ["any", "boolean"], optional: 1, size: { size: [1, 1, 0], union: true }, makes: (_v: NDVector, names: readonly string[]): MadeSize => ({ items: namesIn(names) }) },
+  withKeys: { params: ["any"], size: KEYS, makes: (v: NDVector, names: readonly string[]): MadeSize => ({ items: v.keys().length + namesIn(names) }) },
   get: { params: ["string"], size: "scalar" },
   set: { params: ["string", "number"], size: { size: [1, 1, 0], union: true }, makes: (v: NDVector): MadeSize => ({ items: v.keys().length + 1 }) },
 } as const satisfies NDVectorOps;
 
-const isNDVector = (u: unknown): u is NDVector => u instanceof NDVector;
+/** The test for the values of `NDVector`, also of another copy of this package (DOMAIN.COPIES). */
+const isNDVector = markOf(NDVector, "NDVector");
 
 /** The domain of named-component vectors. A number argument is an error here: use `LiftedNDVectorDomain` to lift. */
 export const NDVectorDomain: Domain<"NDVector", NDVector, NDVectorOps> = defineDomain<"NDVector", NDVector, NDVectorOps>({
@@ -181,7 +183,11 @@ export const NDVectorDomain: Domain<"NDVector", NDVector, NDVectorOps> = defineD
   valid: (v: NDVector): boolean => v.isFinite(),
   show: (v: NDVector): string => v.toString(),
   encode: (v: NDVector): unknown => v.toJSON(),
-  decode: (u: unknown): NDVector => new NDVector(u as Readonly<Record<string, number>>),
+  decode: (u: unknown): NDVector => {
+    // VEC.DECODE: the class reads each component with `Number`, so null and the text "5" need a check here.
+    if (!isNumRecord(u)) throw new TypeError("a vector is an object whose values are finite numbers");
+    return new NDVector(u);
+  },
   ops: ndOps,
 });
 
@@ -225,6 +231,6 @@ export const NumRecordDomain: Domain<"NumRecord", NumRecord, NumRecordOps> = def
   name: "NumRecord",
   is: isNumRecord,
   ops: {
-    toNDVector: { fn: (r: NumRecord): NDVector => new NDVector(r), size: { size: [1] }, makes: (r: NumRecord): MadeSize => ({ items: Object.keys(r).length }) },
+    toNDVector: { fn: (r: NumRecord): NDVector => new NDVector(r), params: [], size: { size: [1] }, makes: (r: NumRecord): MadeSize => ({ items: Object.keys(r).length }) },
   },
 });

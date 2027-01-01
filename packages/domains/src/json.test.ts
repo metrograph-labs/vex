@@ -14,6 +14,12 @@ const value = (r: Result<unknown>): unknown => (r.ok ? r.value : `${r.error.code
 const thrown = (r: Result<unknown>): unknown => (r.ok ? r.value : r.error.thrown instanceof Error ? r.error.thrown.message : `${r.error.code} ${r.error.kind}`);
 const { kind, kinds, fields, field, leaves } = JsonDomain.ops;
 
+/** This function gives the path of the one leaf of a document with one object for each key. */
+const at = (keys: readonly string[]): string => {
+  const doc = keys.toReversed().reduce<JsonValue>((inner, key) => ({ [key]: inner }), 1);
+  return leaves.fn(doc, 100).map((l) => l.path).join("|");
+};
+
 describe("the domain of JSON values (JsonDomain)", () => {
   it("JSON.IS: accepts texts, finite numbers, booleans, arrays and plain objects, and nothing else", () => {
     const plain = Object.assign(Object.create(null) as object, { a: 1 });
@@ -117,19 +123,33 @@ describe("the domain of JSON values (JsonDomain)", () => {
     expect([Object.isFrozen(out), out.every((l) => Object.isFrozen(l))]).toEqual([true, true]);
   });
 
-  it("JSON.LEAVES: reads own fields only, with the keys __proto__ and constructor, and after an empty path the path is the key alone", () => {
+  it("JSON.LEAVES: reads own fields only, with the keys __proto__ and constructor, and an empty key is a part of the path", () => {
     const parsed = JSON.parse('{"b":{"1":2,"a":[null]},"__proto__":{"p":1},"":{"q":{"":3}},"constructor":"c"}') as JsonValue;
     expect(leaves.fn(parsed, 3)).toEqual([
       { path: "b.1", kind: "number", value: 2 },
       { path: "b.a", kind: "array", value: [null] },
       { path: "__proto__.p", kind: "number", value: 1 },
-      // After the empty path of the key "", the path is the key q alone. The empty key after q adds the dot.
-      { path: "q.", kind: "number", value: 3 },
+      // The empty key before q and the empty key after q each have their point.
+      { path: ".q.", kind: "number", value: 3 },
       { path: "constructor", kind: "string", value: "c" },
     ]);
     expect(leaves.fn(Object.assign(Object.create(null) as object, { k: Object.assign(Object.create(null) as object, { m: 0 }) }) as JsonValue, 2)).toEqual([{ path: "k.m", kind: "number", value: 0 }]);
     // An inherited field is not a field.
     expect(leaves.fn(Object.create({ inherited: 1 }) as JsonValue, 3)).toEqual([]);
+  });
+
+  it("V-106 JSON.LEAVES: two different lists of keys have different paths", () => {
+    // Each row had one text for its two lists before.
+    expect([at(["a.b"]), at(["a", "b"])]).toEqual(["a\\.b", "a.b"]);
+    expect([at(["", "q"]), at(["q"])]).toEqual([".q", "q"]);
+    expect([at(["a\\", "b"]), at(["a\\.b"]), at(["a\\"])]).toEqual(["a\\\\.b", "a\\\\\\.b", "a\\\\"]);
+    // Each list of one, two or three keys of at most two letters, where a letter is a point, a backslash or an a.
+    const letters = ["a", ".", "\\"];
+    const keys = ["", ...letters, ...letters.flatMap((x) => letters.map((y) => x + y))];
+    const two = keys.flatMap((x) => keys.map((y) => [x, y]));
+    const lists = [...keys.map((x) => [x]), ...two, ...two.flatMap((xs) => keys.map((x) => [...xs, x]))];
+    expect(lists).toHaveLength(13 + 13 ** 2 + 13 ** 3);
+    expect(new Set(lists.map(at)).size).toBe(lists.length);
   });
 
   it("JSON.LEAVES: a receiver that is not an object, a bad depth or a value that is not JSON throws, and the interpreter gives #CALC!", () => {

@@ -16,7 +16,7 @@
  * A loop that reads only the space and the variables of the run is a constant of the run. The module evaluates it one
  * time, at its first read. The root and `./module` of this package do not export this file.
  */
-import { type AnyDomain, type Axis, children, type Expr, type ExprOf, isFieldName, isListOp, isOpName, isVexList, type ItemNames, liftsAt, limitAxis, MAX_ITERATIONS, moveExpr, type Addr, type Names, type OpSpec, vexList } from "@mark1russell7/vex";
+import { type AnyDomain, type Axis, children, type Expr, type ExprOf, isFieldName, isListOp, isOpName, isVexList, type ItemNames, liftsAt, limitAxis, MAX_ITERATIONS, moveExpr, type Addr, type Names, type OpSpec, takesCount, vexList } from "@mark1russell7/vex";
 import { kindOfDomain, primitiveOf, type Kind, type ListKind } from "./facts.ts";
 import { memoNodes } from "./memo.ts";
 import { copied, ERROR_NOTE, formOf, innerName, nameReason, SAMPLES } from "./module-copy.ts";
@@ -424,6 +424,7 @@ class DispatchPrinter {
     const d = this.#domains[i] as AnyDomain;
     const spec = d.ops[op] as OpSpec<unknown>;
     const given = args.slice(1);
+    if (!takesCount(spec, given.length)) return ["return F();"];
     const lifts = (j: number): boolean => d.fromScalar !== undefined && liftsAt(spec.liftScalar, j);
     const lifted = given.flatMap((x, j) => (lifts(j) ? [`if (typeof ${x} === "number") ${x} = ${this.#copy(`D${String(i)}_from`, d.fromScalar as (x: number) => unknown, [SAMPLES.number], `the lift of the domain ${d.name}`)}(${x});`] : []));
     const kindOf = (j: number): string => spec.params?.[j] ?? "any";

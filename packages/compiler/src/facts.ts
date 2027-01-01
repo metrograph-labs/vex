@@ -3,7 +3,7 @@
  * whose op the interpreter takes first, and the kinds and the lifts of its parameters. The facts come from the op
  * tables, so the same options always give the same facts, and the same source.
  */
-import { isListOp, isOpName, liftsAt, listItemKind, type AnyDomain, type ExtHandler, type FreeFn, type ListOp, type OpSpec, type ParamKind, type PrimitiveKind, type ReturnKind } from "@mark1russell7/vex";
+import { isListOp, isOpName, liftsAt, listItemKind, takesCount, type AnyDomain, type ExtHandler, type FreeFn, type ListOp, type OpSpec, type ParamKind, type PrimitiveKind, type ReturnKind } from "@mark1russell7/vex";
 
 /**
  * The most bodies of functions that tier 2 puts at the calls of one program. A function that calls another function
@@ -215,6 +215,8 @@ export function factsOf(options: Options): Facts {
           if (takes && d.primitive === undefined) return undefined;
           continue;
         }
+        // CALL.COUNT: a wrong number of arguments comes before the lift and the kinds, so the site always fails.
+        if (!takesCount(e.spec, args.length)) return { t: "fn", domain: i, bad: true, returns: returnsOf(d, e.spec.returns) };
         // A lifted number goes through fromScalar: the site keeps the dispatch of the runtime, or the caller lifts it. A
         // list is not a number, and neither is a value of another kind, so the interpreter does not lift them.
         const lifted = d.fromScalar === undefined ? [] : args.flatMap((a, j) => ((a === undefined || a === "number") && !lists.has(j + 1) && liftsAt(e.spec.liftScalar, j) ? [j] : []));
@@ -249,6 +251,8 @@ export function factsOf(options: Options): Facts {
       const index = domains.findIndex((d) => entryOf(d, name) !== undefined);
       if (index < 0) return fns !== undefined && Object.hasOwn(fns, name) ? FREE : undefined;
       const e = entryOf(domains[index] as AnyDomain, name) as Entry;
+      // CALL.COUNT: the dispatch of the runtime gives the error, or takes a later domain with the op.
+      if (!takesCount(e.spec, arity - 1)) return undefined;
       return { t: "op", domain: index, method: e.fn === undefined, params: e.spec.params, lift: e.domain.fromScalar === undefined ? undefined : e.spec.liftScalar };
     },
   };

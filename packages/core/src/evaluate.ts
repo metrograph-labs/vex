@@ -2,7 +2,7 @@ import { CHECKED } from "./checked.ts";
 import { fromDocument, isDocument, type Envelope } from "./document.ts";
 import { defaultCompiler } from "./default-compiler.ts";
 import { fixRounds, fixValueError, joinValues, worstRow } from "./fix.ts";
-import { findMethod, isOpName, liftsAt, resolveOp, type AnyDomain, type Monotone, type PartialSlope, type OpSpec, type ParamKind, type PrimitiveKind, type ResolvedOp, type ReturnKind, type SizeRule } from "./domain.ts";
+import { findMethod, isOpName, liftsAt, resolveOp, takesCount, type AnyDomain, type Monotone, type PartialSlope, type OpSpec, type ParamKind, type PrimitiveKind, type ResolvedOp, type ReturnKind, type SizeRule } from "./domain.ts";
 import { describeType, errorAt, errorText, type ErrorExtra, type ErrorText } from "./error-text.ts";
 import { formatError, isDepthError, isStackOverflow, vexError, type ErrorKind, type VexError } from "./errors.ts";
 import { limitError, overLimitMessage, worstError } from "./limit-error.ts";
@@ -1050,11 +1050,12 @@ class Compiler {
   }
 
   /**
-   * This method starts the op `name` of the domain `domain` with the receiver `self` and the arguments `rest`. It lifts
-   * the numbers, checks the arguments and checks the result. In a run with a limit, it spends the points of the largest
+   * This method starts the op `name` of the domain `domain` with the receiver `self` and the arguments `rest`. It checks
+   * the number of the arguments (CALL.COUNT), lifts the numbers, checks the arguments and checks the result. In a run with a limit, it spends the points of the largest
    * result before the call (WORK.OP).
    */
   #call(domain: AnyDomain, spec: OpSpec<unknown>, run: OpFn, self: unknown, name: string, rest: readonly unknown[], f: Frame, path: readonly number[], c: Ctx | undefined): Result<unknown> {
+    if (!takesCount(spec, rest.length)) return this.#at(errorText.badCount(name, spec.params?.length ?? 0, spec.optional ?? 0, rest.length), f, path);
     const lift = spec.liftScalar;
     const from = domain.fromScalar;
     let callArgs: readonly unknown[] = rest;

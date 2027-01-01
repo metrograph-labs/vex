@@ -38,6 +38,7 @@ const NUM_SLOPES = {
   multiply: [(_, b) => b, (a) => a],
   divide: [(_, b) => over(ONE, b), (a, b) => neg(over(over(a, b), b))],
   mod: [() => ONE, (a, b) => over(app("subtract", app("mod", a, b), a), b)],
+  floorMod: [() => ONE, (a, b) => over(app("subtract", app("floorMod", a, b), a), b)],
   pow: [powBase, (a, b) => app("if", app("eq", a, ZERO), ZERO, app("multiply", app("pow", a, b), app("ln", a)))],
   min: [(a, b) => when(app("lte", a, b)), (a, b) => unless(app("lte", a, b))],
   max: [(a, b) => when(app("gte", a, b)), (a, b) => unless(app("gte", a, b))],
@@ -93,6 +94,8 @@ export type NumOps = {
   readonly lt: FnOp<number, NumTest>;
   readonly lte: FnOp<number, NumTest>;
   readonly eq: FnOp<number, NumTest>;
+  readonly floorMod: FnOp<number, NumFn2>;
+  readonly roundHalfAway: FnOp<number, NumFn1>;
 };
 
 /** The domain of numbers. A result that is not a finite number is the error `#NUM!`. */
@@ -111,23 +114,24 @@ export const NumDomain: Domain<"Num", number, NumOps> = defineDomain<"Num", numb
     subtract: { fn: (a: number, b: number): number => a - b, params: ["number"], returns: "number", monotone: ["up", "down"], slopes: NUM_SLOPES.subtract },
     multiply: { fn: (a: number, b: number): number => a * b, laws: ["commutative", "associative"], identity: (): number => 1, params: ["number"], returns: "number", slopes: NUM_SLOPES.multiply },
     divide: { fn: (a: number, b: number): number => a / b, params: ["number"], returns: "number", slopes: NUM_SLOPES.divide },
+    // NUM.MOD: the result has the sign of the first argument. `floorMod` gives the remainder of a spreadsheet.
     mod: { fn: (a: number, b: number): number => a % b, params: ["number"], returns: "number", slopes: NUM_SLOPES.mod },
     pow: { fn: (a: number, b: number): number => a ** b, params: ["number"], returns: "number", slopes: NUM_SLOPES.pow },
     min: { fn: (a: number, b: number): number => Math.min(a, b), laws: ["commutative", "associative", "idempotent"], params: ["number"], returns: "number", monotone: ["up", "up"], slopes: NUM_SLOPES.min },
     max: { fn: (a: number, b: number): number => Math.max(a, b), laws: ["commutative", "associative", "idempotent"], params: ["number"], returns: "number", monotone: ["up", "up"], slopes: NUM_SLOPES.max },
     clamp: { fn: (a: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, a)), params: ["number", "number"], returns: "number", monotone: ["up", "up", "up"], slopes: NUM_SLOPES.clamp },
-    abs: { fn: (a: number): number => Math.abs(a), returns: "number", slopes: NUM_SLOPES.abs },
-    negate: { fn: (a: number): number => -a, returns: "number", monotone: ["down"], slopes: NUM_SLOPES.negate },
+    abs: { fn: (a: number): number => Math.abs(a), params: [], returns: "number", slopes: NUM_SLOPES.abs },
+    negate: { fn: (a: number): number => -a, params: [], returns: "number", monotone: ["down"], slopes: NUM_SLOPES.negate },
     // NUM.SIGN: the check of the result turns NaN into #NUM!, and an infinite number has a sign.
-    sign: { fn: (a: number): number => Math.sign(a), returns: "number", monotone: ["up"], slopes: NUM_SLOPES.step },
-    sqrt: { fn: (a: number): number => Math.sqrt(a), returns: "number", slopes: NUM_SLOPES.sqrt },
-    ln: { fn: (a: number): number => Math.log(a), returns: "number", slopes: NUM_SLOPES.ln },
-    exp: { fn: (a: number): number => Math.exp(a), returns: "number", slopes: NUM_SLOPES.exp },
-    log10: { fn: (a: number): number => Math.log10(a), returns: "number", slopes: NUM_SLOPES.log10 },
+    sign: { fn: (a: number): number => Math.sign(a), params: [], returns: "number", monotone: ["up"], slopes: NUM_SLOPES.step },
+    sqrt: { fn: (a: number): number => Math.sqrt(a), params: [], returns: "number", slopes: NUM_SLOPES.sqrt },
+    ln: { fn: (a: number): number => Math.log(a), params: [], returns: "number", slopes: NUM_SLOPES.ln },
+    exp: { fn: (a: number): number => Math.exp(a), params: [], returns: "number", slopes: NUM_SLOPES.exp },
+    log10: { fn: (a: number): number => Math.log10(a), params: [], returns: "number", slopes: NUM_SLOPES.log10 },
     // The angles of sin, cos and asin are in radians.
-    sin: { fn: (a: number): number => Math.sin(a), returns: "number", slopes: NUM_SLOPES.sin },
-    cos: { fn: (a: number): number => Math.cos(a), returns: "number", slopes: NUM_SLOPES.cos },
-    asin: { fn: (a: number): number => Math.asin(a), returns: "number", slopes: NUM_SLOPES.asin },
+    sin: { fn: (a: number): number => Math.sin(a), params: [], returns: "number", slopes: NUM_SLOPES.sin },
+    cos: { fn: (a: number): number => Math.cos(a), params: [], returns: "number", slopes: NUM_SLOPES.cos },
+    asin: { fn: (a: number): number => Math.asin(a), params: [], returns: "number", slopes: NUM_SLOPES.asin },
     hypot: { fn: (a: number, b: number): number => Math.hypot(a, b), laws: ["commutative"], params: ["number"], returns: "number", slopes: NUM_SLOPES.hypot },
     // The year is the receiver: date(year, month, day). The result is a LocalDate, so a chain continues in DateDomain.
     date: { fn: (year: number, month: number, day: number): LocalDate => LocalDate.of(year, month, day), params: ["number", "number"] },
@@ -137,14 +141,27 @@ export const NumDomain: Domain<"Num", number, NumOps> = defineDomain<"Num", numb
     xy: { fn: (x: number, y: number): XY => ({ x, y }), params: ["number"], returns: "domain:XY" },
     // The leading sides, then the trailing sides: insets(startX, startY, endX, endY). The result is a value of InsetsDomain.
     insets: { fn: (startX: number, startY: number, endX: number, endY: number): Insets => ({ startX, startY, endX, endY }), params: ["number", "number", "number"], returns: "domain:Insets" },
-    floor: { fn: (a: number): number => Math.floor(a), returns: "number", monotone: ["up"], slopes: NUM_SLOPES.step },
-    ceil: { fn: (a: number): number => Math.ceil(a), returns: "number", monotone: ["up"], slopes: NUM_SLOPES.step },
-    round: { fn: (a: number): number => Math.round(a), returns: "number", monotone: ["up"], slopes: NUM_SLOPES.step },
+    floor: { fn: (a: number): number => Math.floor(a), params: [], returns: "number", monotone: ["up"], slopes: NUM_SLOPES.step },
+    ceil: { fn: (a: number): number => Math.ceil(a), params: [], returns: "number", monotone: ["up"], slopes: NUM_SLOPES.step },
+    // NUM.ROUND: a half goes up, so -2.5 gives -2. `roundHalfAway` gives the rounding of a spreadsheet.
+    round: { fn: (a: number): number => Math.round(a), params: [], returns: "number", monotone: ["up"], slopes: NUM_SLOPES.step },
     gt: { fn: (a: number, b: number): boolean => a > b, params: ["number"], returns: "boolean" },
     gte: { fn: (a: number, b: number): boolean => a >= b, params: ["number"], returns: "boolean" },
     lt: { fn: (a: number, b: number): boolean => a < b, params: ["number"], returns: "boolean" },
     lte: { fn: (a: number, b: number): boolean => a <= b, params: ["number"], returns: "boolean" },
     eq: { fn: (a: number, b: number): boolean => a === b, laws: ["commutative"], params: ["number"], returns: "boolean" },
+    // NUM.FLOOR-MOD: the remainder has the sign of the divisor.
+    floorMod: {
+      fn: (a: number, b: number): number => {
+        const r = a % b;
+        return r !== 0 && r < 0 !== b < 0 ? r + b : r;
+      },
+      params: ["number"],
+      returns: "number",
+      slopes: NUM_SLOPES.floorMod,
+    },
+    // NUM.ROUND-HALF-AWAY: a half goes away from zero, so -2.5 gives -3.
+    roundHalfAway: { fn: (a: number): number => Math.sign(a) * Math.round(Math.abs(a)), params: [], returns: "number", monotone: ["up"], slopes: NUM_SLOPES.step },
   },
 });
 
@@ -172,7 +189,7 @@ export const BoolDomain: Domain<"Bool", boolean, BoolOps> = defineDomain<"Bool",
     and: { fn: (a: boolean, b: boolean): boolean => a && b, laws: ["commutative", "associative", "idempotent"], identity: (): boolean => true, params: ["boolean"], returns: "boolean", monotone: ["up", "up"] },
     or: { fn: (a: boolean, b: boolean): boolean => a || b, laws: ["commutative", "associative", "idempotent"], identity: (): boolean => false, params: ["boolean"], returns: "boolean", monotone: ["up", "up"] },
     xor: { fn: (a: boolean, b: boolean): boolean => a !== b, laws: ["commutative", "associative"], identity: (): boolean => false, params: ["boolean"], returns: "boolean" },
-    not: { fn: (a: boolean): boolean => !a, returns: "boolean", monotone: ["down"] },
+    not: { fn: (a: boolean): boolean => !a, params: [], returns: "boolean", monotone: ["down"] },
     eq: { fn: (a: boolean, b: boolean): boolean => a === b, laws: ["commutative"], params: ["boolean"], returns: "boolean" },
   },
 });

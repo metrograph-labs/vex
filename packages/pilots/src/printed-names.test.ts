@@ -44,7 +44,7 @@ function leaky(): AnyDomain {
   const outside = { k: 1 };
   // oxlint-disable-next-line typescript/no-implied-eval -- the test makes an op that reads a name outside itself.
   const read = new Function("outside", "return (a) => (a === 999 ? outside.k : a);") as (o: unknown) => (a: number) => number;
-  return defineDomain({ name: "Leaky", is: (u: unknown): u is number => typeof u === "number", primitive: "number", ops: { peek: { fn: read(outside), params: ["number"], returns: "number" } } }) as AnyDomain;
+  return defineDomain({ name: "Leaky", is: (u: unknown): u is number => typeof u === "number", primitive: "number", ops: { peek: { fn: read(outside), params: [], returns: "number" } } }) as AnyDomain;
 }
 describe("V-081 COMPILE.MODULE: the names of the printed modules", () => {
   it("V-081: the setup of the tests puts each module of this package through the gate", () => {

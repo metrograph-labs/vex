@@ -43,6 +43,7 @@ export type XYOps = {
   readonly area: FnOp<XY, XYNum1>;
   readonly sum: FnOp<XY, XYNum1>;
   readonly equals: FnOp<XY, (a: XY, b: XY) => boolean>;
+  readonly roundHalfAway: FnOp<XY, XYFn1>;
 };
 
 /**
@@ -90,5 +91,6 @@ export const XYDomain: Domain<"XY", XY, XYOps> = defineDomain<"XY", XY, XYOps>({
     area: { fn: (a: XY): number => a.x * a.y, params: [], returns: "number" },
     sum: { fn: (a: XY): number => a.x + a.y, params: [], returns: "number" },
     equals: { fn: (a: XY, b: XY): boolean => a.x === b.x && a.y === b.y, laws: ["commutative"], params: ["domain"], returns: "boolean" },
+    roundHalfAway: { fn: (a: XY): XY => ({ x: Math.sign(a.x) * Math.round(Math.abs(a.x)), y: Math.sign(a.y) * Math.round(Math.abs(a.y)) }), params: [], returns: "domain" },
   },
 });

@@ -762,7 +762,7 @@ function checked(x: unknown, op: string, domains: readonly AnyDomain[]): unknown
 /** The op of a domain for a receiver: its spec, and the method of the receiver for an op without `fn`. */
 interface Found {
   readonly domain: AnyDomain;
-  readonly spec: { readonly fn?: (...a: unknown[]) => unknown; readonly liftScalar?: boolean | readonly boolean[]; readonly params?: readonly string[] } | undefined;
+  readonly spec: { readonly fn?: (...a: unknown[]) => unknown; readonly liftScalar?: boolean | readonly boolean[]; readonly params?: readonly string[]; readonly optional?: number } | undefined;
   readonly method: ((...a: unknown[]) => unknown) | undefined;
 }
 
@@ -774,13 +774,16 @@ function opOf(d: AnyDomain, self: unknown, op: string): Found | undefined {
   return spec?.fn === undefined && method === undefined ? undefined : { domain: d, spec, method };
 }
 
-/** This function applies the op of a domain: it lifts the numbers, checks the kinds of the arguments and checks the value. */
+/** This function applies the op of a domain. It checks the count of the arguments, lifts the numbers, checks the kinds and checks the value. */
 function callFound(found: Found, op: string, self: unknown, args: readonly unknown[], domains: readonly AnyDomain[]): unknown {
   const { domain, spec } = found;
+  const params = spec?.params;
+  const most = params?.length ?? Infinity;
+  const least = params === undefined ? 0 : params.length - (spec?.optional ?? 0);
+  if (args.length < least || args.length > most) stop("kind-mismatch", `"${op}" takes ${least === most ? "" : `${String(least)} to `}${String(most)} ${most === 1 ? "argument" : "arguments"} after its receiver, not ${String(args.length)}`);
   const lift = spec?.liftScalar;
   const from = domain.fromScalar;
   const rest = from === undefined ? args : args.map((a, i): unknown => (typeof a === "number" && (lift === true || (Array.isArray(lift) && lift[i] === true)) ? from(a) : a));
-  const params = spec?.params;
   if (params !== undefined) {
     rest.forEach((a, i) => {
       const k = params[i] ?? "any";

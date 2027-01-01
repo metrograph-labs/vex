@@ -276,10 +276,10 @@ describe("the contracts of the interpreter", () => {
     expect(error(at(e))).toMatchObject({ code: "#VALUE!", path: [0, 2] });
   });
 
-  it("CALL.LIFT and CALL.PARAMS: no lift without fromScalar, and a missing argument goes to the op", () => {
+  it("CALL.LIFT and CALL.COUNT: no lift without fromScalar, and a missing argument gives #VALUE!", () => {
     const NoFrom = defineDomain({ name: "NoFrom", is: (u: unknown): u is Pt => u instanceof Pt, ops: { add: { liftScalar: true, params: ["domain"] } } });
     expect(error(at(app("add", ref("position"), lit(1)), { domains: [NoFrom] }))).toMatchObject({ code: "#VALUE!", kind: "not-instance" });
-    expect(error(at(app("scale", ref("position")))).code).toBe("#NUM!");
+    expect(error(at(app("scale", ref("position"))))).toMatchObject({ code: "#VALUE!", kind: "kind-mismatch", message: '"scale" takes 1 argument after its receiver, not 0' });
   });
 
   it("CALL.RESULT: a result of null gives #CALC!, and the first domain that accepts a value checks it", () => {

@@ -29,20 +29,23 @@ export function jsonKind(value: unknown): string {
   return items.size === 0 ? "array" : `array<${[...items].join("|")}>`;
 }
 
+/** This function puts a backslash before each point and each backslash of a key, so two lists of keys have two paths (JSON.LEAVES). */
+const escaped = (key: string): string => key.replaceAll(/[.\\]/g, String.raw`\$&`);
+
 /** This function gives each leaf of a JSON object to `visit`, depth first, in the order of its keys. */
-function visitLeaves(doc: Readonly<Record<string, unknown>>, path: string, depth: number, visit: (path: string, value: unknown) => void): void {
+function visitLeaves(doc: Readonly<Record<string, unknown>>, path: readonly string[], depth: number, visit: (path: string, value: unknown) => void): void {
   for (const key of Object.keys(doc)) {
     const value = doc[key];
-    const at = path === "" ? key : `${path}.${key}`;
+    const at = [...path, key];
     if (isJsonObject(value) && depth < DEPTH_LIMIT && Object.keys(value).length > 0) visitLeaves(value, at, depth + 1, visit);
-    else visit(at, value);
+    else visit(at.map(escaped).join("."), value);
   }
 }
 
 /** This function gives the leaves of a JSON object, in the order of the walk. */
 export function jsonLeaves(doc: Readonly<Record<string, unknown>>): readonly JsonLeaf[] {
   const leaves: JsonLeaf[] = [];
-  visitLeaves(doc, "", 1, (path, value) => leaves.push({ path, kind: jsonKind(value), value }));
+  visitLeaves(doc, [], 1, (path, value) => leaves.push({ path, kind: jsonKind(value), value }));
   return leaves;
 }
 
@@ -55,7 +58,7 @@ export function schemaReference(docs: readonly unknown[]): readonly JsonFieldSch
   const rows = new Map<string, PathRow>();
   docs.forEach((doc, index) => {
     if (!isJsonObject(doc)) return;
-    visitLeaves(doc, "", 1, (path, value) => {
+    visitLeaves(doc, [], 1, (path, value) => {
       let row = rows.get(path);
       if (row === undefined) {
         row = { kinds: new Set(), count: 0, lastDoc: -1 };

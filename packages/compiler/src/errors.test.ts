@@ -90,7 +90,9 @@ function fails(e: Expr, s: Space = S, vars?: Readonly<Record<string, unknown>>):
 
 const all = (body: Expr): Expr => each(axes.all, body);
 const nope = ref("nope");
-const wide = (x: Expr): Expr => app("add", x, x, x, x, x, x, x, x);
+/** This function gives a record with one field for each part. A record takes each count of parts, and an op does not. */
+const record = (xs: readonly Expr[]): Expr => rec(Object.fromEntries(xs.map((x, i) => [`f${String(i)}`, x])));
+const wide = (x: Expr): Expr => record(Array.from({ length: 8 }, () => x));
 const big = (x: Expr): Expr => wide(wide(wide(x)));
 /** This function gives an op with `count` arguments, and each argument is a different field. */
 const fields = (count: number): Expr => app("add", ...Array.from({ length: count }, (_x, i) => ref(`f${String(i)}`)));
@@ -277,7 +279,8 @@ describe("CALL.ARGS REC.FIELDS COMPILE.ERRORS: two or more failed arguments give
     expect(direct(app("add", nope, ref("n"), ref("zz"), lit(1), ref("yy")))).toEqual(["#ARGS", "#ARGS", "#ARGS"]);
     expect(direct(app("add", ref("n"), nope))).toEqual(["#N/A", "#N/A", "#N/A"]);
     expect(direct(app("add", nope, ref("n")))).toEqual(["#N/A", "#N/A", "#N/A"]);
-    expect(direct(app("add", ref("n"), lit(1), ref("n")))).toEqual(["value", "value", "value"]);
+    // The number of the arguments comes after the errors of the arguments, and before the call (CALL.COUNT).
+    expect(direct(app("add", ref("n"), lit(1), ref("n")))).toEqual(["#VALUE!", "#VALUE!", "#VALUE!"]);
   });
 
   it("CALL.ARGS: an error of a key only, so the cause and the sole error depend on the run", () => {
@@ -355,7 +358,7 @@ describe("CALL.ARGS REC.FIELDS COMPILE.ERRORS: two or more failed arguments give
   });
 
   it("COMPILE.ERRORS: past the limit of the copies, a node keeps no error, and tier 1 gives the result", () => {
-    const e = app("add", ...Array.from({ length: 7 }, () => big(ref("n"))), big(nope));
+    const e = record([...Array.from({ length: 7 }, () => big(ref("n"))), big(nope)]);
     // The first parts of the program use the copies, so the last part has none.
     expect(MAX_COPIED).toBeLessThan(585 * 7);
     const p = tiered(e, OPTIONS);

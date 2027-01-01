@@ -3,7 +3,7 @@
  * `Qty * Price`. A program from another tool then has a text in the sheet, and the text compiles back to the program.
  */
 import { CELL_KIND, isCellRef, MAX_NESTING, type Expr } from "@mark1russell7/vex";
-import { BUILT_IN_NAMES, OP_NAMES } from "./functions.ts";
+import { BUILT_IN_NAMES, functionName, OP_NAMES } from "./functions.ts";
 import { AXES, quoteText, type BinaryOp } from "./syntax.ts";
 
 /** The operator of an op with two arguments and its level, from the loosest (1) to the tightest (FORMULA.PRECEDENCE). */
@@ -82,7 +82,7 @@ function appText(op: string, args: readonly Expr[], depth: number): Piece | unde
       return arg === undefined ? undefined : [`-${arg}`, SIGN];
     }
   }
-  const [name, min, max] = FUNCTION.get(op) ?? (OP_NAMES.get(op.toLowerCase()) === op && !BUILT_IN_NAMES.has(op.toUpperCase()) ? [op.toUpperCase(), 1, Infinity] : ["", 1, 0]);
+  const [name, min, max] = FUNCTION.get(op) ?? (OP_NAMES.get(functionName(op).toLowerCase()) === op && !BUILT_IN_NAMES.has(functionName(op)) ? [functionName(op), 1, Infinity] : ["", 1, 0]);
   if (args.length < min || args.length > max) return undefined;
   const texts = args.map((a) => at(a, COMPARE, depth));
   return texts.includes(undefined) ? undefined : [`${name}(${texts.join(", ")})`, ATOM];

@@ -364,7 +364,8 @@ export function missingPackages(root: string): string[] {
       for (const m of readFileSync(join(root, c.from, f), "utf8").matchAll(PACKAGE_IMPORT)) {
         const specifier = m[1] ?? "";
         const name = packageOf(specifier);
-        if (name.startsWith("node:")) continue;
+        // A manifest has no code, so the manifest of the workspace is the same as the one of a copy.
+        if (name.startsWith("node:") || specifier === `${name}/package.json`) continue;
         if (copied.has(name) ? !entries.has(specifier) : !has.has(name)) out.push(`${c.from}/${f.replaceAll("\\", "/")}: ${specifier}`);
       }
     }

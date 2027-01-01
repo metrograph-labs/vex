@@ -137,6 +137,10 @@ Insets
 Angle
   values "angles": each value that Angle accepts, also with a part that is not finite
     for example: (0.2) | (-1.5107680987778836e+69) | (3.9971479229660485e-28) | (0.1) | (0.2) | (Infinity)
+  values "turns": the angles from -π (included) to π (not included): one angle for each point of the circle
+    for example: (-3.1244036104657233) | (3.0225323708225478) | (-1.3753672540010093) | (1.386970061053067) | (3.1090642619431437) | (-0.07044507923459574)
+  values "directions": 65536 angles with equal steps on the circle, from -π (included) to π (not included)
+    for example: (-3.1244312435253225) | (3.02251739493017) | (-1.375405523937963) | (1.3869103798471054) | (3.108995561847223) | (-0.07046724244349664)
   codec "angles as JSON" on "angles": encode encode, decode decode
     holds: encodesToJson, decodesBack, refusesForeign
     refuses: "1 rad" null [1]
@@ -144,12 +148,23 @@ Angle
     holds: closed, commutative, leftIdentity, rightIdentity
     identity: (0)
     not associative: (0.1) and (0.2) and (0.3), because (0.1 + 0.2) + 0.3 is 0.6000000000000001, and 0.1 + (0.2 + 0.3) is 0.6
+  unital-magma "turns (⊕)" on "turns": add, then normalize ⊕, identity of add 0
+    holds: closed, commutative, leftIdentity, rightIdentity
+    identity: (0)
+    not associative: (0.1) and (0.2) and (0.3), because (0.1 + 0.2) + 0.3 is 0.6000000000000001, and 0.1 + (0.2 + 0.3) is 0.6
+  group "directions (⊕)" on "directions": add, then normalize, then the nearest direction ⊕, identity of add 0, the opposite turn -
+    holds: closed, associative, commutative, leftIdentity, rightIdentity, inverseClosed, leftInverse, rightInverse
+    identity: (0)
   associative within 5 × 2^-53 of the sum: add +, because each step rounds
     for example: (1.2101682231387911e+29) | (28373361295360) | (-0.18190889089601114) | (1.056693842734608e-21) | (12561614064582656) | (0.00003182158538805879)
+  associative within 256 × 2^-53 of one: add, then normalize ⊕, because each step rounds
+    for example: (-3.1244036104657233) | (3.0225323708225478) | (-1.3753672540010093) | (1.386970061053067) | (3.1090642619431437) | (-0.07044507923459574)
 
 Color
   values "colors": the colors with an alpha from 0 to 1, also with a channel that is not finite
     for example: (0.2, -1.5107680987778836e+69, 3.9971479229660485e-28, 0.25) | (-1.4999380976635094e-213, 0.1, 1, 0) | (4.412391962340832e-127, 1.6196919710405091e+158, -5.409029721481771e+165, 1) | (-1.4763584046422373e-109, 0, -1.1941676979309584e-145, 0) | (-2.241645674907215e+301, -7.426172479888518e+108, 7.408778909348533e+257, 1) | (0, 1.7976931348623157e+308, 2.0372484729631018e-206, 0.1)
+  values "screen colors": the colors with each channel from 0 to 255 and an alpha from 0 to 1
+    for example: (0.6976089009549469, 250.16799670527695, 71.68139325454831, 0.1) | (108.57822278514504, 116.09413742786273, 35, 0.25) | (39, 17, 196, 0.25) | (10, 151, 75.19181707408279, 0) | (139.25100220832974, 49.167577943298966, 115.80468415981159, 1) | (61.02999741677195, 39.084090191172436, 105, 0)
   codec "colors as JSON" on "colors": encode encode, decode decode
     holds: encodesToJson, decodesBack, refusesForeign
     refuses: [1,2,3] [1,2,3,2] [1,2,3,-1] "#ffffff" null
@@ -157,6 +172,30 @@ Color
     holds: closed, commutative, leftIdentity, rightIdentity
     identity: (0, 0, 0, 0)
     not associative: (0.1, 0.1, 0.1, 0.1) and (0.2, 0.2, 0.2, 0.2) and (0.3, 0.3, 0.3, 0.3), because (0.1 + 0.2) + 0.3 is 0.6000000000000001, and 0.1 + (0.2 + 0.3) is 0.6
+  magma "screen colors (mix at 0.25 in srgb)" on "screen colors": mix at 0.25 in srgb ◐
+    holds: closed, idempotent
+    not commutative: (0, 0, 0, 1) and (255, 255, 255, 1), because the first color has the weight 3/4
+    not associative: (0, 0, 0, 1) and (255, 255, 255, 1) and (255, 0, 0, 1), because the last color has the weight 1/4 or 1/16
+  lens "colors (mix at 0 in srgb)" on "colors": the color ·, mix at 0 in srgb ◐
+    holds: setClosed, getOfSet, setOfGet, setOfSet
+  lens "colors (mix at 1 in srgb)" on "colors": the color ·, mix at 1 in srgb ◐
+    holds: setClosed, getOfSet, setOfGet, setOfSet
+  magma "screen colors (mix at 0.25 in srgb-linear)" on "screen colors": mix at 0.25 in srgb-linear ◐
+    holds: closed, idempotent
+    not commutative: (0, 0, 0, 1) and (255, 255, 255, 1), because the first color has the weight 3/4
+    not associative: (0, 0, 0, 1) and (255, 255, 255, 1) and (255, 0, 0, 1), because the last color has the weight 1/4 or 1/16
+  lens "colors (mix at 0 in srgb-linear)" on "colors": the color ·, mix at 0 in srgb-linear ◐
+    holds: setClosed, getOfSet, setOfGet, setOfSet
+  lens "colors (mix at 1 in srgb-linear)" on "colors": the color ·, mix at 1 in srgb-linear ◐
+    holds: setClosed, getOfSet, setOfGet, setOfSet
+  magma "screen colors (mix at 0.25 in oklab)" on "screen colors": mix at 0.25 in oklab ◐
+    holds: closed, idempotent
+    not commutative: (0, 0, 0, 1) and (255, 255, 255, 1), because the first color has the weight 3/4
+    not associative: (0, 0, 0, 1) and (255, 255, 255, 1) and (255, 0, 0, 1), because the last color has the weight 1/4 or 1/16
+  lens "colors (mix at 0 in oklab)" on "colors": the color ·, mix at 0 in oklab ◐
+    holds: setClosed, getOfSet, setOfGet, setOfSet
+  lens "colors (mix at 1 in oklab)" on "colors": the color ·, mix at 1 in oklab ◐
+    holds: setClosed, getOfSet, setOfGet, setOfSet
   associative within 5 × 2^-53 of the sum: add +, because each step rounds
     for example: (1.2101682231387911e+29, 28373361295360, -0.18190889089601114, 1.056693842734608e-21) | (12561614064582656, 0.00003182158538805879, -2.246241163348435e-18, 3.813015095807755e-19) | (5.610665368484428e+29, -1.6782300982248364e-11, 40535502438400, 5.10791146272895e-28) | (-1.9624724041294495e+29, 44749190344, -1.6371213239913343e+25, 1.1256660497162843e-28) | (7.52490612398833, -40072291464, 6.701326833648452e-21, 2.039076325933216e-11) | (-3.958948493928281e-26, -4.3123685525142265e-21, -2.7315529541433415e-22, 1.753116122287472e-23)
 

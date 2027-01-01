@@ -218,9 +218,12 @@ describe("the totals of a table", () => {
       formula("back", app("multiply", $("amount"), $("share"))),
       formula("half", app("divide", $("amount"), lit(2))),
       formula("safe", app("ifError", $("part"), lit(0))),
+      formula("whole", app("roundHalfAway", app("divide", $("part"), lit(2)))),
     ];
     const found = totals(columns, { kind: "food", amount: 10, part: 5 }, { kind: "rent", amount: 100, part: 10 }, { kind: "food", amount: 4, part: 1 });
     expect(found).toMatchObject({ food: { kind: "sum", value: 14 }, back: { kind: "sum", value: 16 }, half: { kind: "sum", value: 57 }, safe: { kind: "sum", value: 16 } });
+    // The sum of the rounded cells 3, 5 and 1, and not the rounded sum 8.
+    expect(found["whole"]).toEqual({ kind: "sum", value: 9 });
   });
 
   it("TABLE.TOTAL.NONE: gives no total where no total is clear, and none for a table with no value", () => {
