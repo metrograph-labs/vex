@@ -1,4 +1,5 @@
 import { defineDomain, type Domain, type FnOp, type MadeSize, type OpTable, type SizeRule } from "@mark1russell7/vex";
+import { markOf } from "./mark.ts";
 
 /**
  * An immutable vector with named components. The type parameter `K` is the set of component names. Ops that
@@ -172,7 +173,8 @@ const ndOps = {
   set: { params: ["string", "number"], size: { size: [1, 1, 0], union: true }, makes: (v: NDVector): MadeSize => ({ items: v.keys().length + 1 }) },
 } as const satisfies NDVectorOps;
 
-const isNDVector = (u: unknown): u is NDVector => u instanceof NDVector;
+/** The test for the values of `NDVector`, also of another copy of this package (DOMAIN.COPIES). */
+const isNDVector = markOf(NDVector, "NDVector");
 
 /** The domain of named-component vectors. A number argument is an error here: use `LiftedNDVectorDomain` to lift. */
 export const NDVectorDomain: Domain<"NDVector", NDVector, NDVectorOps> = defineDomain<"NDVector", NDVector, NDVectorOps>({

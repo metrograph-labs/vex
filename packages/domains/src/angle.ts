@@ -1,4 +1,5 @@
 import { defineDomain, type Domain, type OpTable } from "@mark1russell7/vex";
+import { markOf } from "./mark.ts";
 import { Vec2 } from "./vec2.ts";
 
 /** An immutable angle in radians. */
@@ -51,6 +52,9 @@ export class Angle {
   }
 }
 
+/** The test for the values of `Angle`, also of another copy of this package (DOMAIN.COPIES). */
+const isAngle = markOf(Angle, "Angle");
+
 /** The ops of `AngleDomain`. */
 export type AngleOps = OpTable<Angle, "add" | "subtract" | "scale" | "normalize" | "toVec2" | "sin" | "cos" | "degrees", "add" | "subtract">;
 
@@ -59,7 +63,7 @@ export const AngleDomain: Domain<"Angle", Angle, AngleOps> = defineDomain<"Angle
   name: "Angle",
   // LOOP.SIZE.OPS: each value has a fixed size, so each op has a size rule.
   size: "fixed",
-  is: (u: unknown): u is Angle => u instanceof Angle,
+  is: isAngle,
   fromScalar: (n: number): Angle => new Angle(n),
   valid: (a: Angle): boolean => Number.isFinite(a.radians),
   show: (a: Angle): string => a.toString(),

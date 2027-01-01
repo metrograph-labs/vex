@@ -1,4 +1,5 @@
 import { defineDomain, type Domain, type OpTable } from "@mark1russell7/vex";
+import { markOf } from "./mark.ts";
 
 const MS_PER_DAY = 86_400_000;
 
@@ -68,7 +69,7 @@ export class LocalDate {
   }
   /** The number of days from the date `x` to this date, or the date `x` days before this date. */
   subtract(x: LocalDate | number): LocalDate | number {
-    return x instanceof LocalDate ? this.days - x.days : new LocalDate(this.days - x);
+    return isLocalDate(x) ? this.days - x.days : new LocalDate(this.days - x);
   }
   /**
    * The same day `n` months later, like `EDATE` of a spreadsheet. When that month is shorter, the result is its last
@@ -108,6 +109,9 @@ export class LocalDate {
   }
 }
 
+/** The test for the values of `LocalDate`, also of another copy of this package (DOMAIN.COPIES). */
+const isLocalDate = markOf(LocalDate, "LocalDate");
+
 /** The ops of `DateDomain`. */
 export type DateOps = OpTable<LocalDate, "add" | "subtract" | "addMonths" | "endOfMonth" | "year" | "month" | "day" | "weekday" | "gt" | "gte" | "lt" | "lte" | "eq">;
 
@@ -119,7 +123,7 @@ export const DateDomain: Domain<"Date", LocalDate, DateOps> = defineDomain<"Date
   name: "Date",
   // LOOP.SIZE.OPS: each value has a fixed size, so each op has a size rule.
   size: "fixed",
-  is: (u: unknown): u is LocalDate => u instanceof LocalDate,
+  is: isLocalDate,
   valid: (d: LocalDate): boolean => Number.isSafeInteger(d.days) && Math.abs(d.days) <= MAX_DAYS,
   show: (d: LocalDate): string => d.toString(),
   encode: (d: LocalDate): string => d.toString(),
