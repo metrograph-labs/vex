@@ -1,5 +1,5 @@
 import { compile, type AnyDomain, type Expr, type Result, type Space } from "@mark1russell7/vex";
-import { tiered, type Schema } from "@mark1russell7/vex-compiler";
+import { tiered } from "@mark1russell7/vex-compiler";
 import { emitModule } from "@mark1russell7/vex-compiler/module";
 import * as fc from "fast-check";
 import { overlaps, union } from "ireko";
@@ -8,12 +8,10 @@ import { auditTree as tree, betweenInput, boundsInput, overlapTree } from "./inp
 import {
   BETWEEN_DOMAINS,
   BETWEEN_PROGRAM,
-  BETWEEN_SCHEMA,
   betweenOutput,
   betweenRun,
   BOUNDS_DOMAINS,
   BOUNDS_PROGRAM,
-  BOUNDS_SCHEMA,
   boundsOutput,
   boundsRun,
   ESCAPE_DOMAINS,
@@ -24,7 +22,6 @@ import {
   MAX_OVERLAP_ISSUES,
   OVERLAP_DOMAINS,
   OVERLAP_PROGRAM,
-  OVERLAP_SCHEMA,
   overlapOutput,
   overlapRun,
   TOLERANCE,
@@ -37,6 +34,7 @@ import {
   type PlacedBox,
   type TreeEdge,
 } from "./ireko-audit.ts";
+import { irekoCheckedRun, type IrekoModule } from "./ireko-modules.ts";
 
 /** This function evaluates the program at each node with `run`. */
 function valuesOf(run: (r: { readonly space: ReturnType<typeof escapeRun>["space"]; readonly origin: string }) => Result<unknown>, nodes: readonly PlacedBox[]): unknown[] {
@@ -218,23 +216,18 @@ function byKey<T>(run: (r: { readonly space: Space; readonly origin: string }) =
     });
 }
 
-/** This function gives a standalone module of a program, with no imports. */
-function moduleOf<T>(program: Expr, domains: readonly AnyDomain[], schema: Schema, name: string): Tier<T> {
-  const m = emitModule(program, { domains, schema, name, lists: "plain" });
-  if (!m.ok) throw new Error(m.reason);
-  expect(m.source).not.toContain("import");
-  // oxlint-disable-next-line typescript/no-implied-eval -- the source comes from emitModule, as in the build of ireko.
-  const run = new Function(`${m.source.replaceAll(/^export /gm, "")}
-return ${name};`)() as (records: unknown, vars: unknown) => readonly T[];
+/** This function gives the run of a module of the table, with the options of its build. */
+function moduleOf<T>(which: IrekoModule): Tier<T> {
+  const run = irekoCheckedRun(which) as (records: unknown, vars: unknown) => readonly T[];
   return (space) => run(space.records, {});
 }
 
 /** This function gives the interpreter, tier 2 and the module of a program. */
-function tiersOf<T>(program: Expr, domains: readonly AnyDomain[], schema: Schema, name: string): readonly Tier<T>[] {
+function tiersOf<T>(program: Expr, domains: readonly AnyDomain[], which: IrekoModule): readonly Tier<T>[] {
   const interpreted = compile(program, { domains });
   const generated = tiered(program, { domains });
   expect(generated.tier).toBe(2);
-  return [byKey<T>((r) => interpreted.run(r)), byKey<T>((r) => generated.run(r)), moduleOf<T>(program, domains, schema, name)];
+  return [byKey<T>((r) => interpreted.run(r)), byKey<T>((r) => generated.run(r)), moduleOf<T>(which)];
 }
 
 /** The test: the interpreter and tier 2 give an error, and the module gives its error at each key. */
@@ -253,7 +246,7 @@ const flat = (x: number, y: number, width: number, height: number, more: Partial
 const pile = (n: number, x: number): OverlapNode[] => Array.from({ length: n }, () => flat(x, 0, 10, 10));
 
 describe("the overlap audit of ireko", () => {
-  const tiers = tiersOf<OverlapValue>(OVERLAP_PROGRAM, OVERLAP_DOMAINS, OVERLAP_SCHEMA, "overlapsOf");
+  const tiers = tiersOf<OverlapValue>(OVERLAP_PROGRAM, OVERLAP_DOMAINS, "overlap");
 
   /** The test: each tier gives the findings of ireko at each node. */
   const agrees = (nodes: readonly OverlapNode[]): void => {
@@ -388,7 +381,7 @@ describe("the overlap audit of ireko", () => {
 });
 
 describe("the final bounds of ireko", () => {
-  const tiers = tiersOf<BoundsRect>(BOUNDS_PROGRAM, BOUNDS_DOMAINS, BOUNDS_SCHEMA, "boundsOf");
+  const tiers = tiersOf<BoundsRect>(BOUNDS_PROGRAM, BOUNDS_DOMAINS, "bounds");
 
   /** The test: each tier gives the bounds of ireko at each rectangle, with the same bits. */
   const agrees = (nodes: readonly BoundsRect[], points: readonly { readonly x: number; readonly y: number }[]): void => {
@@ -442,7 +435,7 @@ describe("the final bounds of ireko", () => {
 });
 
 describe("the edges between children of ireko", () => {
-  const tiers = tiersOf<BetweenValue>(BETWEEN_PROGRAM, BETWEEN_DOMAINS, BETWEEN_SCHEMA, "betweenOf");
+  const tiers = tiersOf<BetweenValue>(BETWEEN_PROGRAM, BETWEEN_DOMAINS, "between");
 
   /** The test: each tier gives the record of ireko. */
   const agrees = (parents: readonly number[], edges: readonly TreeEdge[]): void => {

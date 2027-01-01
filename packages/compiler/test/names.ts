@@ -24,3 +24,21 @@ export function nameFaults(source: string, globals: ReadonlySet<string> = LANGUA
   const missing = [...free].filter(([name]) => !globals.has(name)).map(([name, line]) => `line ${String(line)}: the name ${name} has no declaration`);
   return [...missing, ...early.map((x) => `line ${String(x.line)}: a read of ${x.name} before its declaration`)];
 }
+
+/**
+ * This function gives a gate with the results of `read`. The gate keeps its last text and the faults of that text. A test
+ * prints one sheet with each budget of the stack, and these texts differ in one whole number only. The value of a number
+ * declares no name, reads no name and moves no line. Thus the gate parses these texts one time.
+ *
+ * A text that differs in one more place gets a parse of its own. An error of `read` goes to the caller, and the gate does
+ * not keep it. Two more texts stay in the comparison: a digit in a name, for example in `run$2`, and a number that starts with
+ * 0, because `010` is a syntax error in a module.
+ */
+export function namesGate(read: (source: string) => readonly string[] = nameFaults): (source: string) => readonly string[] {
+  let last: { readonly key: string; readonly faults: readonly string[] } | undefined;
+  return (source) => {
+    const key = source.replaceAll(/(?<![\p{ID_Continue}$])[1-9]\d*(?![\p{ID_Continue}$])/gu, "1");
+    if (last?.key !== key) last = { key, faults: read(source) };
+    return last.faults;
+  };
+}

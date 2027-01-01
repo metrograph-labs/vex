@@ -30,21 +30,24 @@ import { TREE_DOMAINS, TREE_PROGRAM, TREE_SCHEMA } from "./ireko-tree.ts";
 /** The value of the option `faults` of a module (COMPILE.MODULE.FAULT). */
 export type Faults = "value" | "throw";
 
+/** The value of the option `input` of a module (COMPILE.MODULE.INPUT). */
+export type Input = NonNullable<ModuleOptions["input"]>;
+
 /** A row of the table: the name of the function of the module, the expressions of the module, and the print of the module. */
 interface IrekoRow {
   readonly name: string;
   readonly exprs: readonly Expr[];
-  readonly print: (faults: Faults, fuse?: boolean) => Emitted;
+  readonly print: (faults: Faults, fuse?: boolean, input?: Input) => Emitted;
 }
 
 /** This function gives the row of a module of one program. Its expressions and its print come from one value. */
 function moduleRow(name: string, program: Expr, options: Omit<ModuleOptions, "name" | "faults">): IrekoRow {
-  return { name, exprs: [program], print: (faults, fuse = true) => emitModule(program, { ...options, name, faults, fuse }) };
+  return { name, exprs: [program], print: (faults, fuse = true, input = options.input) => emitModule(program, { ...options, name, faults, fuse, ...(input === undefined ? {} : { input }) }) };
 }
 
 /** This function gives the row of a module of a sheet. Its expressions and its print come from one value. */
 function sheetRow(name: string, columns: ReadonlyMap<string, Expr>, options: Omit<SheetModuleOptions, "name" | "faults">): IrekoRow {
-  return { name, exprs: [...columns.values()], print: (faults, fuse = true) => emitSheetModule(columns, { ...options, name, faults, fuse }) };
+  return { name, exprs: [...columns.values()], print: (faults, fuse = true, input = options.input) => emitSheetModule(columns, { ...options, name, faults, fuse, ...(input === undefined ? {} : { input }) }) };
 }
 
 /** The name of a module of ireko. */
@@ -54,20 +57,20 @@ export type IrekoModule = "grid" | "radial" | "layers" | "tree" | "shape" | "pla
 const ROWS: Readonly<Record<IrekoModule, IrekoRow>> = {
   grid: moduleRow("gridOf", GRID_PROGRAM, { domains: GRID_DOMAINS, schema: GRID_SCHEMA, lists: "plain", input: "trust" }),
   radial: moduleRow("radialOf", RADIAL_PROGRAM, { domains: RADIAL_DOMAINS, schema: RADIAL_SCHEMA, lists: "plain", input: "trust" }),
-  layers: moduleRow("layersOf", LAYERS_PROGRAM, { domains: LAYERS_DOMAINS, schema: LAYERS_SCHEMA, lists: "plain" }),
+  layers: moduleRow("layersOf", LAYERS_PROGRAM, { domains: LAYERS_DOMAINS, schema: LAYERS_SCHEMA, lists: "plain", input: "trust" }),
   tree: moduleRow("treeOf", TREE_PROGRAM, { domains: TREE_DOMAINS, schema: TREE_SCHEMA, lists: "plain", input: "trust" }),
   shape: moduleRow("nodeShape", NODE_SHAPE, { domains: SHAPE_DOMAINS, schema: NODE_SCHEMA, lists: "plain", input: "trust" }),
   place: sheetRow("placeOf", PLACE_COLUMNS, { domains: PLACE_DOMAINS, schema: PLACE_SCHEMA, kinds: PLACE_KINDS, space: "tree" }),
   measure: sheetRow("measureOf", MEASURE_COLUMNS, { domains: MEASURE_DOMAINS, schema: MEASURE_SCHEMA, kinds: MEASURE_KINDS, space: "tree" }),
-  straight: moduleRow("straightOf", STRAIGHT_PROGRAM, { domains: ROUTE_DOMAINS, schema: ROUTER_SCHEMA, lists: "plain" }),
-  orthogonal: moduleRow("orthogonalOf", ORTHOGONAL_PROGRAM, { domains: ROUTE_DOMAINS, schema: ROUTER_SCHEMA, lists: "plain" }),
-  avoid: moduleRow("avoidOf", AVOID_PROGRAM, { domains: ROUTE_DOMAINS, schema: AVOID_SCHEMA, lists: "plain" }),
-  direction: moduleRow("directionOf", EDGE_DIRECTION_PROGRAM, { domains: ROUTE_DOMAINS, schema: EDGE_DIRECTION_SCHEMA }),
-  label: moduleRow("labelBoxOf", LABEL_BOX_PROGRAM, { domains: ROUTE_DOMAINS, schema: LABEL_BOX_SCHEMA, lists: "plain" }),
-  obstacles: moduleRow("obstaclesOf", OBSTACLES_PROGRAM, { domains: ROUTE_DOMAINS, schema: OBSTACLES_SCHEMA, lists: "plain" }),
-  overlap: moduleRow("overlapsOf", OVERLAP_PROGRAM, { domains: OVERLAP_DOMAINS, schema: OVERLAP_SCHEMA, lists: "plain" }),
-  bounds: moduleRow("boundsOf", BOUNDS_PROGRAM, { domains: BOUNDS_DOMAINS, schema: BOUNDS_SCHEMA, lists: "plain" }),
-  between: moduleRow("betweenOf", BETWEEN_PROGRAM, { domains: BETWEEN_DOMAINS, schema: BETWEEN_SCHEMA, lists: "plain" }),
+  straight: moduleRow("straightOf", STRAIGHT_PROGRAM, { domains: ROUTE_DOMAINS, schema: ROUTER_SCHEMA, lists: "plain", input: "trust" }),
+  orthogonal: moduleRow("orthogonalOf", ORTHOGONAL_PROGRAM, { domains: ROUTE_DOMAINS, schema: ROUTER_SCHEMA, lists: "plain", input: "trust" }),
+  avoid: moduleRow("avoidOf", AVOID_PROGRAM, { domains: ROUTE_DOMAINS, schema: AVOID_SCHEMA, lists: "plain", input: "trust" }),
+  direction: moduleRow("directionOf", EDGE_DIRECTION_PROGRAM, { domains: ROUTE_DOMAINS, schema: EDGE_DIRECTION_SCHEMA, input: "trust" }),
+  label: moduleRow("labelBoxOf", LABEL_BOX_PROGRAM, { domains: ROUTE_DOMAINS, schema: LABEL_BOX_SCHEMA, lists: "plain", input: "trust" }),
+  obstacles: moduleRow("obstaclesOf", OBSTACLES_PROGRAM, { domains: ROUTE_DOMAINS, schema: OBSTACLES_SCHEMA, lists: "plain", input: "trust" }),
+  overlap: moduleRow("overlapsOf", OVERLAP_PROGRAM, { domains: OVERLAP_DOMAINS, schema: OVERLAP_SCHEMA, lists: "plain", input: "trust" }),
+  bounds: moduleRow("boundsOf", BOUNDS_PROGRAM, { domains: BOUNDS_DOMAINS, schema: BOUNDS_SCHEMA, lists: "plain", input: "trust" }),
+  between: moduleRow("betweenOf", BETWEEN_PROGRAM, { domains: BETWEEN_DOMAINS, schema: BETWEEN_SCHEMA, lists: "plain", input: "trust" }),
 };
 
 /** The path of each committed file in the repository of ireko. */
@@ -102,9 +105,10 @@ export function irekoExprs(which: IrekoModule): readonly Expr[] {
 /**
  * This function gives the text of a module of ireko. A build takes `value`, and a value test takes `throw`. With `fuse`
  * false, the module makes each list between two steps. No build prints this form: a test and a bench compare with it.
+ * Without `input`, the print has the value of its row, as a build has.
  */
-export function irekoSource(which: IrekoModule, faults: Faults, fuse = true): string {
-  const m = ROWS[which].print(faults, fuse);
+export function irekoSource(which: IrekoModule, faults: Faults, fuse = true, input?: Input): string {
+  const m = ROWS[which].print(faults, fuse, input);
   if (!m.ok) throw new Error(m.reason);
   return m.source;
 }
@@ -156,6 +160,19 @@ return ${name};`)();
 /** This function gives the function of a module of ireko, in the form where a fault of the printed code leaves the run. */
 export function irekoRun(which: IrekoModule): unknown {
   return loadModule(irekoSource(which, "throw"), irekoName(which));
+}
+
+/**
+ * This function gives the run of a module for a value test. Before each run of the build form, it runs the form with the
+ * checks of the input. Thus a test fails when the code that makes its records does not keep the schema of the module.
+ */
+export function irekoCheckedRun(which: IrekoModule): (records: unknown, vars: unknown) => unknown {
+  const checked = loadModule(irekoSource(which, "throw", true, "check"), irekoName(which)) as (records: unknown, vars: unknown) => unknown;
+  const built = irekoRun(which) as typeof checked;
+  return (records, vars) => {
+    checked(records, vars);
+    return built(records, vars);
+  };
 }
 
 /** The functions whose text differs between the runners before the print. Each has the form that a formatter keeps. */

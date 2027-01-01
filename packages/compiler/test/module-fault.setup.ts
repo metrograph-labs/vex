@@ -14,10 +14,13 @@ import type * as Module from "../src/module.ts";
 import { keyWatch } from "./key-gate.ts";
 import type * as Names from "./names.ts";
 
+/** The gate of the names: it gives the faults of the text of a module. */
+type Gate = ReturnType<typeof Names.namesGate>;
+
 /** This function gives the faults of the names of a module, with none for a module past the stack of the parser. */
-function faultsOf(source: string, names: typeof Names): readonly string[] {
+function faultsOf(source: string, gate: Gate): readonly string[] {
   try {
-    return names.nameFaults(source);
+    return gate(source);
   } catch (thrown) {
     if (thrown instanceof SyntaxError && thrown.message.startsWith("Not enough stack space")) return [];
     throw thrown;
@@ -25,8 +28,8 @@ function faultsOf(source: string, names: typeof Names): readonly string[] {
 }
 
 /** This function gives a printed module, and it throws if the module has a fault of a name. */
-function checked(m: Module.Emitted, names: typeof Names): Module.Emitted {
-  const faults = m.ok ? faultsOf(m.source, names) : [];
+function checked(m: Module.Emitted, gate: Gate): Module.Emitted {
+  const faults = m.ok ? faultsOf(m.source, gate) : [];
   if (faults.length > 0) throw new Error(`a printed module has a fault of a name:\n${faults.join("\n")}`);
   return m;
 }
@@ -34,7 +37,7 @@ function checked(m: Module.Emitted, names: typeof Names): Module.Emitted {
 vi.mock("../src/module.ts", async () => {
   const actual = await vi.importActual<typeof Module>("../src/module.ts");
   // The gate reads `text-names.ts` of the compiler. An import at the top of this file makes each test a test of that file (LANE.FILES).
-  const names = await vi.importActual<typeof Names>("./names.ts");
+  const gate = (await vi.importActual<typeof Names>("./names.ts")).namesGate();
   /** This function gives the result of a print under the gate of the keys. */
   const watched = (emit: () => Module.Emitted): Module.Emitted => {
     const watch = keyWatch();
@@ -44,7 +47,7 @@ vi.mock("../src/module.ts", async () => {
   };
   return {
     ...actual,
-    emitModule: (source: Parameters<typeof actual.emitModule>[0], options: Module.ModuleOptions | Module.DispatchModuleOptions): Module.Emitted => checked(watched(() => actual.emitModule(source, { faults: "throw", ...options })), names),
-    emitSheetModule: (columns: Parameters<typeof actual.emitSheetModule>[0], options: Module.SheetModuleOptions): Module.Emitted => checked(watched(() => actual.emitSheetModule(columns, { faults: "throw", ...options })), names),
+    emitModule: (source: Parameters<typeof actual.emitModule>[0], options: Module.ModuleOptions | Module.DispatchModuleOptions): Module.Emitted => checked(watched(() => actual.emitModule(source, { faults: "throw", ...options })), gate),
+    emitSheetModule: (columns: Parameters<typeof actual.emitSheetModule>[0], options: Module.SheetModuleOptions): Module.Emitted => checked(watched(() => actual.emitSheetModule(columns, { faults: "throw", ...options })), gate),
   };
 });
