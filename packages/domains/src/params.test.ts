@@ -36,7 +36,7 @@ const run = (self: unknown, op: string, ...args: readonly unknown[]): unknown =>
 };
 
 describe("the parameters of the ops", () => {
-  it("CALL.COUNT: each op declares its parameters, and its function has as many", () => {
+  it("V-108 CALL.COUNT: each op declares its parameters, and its function has as many", () => {
     expect(DOMAINS).toHaveLength(17);
     const open: string[] = [];
     for (const d of DOMAINS) {
@@ -55,7 +55,7 @@ describe("the parameters of the ops", () => {
     expect(open).toEqual(["Fn.invoke"]);
   });
 
-  it("CALL.COUNT: a call with a wrong number of arguments gives #VALUE!, and a call without an optional argument gives a value", () => {
+  it("V-108 CALL.COUNT: a call with a wrong number of arguments gives #VALUE!, and a call without an optional argument gives a value", () => {
     expect(run(2, "add")).toBe('#VALUE! "add" takes 1 argument after its receiver, not 0');
     expect(run(2, "add", 3, 4)).toBe('#VALUE! "add" takes 1 argument after its receiver, not 2');
     expect(run(2.6, "round", 1)).toBe('#VALUE! "round" takes 0 arguments after its receiver, not 1');

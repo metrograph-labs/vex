@@ -138,7 +138,7 @@ describe("the domain of JSON values (JsonDomain)", () => {
     expect(leaves.fn(Object.create({ inherited: 1 }) as JsonValue, 3)).toEqual([]);
   });
 
-  it("JSON.LEAVES: two different lists of keys have different paths", () => {
+  it("V-106 JSON.LEAVES: two different lists of keys have different paths", () => {
     // Each row had one text for its two lists before.
     expect([at(["a.b"]), at(["a", "b"])]).toEqual(["a\\.b", "a.b"]);
     expect([at(["", "q"]), at(["q"])]).toEqual([".q", "q"]);

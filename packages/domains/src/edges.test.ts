@@ -130,7 +130,7 @@ describe("TextDomain", () => {
 });
 
 describe("Vec2Domain", () => {
-  it("VEC.DECODE: decodes a list of two finite numbers, and another value gives an error", () => {
+  it("V-107 VEC.DECODE: decodes a list of two finite numbers, and another value gives an error", () => {
     const decode = Vec2Domain.decode;
     if (decode === undefined) throw new Error("Vec2Domain has no decode");
     expect(decode([1, 2])).toEqual(v(1, 2));
@@ -146,7 +146,7 @@ const read = (domain: string, value: unknown): unknown => {
 };
 
 describe("NDVectorDomain", () => {
-  it("VEC.DECODE: decodes an object of finite numbers, and another value gives an error", () => {
+  it("V-107 VEC.DECODE: decodes an object of finite numbers, and another value gives an error", () => {
     const decode = NDVectorDomain.decode;
     if (decode === undefined) throw new Error("NDVectorDomain has no decode");
     expect(decode({ a: 1, b: -2.5 }).toJSON()).toEqual({ a: 1, b: -2.5 });
@@ -154,7 +154,7 @@ describe("NDVectorDomain", () => {
     for (const bad of [null, 5, true, "ab", [], [1, 2], { a: null }, { a: "5" }, { a: 1, b: true }, { a: { b: 1 } }, { a: Number.NaN }]) expect(() => decode(bad), `the value ${JSON.stringify(bad)}`).toThrow("a vector is an object whose values are finite numbers");
   });
 
-  it("VEC.DECODE: a program from JSON with a wrong vector is an error, and no vector", () => {
+  it("V-107 VEC.DECODE: a program from JSON with a wrong vector is an error, and no vector", () => {
     expect(read("NDVector", { a: 5 })).toBe("a program");
     expect(read("Vec2", [1, 2])).toBe("a program");
     expect(read("NDVector", { a: "5" })).toBe("#CALC! TypeError: a vector is an object whose values are finite numbers");

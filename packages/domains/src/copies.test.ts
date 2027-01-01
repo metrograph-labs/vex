@@ -21,7 +21,7 @@ const rowsOf = (c: Copy): readonly (readonly [domain: AnyDomain, value: object, 
 ];
 
 /** The text of a result. The same value of two copies has one text. */
-const textOf = (d: AnyDomain, value: unknown): string => JSON.stringify(d.is(value) && d.encode !== undefined ? d.encode(value) : value);
+const encodedJson = (d: AnyDomain, value: unknown): string => JSON.stringify(d.is(value) && d.encode !== undefined ? d.encode(value) : value);
 
 let one: Copy;
 let two: Copy;
@@ -55,7 +55,7 @@ describe("two copies of the package", () => {
         const run = (self: unknown, arg: unknown): string => {
           const r = evaluate(app(op, lit(self), lit(arg), ...rest.map((x) => lit(x))), { space: space.record({ A: {} }), origin: "A", domains: [domain, one.NumDomain, one.BoolDomain] });
           if (!r.ok) throw new Error(`${domain.name}.${op}: ${r.error.message}`);
-          return textOf(domain, r.value);
+          return encodedJson(domain, r.value);
         };
         expect([domain.name, op, run(own, foreign)]).toEqual([domain.name, op, run(own, other)]);
         expect([domain.name, op, run(foreign, own)]).toEqual([domain.name, op, run(other, own)]);

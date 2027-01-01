@@ -267,7 +267,7 @@ type Part =
 const MAX_NEEDS = 64;
 
 /** The ops that give an amount when an argument is an amount. The op `divide` has its own rule. */
-const AMOUNT_OPS: ReadonlySet<string> = new Set(["add", "subtract", "multiply", "min", "max", "clamp", "abs", "negate", "floor", "ceil", "round", "ifError"]);
+const AMOUNT_OPS: ReadonlySet<string> = new Set(["add", "subtract", "multiply", "min", "max", "clamp", "abs", "negate", "floor", "ceil", "round", "roundHalfAway", "ifError"]);
 
 const sumOf = (row: Expr): Expr => app("sum", each(axes.all, row));
 

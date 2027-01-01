@@ -82,7 +82,8 @@ function resultOf(self: Entry, name: string, spec: OpSpec<unknown>): string {
   if (spec.returns !== undefined) return spec.returns;
   const params = paramsOf(self, name, spec);
   if (params === undefined) return "not declared";
-  const args = params.map((k) => sampleOf(k, self));
+  // The call omits the optional arguments: a sample of a text is not a color space, for example.
+  const args = params.slice(0, params.length - (spec.optional ?? 0)).map((k) => sampleOf(k, self));
   try {
     const value = spec.fn === undefined ? (self.sample as Record<string, (...a: unknown[]) => unknown>)[name]?.(...args) : (spec.fn as (...a: unknown[]) => unknown)(self.sample, ...args);
     return value === undefined ? "not declared" : typeOf(value);
@@ -122,6 +123,7 @@ The function \`catalogText\` of \`packages/mcp\` makes this file from the domain
 
 - An op applies to a receiver, the first argument. The first domain in \`vex(...)\` whose \`is\` accepts the receiver gives the op.
 - In the builder, write \`value._.op(...rest)\`. In the IR, write \`app("op", receiver, ...rest)\`.
+- An argument in brackets is optional. Another count of arguments gives \`#VALUE!\`.
 - "Lifts numbers" means that a number argument becomes a value of the domain, for example 2 becomes the vector (2, 2).
 - "Laws" are the claims of the op. The law checker of \`@mark1russell7/vex-testkit\` tests them.
 - "Identity" is the value of \`reduce\` over an empty list.
