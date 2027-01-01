@@ -331,6 +331,130 @@ tableCells: ./table#tableCells
 tableTotals: ./table#tableTotals
 withColumns: ./table#withColumns
 
+## Names: form 2
+
+Agreement: @mark1russell7/coeval#Agreement
+CompileOptions in .#CompileFn: .#CompileOptions
+CompileOptions in .#ProgramCompiler: .#CompileOptions
+CompileOptions in .#compile: .#CompileOptions
+CompileOptions in .#compileExpr: .#CompileOptions
+CompileOptions in .#compileTier1: .#CompileOptions
+CompileOptions in .#kernelPlan: .#CompileOptions
+CompileOptions in .#listOps: .#CompileOptions
+CompileOptions in .#vexDefinitions: .#CompileOptions
+CompileOptions in .#vexMachine: .#CompileOptions
+CompileOptions in ./query#MatchOptions: ./query#CompileOptions
+CompileOptions in ./query#compileView: ./query#CompileOptions
+Definitions: @mark1russell7/coeval#Definitions
+Envelope: @mark1russell7/coeval#Envelope
+Envelope$1: @mark1russell7/coeval#Envelope
+EvalError: @mark1russell7/coeval#EvalError
+FieldType in .#Merge: ~#FieldType
+FieldType in ./query#FieldInfo: ./query#FieldType
+FieldType in ./table#FormulaColumn: ./query#FieldType
+FieldType in ./table#ValueColumn: ./query#FieldType
+HostThing: @mark1russell7/coeval#HostThing
+KernelCode: @mark1russell7/coeval#KernelCode
+Machine: @mark1russell7/coeval#Machine
+Result$1: @mark1russell7/coeval#Result
+StepLadder: @mark1russell7/coeval#StepLadder
+World: @mark1russell7/coeval#World
+
+## Private declarations
+
+### ~#ARG_TYPE
+declare const ARG_TYPE: unique symbol;
+
+### ~#AllKeys
+type AllKeys<O> = O extends unknown ? keyof O : never;
+
+### ~#CHAIN_VALUE
+declare const CHAIN_VALUE: unique symbol;
+
+### ~#FN_RESULT
+declare const FN_RESULT: unique symbol;
+
+### ~#FieldType
+type FieldType<O, P extends PropertyKey> = O extends unknown ? (P extends keyof O ? O[P] : never) : never;
+
+### ~#FirstParam
+type FirstParam<P> = P extends readonly [infer A, ...unknown[]] ? A : unknown;
+
+### ~#FnOf
+type FnOf<Dm, M extends string> = M extends keyof OpsOf<Dm> ? OpsOf<Dm>[M] extends {
+  readonly fn: (self: never, ...args: infer P) => infer R;
+} ? (...args: P) => R : M extends keyof DomainValue<Dm> ? DomainValue<Dm>[M] : never : M extends keyof DomainValue<Dm> ? DomainValue<Dm>[M] : never;
+
+### ~#FnParams
+type FnParams<F> = F extends ((...args: infer P) => unknown) ? P : never;
+
+### ~#FnsOf
+type FnsOf<Ctx extends ChainContext> = NonNullable<Ctx["fns"]>;
+
+### ~#ITERATE_SIZE
+declare const ITERATE_SIZE = "iterate.size";
+
+### ~#IsList
+type IsList<A> = A extends {
+  readonly kind: "vex.list-chain";
+} ? true : false;
+
+### ~#ItemsOf
+type ItemsOf<A> = A extends {
+  readonly kind: "vex.list-chain";
+  readonly [CHAIN_VALUE]?: VexList<infer U>;
+} ? U : never;
+
+### ~#LastOf
+type LastOf<U> = UnionToIntersection<U extends unknown ? () => U : never> extends (() => infer R) ? R : never;
+
+### ~#LiftedNumber
+type LiftedNumber<Ctx extends ChainContext> = number | KeysOfType<Ctx["record"], number> | Arg<number> | ChainOf<Ctx, number>;
+
+### ~#Lifts
+type Lifts<Dm, M extends string> = M extends keyof OpsOf<Dm> ? (OpsOf<Dm>[M] extends {
+  readonly liftScalar: true;
+} ? true : false) : false;
+
+### ~#LoopValue
+type LoopValue<Ctx extends ChainContext, A> = ArgValue<Ctx, A> extends (infer T) ? (T extends number ? number : T extends string ? string : T extends boolean ? boolean : T) : never;
+
+### ~#MapArgs
+type MapArgs<P extends readonly unknown[], Ctx extends ChainContext, Lift extends boolean> = { [I in keyof P]: ArgInput<P[I], Ctx, Lift>; };
+
+### ~#None
+type None = {
+  readonly tag: "none";
+};
+
+### ~#OpsOf
+type OpsOf<Dm> = Dm extends Domain<string, unknown, infer Ops> ? Ops : Dm extends {
+  readonly ops: infer Ops;
+} ? Ops : never;
+
+### ~#Optional$1
+type Optional$1<T> = None | Some<T>;
+
+### ~#RestParams
+type RestParams<P> = P extends readonly [unknown, ...infer R] ? R : [];
+
+### ~#Some
+type Some<T> = {
+  readonly tag: "some";
+  readonly value: T;
+};
+
+### ~#TraversalEnv
+interface TraversalEnv {
+  readonly domains: readonly AnyDomain[];
+  readonly options?: {
+    readonly fns?: Readonly<Record<string, FreeFn>>;
+  };
+}
+
+### ~#UnionToIntersection
+type UnionToIntersection<U> = (U extends unknown ? (x: U) => void : never) extends ((x: infer I) => void) ? I : never;
+
 ## Declarations
 
 ### .#Addr

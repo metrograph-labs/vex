@@ -68,6 +68,19 @@ sheetRowsOf: .#sheetRowsOf
 structuralEqual: .#structuralEqual
 unstatedOps: .#unstatedOps
 
+## Names: form 2
+
+AnyDomain: @mark1russell7/vex#AnyDomain
+Envelope: @mark1russell7/vex#Envelope
+ErrorCode: @mark1russell7/vex#ErrorCode
+Expr: @mark1russell7/vex#Expr
+ExtHandler: @mark1russell7/vex#ExtHandler
+FixedMove: @mark1russell7/vex#FixedMove
+Result: @mark1russell7/vex#Result
+SheetOptions: @mark1russell7/vex#SheetOptions
+Space: @mark1russell7/vex#Space
+fc: fast-check#*
+
 ## Declarations
 
 ### .#ArbOptions
