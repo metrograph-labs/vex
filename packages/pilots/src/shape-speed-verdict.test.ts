@@ -3,6 +3,7 @@
  */
 import { gateRecordOutcome, type PairedTime } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
+import reads from "../bench/shape-speed-jobs.json" with { type: "json" };
 import { GAP_LIMIT, LIMIT, mergePairs, NOISE_CAP, openCases, pairsOf, readShapes, recordRows, type ShapePairs } from "../bench/shape-speed-verdict.ts";
 
 const CASES = ["narrow", "wide"] as const;
@@ -30,9 +31,12 @@ describe("COMPILE.MODULE.SHAPE.SPEED: the rule of the shape gate", () => {
   });
 
   it("COMPILE.MODULE.SHAPE.SPEED: passes the medians of this print in CI, and blocks the medians of the print before it", () => {
-    // 200 children on one level. The first list is the lowest and the highest median of eight CI jobs. The second list is
-    // the medians in the bench of ireko with the earlier print: EPYC 7763, Xeon 8370C, EPYC 9V74, EPYC 9V45, Xeon 8573C.
-    for (const now of [0.666, 0.739]) expect(readShapes(run(now, 4, 0.5)).outcome).toBe("pass");
+    const now = reads.jobs.flatMap((job) => job.cases);
+    expect(now).toHaveLength(8 * 5);
+    for (const c of now) expect(c.bound, c.case).toBeLessThan(LIMIT);
+    for (const c of now) expect(readShapes(run(c.ratio, 4, 0.5)).outcome).toBe("pass");
+    // 200 children on one level, in the bench of ireko with the earlier print: EPYC 7763, Xeon 8370C, EPYC 9V74, EPYC
+    // 9V45, Xeon 8573C.
     for (const before of [1.007, 1.061, 1.082, 1.103, 1.12]) expect(readShapes(run(before, 4, 0.5)).outcome).toBe("block");
   });
 

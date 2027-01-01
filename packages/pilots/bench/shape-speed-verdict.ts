@@ -1,6 +1,6 @@
 /**
  * The verdict of the shape gate of `shape-speed.ts`: the module of the shape of one node takes at most `LIMIT` times the
- * time of the hand code. This file has no clock and starts no process, so a test reads it with made records.
+ * time of the code of ireko. This file has no clock and starts no process, so a test reads it with made records.
  *
  * The gate has three reads of one run:
  *
@@ -15,9 +15,10 @@ import { gateOf, limitRecordCases, limitVerdict, type GateOutcome, type GateReco
 /**
  * The largest time of the module, as a ratio against the code of ireko.
  *
- * Eight CI jobs of 2026-12-30 and 2027-01-01 read this print on five CPU models. Their medians are 0.44 to 0.74, and their
+ * `shape-speed-jobs.json` has eight CI jobs with this print, on five CPU models. Their medians are 0.44 to 0.74, and their
  * largest bound is 0.77. The print before it took 1.00 to 1.12 times the time of ireko for 200 children on one level, in
- * the bench of ireko. The limit is between the two, so a return of that loss fails the gate on each of these models.
+ * the bench of ireko. The limit is between the two, so a return of the whole loss fails the gate.
+ * It does not catch each part alone: the print of today with the earlier sort took 0.80 in a local run.
  */
 export const LIMIT = 0.9;
 

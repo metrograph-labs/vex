@@ -38,6 +38,7 @@ An A/A pair gives the noise floor. The script prints the prediction divided by t
 - Each arm runs each case in a fresh process, and the order turns each round. An A/A pair gives the noise floor, and each record has the model of the processor.
 - The first read has 10 rounds. A case with too much noise gets one second read with two times the rounds.
 - When the noise stays too high, the script prints `no verdict` as a warning, and the exit code is 0. This is not a pass: the record of the run has the outcome `no read`.
+- The limit comes from the CI reads in `shape-speed-jobs.json`. Two comments in the workflow files still name the earlier limit of 1.4. The patch `notes/shape-gate-limit-comments.patch` corrects them.
 - `FUSE=off` turns the fusion off in the arm `module` too. The gate must then fail with the exit code 1.
 - The speed job of the nightly workflow starts it, and `shape-speed.json` holds each round. A person can start that workflow by hand on a branch.
 

@@ -2489,7 +2489,7 @@ Five nightly runs from 2026-12-24 to 2026-12-28 gave the first ratio, before the
 
 With the rule of the gate, each case of these runs is within 1.4, other than 200 children on one level on the 6973P-C. That case has too much noise at 6 rounds.
 
-The speed gate of the compiler reads the module of the whole sheet of the shapes on 1,111 nodes. Its base is the pass of ireko. Before the repair, the medians of the same five nightly runs were 1.164 to 1.426. The highest one is on the 8573C, over 1.4. The gate `shape-speed.ts` has a tree of 1,111 nodes too, with the module of one node. Its first read in CI is not made yet.
+The speed gate of the compiler reads the module of the whole sheet of the shapes on 1,111 nodes. Its base is the pass of ireko. Before the repair, the medians of the same five nightly runs were 1.164 to 1.426. The highest one is on the 8573C, over 1.4. The gate `shape-speed.ts` has a tree of 1,111 nodes too, with the module of one node.
 
 Eight CI jobs of 2026-12-30 and 2027-01-01 gave the second ratio. It is 1.28 to 1.53 for 200 children on one level, and 1.41 to 1.68 for the tree. So the module does not hold the target of 1.4 in each case.
 
@@ -2584,7 +2584,7 @@ The table shows each part. An edit by hand puts one part of the new print into t
 | The print of today with the earlier sort | 0.80 |
 | The print of today | 0.68 |
 
-Eight CI jobs read the print of today with the same input. Each ratio is the median of a job with fresh processes, and lower is better.
+Eight CI jobs read the print of today with the same input. Each ratio is the median of a job with fresh processes, and lower is better. The file `packages/pilots/bench/shape-speed-jobs.json` has the run and the reads of each job.
 
 | CPU model | Jobs | 200 children on one level | The largest bound of the five cases |
 |---|---|---|---|
@@ -2594,7 +2594,13 @@ Eight CI jobs read the print of today with the same input. Each ratio is the med
 | Intel Xeon 8370C | 1 | 0.725 | 0.758 |
 | Intel Xeon 6975P-C | 1 | 0.739 | 0.770 |
 
-The limit 0.9 is between these bounds and the ratios of the earlier print. With the limit 1.4, a return of the loss passed the gate. The Intel Xeon 8573C had the largest loss, and it has no job with the print of today.
+The limit 0.9 is between these bounds and the ratios of the earlier print. With the limit 1.4, a return of the whole loss passed the gate. The limit does not catch the return of the sort alone, because that print takes approximately 0.80.
+
+These steps are open:
+
+- Each of the two Intel models has one job. The Intel Xeon 8573C had the largest loss, and it has no job with the print of today.
+- ireko holds the earlier print, so its bench still shows the loss. Its patch `notes/vex-modules-pin.workflow.patch` gives it the print of today.
+- After that patch, the entry of `shape-200` in `CASE_LIMITS` of the bench of ireko can go.
 
 ###### The module of the whole sheet (COMPILE.MODULE.SHEET.SPEED)
 
