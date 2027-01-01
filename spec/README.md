@@ -315,12 +315,20 @@ A program can need more time than a host has, although each of its loops is in i
 - **[DOMAIN.OWNED]** A domain owns its op table. `defineDomain` does not change a class or a prototype, and an import has no side effects.
 - **[DOMAIN.COPIES]** A program can load two copies of `@mark1russell7/vex-domains`. Each class of the package has a shared mark, so a domain accepts the values of each copy. A domain refuses plain data with the same fields.
 - **[DOMAIN.LAWS]** Each law that a domain declares holds for the values of the domain. `@mark1russell7/vex-testkit` checks each law with property tests.
+- **[DOMAIN.ORDER]** An op comes from the first domain of the list that accepts the value and that has the op. Thus a general domain hides the ops of a special domain after it. `vex` throws a `TypeError` for such an order, and the message names the two domains and the ops. The check reads the `samples` of the two domains, and it finds nothing for a domain without samples. Two domains with the same values, for example `NDVectorDomain` and `LiftedNDVectorDomain`, have no right order, and the first one takes the value. `domainOrderFaults` gives the faults of a list for a program that does not use `vex`.
+- **[DOMAIN.JSON]** The JSON form of a value of a domain, and the value that `decode` reads from it, are equal. A value of plain data is its own JSON form, so its domain has no `encode`. A value of another form gives an error, or a value that is not valid. The example domains `FnDomain` and `MaybeDomain` have no JSON form.
+- **[DOMAIN.PLAIN]** A domain of plain data accepts an object only when its prototype is `Object.prototype` or `null`.
+- **[EQ.NAME]** The op `eq` tells if two values of a domain are equal, and the list op `includes` uses it. `equals` is the earlier name of `eq` for vectors and colors. Version 0.30.0 removes it.
+- **[DOMAIN.OPS]** The table in section 7.9 has one rule for each op of each domain of `@mark1russell7/vex-domains`.
+- **[WORK.GROWTH]** The work of an op that reads a list, an object or a graph does not grow with the square of its size. One gate counts the reads of the input, and another gate reads the time in CI.
 - **[KIND.PRIMITIVE]** A domain with `primitive` accepts each value of that JavaScript type, and no other value. The law checker of the test kit checks it.
 - **[KIND.RETURNS]** An op with `returns` gives a result of that kind, or an error. The law checker checks each such op on random values. The kind `domain:Name` is a value of the domain `Name`, for example the op `xy` of `NumDomain` gives a value of `XYDomain`. The law checker checks such an op when its option `domains` has that domain.
 - **[KIND.RETURNS.LIST]** The kind `list:number`, `list:string` or `list:boolean` is a `vex.list` with items of that primitive type. An error item does not break the kind. The law checker checks such an op on random values.
 
-### 7.0 The ops `codePoints`, `epochMillis`, `startsWith` and `slice` of `TextDomain`
+### 7.0 The ops of `TextDomain`
 
+- **[TEXT.CONCAT]** `concat(text, value)` joins a text and the text of a value. A text stays as it is. A number, a boolean, `null` and `undefined` give the text of `String`. A plain object gives its JSON text. An array and a list of Vex give the texts of their items with a comma between them. An item `null` or `undefined` of an array is empty, as in the text of `String`. An object of a class gives its own text, for example `(1, 2)` for a `Vec2`. An error item of a list, a function and an object without a text of its own give `#CALC!`. For a list with another text between the items, use `join`.
+- **[TEXT.BASIC]** `length` counts UTF-16 code units. `upper` and `lower` change the case with no locale, and `trim` removes the spaces at the two ends. `contains(text, part)` tells if the part is in the text. `eq` compares the code units.
 - **[TEXT.CODEPOINTS]** `codePoints(text)` gives a list of numbers with one item for each code point of the text, in order. The key of an item is its position, from `"0"`. A pair of surrogates is one item, and a lone surrogate is an item with its own value. The empty text gives the empty list. The op has the kind `list:number`. A receiver that is not a text has no op.
 - **[TEXT.EPOCHMILLIS]** `epochMillis(text)` reads an ISO 8601 time and gives the number of milliseconds since `1970-01-01T00:00:00Z`, so the ops of numbers compare two times. The text is `YYYY-MM-DD`, or `YYYY-MM-DDTHH:MM`, an optional `:SS` and an optional fraction, then `Z` or an offset `±HH:MM`. A `t` and a `z` in lower case are the same as `T` and `Z` (RFC 3339 §5.6). A date alone is 00:00 UTC of the day. Only the first three digits of a fraction count, so the op cuts a fraction to milliseconds and does not round it. A time without `Z` or an offset gives an error, because a local time depends on the computer (EVAL.PURE). Any other text gives `#CALC!`, also a day or an hour that does not exist, for example `2026-02-30`.
 - **[TEXT.STARTSWITH]** `startsWith(text, prefix)` gives `true` when the first characters of the text are `prefix`, and else `false`. The case of the letters counts. Each text starts with the empty text. A `prefix` that is not a text gives `#VALUE!`.
@@ -344,7 +352,7 @@ A layout rule often works along a main axis and a cross axis, for example the to
 - **[JSON.KIND]** `kind(v)` gives the kind of a JSON value: `"boolean"`, `"number"`, `"string"`, `"array"` or `"object"`.
 - **[JSON.KINDS]** `kinds(c)` gives the kind of each item of an array, in order, or of each field of an object, in the order of `fields`. A `null`, an `undefined` or a hole gives `"null"`. The result is an array with the repeats, and the list ops read it (LIST.ARRAY). An item that is not a JSON value gives `#CALC!`.
 - **[JSON.FIELDS]** `fields(o)` gives the keys of the object `o`, in the order of `Object.keys`. An array or another receiver that is not an object gives `#CALC!`.
-- **[JSON.LEAVES]** `leaves(o, depth)` gives the leaves of the object `o`, in the order of a walk over its own fields, as `fields` reads them. The walk goes into an object with fields when the path of its field has fewer than `depth` keys. Each leaf is a record `{ path, kind, value }` with the kind of `kinds`, and a `"null"` leaf has no `value`. A path joins the keys with `.`. A backslash or a point in a key gets a backslash before it, and an empty key is a part too. Thus two different lists of keys have different paths. A number `depth` that is not a whole number from 1 to 100 gives `#CALC!`. A receiver that is not an object, and a value that is not JSON, give `#CALC!` too.
+- **[JSON.LEAVES]** `leaves(o, depth)` gives the leaves of the object `o`, in the order of a walk over its own fields, as `fields` reads them. The walk goes into an object with fields when the path of its field has fewer than `depth` keys. Each leaf is a record `{ path, kind, value }` with the kind of `kinds`, and a `"null"` leaf has no `value`. A path joins the keys with `.`. A backslash or a point in a key gets a backslash before it, and an empty key is a part too. Thus two different lists of keys have different paths. A number `depth` that is not a whole number from 1 to 100 gives `#CALC!`. More than 1000000 leaves give `#CALC!` too. A receiver that is not an object, and a value that is not JSON, give `#CALC!` too.
 - **[JSON.FIELD]** `field(o, k)` gives the value of the own field `k` of the object `o`. A missing key, a field that is `null`, a key that is not a text and a receiver that is not an object give `#CALC!`. Thus an inherited member, for example `constructor`, is not a field.
 
 ### 7.3 The sign and the smallest axis
@@ -372,9 +380,10 @@ A force separation pushes two boxes apart along the axis of their smallest overl
 `QuantityDomain` of the entry `@mark1russell7/vex-domains/quantity` keeps an amount in a unit as plain data. The package `@mark1russell7/quantity` does the unit arithmetic, and it converts each amount exactly. The entry is apart from the main entry, so a bundle without amounts does not get the unit tables.
 
 - **[QTY.VALUE]** A value is a plain object with exactly the fields `value` and `unit`. `value` is a number, and `unit` is the canonical spelling of a unit of `@mark1russell7/quantity`. Thus `{ value: 2, unit: "hr" }` is not a value, and the decoder of a document gives `{ value: 2, unit: "h" }` for it. Put `QuantityDomain` before `JsonDomain`, which accepts the same objects.
+- **[QTY.JSON]** A value is plain data, so a program keeps it as it is in its JSON form. `decode` reads a value that a document names with its domain, and it gives the canonical spelling of the unit.
 - **[QTY.FINITE]** A value that is not finite is not valid, so an op that gives one gives `#NUM!`. Thus a division by 0 gives `#NUM!`.
 - **[QTY.COMPARE]** `lt`, `lte`, `gt`, `gte`, `eq` and `compare` compare two amounts of one kind exactly, each in its own unit. Thus `lte` of 155 mm and 16 cm is `true`. `min` and `max` give the result in the unit of the receiver.
-- **[QTY.ARITH]** `add` and `subtract` give the result in the unit of the receiver, exactly for decimal inputs. The absolute temperatures have their own rule (QTY.POINT). `multiply` and `divide` take a number. `ratio` divides two amounts of one kind, and it gives a number. No op lifts a number, because a number has no unit.
+- **[QTY.ARITH]** `add` and `subtract` give the result in the unit of the receiver, exactly for decimal inputs. The absolute temperatures have their own rule (QTY.POINT). `multiply` and `divide` take a number, and they are exact for decimal inputs too: a third part of 0.3 m is 0.1 m. `ratio` divides two amounts of one kind, and it gives a number. No op lifts a number, because a number has no unit.
 - **[QTY.KIND]** Two amounts of different kinds, for example a length and a mass, give `#CALC!` with the reason of `@mark1russell7/quantity`. A unit of `convert` or `valueIn` with another kind, or a unit that does not exist, gives `#CALC!` too.
 - **[QTY.POINT]** Some amounts have a zero that is not the zero of the amount. They are the levels, for example in `dB`, and the absolute temperatures in `degC` or `degF`. A sum, a difference or a ratio of two levels gives `#CALC!` with the reason. An absolute temperature is a point. A sum, a ratio, a multiple or a size of points gives `#CALC!` with the reason too. The difference of two points is an amount in `K`. A point plus or minus an amount in `K` is a point. Thus `add` of 20 `degC` and 5 `K` is 25 `degC`, in each order. An amount in `K` less a point gives `#CALC!`. An amount in `K` has no mark that tells a point from a difference. Thus do not convert a point to `K` before a sum.
 - **[QTY.CONVERT]** `convert(a, unit)` gives the amount in another unit of the same kind, and `valueIn(a, unit)` gives its number. `value`, `unit` and `kind` give the parts of an amount.
@@ -384,12 +393,12 @@ A force separation pushes two boxes apart along the axis of their smallest overl
 `DigraphDomain` of `@mark1russell7/vex-domains` runs two searches over a directed graph: a depth-first search and the A* search. A loop of a program can also be a search, but it makes a new list for each step. Each op is a function of plain data, so a standalone module can copy it.
 
 - **[DIGRAPH.VALUE]** A value is a plain object with exactly the fields `nodes`, `froms` and `tos`, and it can have the field `costs`. `nodes` is the number of nodes, and a node is a number from 0. The arc at the position `i` goes from `froms[i]` to `tos[i]`, and its cost is `costs[i]`. The lists are arrays of the same length. The test of a value does not read their items. Put `DigraphDomain` before `JsonDomain`, which accepts the same objects.
-- **[DIGRAPH.ARC]** `from(g, i)`, `to(g, i)` and `cost(g, i)` give the two nodes and the cost of the arc at the position `i`. Without `costs`, each arc has the cost 1. A position without an arc gives `#CALC!`.
+- **[DIGRAPH.ARC]** `from(g, i)`, `to(g, i)` and `cost(g, i)` give the two nodes and the cost of the arc at the position `i`. Without `costs`, each arc has the cost 1. A position without an arc gives `#CALC!`. An end that is not a node of the graph gives `#CALC!` too, as in a search (DIGRAPH.ERRORS). A cost that is negative or not finite does the same.
 - **[DIGRAPH.DFS]** `depthFirst(g, part)` does a depth-first search, and it gives one part of it as a list of numbers. The roots are the nodes that the search did not find before, in the order of the nodes. The search follows the arcs of a node in the order of their positions. The part `"order"` has the nodes in the order in which the search finds them, and `"finished"` has the order in which it leaves them. `"parents"` has the node before each node, and -1 for a root. `"back"` has the positions of the arcs to a node that the search did not leave, in rising order. An arc to its own node is such an arc. Without these arcs, the graph has no cycle.
 - **[DIGRAPH.ASTAR]** `aStar(g, start, goal, estimates)` gives the positions of the arcs of the cheapest path from `start` to `goal`, in the order of the path. A path from a node to itself has no arcs. `estimates` is a list or an array with one number for each node: an estimate of the cost from the node to the goal.
 - **[DIGRAPH.ASTAR.TIES]** The search expands the node with the smallest sum of the cost and the estimate, and of two equal sums the lower node. It follows the arcs of the node in the order of their positions. An equal cost to a node keeps the arc that the search found first.
-- **[DIGRAPH.ASTAR.ESTIMATES]** If no estimate is over the true cost, the path is the cheapest one. The search expands a node again when it finds a cheaper path to it, so it also takes estimates that are not consistent. After 100000 repeated expansions, the op gives `#CALC!`.
-- **[DIGRAPH.ERRORS]** Wrong data gives `#CALC!`, and the message names the arc or the node. Such data is an arc with an end outside the graph, or a cost that is negative or not finite. An estimate that is not finite is wrong data too. A goal with no path, a `part` with another name and a graph with more than 1000000 nodes give `#CALC!` too.
+- **[DIGRAPH.ASTAR.ESTIMATES]** If no estimate is over the true cost, the path is the cheapest one. The search expands a node again when it finds a cheaper path to it, so it also takes estimates that are not consistent. A search that reads too many arcs again gives `#CALC!`. The limit is 100 times the number of the arcs, and at least 100000.
+- **[DIGRAPH.ERRORS]** Wrong data gives `#CALC!`, and the message names the arc or the node. Such data is an arc with an end outside the graph, or a cost that is negative or not finite. An estimate that is not finite is wrong data too. When a cost is too large for a number, the message tells it. A goal with no path, a `part` with another name and a graph with more than 1000000 nodes give `#CALC!` too.
 - **[DIGRAPH.PURE]** An op does not change its graph, and its list is frozen.
 - **[DIGRAPH.TRACE]** A search is one event of a trace (TRACE.EVENTS). Its result is the list of the op, and the steps of the search are not in the trace.
 
@@ -415,7 +424,118 @@ The ops of a program follow the math of JavaScript, and a spreadsheet follows ot
 
 ### 7.8 The data form of a vector
 
-- **[VEC.DECODE]** `decode` of `Vec2Domain` accepts a list of two finite numbers. `decode` of `NDVectorDomain` accepts an object whose values are finite numbers. Another value is an error, so a program from JSON with a wrong vector does not parse.
+- **[VEC.DECODE]** `decode` of `Vec2Domain` accepts a list of two finite numbers, or an object with exactly the finite numbers `x` and `y`. The second form is the JSON text of a `Vec2`. `decode` of `NDVectorDomain` accepts an object whose values are finite numbers. Another value is an error, so a program from JSON with a wrong vector does not parse.
+
+### 7.9 The rule of each op
+
+The rules of this section are for the ops that no other section has.
+
+- **[NUM.ARITH]** `add`, `subtract`, `multiply`, `divide`, `pow`, `negate` and `abs` give the result of the operators of JavaScript for doubles. `sqrt`, `ln`, `exp`, `log10`, `sin`, `cos`, `asin` and `hypot` give the result of `Math`. An angle is in radians. A result that is not finite gives `#NUM!`.
+- **[NUM.ORDER]** `gt`, `gte`, `lt`, `lte` and `eq` compare two numbers. `min` and `max` give the smaller and the larger one. `clamp(n, lo, hi)` gives `min(hi, max(lo, n))`, so `hi` wins when `lo` is above `hi`.
+- **[NUM.MAKE]** `vec2`, `xy`, `insets` and `date` make a value of another domain from numbers.
+- **[BOOL.LOGIC]** `and`, `or`, `xor`, `not` and `eq` have the truth tables of their names. An argument that is not a boolean gives `#VALUE!`.
+- **[VEC2.ARITH]** `add`, `subtract`, `multiply`, `divide`, `min`, `max`, `negate`, `abs` and `clamp` work on each component. `scale` multiplies each component by a number, and `halve` by 0.5. In `Vec2Domain`, `add`, `subtract`, `multiply`, `divide`, `min`, `max` and `select` take a number too. It counts as a vector with that number twice. The other ops do not. `eq` is true when the two components are equal, and 0 and -0 are equal.
+- **[VEC2.MEASURE]** `x` and `y` give the components. `dot`, `cross`, `length`, `lengthSq` and `distance` have their usual meaning. `area` is `x * y`, and `sum` is `x + y`. `minComponent` and `maxComponent` give the smaller and the larger component.
+- **[VEC2.TURN]** `swap` changes the places of x and y. `rotate` turns a vector by an angle in radians, from the x axis to the y axis.
+- **[VEC2.NORMALIZE]** `normalize` gives a vector of the length 1 with the same direction, also for very large and very small components. The vector (0, 0) gives (0, 0).
+- **[VEC2.LERP]** `lerp(a, b, t)` gives `a + (b - a) * t` for each component. The weight 0 gives `a` exactly, and the weight 1 gives `b` exactly. A weight outside the range from 0 to 1 continues the line.
+- **[VEC2.ANGLE]** `angle` gives the angle of a vector from the x axis in radians, above -π and up to π. A component -0 counts as 0, so (-1, -0) has the angle π. The vector (0, 0) has the angle 0.
+- **[VEC2.TESTS]** `allPositive`, `anyNonPositive`, `anyNegative`, `allNonNegative`, `anyZero` and `allZero` compare each component with 0. `anyLessThan`, `allLessThan`, `anyGreaterThan` and `allGreaterThan` compare each component with one number.
+- **[XY.PARITY]** Each op of `XYDomain` has the parameters, the kind, the laws and the identity of the op of `Vec2Domain` with the same name. It gives the same components. No op of `XYDomain` lifts a number.
+- **[NDVEC.NAMES]** A name of a component is a text, and each text can be a name, also `__proto__`. `pick` and `withKeys` take an array of names or a list of Vex. Another value, or a name that is not a text, gives `#CALC!`. `pick` keeps the components with the given names, and it drops a component 0. `pick(v, names, true)` keeps each given name, also with the component 0. `withKeys` adds a component 0 for each new name.
+- **[NDVEC.ARITH]** `add`, `subtract`, `multiply`, `min` and `max` give a vector with the names of both vectors. A component that is not there counts as 0. `mergePreferNonZero` gives the component of the first vector, or of the second one where the first is 0. `scale` and `clamp` change each component that is there. `eq` compares the components of both, so a component 0 is equal to no component. Only `LiftedNDVectorDomain` takes a number in the place of a vector: the number `n` becomes the vector `{ scalar: n }`.
+- **[NDVEC.LENGTH]** `length` gives the Euclidean length, also for very large and very small components.
+- **[NDVEC.PARTS]** `get` gives a component, or 0 for a name that is not there. `set` gives a vector with one new component. `dot`, `norm1` (the sum of the sizes) and `normInf` (the largest size) have their usual meaning. `toNDVector` of `NumRecordDomain` makes a vector from a plain object of numbers.
+- **[COLOR.VALID]** A channel is a finite number with no range, and the alpha is from 0 to 1. Another alpha gives `#NUM!`.
+- **[COLOR.ARITH]** `add` adds the channels and keeps the larger alpha. `multiply` multiplies each channel by a number, and `clamp` keeps each channel in a range, from 0 to 255 without arguments. The two do not change the alpha. No op lifts a number to a color.
+- **[COLOR.MIX]** `mix(a, b, t, space)` mixes two colors in the space `"srgb"`, `"srgb-linear"` or `"oklab"`. The weight 0 gives `a` exactly, and the weight 1 gives `b` exactly. The alpha has a linear mix in each space.
+- **[COLOR.LUMINANCE]** `luminance` weighs the channels with Rec. 709. `relativeLuminance` and `contrast` follow WCAG 2.1. None of them reads the alpha, so the colors of `contrast` must be opaque.
+- **[COLOR.HEX]** `toHex` of a `Color` rounds each channel and keeps it in the range from 0 to 255. A channel `NaN` throws an error that names it.
+- **[COLOR.DECODE]** The JSON form of a color is a list of its three channels and its alpha. A list of three numbers has the alpha 1. Another value gives a color that is not valid.
+- **[ANGLE.ARITH]** `add`, `subtract` and `scale` work on the radians, and a number argument of `add` and `subtract` is an angle in radians. `degrees`, `sin` and `cos` give a number. `toVec2` gives the vector with the angle and a length, which is 1 without an argument.
+- **[ANGLE.NORMALIZE]** `normalize` gives the same direction from -π to π, without π. An angle in this range does not change.
+- **[DATE.PARTS]** `year`, `month` (from 1), `day` (from 1) and `weekday` (from 1 for Sunday to 7) give the parts of a date in the Gregorian calendar. `add` gives the date `n` days later. A count that is not whole, and a date more than 100000000 days from 1970-01-01, give `#NUM!`.
+- **[DATE.PARSE]** The text of a date is `YYYY-MM-DD`. A year before 0 or after 9999 has a sign and six digits. Spaces at the two ends do not count. Another text, for example `+2026-01-01`, is not a date.
+- **[DATE.MONTHS]** `addMonths` gives the same day `n` months later, or the last day of a shorter month. `endOfMonth` gives the last day of the month `n` months later. Both are right up to the two ends of the range.
+- **[DATE.SUBTRACT]** `subtract` of a date gives the days between the two dates. `subtract` of a number gives a date. Another value gives `#CALC!`.
+- **[DATE.ORDER]** `gt`, `gte`, `lt`, `lte` and `eq` compare two dates. `min` and `max` give the earlier and the later one.
+- **[EXAMPLE.WRAPPERS]** `FnDomain` and `MaybeDomain` are examples of a domain with functions, and version 0.30.0 removes them. `invoke` calls the function. `map` and `chain` call a function with the value of a `Maybe`. `isTop` and `isBottom` tell if it has a value, and `valueOr` gives the value or another one.
+
+| Domain | Rule | Ops |
+|---|---|---|
+| `Num` | NUM.ARITH | `add`, `subtract`, `multiply`, `divide`, `pow`, `negate`, `abs`, `sqrt`, `ln`, `exp`, `log10`, `sin`, `cos`, `asin`, `hypot` |
+| `Num` | NUM.ORDER | `gt`, `gte`, `lt`, `lte`, `eq`, `min`, `max`, `clamp` |
+| `Num` | NUM.MAKE | `date`, `vec2`, `xy`, `insets` |
+| `Num` | NUM.SIGN | `sign` |
+| `Num` | NUM.FLOOR | `floor` |
+| `Num` | NUM.CEIL | `ceil` |
+| `Num` | NUM.ROUND | `round` |
+| `Num` | NUM.ROUND-HALF-AWAY | `roundHalfAway` |
+| `Num` | NUM.MOD | `mod` |
+| `Num` | NUM.FLOOR-MOD | `floorMod` |
+| `Bool` | BOOL.LOGIC | `and`, `or`, `xor`, `not`, `eq` |
+| `Text` | TEXT.CONCAT | `concat` |
+| `Text` | TEXT.BASIC | `length`, `upper`, `lower`, `trim`, `contains`, `eq` |
+| `Text` | TEXT.CODEPOINTS | `codePoints` |
+| `Text` | TEXT.EPOCHMILLIS | `epochMillis` |
+| `Text` | TEXT.STARTSWITH | `startsWith` |
+| `Text` | TEXT.SLICE | `slice` |
+| `Vec2` | VEC2.ARITH | `add`, `subtract`, `multiply`, `divide`, `min`, `max`, `scale`, `negate`, `halve`, `abs`, `clamp`, `eq` |
+| `Vec2` | VEC2.MEASURE | `x`, `y`, `length`, `lengthSq`, `distance`, `dot`, `cross`, `area`, `sum`, `minComponent`, `maxComponent` |
+| `Vec2` | VEC2.TURN | `swap`, `rotate` |
+| `Vec2` | VEC2.NORMALIZE | `normalize` |
+| `Vec2` | VEC2.LERP | `lerp` |
+| `Vec2` | VEC2.ANGLE | `angle` |
+| `Vec2` | VEC2.ALONG | `along`, `across` |
+| `Vec2` | VEC2.COMPOSE | `compose` |
+| `Vec2` | VEC2.SELECT | `select` |
+| `Vec2` | VEC2.SIGN | `sign` |
+| `Vec2` | VEC2.MINAXIS | `minAxis` |
+| `Vec2` | VEC.ROUNDING | `floor`, `ceil`, `round`, `roundHalfAway` |
+| `Vec2` | VEC2.TESTS | `anyNonPositive`, `allPositive`, `anyNegative`, `allNonNegative`, `anyZero`, `allZero`, `anyLessThan`, `allLessThan`, `anyGreaterThan`, `allGreaterThan` |
+| `Vec2` | EQ.NAME | `equals` |
+| `XY` | XY.PARITY | `x`, `y`, `add`, `subtract`, `multiply`, `divide`, `min`, `max`, `scale`, `negate`, `abs`, `dot`, `length`, `distance`, `area`, `sum`, `eq` |
+| `XY` | XY.AXES | `swap`, `along`, `across`, `compose`, `select` |
+| `XY` | XY.SIGN | `sign`, `minAxis` |
+| `XY` | VEC.ROUNDING | `floor`, `ceil`, `round`, `roundHalfAway` |
+| `XY` | EQ.NAME | `equals` |
+| `Insets` | INSETS.SIDES | `startX`, `startY`, `endX`, `endY`, `start`, `end` |
+| `Insets` | INSETS.VEC2 | `startVec2`, `endVec2` |
+| `Insets` | INSETS.ARITH | `add`, `scale` |
+| `NDVector` | NDVEC.ARITH | `add`, `subtract`, `multiply`, `min`, `max`, `mergePreferNonZero`, `scale`, `clamp`, `eq` |
+| `NDVector` | NDVEC.PARTS | `get`, `set`, `dot`, `norm1`, `normInf` |
+| `NDVector` | NDVEC.LENGTH | `length` |
+| `NDVector` | NDVEC.NAMES | `pick`, `withKeys` |
+| `NDVector` | EQ.NAME | `equals` |
+| `NDVector(lifted)` | NDVEC.ARITH | `add`, `subtract`, `multiply`, `min`, `max`, `mergePreferNonZero`, `scale`, `clamp`, `eq` |
+| `NDVector(lifted)` | NDVEC.PARTS | `get`, `set`, `dot`, `norm1`, `normInf` |
+| `NDVector(lifted)` | NDVEC.LENGTH | `length` |
+| `NDVector(lifted)` | NDVEC.NAMES | `pick`, `withKeys` |
+| `NDVector(lifted)` | EQ.NAME | `equals` |
+| `NumRecord` | NDVEC.PARTS | `toNDVector` |
+| `Color` | COLOR.ARITH | `add`, `multiply`, `clamp` |
+| `Color` | COLOR.MIX | `mix` |
+| `Color` | COLOR.LUMINANCE | `luminance`, `relativeLuminance`, `contrast` |
+| `Color` | EQ.NAME | `eq`, `equals` |
+| `Angle` | ANGLE.ARITH | `add`, `subtract`, `scale`, `toVec2`, `sin`, `cos`, `degrees` |
+| `Angle` | ANGLE.NORMALIZE | `normalize` |
+| `Date` | DATE.PARTS | `add`, `year`, `month`, `day`, `weekday` |
+| `Date` | DATE.MONTHS | `addMonths`, `endOfMonth` |
+| `Date` | DATE.SUBTRACT | `subtract` |
+| `Date` | DATE.ORDER | `gt`, `gte`, `lt`, `lte`, `eq`, `min`, `max` |
+| `Quantity` | QTY.CONVERT | `value`, `unit`, `kind`, `convert`, `valueIn` |
+| `Quantity` | QTY.ARITH | `add`, `subtract`, `multiply`, `divide`, `ratio`, `negate`, `abs` |
+| `Quantity` | QTY.COMPARE | `min`, `max`, `compare`, `lt`, `lte`, `gt`, `gte`, `eq` |
+| `Digraph` | DIGRAPH.ARC | `from`, `to`, `cost` |
+| `Digraph` | DIGRAPH.DFS | `depthFirst` |
+| `Digraph` | DIGRAPH.ASTAR | `aStar` |
+| `Json` | JSON.KIND | `kind` |
+| `Json` | JSON.KINDS | `kinds` |
+| `Json` | JSON.FIELDS | `fields` |
+| `Json` | JSON.FIELD | `field` |
+| `Json` | JSON.LEAVES | `leaves` |
+| `Fn` | EXAMPLE.WRAPPERS | `invoke` |
+| `Maybe` | EXAMPLE.WRAPPERS | `isTop`, `isBottom`, `map`, `chain`, `valueOr` |
 
 ## 8. The builder
 
@@ -605,7 +725,7 @@ These requirements apply to `@mark1russell7/vex-compiler`.
 - **[EXAMPLE.NEAREST]** The minimum of the distances from the origin to the others is the distance to the nearest other record.
 - **[EXAMPLE.OFFSETS]** The reduction with `add` of the offsets from the origin to the others is the sum of the offsets.
 - **[EXAMPLE.TREE]** In a tree of people, the salary of a person plus the sum over `descendants` is the cost of the team of that person. The `count` over `ancestors` is the depth of the person.
-- **[EXAMPLE.SCHEMA]** A program of `JsonDomain` finds the schema of up to 20 JSON documents. It gives one record for each field path, in the order that the paths first occur. A record has the path, the distinct kinds and the count of the documents with the path. The program goes into an object that is not empty at a depth under 3, and it does not go into an array.
+- **[EXAMPLE.SCHEMA]** A program of `JsonDomain` finds the schema of up to 20 JSON documents. It gives one record for each field path, in the order that the paths first occur. A record has the path, the distinct kinds and the count of the documents with the path. The program goes into an object that is not empty at a depth under 3, or under the depth of `schemaProgram(depth)`. It does not go into an array. The kind of an array has the distinct kinds of its items in the order of their texts. The program skips a document that is not an object or that has a value that is not JSON, and `schemaReport` names it.
 
 ## 12. The mutation lane
 

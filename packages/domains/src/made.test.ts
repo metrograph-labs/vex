@@ -2,11 +2,11 @@
  * The sizes that the ops state for the limit of the work (WORK.OP). Each test compares a stated size with the real size
  * of the result. The programs of V-105 stop at their limit, and the ops do not start.
  */
-import { app, evaluate, let_, lit, v, space, type AnyDomain, type Expr, type MadeSize } from "@mark1russell7/vex";
+import { app, evaluate, let_, lit, v, space, vexList, type AnyDomain, type Expr, type MadeSize } from "@mark1russell7/vex";
 import { describe, expect, it } from "vitest";
 import { DigraphDomain } from "./digraph.ts";
 import { JsonDomain, type JsonLeaf } from "./json.ts";
-import { jsonUnits, leavesSize, stringUnits } from "./made.ts";
+import { jsonUnits, joinUnits, leavesSize } from "./made.ts";
 import { LiftedNDVectorDomain, NDVector, NDVectorDomain, NumRecordDomain } from "./ndvector.ts";
 import { BoolDomain, NumDomain } from "./scalars.ts";
 import { TextDomain } from "./text.ts";
@@ -95,7 +95,7 @@ describe("the stated sizes of the texts", () => {
     const values: readonly unknown[] = [
       "x", 1e21, -0.1, Number.NaN, true, null, undefined, 12n, [], [[1, [2, "x"]], null, undefined, Number.NaN], [one, one], new Vec2(1, 2), new NDVector({ a: 1 }),
       {}, { "": Number.NaN }, { a: null, b: undefined, "\u0000\n\"": "\u0001\\\"" }, { a: [Number.NaN, Number.NaN, null, undefined] }, { a: one, b: [one, one, { c: one }] },
-      { at: new Date(0), v: new Vec2(1, 2) }, { toJSON: () => "x".repeat(50) }, shared(6, "abc"), { l: sharedList(6) }, sharedList(6),
+      { at: new Date(0), v: new Vec2(1, 2) }, { toJSON: () => "x".repeat(50) }, Object.assign(Object.create(null) as object, { a: "bcd" }), vexList([one, "ab", null, 12].map((value, i) => ({ key: String(i), result: { ok: true, value } }))), shared(6, "abc"), { l: sharedList(6) }, sharedList(6),
     ];
     for (const b of values) {
       const { text = 0 } = stated(TextDomain, "concat", "ab", b);
@@ -114,11 +114,16 @@ describe("the stated sizes of the texts", () => {
     const loop: unknown[] = [1];
     loop.push(loop, { loop });
     expect(Number.isFinite(jsonUnits(loop))).toBe(true);
-    expect(Number.isFinite(stringUnits(loop))).toBe(true);
+    expect(Number.isFinite(joinUnits(loop))).toBe(true);
     // The op gives its own error for such a record.
     const knot: Record<string, unknown> = {};
     knot["knot"] = knot;
     expect(evaluate(app("concat", lit(""), v("knot")), { ...at, vars: { knot }, maxWork: 9 })).toMatchObject({ ok: false, error: { code: "#CALC!" } });
+    // A value without a text has the size 0, and the op gives its error.
+    class Held {
+      readonly part = 1;
+    }
+    for (const bad of [new Held(), () => 1]) expect([joinUnits(bad), evaluate(app("concat", lit(""), v("bad")), { ...at, vars: { bad } }).ok]).toEqual([0, false]);
   });
 });
 
@@ -167,11 +172,12 @@ describe("the stated sizes of the lists", () => {
       for (const op of ["scale", "clamp"]) expect([op, stated(d, op, q)]).toEqual([op, { items: 3 }]);
       expect(stated(d, "set", p, "k", 1)).toEqual({ items: 3 });
       expect(stated(d, "withKeys", p, ["y", "z"])).toEqual({ items: 4 });
-      expect(stated(d, "withKeys", p, new Set(["y", "z"]))).toEqual({ items: 4 });
+      const names = vexList(["y", "z"].map((value, i) => ({ key: String(i), result: { ok: true, value } })));
+      expect([stated(d, "withKeys", p, names), stated(d, "pick", q, names)]).toEqual([{ items: 4 }, { items: 2 }]);
       expect(stated(d, "pick", q, ["y"])).toEqual({ items: 1 });
       expect(stated(d, "pick", q, undefined)).toEqual({ items: 0 });
-      // An iterator does not tell its number of names, so its size has no bound.
-      expect([stated(d, "pick", q, ["y"].values()), stated(d, "withKeys", q, ["y"].values())]).toEqual([{ items: Number.NaN }, { items: Number.NaN }]);
+      // The op gives an error for another value, so the size has no names.
+      expect([stated(d, "pick", q, "y"), stated(d, "withKeys", q, 5)]).toEqual([{ items: 0 }, { items: 3 }]);
     }
     expect(stated(NumRecordDomain, "toNDVector", { a: 1, b: 2 })).toEqual({ items: 2 });
   });

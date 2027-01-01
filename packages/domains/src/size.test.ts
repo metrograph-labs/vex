@@ -1,20 +1,21 @@
 /**
  * The size rules of the ops of the domains (LOOP.SIZE.OPS). Each op of each domain of this package has a size rule, so a
  * step of a loop can use each op. Only the ops that start a function of the value have no rule. The test reads each
- * domain that the package exports.
+ * domain of each entry of the package.
  */
 import { app, fold, iterate, lit, axes, ruleOf, sizeError, v, type AnyDomain } from "@mark1russell7/vex";
 import { describe, expect, it } from "vitest";
-import * as all from "./index.ts";
+import * as index from "./index.ts";
+import * as quantity from "./quantity.ts";
 import { Vec2 } from "./vec2.ts";
 
-/** The domains that the package exports. */
+/** The domains that the entries of the package export. */
 const isDomain = (x: unknown): x is AnyDomain => typeof x === "object" && x !== null && "ops" in x && typeof (x as { is?: unknown }).is === "function";
-const DOMAINS: readonly AnyDomain[] = (Object.values(all) as readonly unknown[]).filter(isDomain);
+const DOMAINS: readonly AnyDomain[] = ([index, quantity].flatMap((entry) => Object.values(entry)) as readonly unknown[]).filter(isDomain);
 
 describe("the size rules of the domains (LOOP.SIZE.OPS)", () => {
   it("LOOP.SIZE.OPS: each op of each domain has a size rule", () => {
-    expect(DOMAINS.length).toBeGreaterThan(10);
+    expect(DOMAINS).toHaveLength(17);
     const missing = DOMAINS.flatMap((d) => Object.entries(d.ops).flatMap(([op, spec]) => (ruleOf(d, spec, DOMAINS) === undefined ? [`${d.name}.${op}`] : [])));
     // These ops start a function of the value, so their size has no bound, and a step of a loop cannot use them.
     expect(missing).toStrictEqual(["Fn.invoke", "Maybe.map", "Maybe.chain"]);

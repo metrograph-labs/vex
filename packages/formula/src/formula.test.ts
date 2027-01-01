@@ -415,7 +415,7 @@ describe("functions", () => {
     for (const b of BUILT_IN_NAMES) expect(names).toContain(b);
     for (const name of OP_NAMES.keys()) expect(names).toContain(name.toUpperCase());
     expect(FUNCTIONS.find((f) => f.name === "DISTANCE")).toEqual({ name: "DISTANCE", signature: "DISTANCE(vector, value)", summary: "The op `distance` of the domain Vec2." });
-    expect(FUNCTIONS.find((f) => f.name === "EQ")?.summary).toBe("The op `eq` of the domains Num, Bool, Text, Date.");
+    expect(FUNCTIONS.find((f) => f.name === "EQ")?.summary).toBe("The op `eq` of the domains Num, Bool, Text, Vec2, Color, Date.");
     for (const f of FUNCTIONS) expect(f.signature.startsWith(`${f.name}(`)).toBe(true);
   });
 });

@@ -65,7 +65,8 @@ export const DigraphDomain: Domain<"Digraph", Digraph, DigraphOps> = defineDomai
     from: {
       fn: (g: Digraph, arc: number): number => {
         const node = g.froms[arc];
-        if (node === undefined) throw new Error(`the graph has no arc ${arc}`);
+        if (node === undefined && !(arc in g.froms)) throw new Error(`the graph has no arc ${arc}`);
+        if (node === undefined || !Number.isInteger(node) || node < 0 || node >= g.nodes) throw new Error(`the arc ${arc} has an end that is not a node of the graph`);
         return node;
       },
       params: ["number"],
@@ -74,7 +75,8 @@ export const DigraphDomain: Domain<"Digraph", Digraph, DigraphOps> = defineDomai
     to: {
       fn: (g: Digraph, arc: number): number => {
         const node = g.tos[arc];
-        if (node === undefined) throw new Error(`the graph has no arc ${arc}`);
+        if (node === undefined && !(arc in g.tos)) throw new Error(`the graph has no arc ${arc}`);
+        if (node === undefined || !Number.isInteger(node) || node < 0 || node >= g.nodes) throw new Error(`the arc ${arc} has an end that is not a node of the graph`);
         return node;
       },
       params: ["number"],
@@ -82,8 +84,9 @@ export const DigraphDomain: Domain<"Digraph", Digraph, DigraphOps> = defineDomai
     },
     cost: {
       fn: (g: Digraph, arc: number): number => {
-        const cost = g.froms[arc] === undefined ? undefined : g.costs === undefined ? 1 : g.costs[arc];
-        if (cost === undefined) throw new Error(`the graph has no arc ${arc}`);
+        const cost = g.costs === undefined && arc in g.froms ? 1 : g.costs?.[arc];
+        if (cost === undefined && !(arc in g.froms)) throw new Error(`the graph has no arc ${arc}`);
+        if (cost === undefined || !Number.isFinite(cost) || cost < 0) throw new Error(`the cost of the arc ${arc} is not a finite number from 0`);
         return cost;
       },
       params: ["number"],
@@ -180,66 +183,78 @@ export const DigraphDomain: Domain<"Digraph", Digraph, DigraphOps> = defineDomai
           arcs[place] = i;
           next[a] = place + 1;
         }
-        // The cost of the best path to each node, the arc that ends it, and a mark for a node that the search expanded.
+        // The cost of the best path to each node, the sum of it and the estimate, the arc that ends the path, and a mark for a
+        // node that the search expanded.
         const best = new Float64Array(nodes).fill(Number.POSITIVE_INFINITY);
+        const total = new Float64Array(nodes);
         const via = new Int32Array(nodes).fill(-1);
         const expanded = new Uint8Array(nodes);
-        // A binary heap of [cost + estimate, node, cost]. A path that got a cheaper copy stays in the heap, and the search skips it.
-        const heap: (readonly [total: number, node: number, cost: number])[] = [];
-        // oxlint-disable-next-line unicorn/consistent-function-scoping -- a module copies the text of the op, so the op holds each function that it calls.
-        const before = (a: readonly [number, number, number], b: readonly [number, number, number]): boolean => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
-        const push = (x: readonly [number, number, number]): void => {
-          let i = heap.length;
-          for (;;) {
-            const up = (i - 1) >> 1;
-            const above = i === 0 ? undefined : heap[up];
-            if (above === undefined || !before(x, above)) break;
-            heap[i] = above;
+        // A binary heap of nodes, with the place of each node in it. A node is in the heap at most one time: a cheaper path moves it up.
+        // Thus the memory of a search does not grow with the nodes that it expands again.
+        const heap = new Int32Array(nodes);
+        const places = new Int32Array(nodes).fill(-1);
+        let count = 0;
+        const before = (a: number, b: number): boolean => (total[a] as number) < (total[b] as number) || (total[a] === total[b] && a < b);
+        const put = (node: number, i: number): void => {
+          heap[i] = node;
+          places[node] = i;
+        };
+        const rise = (node: number, from: number): void => {
+          let i = from;
+          for (let up = (i - 1) >> 1; i > 0 && before(node, heap[up] as number); up = (i - 1) >> 1) {
+            put(heap[up] as number, i);
             i = up;
           }
-          heap[i] = x;
+          put(node, i);
         };
-        const pop = (): readonly [number, number, number] | undefined => {
-          const top = heap[0];
-          const x = heap.pop();
-          if (x === undefined || heap.length === 0) return top;
+        const pop = (): number => {
+          const top = heap[0] as number;
+          places[top] = -1;
+          const last = heap[--count] as number;
+          if (count === 0) return top;
           let i = 0;
-          for (;;) {
-            const left = heap[2 * i + 1];
-            const right = heap[2 * i + 2];
-            const down = right !== undefined && left !== undefined && before(right, left) ? right : left;
-            if (down === undefined || !before(down, x)) break;
-            heap[i] = down;
-            i = down === right ? 2 * i + 2 : 2 * i + 1;
+          for (let down = 1; down < count; down = 2 * i + 1) {
+            if (down + 1 < count && before(heap[down + 1] as number, heap[down] as number)) down++;
+            if (!before(heap[down] as number, last)) break;
+            put(heap[down] as number, i);
+            i = down;
           }
-          heap[i] = x;
+          put(last, i);
           return top;
         };
         best[start] = 0;
-        push([guess[start] as number, start, 0]);
+        total[start] = guess[start] as number;
+        rise(start, count++);
+        // The most arcs that the search reads again. The limit grows with the graph.
+        const most = Math.max(100_000, 100 * froms.length);
         let again = 0;
-        for (let top = pop(); top !== undefined; top = pop()) {
-          const [, node, cost] = top;
-          if (cost !== best[node]) continue;
+        let over = false;
+        while (count > 0) {
+          const node = pop();
           if (node === goal) {
             const path: number[] = [];
-            for (let at = goal; at !== start; at = froms[path.at(-1) ?? 0] ?? start) path.push(via[at] ?? 0);
+            for (let at = goal; at !== start; at = froms[path.at(-1) ?? 0] ?? start) path.push(via[at] as number);
             path.reverse();
             return Object.freeze({ kind: "vex.list", items: Object.freeze(path.map((value, i) => ({ key: String(i), result: { ok: true as const, value } }))) });
           }
-          if (expanded[node] === 1 && ++again > 100_000) throw new Error(`"aStar" expanded nodes again more than 100000 times. The estimates fall too fast along an arc`);
+          const end = first[node + 1] as number;
+          if (expanded[node] === 1) again += 1 + end - (first[node] as number);
+          if (again > most) throw new Error(`"aStar" read arcs again more than ${most} times. The estimates fall too fast along an arc`);
           expanded[node] = 1;
-          for (let place = first[node] ?? 0; place < (first[node + 1] ?? 0); place++) {
-            const arc = arcs[place] ?? 0;
-            const to = tos[arc] ?? 0;
-            const sum = cost + (costs === undefined ? 1 : (costs[arc] ?? 0));
-            if (sum >= (best[to] ?? 0)) continue;
+          for (let place = first[node] as number; place < end; place++) {
+            const arc = arcs[place] as number;
+            const to = tos[arc] as number;
+            const sum = (best[node] as number) + (costs === undefined ? 1 : (costs[arc] as number));
+            if (sum === Number.POSITIVE_INFINITY) over = true;
+            if (sum >= (best[to] as number)) continue;
             best[to] = sum;
+            total[to] = sum + (guess[to] as number);
             via[to] = arc;
-            push([sum + (guess[to] as number), to, sum]);
+            const held = places[to] as number;
+            rise(to, held === -1 ? count++ : held);
           }
         }
-        throw new Error(`the graph has no path from the node ${start} to the node ${goal}`);
+        throw new Error(over ? `each path from the node ${start} to the node ${goal} has a cost that is too large for a number, or there is no path` : `the graph has no path from the node ${start} to the node ${goal}`);
       },
       params: ["number", "number", "any"],
       returns: "list:number",

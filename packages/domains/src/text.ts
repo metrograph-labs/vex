@@ -3,7 +3,7 @@
  * spreadsheet, and of the formula language of the sheet app.
  */
 import { defineDomain, type Domain, type FnOp, type VexList } from "@mark1russell7/vex";
-import { jsonUnits, stringUnits } from "./made.ts";
+import { joinUnits } from "./made.ts";
 
 type TextFn1 = (a: string) => string;
 
@@ -22,9 +22,6 @@ export type TextOps = {
   readonly eq: FnOp<string, (a: string, b: string) => boolean>;
 };
 
-/** This function tells if `concat` writes the JSON text of a value: a plain record. */
-const writesJson = (b: unknown): boolean => typeof b === "object" && b !== null && Object.getPrototypeOf(b) === Object.prototype;
-
 /** This function gives the position of `slice` for a number: a negative number counts from the end of the text. */
 const placeOf = (n: number, length: number): number => {
   const whole = Math.trunc(n) || 0;
@@ -42,9 +39,35 @@ export const TextDomain: Domain<"Text", string, TextOps> = defineDomain<"Text", 
   // total, and not at each step.
   // WORK.OP: each op that makes a text or a list states its largest size.
   ops: {
-    // A text stays, and a plain record gives its JSON text. Another value, for example a number or a `Vec2`, gives its
-    // own text. The function reads no name outside itself, so a module can copy it.
-    concat: { fn: (a: string, b: unknown): string => a + (typeof b === "object" && b !== null && Object.getPrototypeOf(b) === Object.prototype ? JSON.stringify(b) : String(b)), params: ["any"], returns: "string", size: { size: [1, "text"] }, makes: (a: string, b: unknown) => ({ text: a.length + (writesJson(b) ? jsonUnits(b) : stringUnits(b)) }) },
+    // One rule for each kind of value (TEXT.CONCAT). A list of Vex is a plain object, and an object of a class without a text of its own gives
+    // "[object Object]", so each of the two needs a branch. The function reads no name outside itself, so a module can copy it.
+    concat: {
+      fn: (a: string, b: unknown): string => {
+        if (typeof b !== "function" && (typeof b !== "object" || b === null)) return a + String(b);
+        const textFrom = (x: unknown): string => {
+          if (typeof x !== "function" && (typeof x !== "object" || x === null)) return String(x);
+          if (Array.isArray(x)) return Array.from(x as readonly unknown[], (item) => (item === null || item === undefined ? "" : textFrom(item))).join(",");
+          const { kind, items } = x as VexList;
+          if (kind === "vex.list" && Array.isArray(items)) {
+            return (items as VexList["items"])
+              .map(({ key, result }) => {
+                if (!result.ok) throw new Error(`"concat" found an error at the key "${key}" of a list`);
+                return textFrom(result.value);
+              })
+              .join(",");
+          }
+          if ([Object.prototype, null].includes(Object.getPrototypeOf(x) as object | null)) return JSON.stringify(x);
+          if (typeof x === "function" || (x as { toString?: unknown }).toString === Object.prototype.toString) throw new Error('"concat" has no text for this value. For a list with a text between the items, use "join"');
+          const whole: unknown = x;
+          return String(whole);
+        };
+        return a + textFrom(b);
+      },
+      params: ["any"],
+      returns: "string",
+      size: { size: [1, "text"] },
+      makes: (a: string, b: unknown) => ({ text: a.length + joinUnits(b) }),
+    },
     // The length counts UTF-16 code units, like the function LEN of a spreadsheet.
     length: { fn: (a: string): number => a.length, params: [], returns: "number" },
     // The list has one item for each code point, so a pair of surrogates is one item, and a lone surrogate is an item

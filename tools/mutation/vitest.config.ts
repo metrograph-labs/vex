@@ -51,7 +51,7 @@ export default defineConfig({
     include: ["work/**/*.test.ts"],
     // The spec coverage test reads the spec by a path from packages/core, so it does not run here. The test of the gate
     // of the names reads work/test, and Stryker does not mutate that folder. So that test stops no mutant.
-    exclude: ["work/core/spec-coverage.test.ts", "work/compiler/names-gate.test.ts"],
+    exclude: ["work/core/spec-coverage.test.ts", "work/compiler/names-gate.test.ts", "work/domains/docs-gate.test.ts", "work/domains/growth-time.test.ts"],
     // A mutant dies at the first failure of a property. The search of a smaller counterexample only costs time (LANE.FIRST).
     env: { FC_END_ON_FAILURE: "1" },
     setupFiles: SETUP_FILES.map((file) => fileURLToPath(new URL(`./${setupPath(file)}`, import.meta.url))),

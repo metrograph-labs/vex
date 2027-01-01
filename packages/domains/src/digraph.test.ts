@@ -1,4 +1,6 @@
 import { app, axes, each, evaluate, explain, let_, lit, ref, rec, space, v, vexList, type AnyDomain, type Expr, type VexList } from "@mark1russell7/vex";
+import { shortestPath } from "@mark1russell7/collections/graph";
+import { random } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import { DigraphDomain, type DepthFirstPart, type Digraph } from "./digraph.ts";
 import { JsonDomain } from "./json.ts";
@@ -97,7 +99,7 @@ describe("the domain of directed graphs (DigraphDomain)", () => {
     expect(path(graph(3, [[0, 1, 1], [1, 2, 1], [0, 2, 3]]), 0, 2, [0, 9, 0])).toEqual([2]);
   });
 
-  it("DIGRAPH.ASTAR.ESTIMATES: a search that expands nodes again more than 100000 times throws", () => {
+  it("V-123 DIGRAPH.ASTAR.ESTIMATES: a search that reads arcs again more often than its limit throws", () => {
     // In this chain of diamonds, the search takes the longer side first and the short side of the last diamond next. Thus the
     // work doubles for each diamond.
     const arcs: [number, number, number][] = [];
@@ -110,7 +112,7 @@ describe("the domain of directed graphs (DigraphDomain)", () => {
       estimates[at + 1] = 2 ** (count + 1) * (count - i);
     }
     arcs.push([2 * count, 2 * count + 1, 2 ** (2 * count)]);
-    expect(() => aStar.fn(graph(2 * count + 2, arcs), 0, 2 * count + 1, estimates)).toThrow('"aStar" expanded nodes again more than 100000 times');
+    expect(() => aStar.fn(graph(2 * count + 2, arcs), 0, 2 * count + 1, estimates)).toThrow('"aStar" read arcs again more than 100000 times');
   });
 
   it("DIGRAPH.ERRORS: a graph with a wrong arc, a wrong node or a wrong estimate throws, and the message names it", () => {
@@ -144,6 +146,58 @@ describe("the domain of directed graphs (DigraphDomain)", () => {
     const g = graph(3, [[0, 1, 4], [2, 1, 0.5]]);
     expect([0, 1].map((arc) => [from.fn(g, arc), to.fn(g, arc), costOf.fn(g, arc)])).toEqual([[0, 1, 4], [2, 1, 0.5]]);
     expect(costOf.fn(graph(2, [[0, 1]]), 0)).toBe(1);
+  });
+
+  it("V-124 DIGRAPH.ARC: an arc with a wrong end or a wrong cost gives an error that names the arc", () => {
+    for (const bad of [2, -1, 0.5, Number.NaN, "1", null, undefined]) {
+      const g = { nodes: 2, froms: [0, bad], tos: [1, bad] } as unknown as Digraph;
+      for (const op of [from, to]) expect(() => op.fn(g, 1), `the end ${String(bad)}`).toThrow("the arc 1 has an end that is not a node of the graph");
+      expect([from.fn(g, 0), to.fn(g, 0)]).toEqual([0, 1]);
+    }
+    for (const bad of [-1, Number.NaN, Number.POSITIVE_INFINITY, "1", null, undefined]) {
+      expect(() => costOf.fn({ nodes: 2, froms: [0], tos: [1], costs: [bad] } as unknown as Digraph, 0), `the cost ${String(bad)}`).toThrow("the cost of the arc 0 is not a finite number from 0");
+    }
+    expect(costOf.fn(graph(2, [[0, 1, 0]]), 0)).toBe(0);
+  });
+
+  it("DIGRAPH.ASTAR: the cost of a path is the cost of the shortest path of the package collections, for each goal of random graphs", () => {
+    let paths = 0;
+    const apart: (() => unknown)[] = [];
+    for (let seed = 0; seed < 60; seed++) {
+      const r = random(`digraph ${String(seed)}`);
+      const nodes = r.int(1, 24);
+      const arcs = Array.from({ length: r.int(0, 4 * nodes) }, () => [r.below(nodes), r.below(nodes), r.int(0, 9)] as const);
+      const edges = arcs.map(([a, b, weight]) => ({ from: a, to: b, weight }));
+      const g = graph(nodes, arcs);
+      for (let goal = 0; goal < nodes; goal++) {
+        // A true cost times a random part is never over the true cost, and it is not consistent.
+        const estimates = Array.from({ length: nodes }, (_, n) => {
+          const rest = shortestPath(edges, n, goal);
+          return rest.kind === "path" ? rest.cost * r.next() : 5;
+        });
+        const want = shortestPath(edges, 0, goal);
+        if (want.kind === "none") {
+          apart.push(() => path(g, 0, goal, estimates));
+          continue;
+        }
+        paths++;
+        for (const e of [zeros(nodes), estimates]) {
+          const found = path(g, 0, goal, e) as number[];
+          expect([seed, goal, found.reduce((sum, arc) => sum + (arcs[arc]?.[2] ?? 0), 0)]).toEqual([seed, goal, want.cost]);
+          // The arcs are a path from the start to the goal.
+          expect(found.reduce((at, arc) => (arcs[arc]?.[0] === at ? (arcs[arc]?.[1] ?? -1) : -1), 0)).toBe(goal);
+        }
+      }
+    }
+    expect(paths).toBeGreaterThan(200);
+    expect(apart.length).toBeGreaterThan(200);
+    for (const none of apart) expect(none).toThrow("the graph has no path");
+  });
+
+  it("V-125 DIGRAPH.ERRORS: a path with a cost that is too large for a number has its own error", () => {
+    const g = graph(3, [[0, 1, 1.7e308], [1, 2, 1.7e308]]);
+    expect(() => path(g, 0, 2, zeros(3))).toThrow("each path from the node 0 to the node 2 has a cost that is too large for a number, or there is no path");
+    expect(path(graph(3, [[0, 1, 1.7e308], [1, 2, 1.7e308], [0, 2, 3]]), 0, 2, zeros(3))).toEqual([2]);
   });
 
   it("DIGRAPH.PURE: a result is frozen, and an op does not change its graph", () => {

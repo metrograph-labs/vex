@@ -161,7 +161,7 @@ Texts. `epochMillis` reads an ISO 8601 time with `Z` or an offset, and cuts a fr
 | `lerp` | `lerp(Vec2, Vec2, number)` | Vec2 |  |  |  |  |
 | `length` | `length(Vec2)` | number |  |  |  |  |
 | `lengthSq` | `lengthSq(Vec2)` | number |  |  |  |  |
-| `distance` | `distance(Vec2, Vec2)` | number |  |  |  |  |
+| `distance` | `distance(Vec2, Vec2)` | number |  | commutative |  |  |
 | `dot` | `dot(Vec2, Vec2)` | number |  | commutative |  |  |
 | `along` | `along(Vec2, Vec2)` | number |  |  |  |  |
 | `across` | `across(Vec2, Vec2)` | number |  |  |  |  |
@@ -171,6 +171,7 @@ Texts. `epochMillis` reads an ISO 8601 time with `Z` or an offset, and cuts a fr
 | `sum` | `sum(Vec2)` | number |  |  |  |  |
 | `minComponent` | `minComponent(Vec2)` | number |  |  |  |  |
 | `maxComponent` | `maxComponent(Vec2)` | number |  |  |  |  |
+| `eq` | `eq(Vec2, Vec2)` | boolean |  | commutative |  |  |
 | `equals` | `equals(Vec2, Vec2)` | boolean |  | commutative |  |  |
 | `anyNonPositive` | `anyNonPositive(Vec2)` | boolean |  |  |  |  |
 | `allPositive` | `allPositive(Vec2)` | boolean |  |  |  |  |
@@ -216,6 +217,7 @@ Texts. `epochMillis` reads an ISO 8601 time with `Z` or an offset, and cuts a fr
 | `distance` | `distance(XY, XY)` | number |  | commutative |  |  |
 | `area` | `area(XY)` | number |  |  |  |  |
 | `sum` | `sum(XY)` | number |  |  |  |  |
+| `eq` | `eq(XY, XY)` | boolean |  | commutative |  |  |
 | `equals` | `equals(XY, XY)` | boolean |  | commutative |  |  |
 | `roundHalfAway` | `roundHalfAway(XY)` | XY |  |  |  |  |
 
@@ -254,9 +256,10 @@ Vectors with named components. A component that one vector does not have counts 
 | `length` | `length(NDVector)` | number |  |  |  |  |
 | `norm1` | `norm1(NDVector)` | number |  |  |  |  |
 | `normInf` | `normInf(NDVector)` | number |  |  |  |  |
+| `eq` | `eq(NDVector, NDVector)` | boolean |  | commutative |  |  |
 | `equals` | `equals(NDVector, NDVector)` | boolean |  | commutative |  |  |
-| `pick` | `pick(NDVector, value, [boolean])` | not declared |  |  |  |  |
-| `withKeys` | `withKeys(NDVector, value)` | not declared |  |  |  |  |
+| `pick` | `pick(NDVector, value, [boolean])` | NDVector |  |  |  |  |
+| `withKeys` | `withKeys(NDVector, value)` | NDVector |  |  |  |  |
 | `get` | `get(NDVector, string)` | number |  |  |  |  |
 | `set` | `set(NDVector, string, number)` | NDVector |  |  |  |  |
 
@@ -278,9 +281,10 @@ The vectors of `NDVectorDomain`, but a number argument of `add`, `subtract`, `mu
 | `length` | `length(NDVector)` | number |  |  |  |  |
 | `norm1` | `norm1(NDVector)` | number |  |  |  |  |
 | `normInf` | `normInf(NDVector)` | number |  |  |  |  |
+| `eq` | `eq(NDVector, NDVector)` | boolean |  | commutative |  |  |
 | `equals` | `equals(NDVector, NDVector)` | boolean |  | commutative |  |  |
-| `pick` | `pick(NDVector, value, [boolean])` | not declared |  |  |  |  |
-| `withKeys` | `withKeys(NDVector, value)` | not declared |  |  |  |  |
+| `pick` | `pick(NDVector, value, [boolean])` | NDVector |  |  |  |  |
+| `withKeys` | `withKeys(NDVector, value)` | NDVector |  |  |  |  |
 | `get` | `get(NDVector, string)` | number |  |  |  |  |
 | `set` | `set(NDVector, string, number)` | NDVector |  |  |  |  |
 
@@ -294,7 +298,7 @@ Plain records of finite numbers, for example from `rec`. `toNDVector` makes a ve
 
 ## `ColorDomain`
 
-RGB colors, with the WCAG ops of contrast. The values are of the type `Color`. A number lifts to a value of the domain.
+RGB colors, with the WCAG ops of contrast. The values are of the type `Color`.
 
 | Op | Call | Result | Lifts numbers | Laws | Identity | Moves |
 |---|---|---|---|---|---|---|
@@ -305,6 +309,7 @@ RGB colors, with the WCAG ops of contrast. The values are of the type `Color`. A
 | `luminance` | `luminance(Color)` | number |  |  |  |  |
 | `relativeLuminance` | `relativeLuminance(Color)` | number |  |  |  |  |
 | `contrast` | `contrast(Color, Color)` | number |  | commutative |  |  |
+| `eq` | `eq(Color, Color)` | boolean |  | commutative |  |  |
 | `equals` | `equals(Color, Color)` | boolean |  | commutative |  |  |
 
 ## `AngleDomain`
@@ -332,6 +337,8 @@ Days of the calendar, without a time. `date` of `NumDomain` makes a date. The va
 | `subtract` | `subtract(LocalDate, value)` | number |  |  |  |  |
 | `addMonths` | `addMonths(LocalDate, number)` | LocalDate |  |  |  |  |
 | `endOfMonth` | `endOfMonth(LocalDate, number)` | LocalDate |  |  |  |  |
+| `min` | `min(LocalDate, LocalDate)` | LocalDate |  | commutative, associative, idempotent |  |  |
+| `max` | `max(LocalDate, LocalDate)` | LocalDate |  | commutative, associative, idempotent |  |  |
 | `year` | `year(LocalDate)` | number |  |  |  |  |
 | `month` | `month(LocalDate)` | number |  |  |  |  |
 | `day` | `day(LocalDate)` | number |  |  |  |  |

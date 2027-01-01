@@ -204,14 +204,14 @@ describe("the ops of XYDomain", () => {
     expect(Object.entries(XYDomain.ops).map(([name, op]) => `${name}: ${op.returns ?? "?"}`)).toEqual([
       "x: number", "y: number", "add: domain", "subtract: domain", "multiply: domain", "divide: domain", "min: domain", "max: domain", "scale: domain", "negate: domain",
       "abs: domain", "sign: domain", "minAxis: domain", "swap: domain", "compose: domain", "select: domain", "floor: domain", "ceil: domain", "round: domain", "dot: number", "along: number",
-      "across: number", "length: number", "distance: number", "area: number", "sum: number", "equals: boolean", "roundHalfAway: domain",
+      "across: number", "length: number", "distance: number", "area: number", "sum: number", "eq: boolean", "equals: boolean", "roundHalfAway: domain",
     ]);
   });
 });
 
 describe("the ops of AngleDomain", () => {
   const quarter = new Angle(Math.PI / 2);
-  it("add, subtract, scale, normalize, toVec2, sin, cos and degrees", () => {
+  it("ANGLE.ARITH: add, subtract, scale, normalize, toVec2, sin, cos and degrees", () => {
     expect(value(run([AngleDomain], quarter, "add", quarter))).toEqual(new Angle(Math.PI));
     expect(value(run([AngleDomain], quarter, "add", 1))).toEqual(new Angle(Math.PI / 2 + 1));
     expect(value(run([AngleDomain], quarter, "subtract", quarter))).toEqual(new Angle(0));
@@ -293,7 +293,6 @@ describe("the ops of ColorDomain", () => {
     expect(ColorDomain.encode?.(red)).toEqual([200, 10, 0, 0.5]);
     expect(ColorDomain.decode?.([1, 2, 3])).toEqual(new Color(1, 2, 3, 1));
     expect(ColorDomain.valid?.(ColorDomain.decode?.("x") as Color)).toBe(false);
-    expect(ColorDomain.fromScalar?.(7)).toEqual(Color.gray(7));
   });
 });
 
@@ -381,7 +380,7 @@ describe("the ops of NumDomain and BoolDomain", () => {
     expect(value(run([NumDomain], 7, op, ...args))).toEqual(expected);
   });
 
-  it("Num gives #NUM! for a result that is not finite, and Bool has and, or, xor, not and eq", () => {
+  it("NUM.ARITH BOOL.LOGIC: Num gives #NUM! for a result that is not finite, and Bool has and, or, xor, not and eq", () => {
     expect(value(run([NumDomain], 1, "divide", 0))).toBe("#NUM! not-finite");
     expect(value(run([NumDomain], -1, "sqrt"))).toBe("#NUM! not-finite");
     expect(value(run([NumDomain], 0, "ln"))).toBe("#NUM! not-finite");
@@ -455,7 +454,7 @@ describe("the ops of NDVectorDomain, LiftedNDVectorDomain and NumRecordDomain", 
 });
 
 describe("the wrapper domains", () => {
-  it("Fn calls the function, and Maybe maps, chains and gives a fallback", () => {
+  it("EXAMPLE.WRAPPERS: Fn calls the function, and Maybe maps, chains and gives a fallback", () => {
     expect(value(run([FnDomain], new Fn((a: number, b: number) => a + b), "invoke", 2, 3))).toBe(5);
     const top = Maybe.top(2);
     const bottom = Maybe.bottom<number>();

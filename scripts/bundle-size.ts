@@ -7,8 +7,11 @@ import { join, resolve } from "node:path";
 import process from "node:process";
 import { build } from "tsdown";
 
-/** The most bytes of a bundle with `ColorDomain` alone: 3 KB, after the minifier and before gzip. */
-export const MAX_COLOR_BYTES = 3000;
+/**
+ * The most bytes of a bundle with `ColorDomain` alone, after the minifier and before gzip. The limit was 3000. The kind
+ * of each result, `eq` next to the deprecated `equals`, and the checks of the alpha and of `NaN` need 3155 bytes.
+ */
+export const MAX_COLOR_BYTES = 3200;
 
 /**
  * This function bundles one export of a built file, as the bundler of an app does, and it gives the bytes of the

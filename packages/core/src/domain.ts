@@ -323,3 +323,38 @@ export function takesCount(spec: Pick<OpSpec, "params" | "optional">, count: num
 /** This function tells if the `liftScalar` setting lifts the argument at `index`. */
 export const liftsAt = (lift: OpSpec<unknown>["liftScalar"], index: number): boolean =>
   lift === true || (Array.isArray(lift) && lift[index] === true);
+
+/** Two domains of a list in an order that hides the ops of the second one (DOMAIN.ORDER). */
+export interface DomainOrderFault {
+  /** The name of the domain that is earlier in the list, and that accepts a value of the other one. */
+  readonly earlier: string;
+  /** The name of the domain that must come before the other one. */
+  readonly later: string;
+  /** The ops of the later domain that a value of it cannot find, because the earlier domain has an op with the same name. */
+  readonly ops: readonly string[];
+}
+
+/**
+ * This function tells if the samples show that the domain `a` is more general than the domain `b`. Then `a` accepts each
+ * sample of `b`, and `b` refuses a sample of `a`. Without the samples of one of the two, nothing shows it.
+ */
+const isWider = (a: AnyDomain, b: AnyDomain): boolean => {
+  const samples = b.samples?.() ?? [];
+  return samples.length > 0 && samples.every((sample) => a.is(sample)) && (a.samples?.() ?? []).some((sample) => !b.is(sample));
+};
+
+/**
+ * This function finds the domains of a list that are in the wrong order (DOMAIN.ORDER). The interpreter takes an op from
+ * the first domain that accepts the value and that has the op. Thus a general domain hides an op of a special domain
+ * that comes after it. The function reads the `samples` of the domains. When two domains accept the
+ * samples of each other, they have no right order. Then the order of the list is a choice, and it is not a fault. The
+ * function finds no fault for a domain without samples.
+ */
+export function domainOrderFaults(domains: readonly AnyDomain[]): readonly DomainOrderFault[] {
+  return domains.flatMap((later, i) =>
+    domains.slice(0, i).flatMap((earlier) => {
+      const ops = Object.keys(later.ops).filter((name) => Object.hasOwn(earlier.ops, name) && earlier.ops[name] !== later.ops[name]);
+      return ops.length > 0 && isWider(earlier, later) ? [{ earlier: earlier.name, later: later.name, ops }] : [];
+    }),
+  );
+}

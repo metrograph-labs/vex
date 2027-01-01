@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@mark1russell7/vex-domains",
   "version": "0.27.1",
-  "description": "Vex domains: 2D vectors, named-component vectors, colors, angles, numbers, booleans and amounts in units.",
+  "description": "Vex domains: 2D vectors, named-component vectors, colors, angles, numbers, booleans, texts, dates, amounts in units, graphs and JSON values.",
   "keywords": [
     "vex",
     "vector",
@@ -38,9 +38,7 @@
     "build",
     "src",
     "!src/**/*.test.ts",
-    "!src/__golden__",
-    "!src/test-support.ts",
-    "!src/fc-setup.ts"
+    "!src/__golden__"
   ],
   "publishConfig": {
     "access": "public",
@@ -68,14 +66,22 @@
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
   },
+  "engines": {
+    "node": ">=22.12"
+  },
   "devDependencies": {
+    "@mark1russell7/algebra": "^0.9.24",
+    "@mark1russell7/collections": "^0.12.8",
     "@mark1russell7/cue": "^9.0.0",
+    "@mark1russell7/rigor-bench": "^0.5.1",
+    "@mark1russell7/rigor-generators": "^0.2.10",
     "@mark1russell7/structures": "^0.2.0",
     "@types/node": "^26.6.4",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"
   },
   "dependencies": {
+    "@mark1russell7/optional": "^1.9.1",
     "@mark1russell7/quantity": "^0.7.0",
     "@mark1russell7/vex": "workspace:*"
   }

@@ -604,10 +604,8 @@ const color: DomainStructures<Color> = {
   tolerances: [addTolerance(COLOR)],
 };
 
-/** The names in the samples. An object inherits `toString`, so this name finds a read that is not of an own field. */
-const NAMES: readonly string[] = ["a", "b", "c", "toString"];
-/** An op loses a component with this name, because it writes the name of the prototype. So the carrier does not have it. */
-const LOST_NAME = "__proto__";
+/** The names in the samples. An object inherits `toString`, so this name finds a read that is not of an own field. A write to `__proto__` makes no field (NDVEC.NAMES). */
+const NAMES: readonly string[] = ["a", "b", "c", "toString", "__proto__"];
 /** This function gives the components that are not 0, in the order of their names. */
 const nonZero = (a: NDVector): readonly (readonly [string, number])[] => [...a.keys()].toSorted().flatMap((name) => (a.get(name) === 0 ? [] : [[name, a.get(name)] as const]));
 /** This function draws a vector with some of the names. */
@@ -620,10 +618,10 @@ const showVector = (a: NDVector): string => `{${nonZero(a).map(([key, n]) => `${
 function named(domain: AnyDomain, name: string): DomainStructures<NDVector> {
   const all: Carrier<NDVector> = {
     name,
-    description: `the vectors with named components, also with a part that is not finite. A component that is not there counts as 0. No component has the name ${LOST_NAME}`,
+    description: "the vectors with named components, also with a part that is not finite. A component that is not there counts as 0",
     exact: false,
     equals: (a, b) => showVector(a) === showVector(b),
-    contains: (a) => domain.is(a) && !a.keys().includes(LOST_NAME),
+    contains: (a) => domain.is(a),
     sample: (random) => drawVector(random, drawDouble),
     show: showVector,
   };
@@ -639,7 +637,7 @@ function named(domain: AnyDomain, name: string): DomainStructures<NDVector> {
       const entries = json.map((entry: unknown) => (Array.isArray(entry) && entry.length === 2 && typeof entry[0] === "string" ? when(readFloat(entry[1]), (n) => [entry[0] as string, n] as const) : undefined));
       return entries.every((entry) => entry !== undefined) ? NDVector.of(entries) : undefined;
     },
-    foreign: [[[LOST_NAME, 1]], [["a", 0]], [["b", 1], ["a", 1]], [["a", "1"]], [["a"]], { a: 1 }, null],
+    foreign: [[["a", 0]], [["b", 1], ["a", 1]], [["a", "1"]], [["a"]], { a: 1 }, null],
   };
   const { identity: _identity, ...product } = rounded(facts, all, "add", "+", ADD_NOTE);
   const valid: Carrier<NDVector> = { ...all, name: `finite ${name}`, description: "the vectors with finite components", contains: (a) => all.contains(a) && domain.valid?.(a) === true, sample: (random) => drawVector(random, drawFinite) };
@@ -678,18 +676,11 @@ const DATES: Carrier<LocalDate> = {
   sample: (random) => new LocalDate(random.chance(0.2) ? random.pick([0, 1, -1, MAX_DAYS, -MAX_DAYS]) : random.int(-MAX_DAYS, MAX_DAYS)),
   show: String,
 };
-const DATE_ORDER: Order<LocalDate> = {
-  level: "order",
-  name: "dates (≤)",
-  carrier: DATES,
-  leq: opOf<LocalDate, LocalDate, boolean>(DateDomain, "lte", "≤"),
-  claims: { reflexive: true, antisymmetric: true, transitive: true, total: true },
-};
 const date: DomainStructures<LocalDate> = {
   name: DateDomain.name,
   domain: DATES,
   codecs: [codecOf(DATES, String, (json) => (typeof json === "string" ? LocalDate.parse(json) : undefined), ["2026-02-30", "2026-1-1", " 2026-01-01", "", 1, null])],
-  structures: [DATE_ORDER],
+  structures: [lattice(DateDomain, DATES, opOf<LocalDate, LocalDate, boolean>(DateDomain, "lte", "≤"), undefined)],
   maps: [],
   tolerances: [],
 };

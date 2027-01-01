@@ -292,8 +292,8 @@ const program: fc.Arbitrary<Expr> = fc.letrec<{ e: Expr }>((tie) => {
       fc.constantFrom<Expr>(x, n, ref("s"), a, v("b"), v("p"), v("q"), lit(0), lit(1), lit("a"), lit(true), lit([1, 2]), ref([]), ref("n", [offset(1)]), ref("x.x")),
       fc.tuple(fc.constantFrom(...OPS_1), e).map(([name, p]) => op(name, p)),
       fc.tuple(fc.constantFrom(...OPS_2), e, e).map(([name, p, q]) => op(name, p, q)),
-      // The text of a list with an error has the text of that error, which a module does not have. Thus concat takes no list.
-      fc.tuple(e, fc.constantFrom<Expr>(n, ref("s"), lit(true))).map(([p, q]) => op("concat", p, q)),
+      // A list with an error item has no text, so it gives an error in the two (V-126).
+      fc.tuple(e, e).map(([p, q]) => op("concat", p, q)),
       fc.tuple(e, e, e).map(([p, q, r]) => op("if", op("lt", p, lit(1)), q, r)),
       fc.tuple(e, e, e).map(([p, q, r]) => op("setNth", p, q, r)),
       fc.tuple(e, fc.constantFrom("add", "multiply", "and", "eq")).map(([p, name]) => op("reduce", p, lit(name))),
