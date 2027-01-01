@@ -1,6 +1,6 @@
 /**
  * The growth of the time of an op (WORK.GROWTH), by the growth verdict of `@mark1russell7/rigor-bench`. The load of a
- * shared computer changes a time, so these tests start in CI only. `growth.test.ts` counts the reads, and it starts always.
+ * shared computer changes a time, so the test of the ops starts in CI only. `growth.test.ts` counts the reads, and it starts always.
  */
 import { growthVerdict } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
@@ -25,12 +25,12 @@ const time = (run: () => unknown): number => {
   run();
   return Math.max(performance.now() - start, 1e-4);
 };
-/** The verdict of 8 rounds. Each round takes the least of 3 times for each size, and the sizes alternate. */
-const verdict = (make: (n: number) => () => unknown, from: number): string => {
+/** The verdict of 8 rounds. Each round takes the least of 3 reads of the clock for each size, and the sizes alternate. */
+const verdict = (make: (n: number) => () => unknown, from: number, clock = time): string => {
   const sizes = [from, 10 * from].map((size) => ({ size, run: make(size) }));
   // The first calls of a function are slower, so they do not count.
   for (let i = 0; i < 20; i++) sizes[0]?.run();
-  const rounds = numbers(8).flatMap((round) => sizes.map(({ size, run }) => ({ job: `round ${String(round)}`, size, value: Math.min(time(run), time(run), time(run)) })));
+  const rounds = numbers(8).flatMap((round) => sizes.map(({ size, run }) => ({ job: `round ${String(round)}`, size, value: Math.min(clock(run), clock(run), clock(run)) })));
   return growthVerdict(rounds, { maxGrowth: 40 }).outcome;
 };
 
@@ -39,8 +39,12 @@ describe.runIf(process.env["CI"] !== undefined)("the growth of the time of the o
   it("WORK.GROWTH: no op that reads a list, an object or a graph has a time that grows with the square of its size", () => {
     expect(Object.entries(CASES).flatMap(([name, make]) => (verdict(make, 3000) === "beyond" ? [name] : []))).toEqual([]);
   });
+});
 
-  it("WORK.GROWTH: the verdict finds work that grows with the square", () => {
-    expect(verdict((n) => ((xs) => () => xs.map((x) => xs.reduce((a, b) => a + (b ^ x), 0)))(numbers(n)), 400)).toBe("beyond");
-  });
+/** A clock that reads the count of steps that the work gives, so the verdict is the same on each computer. */
+const steps = (run: () => unknown): number => Number(run());
+
+it("WORK.GROWTH: the verdict finds work that grows with the square, and it accepts work that grows with the size", () => {
+  expect(verdict((n) => () => n * n, 300, steps)).toBe("beyond");
+  expect(verdict((n) => () => n * Math.log2(n), 300, steps)).toBe("within");
 });
