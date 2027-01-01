@@ -24,6 +24,14 @@
         "concurrency": 4
       },
       "vitestConfig": "vitest.core.config.ts",
+      "computedImports": {
+        "work/compiler/module.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/compiler/module-run-name.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/compiler/module-types.test.ts": "it imports a module that the test prints",
+        "work/compiler/program-fixed.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/compiler/slope.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/testkit/gate-paths.test.ts": "it imports the plan of the gates from the folder scripts of the repository"
+      },
       "staticLimits": {
         "work/core/kernel.ts": 350,
         "work/core/list.ts": 200
@@ -118,12 +126,20 @@
         "concurrency": 4
       },
       "vitestConfig": "vitest.domains.config.ts",
+      "computedImports": {
+        "work/compiler/module.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/compiler/module-run-name.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/compiler/module-types.test.ts": "it imports a module that the test prints",
+        "work/compiler/program-fixed.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/compiler/slope.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/testkit/gate-paths.test.ts": "it imports the plan of the gates from the folder scripts of the repository"
+      },
       "cuts": {
         "all": {
           "files": [
             "work/domains/**/*.ts"
           ],
-          "count": 2
+          "count": 3
         }
       },
       "copies": [
@@ -201,6 +217,14 @@
         "concurrency": 4
       },
       "vitestConfig": "vitest.testkit.config.ts",
+      "computedImports": {
+        "work/compiler/module.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/compiler/module-run-name.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/compiler/module-types.test.ts": "it imports a module that the test prints",
+        "work/compiler/program-fixed.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/compiler/slope.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/testkit/gate-paths.test.ts": "it imports the plan of the gates from the folder scripts of the repository"
+      },
       "copies": [
         {
           "from": "packages/core/src",
@@ -272,15 +296,16 @@
         "concurrency": 4
       },
       "vitestConfig": "vitest.compiler.config.ts",
-      "staticLimits": {
-        "work/compiler/module.ts": 600
-      },
       "computedImports": {
         "work/compiler/module.test.ts": "it imports a module that the test prints to a temporary folder",
         "work/compiler/module-run-name.test.ts": "it imports a module that the test prints to a temporary folder",
         "work/compiler/module-types.test.ts": "it imports a module that the test prints",
         "work/compiler/program-fixed.test.ts": "it imports a module that the test prints to a temporary folder",
-        "work/compiler/slope.test.ts": "it imports a module that the test prints to a temporary folder"
+        "work/compiler/slope.test.ts": "it imports a module that the test prints to a temporary folder",
+        "work/testkit/gate-paths.test.ts": "it imports the plan of the gates from the folder scripts of the repository"
+      },
+      "staticLimits": {
+        "work/compiler/module.ts": 600
       },
       "cuts": {
         "module": {
@@ -293,7 +318,7 @@
           "files": [
             "work/compiler/!(module).ts"
           ],
-          "count": 8
+          "count": 9
         }
       },
       "copies": [

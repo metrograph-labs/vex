@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { laneEntries, laneFiles, laneTests, missingPackages, missingSetups, mutatedInSetups, NOT_STARTED, otherCopies, plainFaults, printsModule, testsOf, unresolvedImports } from "../../../tools/lane/entries.ts";
 import { compareFound, compareRun, LAST_SCORES } from "../../../tools/lane/compare.ts";
 import { goldenFaults, goldenFiles, isGolden } from "../../../tools/lane/golden.ts";
-import { emptyTests } from "../../../tools/lane/listed.ts";
 import { coverFaults, laneParts, NOT_MUTATED } from "../../../tools/lane/parts.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -187,9 +186,9 @@ const oneCore = (globs: readonly string[], files: Readonly<Record<string, string
   });
 
 describe("the parts of the mutation lane", () => {
-  it("LANE.PARTS: the 38 parts mutate each source file and each line of the four published packages one time", async () => {
+  it("LANE.PARTS: the 40 parts mutate each source file and each line of the four published packages one time", async () => {
     const parts = await laneParts(ROOT);
-    expect(parts.length).toBe(38);
+    expect(parts.length).toBe(40);
     expect(coverFaults(ROOT, parts)).toEqual([]);
     // Without its first part, the lane leaves files and lines out, so the check reads the parts.
     expect(coverFaults(ROOT, parts.slice(1))).toContain("core: the lines 1-179 of work/core/kernel.ts are in no part");
@@ -256,7 +255,7 @@ describe("the two copies of the domains", () => {
   const clean: Readonly<Record<string, string>> = {
     "packages/compiler/src/module.ts": "export const printer = 1;\n",
     "packages/pilots/src/a.ts": "export const a = 1;\n",
-    ...Object.fromEntries(Object.keys(LANE.packages["compiler"]?.computedImports ?? {}).map((file) => [file.replace("work/compiler/", "packages/compiler/src/"), 'import("./module.ts"); await import(url);\n'])),
+    ...Object.fromEntries(Object.keys(LANE.packages["compiler"]?.computedImports ?? {}).filter((file) => file.startsWith("work/compiler/")).map((file) => [file.replace("work/compiler/", "packages/compiler/src/"), 'import("./module.ts"); await import(url);\n'])),
   };
 
   it("LANE.PLAIN: the rule gives no fault for a clean repository", () => {
@@ -326,12 +325,6 @@ const report = (folder: string, part: string, counts: Readonly<Record<string, nu
   const mutants = Object.entries(counts).flatMap(([status, count]) => Array.from({ length: count }, () => ({ status, mutatorName: "BooleanLiteral", location: { start: { line: 1 } } })));
   write(folder, `mutation-${part}/mutation.json`, JSON.stringify({ files: { "work/a.ts": { mutants } } }));
 };
-
-it("LANE.LISTED: a test file of the lane with no test in the output of vitest list is a fault", () => {
-  const listing = "work/core/a.test.ts > the size > LOOP.SIZE: a > b\nwork/core/ab.test.ts > c\n";
-  expect(emptyTests(["work/core/a.test.ts", "work/core/ab.test.ts"], listing)).toEqual([]);
-  expect(emptyTests(["work/core/a.test.ts", "work/core/b.test.ts"], listing)).toEqual(["work/core/b.test.ts"]);
-});
 
 describe("the compare with the last scores of the old lane", () => {
   const lane = parseLane({ packages: { core: { dir: "tools/lane", mutate: ["work/core/*.ts"], cuts: { base: { files: ["work/core/*.ts"], count: 2 } } } } });

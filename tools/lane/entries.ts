@@ -184,7 +184,7 @@ export function plainFaults(root: string): string[] {
   const compiler = "packages/compiler/src";
   const pilots = resolve(root, "packages/pilots/src");
   const printer = resolve(root, compiler, PRINTER_FILE);
-  const computed = new Set(Object.keys(lanePackages(root)["compiler"]?.computedImports ?? {}).map((f) => f.replace("work/compiler/", "")));
+  const computed = new Set(Object.keys(lanePackages(root)["compiler"]?.computedImports ?? {}).filter((f) => f.startsWith("work/compiler/")).map((f) => f.slice("work/compiler/".length)));
   const testFaults = (folder: string, test: string): string[] => {
     const file = join(root, folder, test);
     const text = loadedText(file);

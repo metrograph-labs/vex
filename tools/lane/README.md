@@ -11,7 +11,6 @@ The lane runs Stryker on the four published packages: `@mark1russell7/vex` (`cor
 | `tools/lane/entries.ts` | The rules of the copies that the shared lane cannot know |
 | `tools/lane/parts.ts` | The check that the parts mutate each source file one time (`LANE.PARTS`) |
 | `tools/lane/golden.ts` | The check of the golden files of the copies (`LANE.GOLDEN`) |
-| `tools/lane/listed.ts` | The check that each test file of the lane has a test (`LANE.LISTED`) |
 | `tools/lane/compare.ts` | The compare of a full run with the last scores of the old lane (`LANE.COMPARE`) |
 
 ## The copies
@@ -55,9 +54,10 @@ After a change of a disable, start `pnpm exec rigor-mutation disables --write` a
 `notes/mutation-weekly.workflow.patch` changes three workflows. A person with the right to change workflows starts `git apply notes/mutation-weekly.workflow.patch` and deletes the patch in the same commit. The patch does these steps:
 
 - It moves the last pins of the template to the commit that the other workflows use.
-- It states 41 jobs and 2800 job minutes for the weekly run of 38 parts.
+- It states 43 jobs and 3000 job minutes for the weekly run of 40 parts.
 - It starts `compare.ts` after each full weekly run (`LANE.COMPARE`).
-- It starts `listed.ts` in the check that each test file loads (`LANE.LISTED`).
+- It starts `rigor-mutation load-check --collect` in the dry run, in place of `vitest list`. This check also refuses a test file with no test and a test file that no part starts.
+- It adds these two faults to `LANE.DRYRUN` of the spec, and it removes this section.
 
 ## Static mutants
 
