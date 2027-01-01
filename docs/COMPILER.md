@@ -2591,4 +2591,8 @@ Thirteen CI jobs give the ratios of the new module on a runner. Each ratio is th
 | Intel Xeon 8370C | 1 | 1.04 | 0.70 |
 | Intel Xeon 8573C | 1 | 1.02 | 0.67 |
 
-The limits of `shapes` come from these jobs: 1.18 on the 9V74 and 1.35 on each other model. The limits before them were 1.67 to 2.05, so the module was able to lose its gain and pass. Each of the 40 jobs with the earlier module fails the new limits. The jobs are in `packages/compiler/bench/shapes-jobs.json`.
+The limits of `shapes` come from these jobs: 1.18 on the 9V74 and 1.35 on each other model. The limits before them were 1.67 to 2.05. Each of the 40 jobs that gave those limits fails the new ones. These jobs end on 2026-12-20, so they measure a module that is older than the last changes. The module just before the last change had medians of 1.16 to 1.43. So the limit 1.35 does not catch the loss of that one change on each model. With each model held out in turn, no good job fails.
+
+The reads of the two cases are in `packages/compiler/bench/shapes-jobs.json`. Two jobs are of main. The other jobs are of pull requests that did not change the printed text of the module. Five more jobs, of branches with other code, gave 0.96 to 1.17, and the file does not have them.
+
+Three Intel models have one job each, and the Intel Xeon 6973P-C has no job. That model takes the limit 1.35 until it has five jobs.

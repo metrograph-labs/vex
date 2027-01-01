@@ -21,7 +21,8 @@
  *   engine moves the reads of both groups up. The lower limit is the cut and `maxUpper` is 10 of 11, so these two checks
  *   add almost nothing. Reads that only go from the lower group to the upper group pass, as they do with one limit.
  * - `shapes` has its own file, `shapes-jobs.json`: 13 jobs with the module of 2026-12-29 or later. Each limit is under the
- *   goal of 1.4. The reads of `limit-jobs.json` are from the module before that change, and each of the 40 jobs fails now.
+ *   goal of 1.4. The reads of `shapes` in `limit-jobs.json` end on 2026-12-20, and each of the 40 jobs fails now. The module
+ *   just before pull request 630 had medians of 1.16 to 1.43, so the limit 1.35 of `other` does not catch all of that gain.
  *   Only the 9V74 has 5 jobs, so each other model takes `other`. More jobs give more rows. It has no noise cap (`NO_CAP`).
  * - `walk` has the limit 1 and no jobs: the fix must not cost time. Its check (b) is a record only.
  * - `schema` has the limit 0.6 and no jobs. Its second arm is the interpreter, not hand-written loops. The module took

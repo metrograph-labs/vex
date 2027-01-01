@@ -1,10 +1,13 @@
 /**
  * This script derives the limits of the compiler gate from the CI jobs in `limit-jobs.json`. With the log of a job of the
  * nightly or of the speed gate as an argument, it first adds the reads of that job to the file.
- * Give only jobs of main: a job of a pull request measures the code of that pull request.
+ * Give only jobs that measure the code of main: a job of a pull request measures the code of that pull request. A job of a
+ * pull request is good when its code of the compiler is the same as on main, as in an update of a dependency.
  *
  * - Start: node packages/compiler/bench/derive-limits.ts [--case <case>] [<run>-<job>.txt ...]
- * - With `--case shapes`, the script adds only the reads of that case, to the file of that case (`OWN_JOBS`).
+ * - The reads of a case of `OWN_JOBS` go to the file of that case, and the other reads go to `limit-jobs.json`. With
+ *   `--case shapes`, the script adds only the reads of that case.
+ * - A log with too few reads adds nothing. Then the script names the log, and its exit code is 1.
  * - A log comes from: gh api repos/<owner>/<repo>/actions/jobs/<job>/logs
  *
  * The script prints the table of `gate-limits.ts`, with the smallest regression that each row catches (`caughtOf`).
@@ -54,20 +57,27 @@ export const TWO_MODES: Readonly<Partial<Record<LimitCase, readonly string[]>>> 
 export const DERIVED: readonly LimitCase[] = (Object.keys(LIMITS) as LimitCase[]).filter((c) => !RULE_CASES.includes(c));
 
 /**
- * The cases with a file of jobs of their own. The module of `shapes` became faster on 2026-12-29 (pull request 630), so its
- * reads in `limit-jobs.json` are reads of the module before that change. Limits from them let the gain go again.
- * `shapes-jobs.json` has reads of the new module only.
+ * The cases with a file of jobs of their own. The reads of `shapes` in `limit-jobs.json` end on 2026-12-20. The module became
+ * faster after that date in more than one change, and the last one is pull request 630 of 2026-12-29. Limits from the earlier
+ * reads let all of that gain go again. `shapes-jobs.json` has reads of the module after pull request 630 only: 2 nightly jobs
+ * of main, 6 jobs of pull request 635 and 5 jobs of updates of dependencies. Pull request 635 did not change the printed text.
  */
 export const OWN_JOBS: Readonly<Partial<Record<LimitCase, string>>> = { shapes: "shapes-jobs.json" };
 
+/** The cases that the file of a case records next to that case. `shapesPlain` has a rule and no derivation, so its reads are a record. */
+const ALSO: Readonly<Partial<Record<LimitCase, readonly LimitCase[]>>> = { shapes: ["shapesPlain"] };
+
+/** The cases with limits from `limit-jobs.json`. */
+export const SHARED_JOBS: readonly LimitCase[] = DERIVED.filter((c) => OWN_JOBS[c] === undefined);
+
 /**
- * The cases with no noise cap. The A/A band of `shapes` is wide on a model with a small cache, and its medians are steady: 0.96
- * to 1.17 in 18 jobs. The cap from the jobs is 0.41. With it, 3 of 11 processes of the job on the 8370C are valid, so the gate
- * can not decide that job with its 22 processes. `otherCheck` keeps the cap, because it compares the rules of `other`.
+ * The cases with no noise cap. The A/A band of `shapes` is wide on a model with a small cache, and its medians are steady: 1.02
+ * to 1.16 in 13 jobs. The cap from the jobs is 0.41. With it, 3 of 11 processes of the job on the 8370C are valid, so the gate
+ * can not decide that job with its 22 processes.
  */
 export const NO_CAP: readonly LimitCase[] = ["shapes"];
 
-/** The title of each derived case in `gate.ts`. The number of a case changes when a case comes before it, and its title does not. */
+/** The title of each derived case and of each case of `ALSO` in `gate.ts`. The number of a case changes when a case comes before it, and its title does not. */
 const TITLES: readonly (readonly [LimitCase, RegExp])[] = [
   ["nearest", /^the nearest other box, at each of \d+ keys$/u],
   ["life", /^one step of the Game of Life /u],
@@ -75,10 +85,11 @@ const TITLES: readonly (readonly [LimitCase, RegExp])[] = [
   ["nested", /^the radial module of ireko, .*, nested$/u],
   ["tree", /^a tree module, /u],
   ["shapes", /^the shapes module of ireko, /u],
+  ["shapesPlain", /^the shapes module of ireko with plain lists, /u],
   ["share", /^the share of each value in the total$/u],
 ];
 
-/** This function gives the derived case with a title of `gate.ts`, or undefined for a case of `RULE_CASES` or of a variant. */
+/** This function gives the case with a title of `gate.ts`, or undefined for a case with no reads in a file of jobs. */
 export const caseOf = (title: string): LimitCase | undefined => TITLES.find(([, form]) => form.test(title))?.[0];
 
 /** This function gives the reads of one case of one job in the form of rigor-bench. */
@@ -103,7 +114,7 @@ export function compilerJob({ lines, ...facts }: JobLog, names: readonly LimitCa
 }
 
 /** This function gives the noise cap of one case from the jobs of one group, or undefined when too few quiet jobs decide with it. */
-function groupCap(c: string, group: readonly LimitJob[]): number | undefined {
+export function groupCap(c: string, group: readonly LimitJob[]): number | undefined {
   const cap = processNoiseCap(
     group.map((j) => readsOf(j, c)),
     { k: K, bootstrap: { runs: 200 } },
@@ -195,10 +206,13 @@ export function otherCheck(jobs: readonly LimitJob[], c: string, rules: OtherRul
   return otherChecks(jobs, c)(rules);
 }
 
-/** This function gives `otherCheck` of one case for any rules. It finds the noise cap one time only, because the cap is slow to find and does not depend on the rules. */
-export function otherChecks(jobs: readonly LimitJob[], c: string): (rules: OtherRules) => HeldOutCheck {
+/**
+ * This function gives `otherCheck` of one case for any rules. It finds the noise cap one time only, because the cap is slow to
+ * find and does not depend on the rules. `capOf` gives the cap: the cap of the row, or `groupCap` in the study of the rules.
+ */
+export function otherChecks(jobs: readonly LimitJob[], c: string, capOf: typeof groupCap = rowCap): (rules: OtherRules) => HeldOutCheck {
   const shared = jobs.filter((j) => j.only !== "model");
-  const noiseCap = groupCap(c, shared);
+  const noiseCap = capOf(c, shared);
   const group = modelsOf(shared);
   const reads = shared.map((j) => readsOf(j, c));
   return (rules) =>
@@ -239,9 +253,20 @@ if (import.meta.main) {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { case: { type: "string" } } });
   const one = DERIVED.find((c) => c === values.case);
   if (values.case !== undefined && (one === undefined || OWN_JOBS[one] === undefined)) throw new RangeError(`The case "${values.case}" has no file of its own.`);
-  const logs = positionals.flatMap((path) => compilerJob(readLog(path, readFileSync(path, "utf8")), one === undefined ? DERIVED : [one]) ?? []);
-  if (logs.length > 0) writeFileSync(jobsFile(one), jobsText(READS, addJobs(readJobs(one), logs)));
-  console.info(`${String(logs.length)} logs of ${String(positionals.length)} files`);
+  const logs = positionals.map((path) => readLog(path, readFileSync(path, "utf8")));
+  const withFile = one === undefined ? DERIVED.filter((c) => OWN_JOBS[c] !== undefined) : [one];
+  // Each file of jobs takes the reads of its cases only.
+  for (const c of one === undefined ? [undefined, ...withFile] : withFile) {
+    const names = c === undefined ? SHARED_JOBS : [c, ...(ALSO[c] ?? [])];
+    const made = logs.map((log) => compilerJob(log, names));
+    const found = made.flatMap((j) => j ?? []);
+    if (found.length > 0) writeFileSync(jobsFile(c), jobsText(READS, addJobs(readJobs(c), found)));
+    for (const [i, j] of made.entries()) {
+      if (j !== undefined) continue;
+      console.error(`${positionals[i] ?? ""} has fewer than ${String(K)} reads of one of these cases: ${names.join(", ")}`);
+      process.exitCode = 1;
+    }
+  }
   for (const c of DERIVED) {
     const jobs = readJobs(c);
     console.info(`${c}, ${String(jobs.length)} jobs`);

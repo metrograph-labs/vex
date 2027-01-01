@@ -3,10 +3,12 @@ import { median } from "@mark1russell7/rigor-statistics";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MINIMUM, modelKey } from "../../core/bench/limit-rows.ts";
-import { caughtOf, caseOf, compilerJob, deriveCase, DERIVED as derived, K, OTHER_RULES, otherCheck, otherChecks, OWN_JOBS, readJobs, readsOf, TWO_MODES, type LimitJob, type OtherRules, type Read } from "./derive-limits.ts";
+import { caughtOf, caseOf, compilerJob, deriveCase, DERIVED as derived, groupCap, K, OTHER_RULES, otherCheck, otherChecks, OWN_JOBS, readJobs, readsOf, SHARED_JOBS, TWO_MODES, type LimitJob, type OtherRules, type Read } from "./derive-limits.ts";
 import { LIMITS, RULE_CASES, type LimitCase } from "./gate-limits.ts";
 import { readLine } from "./gate-reads.ts";
 
+/** The file with the programs of two cases of `gate.ts`, from the folder of this test. */
+const PROGRAMS = "../../core/bench/programs.ts";
 const jobs = readJobs();
 /** The jobs that give the limits of each case. Most cases have the jobs of `limit-jobs.json`. */
 const jobsOf = new Map(derived.map((c) => [c, OWN_JOBS[c] === undefined ? jobs : readJobs(c)]));
@@ -20,13 +22,13 @@ const TITLES: Readonly<Partial<Record<LimitCase, string>>> = {
   nested: "the radial module of ireko, a full ring of 60 children, nested",
   tree: "a tree module, the team and the depth of each of 1000 nodes",
   shapes: "the shapes module of ireko, a tree of 1111 nodes",
+  shapesPlain: "the shapes module of ireko with plain lists, a tree of 1111 nodes",
   share: "the share of each value in the total",
 };
 /** The titles of the cases of `gate.ts` with a rule, and of a variant. They are not derived cases. */
 const OTHER_TITLES: readonly string[] = [
   "the schema roll-up of 20 documents of 30 fields, against the interpreter",
   "the nearest other box on the default path, against tier 1",
-  "the shapes module of ireko with plain lists, a tree of 1111 nodes",
   "the radial module of ireko, a full ring of 60 children, nested, ablation hand sum",
 ];
 
@@ -64,8 +66,11 @@ const heldOutcomes = (limits: ProcessLimits, change: number): readonly (string |
     return processVerdict(changed, { k: K, limits }).cases[0]?.outcome;
   });
 
-/** The held-out check of `other` in each case, for any rules. */
-const checksOf = derived.map((c) => otherChecks(jobs, c));
+/** The jobs of `limit-jobs.json` with reads of `shapes`. They measured the module before its gain. */
+const earlier = jobs.filter((j) => j.cases["shapes"] !== undefined);
+
+/** The held-out check of `other` in each case, for any rules. This study reads `limit-jobs.json` and its caps in each case, also in `shapes`. */
+const checksOf = derived.map((c) => otherChecks(earlier, c, groupCap));
 
 /** This function gives the held-out check of `other` with some rules: the good jobs of each case that fail, and the median smallest regression caught in percent. */
 const heldOutRow = (rules: OtherRules): { readonly fails: readonly number[]; readonly caught: string } => {
@@ -77,12 +82,14 @@ const heldOutRow = (rules: OtherRules): { readonly fails: readonly number[]; rea
 const heldOutFails = (rules: OtherRules): number => heldOutRow(rules).fails.reduce((all, fails) => all + fails, 0);
 
 describe("the limits of the compiler gate", () => {
-  it("has the reads of each derived case in each job", () => {
+  it("has the reads of each case of `limit-jobs.json` in each job", () => {
     expect(jobs.length).toBeGreaterThanOrEqual(MINIMUM);
     for (const j of jobs) {
-      expect({ job: j.job, cases: Object.keys(j.cases).toSorted() }).toEqual({ job: j.job, cases: derived.toSorted() });
+      // A job with no reads of `shapes` is good: `shapes` has a file of its own.
+      const cases = new Set([...Object.keys(j.cases), ...Object.keys(OWN_JOBS)]);
+      expect({ job: j.job, cases: [...cases].toSorted() }).toEqual({ job: j.job, cases: derived.toSorted() });
       // The reads of each case: at least K of them.
-      const short = derived.filter((c) => (j.cases[c] ?? []).length < K);
+      const short = SHARED_JOBS.filter((c) => (j.cases[c] ?? []).length < K);
       expect({ job: j.job, short }).toEqual({ job: j.job, short: [] });
     }
   });
@@ -220,20 +227,36 @@ describe("the limits of the compiler gate", () => {
     expect(Object.keys(compilerJob({ ...facts, lines: lines.slice(1) }, ["shapes"])?.cases ?? {})).toEqual(["shapes"]);
   });
 
-  it("finds the derived case of each title, and no case for the title of a rule or of a variant", () => {
-    expect(derived.map((c) => caseOf(TITLES[c] ?? ""))).toEqual(derived);
+  it("finds the case of each title, and no case for the title of a rule or of a variant", () => {
+    expect(Object.values(TITLES).map((title) => caseOf(title))).toEqual(Object.keys(TITLES));
     expect(OTHER_TITLES.map((title) => caseOf(title))).toEqual(OTHER_TITLES.map(() => undefined));
   });
 
-  it("COMPILE.MODULE.SHEET.SPEED: holds the shapes module at 1.4 times the hand code or less on each CPU model, and fails it when its gain goes", () => {
+  it("knows the titles that the gate prints", () => {
+    // The start of each title, up to its first comma or number, is in the source of the gate. The rest can come from a value.
+    const source = ["gate.ts", PROGRAMS].map((file) => readFileSync(new URL(file, import.meta.url), "utf8")).join("\n");
+    const starts = Object.values(TITLES).map((title) => /^[^,\d]+/u.exec(title)?.[0].replace(" with plain lists", "") ?? "");
+    expect(starts.filter((start) => start === "" || !source.includes(start.trimEnd()))).toEqual([]);
+    expect(source).toContain('" with plain lists"');
+  });
+
+  it("COMPILE.MODULE.SHEET.SPEED: holds the shapes module at 1.4 times the hand code or less on each CPU model, and fails the module of 2026-12-20", () => {
     for (const [model, { limit, slow }] of Object.entries<ProcessLimits>(LIMITS.shapes)) expect({ model, limit: limit <= 1.4, slow: (slow ?? limit) <= 1.4 }).toEqual({ model, limit: true, slow: true });
     const own = jobsFor("shapes");
     expect(new Set(own.map((j) => modelKey(j.cpu))).size).toBe(6);
     // No read of these jobs is out because of its noise, so 11 processes decide each job.
     expect(shapesOutcomes(own)).toEqual({ within: 13 });
-    // The reads of `limit-jobs.json` are from the module before the change of 2026-12-29. With the old limits, each job passed.
-    expect(shapesOutcomes(jobs)).toEqual({ beyond: 40 });
+    // The reads of `limit-jobs.json` end on 2026-12-20. With the earlier limits, each of these jobs passed.
+    expect(shapesOutcomes(earlier)).toEqual({ beyond: 40 });
     expect(shapesOutcomes(own, 1.4)).toEqual({ beyond: 13 });
+    // The record of the module with plain lists, next to the goal of 1.4.
+    const plain = own.map((j) => processVerdict(readsOf(j, "shapesPlain").reads, { k: K, limits: LIMITS.shapesPlain.other }).cases[0]?.outcome);
+    expect(plain).toEqual(own.map(() => "within"));
+  });
+
+  it("fails no good job of `shapes` when its CPU model gives no reads to `other`", () => {
+    const check = otherCheck(jobsFor("shapes"), "shapes");
+    expect({ fails: check.falseFails, jobs: check.jobs, none: check.none }).toEqual({ fails: 0, jobs: 13, none: 0 });
   });
 
   it("COMPILE.MODULE.DISPATCH.SPEED COMPILE.DEFAULT.SPEED COMPILE.MODULE.SHEET.SPEED: keeps the rule of each case with no jobs, and its check (b) as a record only", () => {
