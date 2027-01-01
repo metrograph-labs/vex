@@ -3,7 +3,7 @@
  * different value in each channel of a color, and the hooks `is`, `encode` and `decode`. Each row gives the exact
  * result, so a change of a comparison or of an arithmetic operator fails a row.
  */
-import { parse } from "@mark1russell7/vex";
+import { parse, type Result } from "@mark1russell7/vex";
 import { describe, expect, it } from "vitest";
 import { Color, ColorDomain } from "./color.ts";
 import { NDVectorDomain, NumRecordDomain } from "./ndvector.ts";
@@ -12,10 +12,13 @@ import { TextDomain } from "./text.ts";
 import { Vec2, Vec2Domain } from "./vec2.ts";
 
 const v = (x: number, y: number): Vec2 => new Vec2(x, y);
+/** This function makes a list of Vex from its results. */
+const list = (...items: readonly Result<unknown>[]): unknown => ({ kind: "vex.list", items: items.map((result, i) => ({ key: `k${String(i)}`, result })) });
+const ok = (value: unknown): Result<unknown> => ({ ok: true, value });
 
 describe("the comparisons of NumDomain at equal values and in both orders", () => {
   const { gt, gte, lt, lte, eq } = NumDomain.ops;
-  it("gives the exact result for 1 and 2, 2 and 1, and 2 and 2", () => {
+  it("NUM.ORDER: gives the exact result for 1 and 2, 2 and 1, and 2 and 2", () => {
     const table = [gt, gte, lt, lte, eq].map((op) => [op.fn(1, 2), op.fn(2, 1), op.fn(2, 2)]);
     expect(table).toEqual([
       [false, true, false],
@@ -48,12 +51,12 @@ describe("the hooks of BoolDomain and NumRecordDomain", () => {
       [5, false],
       [new Vec2(1, 2), false],
     ];
-    expect(rows.map(([u]) => NumRecordDomain.is(u))).toEqual(rows.map(([, ok]) => ok));
+    expect(rows.map(([u]) => NumRecordDomain.is(u))).toEqual(rows.map(([, good]) => good));
   });
 });
 
 describe("the tests of Vec2 with a zero or an equal value in one component", () => {
-  it("gives the exact result of each test for (0, 1), (1, 0), (-1, 1) and (2, 2)", () => {
+  it("VEC2.TESTS: gives the exact result of each test for (0, 1), (1, 0), (-1, 1) and (2, 2)", () => {
     const vs = [v(0, 1), v(1, 0), v(-1, 1), v(2, 2)];
     const tests = ["anyNonPositive", "allPositive", "anyNegative", "allNonNegative", "anyZero", "allZero"] as const;
     expect(tests.map((t) => vs.map((x) => x[t]()))).toEqual([
@@ -80,7 +83,7 @@ describe("the tests of Vec2 with a zero or an equal value in one component", () 
     expect([v(2, 3), v(3, 2), v(1, 3)].map((x) => x.allGreaterThan(2))).toEqual([false, false, false]);
   });
 
-  it("checks both components for equality, and gives exact distances and rotations", () => {
+  it("VEC2.TURN: checks both components for equality, and gives exact distances and rotations", () => {
     expect([v(1, 2).equals(v(1, 3)), v(1, 2).equals(v(0, 2)), v(1, 2).equals(v(1, 2))]).toEqual([false, false, true]);
     expect(v(4, 6).distance(v(1, 2))).toBe(5);
     const r = v(1, 2).rotate(Math.PI / 2);
@@ -127,6 +130,24 @@ describe("TextDomain", () => {
       "x=true",
     ]);
   });
+
+  it("V-126 TEXT.CONCAT: each kind of value has one rule, and a value without a text gives an error", () => {
+    expect(join(Object.assign(Object.create(null) as object, { a: 1 }))).toBe('x={"a":1}');
+    expect(join([{ a: 1 }, [2, null, undefined], "b"])).toBe('x={"a":1},2,,,b');
+    // oxlint-disable-next-line no-sparse-arrays -- a hole is the case
+    expect(join([1, , 2])).toBe("x=1,,2");
+    expect(join(list(ok(1), ok("a"), ok({ b: 2 }), ok(null), ok(list(ok(3)))))).toBe('x=1,a,{"b":2},null,3');
+    expect(join(list())).toBe("x=");
+    expect(join({ kind: "vex.list" })).toBe('x={"kind":"vex.list"}');
+    expect([join(12n), join(-0), join(Number.NaN), join(Symbol("s"))]).toEqual(["x=12", "x=0", "x=NaN", "x=Symbol(s)"]);
+    expect(join(new Date(0))).toBe(`x=${String(new Date(0))}`);
+    const failed: Result<unknown> = { ok: false, error: { code: "#N/A", kind: "threw", message: "no", path: [] } };
+    expect(() => join(list(ok(1), failed))).toThrow('"concat" found an error at the key "k1" of a list');
+    class Held {
+      readonly part = 1;
+    }
+    for (const bad of [new Held(), new Map(), () => 1, Held, [new Held()], list(ok(() => 1))]) expect(() => join(bad)).toThrow('"concat" has no text for this value. For a list with a text between the items, use "join"');
+  });
 });
 
 describe("Vec2Domain", () => {
@@ -135,7 +156,7 @@ describe("Vec2Domain", () => {
     if (decode === undefined) throw new Error("Vec2Domain has no decode");
     expect(decode([1, 2])).toEqual(v(1, 2));
     expect(decode([-0, 2.5])).toEqual(v(-0, 2.5));
-    for (const bad of [[1, "2"], ["1", "2"], [1], [1, 2, 3], [], [1, null], [1, Number.NaN], "12", null, { x: 1, y: 2 }]) expect(() => decode(bad), `the value ${JSON.stringify(bad)}`).toThrow("a 2D vector is a list of two finite numbers");
+    for (const bad of [[1, "2"], ["1", "2"], [1], [1, 2, 3], [], [1, null], [1, Number.NaN], "12", null, { x: 1 }, { x: 1, y: "2" }, { x: "1", y: 2 }, { x: 1, y: 2, z: 3 }, { x: 1, y: Number.NaN }]) expect(() => decode(bad), `the value ${JSON.stringify(bad)}`).toThrow("a 2D vector is a list of two finite numbers");
   });
 });
 
@@ -158,6 +179,6 @@ describe("NDVectorDomain", () => {
     expect(read("NDVector", { a: 5 })).toBe("a program");
     expect(read("Vec2", [1, 2])).toBe("a program");
     expect(read("NDVector", { a: "5" })).toBe("#CALC! TypeError: a vector is an object whose values are finite numbers");
-    expect(read("Vec2", [1, 2, 3])).toBe("#CALC! TypeError: a 2D vector is a list of two finite numbers");
+    expect(read("Vec2", [1, 2, 3])).toBe("#CALC! TypeError: a 2D vector is a list of two finite numbers, or an object with the finite numbers x and y");
   });
 });

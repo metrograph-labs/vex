@@ -128,6 +128,7 @@ export const JsonDomain: Domain<"Json", JsonValue, JsonOps> = defineDomain<"Json
           else throw new Error(`"leaves" found a value that is not JSON at the path "${path}"`);
           const inner = kind === "object" && top.level < depth ? Object.keys(x as object) : [];
           if (inner.length > 0) stack.push({ at: x as Readonly<Record<string, unknown>>, keys: inner, next: 0, prefix: path, level: top.level + 1 });
+          else if (out.length === 1_000_000) throw new Error('"leaves" found more than 1000000 leaves. An object that is in many places of the value counts at each place');
           else out.push(Object.freeze(kind === "null" ? { path, kind } : { path, kind, value: x }));
         }
         return Object.freeze(out);

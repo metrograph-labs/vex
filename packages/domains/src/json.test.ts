@@ -98,6 +98,16 @@ describe("the domain of JSON values (JsonDomain)", () => {
     expect(value(run({ a: 1 }, "field", "b"))).toBe("#CALC! threw");
   });
 
+  it("V-131 JSON.LEAVES: a small value with one object at many places stops at 1000000 leaves", () => {
+    // Each level has the level below it 10 times, so 8 levels have 10 ** 7 leaves in a few hundred bytes of memory.
+    let doc: Record<string, unknown> = { leaf: 1 };
+    for (let level = 0; level < 7; level++) doc = Object.fromEntries(Array.from({ length: 10 }, (_, n) => [`k${String(n)}`, doc]));
+    expect(() => leaves.fn(doc as { readonly [key: string]: unknown }, 100)).toThrow('"leaves" found more than 1000000 leaves');
+    const wide = Object.fromEntries(Array.from({ length: 10 }, (_, n) => [`k${String(n)}`, Object.fromEntries(Array.from({ length: 100_000 }, (__, m) => [String(m), n]))]));
+    expect(leaves.fn(wide, 2)).toHaveLength(1_000_000);
+    expect(() => leaves.fn({ ...wide, more: 1 }, 2)).toThrow('"leaves" found more than 1000000 leaves');
+  });
+
   it("JSON.LEAVES: gives a leaf for each field in the order of a walk, and goes into an object with fields under the depth", () => {
     const doc = { _id: "a", n: 1, tags: ["x", 2], o: { p: true, q: { r: { s: 1 } }, e: {} }, z: null, u: undefined };
     expect(leaves.fn(doc, 3)).toEqual([

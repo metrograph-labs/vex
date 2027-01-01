@@ -4,6 +4,7 @@
  * converts each amount exactly, so 155 mm and 16 cm compare without a rounding of doubles.
  */
 import { defineDomain, type Domain, type FnOp } from "@mark1russell7/vex";
+import { isPlainObject } from "@mark1russell7/optional/read";
 import {
   add,
   canonicalUnit,
@@ -14,6 +15,7 @@ import {
   max,
   min,
   ratio,
+  rationals,
   scale,
   sub,
   valueIn,
@@ -49,23 +51,29 @@ export type QuantityOps = {
   readonly eq: FnOp<Quantity, QTest>;
 };
 
-/** This function tells if a value is a plain object: its prototype is `Object.prototype` or `null`. */
-const plain = (u: unknown): u is { readonly value?: unknown; readonly unit?: unknown } =>
-  typeof u === "object" && u !== null && [Object.prototype, null].includes(Object.getPrototypeOf(u) as object | null);
-
 /**
  * This function tells if a value is a quantity of the domain. A quantity is a plain object with only the fields `value`
  * and `unit`. Its value is a number, and its unit is canonical. The check `valid` of the domain refuses a number that
  * is not finite.
  */
 export const isQuantityValue = (u: unknown): u is Quantity =>
-  plain(u) && Object.keys(u).length === 2 && typeof u.value === "number" && typeof u.unit === "string" && isCanonicalUnit(u.unit);
+  isPlainObject(u) && Object.keys(u).length === 2 && typeof u["value"] === "number" && typeof u["unit"] === "string" && isCanonicalUnit(u["unit"]);
 
 /**
  * This function gives an amount of the unit of `a`. An absolute temperature has no multiple and no opposite, so `scale`
  * refuses it, also with the factor 1 (QTY.POINT).
  */
 const multiple = (a: Quantity, amount: number): Quantity => ({ value: amount, unit: scale(a, 1).unit });
+
+/**
+ * This function divides an amount by a number, exactly for decimal inputs, and it rounds one time, as `scale` does
+ * (QTY.ARITH). A division by 0 gives the value of the doubles, and the check of the result gives `#NUM!`. A number that is
+ * not finite does too.
+ */
+const quotient = (a: Quantity, k: number): Quantity => {
+  const exact = k !== 0 && Number.isFinite(k);
+  return multiple(a, exact ? rationals.toNumber(rationals.div(rationals.fromNumber(a.value), rationals.fromNumber(k))) : a.value / k);
+};
 
 /**
  * This function gives the ratio a / b of two amounts of one kind, exactly. Each amount is in its own unit. The ratio to
@@ -101,12 +109,13 @@ export const QuantityDomain: Domain<"Quantity", Quantity, QuantityOps> = defineD
   is: isQuantityValue,
   valid: (a: Quantity): boolean => Number.isFinite(a.value) && isCanonicalUnit(a.unit),
   show: (a: Quantity): string => `${String(a.value)} ${a.unit}`,
-  encode: (a: Quantity): unknown => ({ value: a.value, unit: a.unit }),
-  // A value from JSON can spell its unit in another way, for example "hr". The domain keeps the canonical spelling. A
-  // unit that does not exist throws a UnitError, and the reader of the document gives #CALC!.
+  // QTY.JSON: a value is plain data, so the JSON form of a program has it as it is, and the domain has no `encode`. Only a
+  // document that names the domain of a literal value reads it with `decode`. Such a value can spell its unit in another
+  // way, for example "hr". The domain keeps the canonical spelling. A unit that does not exist throws a UnitError, and the
+  // reader of the document gives #CALC!.
   decode: (u: unknown): Quantity => {
-    if (!plain(u) || typeof u.value !== "number" || typeof u.unit !== "string") throw new TypeError("a quantity is { value: number, unit: string }");
-    return { value: u.value, unit: canonicalUnit(u.unit) };
+    if (!isPlainObject(u) || typeof u["value"] !== "number" || typeof u["unit"] !== "string") throw new TypeError("a quantity is { value: number, unit: string }");
+    return { value: u["value"], unit: canonicalUnit(u["unit"]) };
   },
   samples: (): readonly Quantity[] => [
     { value: 155, unit: "mm" },
@@ -123,7 +132,7 @@ export const QuantityDomain: Domain<"Quantity", Quantity, QuantityOps> = defineD
     subtract: { fn: (a: Quantity, b: Quantity): Quantity => sub(a, b), params: ["domain"], returns: "domain" },
     multiply: { fn: (a: Quantity, k: number): Quantity => scale(a, k), params: ["number"], returns: "domain" },
     // A division by 0 gives a value that is not finite, so the check of the result gives #NUM!.
-    divide: { fn: (a: Quantity, k: number): Quantity => multiple(a, a.value / k), params: ["number"], returns: "domain" },
+    divide: { fn: (a: Quantity, k: number): Quantity => quotient(a, k), params: ["number"], returns: "domain" },
     ratio: { fn: ratioOf, params: ["domain"], returns: "number" },
     negate: { fn: (a: Quantity): Quantity => multiple(a, -a.value), params: [], returns: "domain" },
     abs: { fn: (a: Quantity): Quantity => multiple(a, Math.abs(a.value)), params: [], returns: "domain" },

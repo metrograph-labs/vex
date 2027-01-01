@@ -1,4 +1,5 @@
 import { defineDomain, type Domain, type FnOp, type OpTable } from "@mark1russell7/vex";
+import { isPlainObject } from "@mark1russell7/optional/read";
 import { markOf } from "./mark.ts";
 import { VEC2_FORM } from "./vec2-form.ts";
 
@@ -102,10 +103,17 @@ export class Vec2 {
     const s = Math.sin(radians);
     return new Vec2(c * this.x - s * this.y, s * this.x + c * this.y);
   }
-  /** The vector with length 1. The zero vector stays zero. */
+  /**
+   * The vector with length 1. The zero vector stays zero. The length of a very large or a very small vector, or its
+   * inverse, leaves the range of a double. Such a vector first becomes a vector whose larger component is 1 or -1, so each
+   * vector with finite components has a direction (VEC2.NORMALIZE).
+   */
   normalize(): Vec2 {
     const len = this.length();
-    return len === 0 ? this : this.scale(1 / len);
+    if (len === 0 || (len > 1e-300 && len < 1e300)) return len === 0 ? this : this.scale(1 / len);
+    const top = Math.max(Math.abs(this.x), Math.abs(this.y));
+    const [x, y] = [this.x / top, this.y / top];
+    return new Vec2(x, y).scale(1 / Math.hypot(x, y));
   }
   /**
    * The unit vector of the smaller component: (1, 0) if `x <= y`, else (0, 1). The comparison uses the signed values, so
@@ -115,8 +123,9 @@ export class Vec2 {
     if (Number.isNaN(this.x) || Number.isNaN(this.y)) return new Vec2(Number.NaN, Number.NaN);
     return this.x <= this.y ? new Vec2(1, 0) : new Vec2(0, 1);
   }
-  /** The linear interpolation from this vector to `o`. */
+  /** The linear interpolation from this vector to `o`. The weight 0 gives this vector, and the weight 1 gives `o`, with no rounding (VEC2.LERP). */
   lerp(o: Vec2, t: number): Vec2 {
+    if (t === 0 || t === 1) return t === 0 ? this : o;
     return new Vec2(this.x + (o.x - this.x) * t, this.y + (o.y - this.y) * t);
   }
   length(): number {
@@ -143,9 +152,9 @@ export class Vec2 {
   cross(o: Vec2): number {
     return this.x * o.y - this.y * o.x;
   }
-  /** The angle of the vector, in radians, from the x axis. */
+  /** The angle of the vector, in radians, from the x axis. A component -0 counts as 0, so (-1, -0) gives π and not -π (VEC2.ANGLE). */
   angle(): number {
-    return Math.atan2(this.y, this.x);
+    return Math.atan2(this.y + 0, this.x + 0);
   }
   /** The product of the components: the area of a size vector. */
   area(): number {
@@ -161,8 +170,13 @@ export class Vec2 {
   maxComponent(): number {
     return Math.max(this.x, this.y);
   }
-  equals(o: Vec2): boolean {
+  /** True if the two components are equal. */
+  eq(o: Vec2): boolean {
     return this.x === o.x && this.y === o.y;
+  }
+  /** @deprecated since 0.28.0. Use `eq`. Version 0.30.0 removes `equals` (EQ.NAME). */
+  equals(o: Vec2): boolean {
+    return this.eq(o);
   }
   anyNonPositive(): boolean {
     return this.x <= 0 || this.y <= 0;
@@ -213,7 +227,7 @@ type Vec2OpNames =
   | "add" | "subtract" | "multiply" | "divide" | "min" | "max" | "scale" | "negate" | "halve" | "abs" | "sign" | "round"
   | "floor" | "ceil" | "clamp" | "swap" | "compose" | "select" | "rotate" | "normalize" | "minAxis" | "lerp" | "length"
   | "lengthSq" | "distance" | "dot" | "along" | "across" | "cross" | "angle" | "area" | "sum" | "minComponent"
-  | "maxComponent" | "equals" | "anyNonPositive" | "allPositive" | "anyNegative" | "allNonNegative" | "anyZero"
+  | "maxComponent" | "eq" | "equals" | "anyNonPositive" | "allPositive" | "anyNegative" | "allNonNegative" | "anyZero"
   | "allZero" | "anyLessThan" | "allLessThan" | "anyGreaterThan" | "allGreaterThan" | "roundHalfAway";
 
 /** The ops of `Vec2Domain`. The ops `x` and `y` give a component. */
@@ -233,9 +247,10 @@ export const Vec2Domain: Domain<"Vec2", Vec2, Vec2Ops> = defineDomain<"Vec2", Ve
   show: (v: Vec2): string => v.toString(),
   encode: (v: Vec2): readonly [number, number] => [v.x, v.y],
   decode: (u: unknown): Vec2 => {
-    // VEC.DECODE: a list with one number or with three numbers is not a vector.
-    if (!Array.isArray(u) || u.length !== 2 || !u.every((n) => Number.isFinite(n))) throw new TypeError("a 2D vector is a list of two finite numbers");
-    return new Vec2(u[0] as number, u[1] as number);
+    // VEC.DECODE: a list with one number or with three numbers is not a vector. `toJSON` of a vector writes { x, y }.
+    const parts: unknown = isPlainObject(u) && Object.keys(u).length === 2 ? [u["x"], u["y"]] : u;
+    if (!Array.isArray(parts) || parts.length !== 2 || !parts.every((n) => Number.isFinite(n))) throw new TypeError("a 2D vector is a list of two finite numbers, or an object with the finite numbers x and y");
+    return new Vec2(parts[0] as number, parts[1] as number);
   },
   // COMPILE.MODULE.FORM: a module cannot hold this class, so a vector in a module is plain data.
   moduleForm: { ...VEC2_FORM, literal: (u: unknown): { readonly x: number; readonly y: number } | undefined => (isVec2(u) ? u.toJSON() : undefined) },
@@ -267,7 +282,7 @@ export const Vec2Domain: Domain<"Vec2", Vec2, Vec2Ops> = defineDomain<"Vec2", Ve
     lerp: { params: ["domain", "number"], returns: "domain" },
     length: { params: [], returns: "number" },
     lengthSq: { params: [], returns: "number" },
-    distance: { params: ["domain"], returns: "number" },
+    distance: { laws: ["commutative"], params: ["domain"], returns: "number" },
     dot: { laws: ["commutative"], params: ["domain"], returns: "number" },
     along: { params: ["domain"], returns: "number" },
     across: { params: ["domain"], returns: "number" },
@@ -277,6 +292,8 @@ export const Vec2Domain: Domain<"Vec2", Vec2, Vec2Ops> = defineDomain<"Vec2", Ve
     sum: { params: [], returns: "number" },
     minComponent: { params: [], returns: "number" },
     maxComponent: { params: [], returns: "number" },
+    eq: { laws: ["commutative"], params: ["domain"], returns: "boolean" },
+    // EQ.NAME: the earlier name of `eq`.
     equals: { laws: ["commutative"], params: ["domain"], returns: "boolean" },
     anyNonPositive: { params: [], returns: "boolean" },
     allPositive: { params: [], returns: "boolean" },

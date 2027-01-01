@@ -1,7 +1,7 @@
 /**
  * The tests of `QuantityDomain`: amounts in units as plain data. Each test names the requirement that it covers.
  */
-import { app, each, evaluate, axes, lit, ref, space, type AnyDomain, type Expr } from "@mark1russell7/vex";
+import { app, each, evaluate, axes, lit, parse, ref, serialize, space, type AnyDomain, type Expr } from "@mark1russell7/vex";
 import { describe, expect, it } from "vitest";
 import { QuantityDomain, isQuantityValue, type Quantity } from "./quantity.ts";
 import { BoolDomain, NumDomain } from "./scalars.ts";
@@ -62,9 +62,16 @@ describe("the value of QuantityDomain (QTY.VALUE)", () => {
     }
   });
 
-  it("decodes another spelling of a unit to its canonical spelling, and encodes plain data", () => {
+  it("QTY.JSON: decodes another spelling of a unit to its canonical spelling, and a value is its own JSON form", () => {
     expect(QuantityDomain.decode?.({ value: 2, unit: "hr" })).toEqual(q(2, "h"));
-    expect(QuantityDomain.encode?.(q(2, "h"))).toEqual({ value: 2, unit: "h" });
+    expect(QuantityDomain.encode).toBeUndefined();
+    const domains: readonly AnyDomain[] = [QuantityDomain];
+    const written = serialize(lit(q(2, "h")), domains);
+    expect(written).toEqual({ ok: true, value: JSON.stringify({ tag: "lit", value: q(2, "h") }) });
+    expect(parse(written.ok ? written.value : "", domains)).toMatchObject({ ok: true, value: lit(q(2, "h")) });
+    const named = (v: unknown): unknown => parse(JSON.stringify({ tag: "lit", value: { $vex: "domain", domain: "Quantity", value: v } }), domains);
+    expect(named({ value: 2, unit: "hr" })).toMatchObject({ ok: true, value: lit(q(2, "h")) });
+    expect(named({ value: 2, unit: "no-such-unit" })).toMatchObject({ ok: false, error: { code: "#CALC!" } });
     expect(() => QuantityDomain.decode?.({ value: 2, unit: "no-such-unit" })).toThrow("unknown unit no-such-unit");
     expect(() => QuantityDomain.decode?.({ value: "2", unit: "m" })).toThrow(TypeError);
     expect(QuantityDomain.show?.(q(155, "mm"))).toBe("155 mm");
@@ -137,6 +144,26 @@ describe("the arithmetic of QuantityDomain (QTY.ARITH)", () => {
     const parts = space.array([{ w: q(65, "W") }, { w: q(0.1, "kW") }, { w: q(35, "W") }]);
     const total = app("reduce", each(axes.all, ref("w")), lit("add"));
     expect(evaluate(total, { space: parts, origin: "0", domains: DOMAINS })).toEqual({ ok: true, value: q(200, "W") });
+  });
+
+  it("V-130 QTY.ARITH: `divide` is exact for decimal inputs, and it rounds one time", () => {
+    const { divide, multiply } = QuantityDomain.ops;
+    expect(divide.fn(q(0.3, "m"), 3)).toEqual(q(0.1, "m"));
+    expect(divide.fn(q(0.7, "m"), 0.1)).toEqual(q(7, "m"));
+    const wrong: string[] = [];
+    for (let n = -50; n <= 50; n++) {
+      for (const k of [0.1, 0.3, 3, 7, 0.07, -1.1]) {
+        const whole = multiply.fn(q(n / 10, "kg"), k);
+        if (divide.fn(whole, k).value !== n / 10 && n !== 0) wrong.push(`${String(whole.value)} / ${String(k)}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("QTY.ARITH: a division by 0 or by a number that is not finite keeps the value of the doubles", () => {
+    expect(run(app("divide", a, lit(0)), { a: q(1, "m") }).error?.code).toBe("#NUM!");
+    const { divide } = QuantityDomain.ops;
+    expect([0, -0, Infinity, NaN].map((k) => divide.fn(q(1, "m"), k).value)).toEqual([Infinity, -Infinity, 0, NaN]);
   });
 });
 

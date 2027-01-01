@@ -843,6 +843,8 @@ export function cutOfLane(root: string, parts: readonly (readonly [part: string,
 export const NOT_READ: Readonly<Record<string, string>> = {
   "packages/core/src/spec-coverage.test.ts": "This test reads the spec by a path from packages/core, so it does not start in the copy.",
   "packages/compiler/src/names-gate.test.ts": "This test reads work/test, and Stryker does not mutate that folder. So this test stops no mutant.",
+  "packages/domains/src/docs-gate.test.ts": "This test reads the README and the spec by a path from packages/domains, so it does not start in the copy.",
+  "packages/domains/src/growth-time.test.ts": "This test reads the clock, and the counters of Stryker change each time. The test growth.test.ts counts the reads in the lane.",
   "packages/testkit/src/mutation-lane.test.ts": "This test reads the files of the lane in tools/mutation, and Stryker does not mutate them. So this test stops no mutant.",
   "packages/core/bench/gate-run.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",
   "packages/core/bench/gate-limits.test.ts": "This test reads the code of a bench. The lane copies src only, and it does not mutate a bench.",

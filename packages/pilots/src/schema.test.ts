@@ -25,7 +25,7 @@ describe("the schema pilot", () => {
     const docs = SCHEMA_DEEP;
     const expected: JsonFieldSchema[] = [
       { path: "a.b.c", kinds: ["object"], count: 2 },
-      { path: "z", kinds: ["array<number|null|string|array|object>", "null"], count: 2 },
+      { path: "z", kinds: ["array<array|null|number|object|string>", "null"], count: 2 },
       { path: "e", kinds: ["array"], count: 1 },
       { path: "a.b", kinds: ["number"], count: 1 },
       // The key with a point and the two nested keys have different paths (JSON.LEAVES).

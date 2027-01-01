@@ -410,7 +410,7 @@ describe("COMPILE.MODULE: a standalone module", () => {
     expect(reasonOf(op("ifError", n, w, n))).toBe("an ifError without two arguments");
     expect(reasonOf(op("and"))).toBe("an and without arguments");
     expect(reasonOf(op("or"))).toBe("an or without arguments");
-    expect(reasonOf(op("date", n, lit(1), lit(1)))).toBe('the op "date" does not declare the kind of its result');
+    expect(reasonOf(op("date", n, lit(1), lit(1)))).toBe('the op "date" of the domain Num reads a name outside itself, so a module cannot copy it');
     expect(reasonOf(op("add", n, lit(1)), { domains: [Vec2Domain, NumDomain], schema: SCHEMA })).toBe(undecided("add"));
     expect(reasonOf(op("sum", each(axes.all, n)), { domains: [Vec2Domain, NumDomain], schema: SCHEMA })).toBe("a domain without a primitive type comes before the domain of a number");
     expect(reasonOf(n, { ...OPTIONS, name: "not a name" })).toBe('the name "not a name" is not a JavaScript name');

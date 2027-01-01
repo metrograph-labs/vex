@@ -1,7 +1,12 @@
 import { defineDomain, type Domain, type OpTable } from "@mark1russell7/vex";
 import { markOf } from "./mark.ts";
 
-/** A wrapper around a function. Its op `invoke` calls the function. It shows how a domain can hold behavior. */
+/**
+ * A wrapper around a function. Its op `invoke` calls the function. It shows how a domain can hold behavior.
+ *
+ * @deprecated since 0.28.0. It is an example, and no program of the package uses it. Version 0.30.0 removes it. Define a
+ * domain of your own with `defineDomain`.
+ */
 export class Fn {
   readonly fn: (...args: never[]) => unknown;
 
@@ -16,10 +21,18 @@ export class Fn {
 /** The test for the values of `Fn`, also of another copy of this package (DOMAIN.COPIES). */
 const isFn = markOf(Fn, "Fn");
 
-/** The ops of `FnDomain`. */
+/**
+ * The ops of `FnDomain`.
+ *
+ * @deprecated since 0.28.0. Version 0.30.0 removes it with `Fn`.
+ */
 export type FnOps = OpTable<Fn, "invoke">;
 
-/** The domain of function wrappers. */
+/**
+ * The domain of function wrappers.
+ *
+ * @deprecated since 0.28.0. Version 0.30.0 removes it with `Fn`.
+ */
 export const FnDomain: Domain<"Fn", Fn, FnOps> = defineDomain<"Fn", Fn, FnOps>({
   name: "Fn",
   is: isFn,
@@ -31,6 +44,9 @@ export const FnDomain: Domain<"Fn", Fn, FnOps> = defineDomain<"Fn", Fn, FnOps>({
 /**
  * A value that is there (`top`) or not there (`bottom`). It shows a domain whose ops take functions. A Vex
  * program can also hold this state in its own errors, so most programs do not need this domain.
+ *
+ * @deprecated since 0.28.0. Use `Optional` of `@mark1russell7/optional`, the home of optional values. Version 0.30.0
+ * removes `Maybe`.
  */
 export class Maybe<T> {
   readonly #has: boolean;
@@ -66,10 +82,18 @@ export class Maybe<T> {
 /** The test for the values of `Maybe`, also of another copy of this package (DOMAIN.COPIES). */
 const isMaybe = markOf(Maybe, "Maybe");
 
-/** The ops of `MaybeDomain`. */
+/**
+ * The ops of `MaybeDomain`.
+ *
+ * @deprecated since 0.28.0. Version 0.30.0 removes it with `Maybe`.
+ */
 export type MaybeOps = OpTable<Maybe<unknown>, "isTop" | "isBottom" | "map" | "chain" | "valueOr">;
 
-/** The domain of `Maybe` values. */
+/**
+ * The domain of `Maybe` values.
+ *
+ * @deprecated since 0.28.0. Version 0.30.0 removes it with `Maybe`.
+ */
 export const MaybeDomain: Domain<"Maybe", Maybe<unknown>, MaybeOps> = defineDomain<"Maybe", Maybe<unknown>, MaybeOps>({
   name: "Maybe",
   is: isMaybe,

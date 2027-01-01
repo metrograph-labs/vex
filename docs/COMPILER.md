@@ -438,6 +438,7 @@ The gate `packages/pilots/bench/module-cost-day.ts` reads the branch against the
 
 - **The limit.** The median ratio of each module is 1.03 or less. The A/A arm has the same rounds. When a module of that arm is more than 3 % from 1, the limit of the run is that distance.
 - **The looks.** The first look has 16 or 18 rounds, and each of two more looks adds 18. The run stops after a look with no module over 1.03 and a quiet A/A arm.
+- **The collection before the time.** Each process collects its heap before the measured part. Without it, the size of the imports decided if the first collection of the young heap was in that part. On 2027-01-01 the imports of a request had 0.3 MB more, and `direction` read 12.5 % slower with the same printed text. With the collection, the ratio of 90 pairs was 1.013.
 - **A no read.** A module over 1.03 and under the limit of a loud run does not block. The check shows it as a warning, and the record has no pass for it.
 - **The last ten merges.** The first look has one more arm: the tenth merge before the main of the day. The ratio of the two ends is the sum of the ten losses, because the commits between them cancel. The summary shows the sum of each module and the mean. A sum over the limit is a warning. It does not block, because an earlier merge made that loss. A fault of that arm is also a warning, and the look starts again without the arm.
 - **A new module.** The main of the day has no time of such a module, so the check shows a warning. The fixed limits hold the module after the next move of the base.
@@ -2368,7 +2369,7 @@ const m = emitModule(SCHEMA_PROGRAM, {
 - A list is an object with an array of keys and an array of values. A domain, a record and the host get a `vex.list`. The module keeps the pair of the two forms in a map for the run. Thus a list that goes into a record and comes back costs no new list.
 - The kind `any` in the schema takes each value (COMPILE.MODULE.DISPATCH.ANY). A record is a value too (COMPILE.MODULE.DISPATCH.RECORD).
 - The op of `reduce` and the option `by` of `sortBy` are literals, because the printer prints a function for each op.
-- An error item has the error `VEX_ERROR`. Thus the text that `concat` makes from a list with an error item is not the text of the interpreter. This is the one known difference of a value.
+- An error item has the error `VEX_ERROR`. `concat` makes no text from a list with an error item: the interpreter and the module give an error.
 
 | The schema roll-up of 20 documents of 30 fields | Time for each run |
 |---|---|

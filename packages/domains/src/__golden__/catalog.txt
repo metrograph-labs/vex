@@ -1,269 +1,276 @@
-Num (fromScalar -, valid yes, encode -, methods -)
-  add(number) | no lift | laws [commutative, associative] | identity 0 | moves [up, up] | slopes 2 | fn
-  subtract(number) | no lift | no laws | no identity | moves [up, down] | slopes 2 | fn
-  multiply(number) | no lift | laws [commutative, associative] | identity 1 | slopes 2 | fn
-  divide(number) | no lift | no laws | no identity | slopes 2 | fn
-  mod(number) | no lift | no laws | no identity | slopes 2 | fn
-  pow(number) | no lift | no laws | no identity | slopes 2 | fn
-  min(number) | no lift | laws [commutative, associative, idempotent] | no identity | moves [up, up] | slopes 2 | fn
-  max(number) | no lift | laws [commutative, associative, idempotent] | no identity | moves [up, up] | slopes 2 | fn
-  clamp(number, number) | no lift | no laws | no identity | moves [up, up, up] | slopes 3 | fn
-  abs() | no lift | no laws | no identity | slopes 1 | fn
-  negate() | no lift | no laws | no identity | moves [down] | slopes 1 | fn
-  sign() | no lift | no laws | no identity | moves [up] | slopes 1 | fn
-  sqrt() | no lift | no laws | no identity | slopes 1 | fn
-  ln() | no lift | no laws | no identity | slopes 1 | fn
-  exp() | no lift | no laws | no identity | slopes 1 | fn
-  log10() | no lift | no laws | no identity | slopes 1 | fn
-  sin() | no lift | no laws | no identity | slopes 1 | fn
-  cos() | no lift | no laws | no identity | slopes 1 | fn
-  asin() | no lift | no laws | no identity | slopes 1 | fn
-  hypot(number) | no lift | laws [commutative] | no identity | slopes 2 | fn
-  date(number, number) | no lift | no laws | no identity | fn
-  vec2(number) | no lift | no laws | no identity | fn
-  xy(number) | no lift | no laws | no identity | fn
-  insets(number, number, number) | no lift | no laws | no identity | fn
-  floor() | no lift | no laws | no identity | moves [up] | slopes 1 | fn
-  ceil() | no lift | no laws | no identity | moves [up] | slopes 1 | fn
-  round() | no lift | no laws | no identity | moves [up] | slopes 1 | fn
-  gt(number) | no lift | no laws | no identity | fn
-  gte(number) | no lift | no laws | no identity | fn
-  lt(number) | no lift | no laws | no identity | fn
-  lte(number) | no lift | no laws | no identity | fn
-  eq(number) | no lift | laws [commutative] | no identity | fn
-  floorMod(number) | no lift | no laws | no identity | slopes 2 | fn
-  roundHalfAway() | no lift | no laws | no identity | moves [up] | slopes 1 | fn
+Angle (fromScalar 2 rad, valid yes, encode yes, decode yes, methods -, primitive -, fields -, size fixed, samples -, module -)
+  add(domain) | gives domain | lift true | laws [commutative, associative] | identity 0 rad | method
+  subtract(domain) | gives domain | lift true | no laws | no identity | method
+  scale(number) | gives domain | no lift | no laws | no identity | method
+  normalize() | gives domain | no lift | no laws | no identity | method
+  toVec2(number?) | gives domain:Vec2 | no lift | no laws | no identity | method
+  sin() | gives number | no lift | no laws | no identity | method
+  cos() | gives number | no lift | no laws | no identity | method
+  degrees() | gives number | no lift | no laws | no identity | method
 
-Bool (fromScalar -, valid -, encode -, methods -)
-  and(boolean) | no lift | laws [commutative, associative, idempotent] | identity true | moves [up, up] | fn
-  or(boolean) | no lift | laws [commutative, associative, idempotent] | identity false | moves [up, up] | fn
-  xor(boolean) | no lift | laws [commutative, associative] | identity false | fn
-  not() | no lift | no laws | no identity | moves [down] | fn
-  eq(boolean) | no lift | laws [commutative] | no identity | fn
+Bool (fromScalar -, valid -, encode -, decode -, methods -, primitive boolean, fields -, size fixed, samples -, module -)
+  and(boolean) | gives boolean | no lift | laws [commutative, associative, idempotent] | identity true | moves [up, up] | fn
+  or(boolean) | gives boolean | no lift | laws [commutative, associative, idempotent] | identity false | moves [up, up] | fn
+  xor(boolean) | gives boolean | no lift | laws [commutative, associative] | identity false | fn
+  not() | gives boolean | no lift | no laws | no identity | moves [down] | fn
+  eq(boolean) | gives boolean | no lift | laws [commutative] | no identity | fn
 
-Text (fromScalar -, valid -, encode -, methods -)
-  concat(any) | no lift | no laws | no identity | fn
-  length() | no lift | no laws | no identity | fn
-  codePoints() | no lift | no laws | no identity | fn
-  epochMillis() | no lift | no laws | no identity | fn
-  upper() | no lift | no laws | no identity | fn
-  lower() | no lift | no laws | no identity | fn
-  trim() | no lift | no laws | no identity | fn
-  contains(string) | no lift | no laws | no identity | fn
-  startsWith(string) | no lift | no laws | no identity | fn
-  slice(number, number?) | no lift | no laws | no identity | fn
-  eq(string) | no lift | laws [commutative] | no identity | fn
+Color (fromScalar -, valid yes, encode yes, decode yes, methods -, primitive -, fields -, size fixed, samples -, module -)
+  add(domain) | gives domain | no lift | laws [commutative, associative] | identity rgba(0, 0, 0, 0) | method
+  multiply(number) | gives domain | no lift | no laws | no identity | method
+  clamp(number?, number?) | gives domain | no lift | no laws | no identity | method
+  mix(domain, number, string?) | gives domain | no lift | no laws | no identity | method
+  luminance() | gives number | no lift | no laws | no identity | method
+  relativeLuminance() | gives number | no lift | no laws | no identity | method
+  contrast(domain) | gives number | no lift | laws [commutative] | no identity | method
+  eq(domain) | gives boolean | no lift | laws [commutative] | no identity | method
+  equals(domain) | gives boolean | no lift | laws [commutative] | no identity | method
 
-Vec2 (fromScalar (2, 2), valid yes, encode yes, methods -)
-  x() | no lift | no laws | no identity | fn
-  y() | no lift | no laws | no identity | fn
-  add(domain) | lift true | laws [commutative, associative] | identity (0, 0) | method
-  subtract(domain) | lift true | no laws | no identity | method
-  multiply(domain) | lift true | laws [commutative, associative] | identity (1, 1) | method
-  divide(domain) | lift true | no laws | no identity | method
-  min(domain) | lift true | laws [commutative, associative, idempotent] | no identity | method
-  max(domain) | lift true | laws [commutative, associative, idempotent] | no identity | method
-  scale(number) | no lift | no laws | no identity | method
-  negate() | no lift | no laws | no identity | method
-  halve() | no lift | no laws | no identity | method
-  abs() | no lift | no laws | no identity | method
-  sign() | no lift | no laws | no identity | method
-  round() | no lift | no laws | no identity | method
-  floor() | no lift | no laws | no identity | method
-  ceil() | no lift | no laws | no identity | method
-  clamp(number, number) | no lift | no laws | no identity | method
-  swap() | no lift | no laws | no identity | method
-  compose(number, number) | no lift | no laws | no identity | method
-  select(domain, domain) | lift true | no laws | no identity | method
-  rotate(number) | no lift | no laws | no identity | method
-  normalize() | no lift | no laws | no identity | method
-  minAxis() | no lift | no laws | no identity | method
-  lerp(domain, number) | no lift | no laws | no identity | method
-  length() | no lift | no laws | no identity | method
-  lengthSq() | no lift | no laws | no identity | method
-  distance(domain) | no lift | no laws | no identity | method
-  dot(domain) | no lift | laws [commutative] | no identity | method
-  along(domain) | no lift | no laws | no identity | method
-  across(domain) | no lift | no laws | no identity | method
-  cross(domain) | no lift | no laws | no identity | method
-  angle() | no lift | no laws | no identity | method
-  area() | no lift | no laws | no identity | method
-  sum() | no lift | no laws | no identity | method
-  minComponent() | no lift | no laws | no identity | method
-  maxComponent() | no lift | no laws | no identity | method
-  equals(domain) | no lift | laws [commutative] | no identity | method
-  anyNonPositive() | no lift | no laws | no identity | method
-  allPositive() | no lift | no laws | no identity | method
-  anyNegative() | no lift | no laws | no identity | method
-  allNonNegative() | no lift | no laws | no identity | method
-  anyZero() | no lift | no laws | no identity | method
-  allZero() | no lift | no laws | no identity | method
-  anyLessThan(number) | no lift | no laws | no identity | method
-  allLessThan(number) | no lift | no laws | no identity | method
-  anyGreaterThan(number) | no lift | no laws | no identity | method
-  allGreaterThan(number) | no lift | no laws | no identity | method
-  roundHalfAway() | no lift | no laws | no identity | method
+Date (fromScalar -, valid yes, encode yes, decode yes, methods -, primitive -, fields -, size fixed, samples -, module -)
+  add(number) | gives domain | no lift | no laws | no identity | method
+  subtract(any) | gives ? | no lift | no laws | no identity | method
+  addMonths(number) | gives domain | no lift | no laws | no identity | method
+  endOfMonth(number) | gives domain | no lift | no laws | no identity | method
+  min(domain) | gives domain | no lift | laws [commutative, associative, idempotent] | no identity | method
+  max(domain) | gives domain | no lift | laws [commutative, associative, idempotent] | no identity | method
+  year() | gives number | no lift | no laws | no identity | method
+  month() | gives number | no lift | no laws | no identity | method
+  day() | gives number | no lift | no laws | no identity | method
+  weekday() | gives number | no lift | no laws | no identity | method
+  gt(domain) | gives boolean | no lift | no laws | no identity | method
+  gte(domain) | gives boolean | no lift | no laws | no identity | method
+  lt(domain) | gives boolean | no lift | no laws | no identity | method
+  lte(domain) | gives boolean | no lift | no laws | no identity | method
+  eq(domain) | gives boolean | no lift | laws [commutative] | no identity | method
 
-XY (fromScalar -, valid yes, encode -, methods -)
-  x() | no lift | no laws | no identity | fn
-  y() | no lift | no laws | no identity | fn
-  add(domain) | no lift | laws [commutative, associative] | identity (0, 0) | fn
-  subtract(domain) | no lift | no laws | no identity | fn
-  multiply(domain) | no lift | laws [commutative, associative] | identity (1, 1) | fn
-  divide(domain) | no lift | no laws | no identity | fn
-  min(domain) | no lift | laws [commutative, associative, idempotent] | no identity | fn
-  max(domain) | no lift | laws [commutative, associative, idempotent] | no identity | fn
-  scale(number) | no lift | no laws | no identity | fn
-  negate() | no lift | no laws | no identity | fn
-  abs() | no lift | no laws | no identity | fn
-  sign() | no lift | no laws | no identity | fn
-  minAxis() | no lift | no laws | no identity | fn
-  swap() | no lift | no laws | no identity | fn
-  compose(number, number) | no lift | no laws | no identity | fn
-  select(domain, domain) | no lift | no laws | no identity | fn
-  floor() | no lift | no laws | no identity | fn
-  ceil() | no lift | no laws | no identity | fn
-  round() | no lift | no laws | no identity | fn
-  dot(domain) | no lift | laws [commutative] | no identity | fn
-  along(domain) | no lift | no laws | no identity | fn
-  across(domain) | no lift | no laws | no identity | fn
-  length() | no lift | no laws | no identity | fn
-  distance(domain) | no lift | laws [commutative] | no identity | fn
-  area() | no lift | no laws | no identity | fn
-  sum() | no lift | no laws | no identity | fn
-  equals(domain) | no lift | laws [commutative] | no identity | fn
-  roundHalfAway() | no lift | no laws | no identity | fn
+Digraph (fromScalar -, valid -, encode -, decode -, methods -, primitive -, fields -, size -, samples 3, module -)
+  from(number) | gives number | no lift | no laws | no identity | fn
+  to(number) | gives number | no lift | no laws | no identity | fn
+  cost(number) | gives number | no lift | no laws | no identity | fn
+  depthFirst(string) | gives list:number | no lift | no laws | no identity | size {"size":["unbounded",0]} | makes a measured size | fn
+  aStar(number, number, any) | gives list:number | no lift | no laws | no identity | size {"size":[1,0,0,0],"inner":[0],"item":[0],"keys":"position"} | makes a measured size | fn
 
-Insets (fromScalar (2, 2, 2, 2), valid yes, encode -, methods -)
-  startX() | no lift | no laws | no identity | fn
-  startY() | no lift | no laws | no identity | fn
-  endX() | no lift | no laws | no identity | fn
-  endY() | no lift | no laws | no identity | fn
-  start() | no lift | no laws | no identity | fn
-  end() | no lift | no laws | no identity | fn
-  startVec2() | no lift | no laws | no identity | fn
-  endVec2() | no lift | no laws | no identity | fn
-  add(domain) | lift true | laws [commutative, associative] | identity (0, 0, 0, 0) | fn
-  scale(number) | no lift | no laws | no identity | fn
+Fn (fromScalar -, valid -, encode -, decode -, methods -, primitive -, fields -, size -, samples -, module -)
+  invoke(?) | gives ? | no lift | no laws | no identity | method
 
-Color (fromScalar rgba(2, 2, 2, 1), valid yes, encode yes, methods -)
-  add(domain) | no lift | laws [commutative, associative] | identity rgba(0, 0, 0, 0) | method
-  multiply(number) | no lift | no laws | no identity | method
-  clamp(number?, number?) | no lift | no laws | no identity | method
-  mix(domain, number, string?) | no lift | no laws | no identity | method
-  luminance() | no lift | no laws | no identity | method
-  relativeLuminance() | no lift | no laws | no identity | method
-  contrast(domain) | no lift | laws [commutative] | no identity | method
-  equals(domain) | no lift | laws [commutative] | no identity | method
+Insets (fromScalar (2, 2, 2, 2), valid yes, encode -, decode -, methods -, primitive -, fields startX startY endX endY, size fixed, samples 3, module -)
+  startX() | gives number | no lift | no laws | no identity | fn
+  startY() | gives number | no lift | no laws | no identity | fn
+  endX() | gives number | no lift | no laws | no identity | fn
+  endY() | gives number | no lift | no laws | no identity | fn
+  start() | gives domain:XY | no lift | no laws | no identity | fn
+  end() | gives domain:XY | no lift | no laws | no identity | fn
+  startVec2() | gives domain:Vec2 | no lift | no laws | no identity | fn
+  endVec2() | gives domain:Vec2 | no lift | no laws | no identity | fn
+  add(domain) | gives domain | lift true | laws [commutative, associative] | identity (0, 0, 0, 0) | fn
+  scale(number) | gives domain | no lift | no laws | no identity | fn
 
-Angle (fromScalar 2 rad, valid yes, encode yes, methods -)
-  add(domain) | lift true | laws [commutative, associative] | identity 0 rad | method
-  subtract(domain) | lift true | no laws | no identity | method
-  scale(number) | no lift | no laws | no identity | method
-  normalize() | no lift | no laws | no identity | method
-  toVec2(number?) | no lift | no laws | no identity | method
-  sin() | no lift | no laws | no identity | method
-  cos() | no lift | no laws | no identity | method
-  degrees() | no lift | no laws | no identity | method
+Json (fromScalar -, valid -, encode -, decode -, methods -, primitive -, fields -, size -, samples 5, module -)
+  kind() | gives string | no lift | no laws | no identity | size "fixed" | fn
+  kinds() | gives ? | no lift | no laws | no identity | size {"size":["scaled"],"keys":"position"} | makes a measured size | fn
+  fields() | gives ? | no lift | no laws | no identity | size {"size":[1],"keys":"position"} | makes a measured size | fn
+  field(any) | gives any | no lift | no laws | no identity | size {"size":[1,0],"byParts":{"size":[[1,"item"],0],"count":[[1,"item"],0],"inner":[[1,"item"],0],"item":[[1,"part"],0],"part":[[1,"part"],0]}} | makes none | fn
+  leaves(number) | gives ? | no lift | no laws | no identity | size {"size":["scaled",0],"keys":"position"} | makes a measured size | fn
 
-Date (fromScalar -, valid yes, encode yes, methods -)
-  add(number) | no lift | no laws | no identity | method
-  subtract(any) | no lift | no laws | no identity | method
-  addMonths(number) | no lift | no laws | no identity | method
-  endOfMonth(number) | no lift | no laws | no identity | method
-  year() | no lift | no laws | no identity | method
-  month() | no lift | no laws | no identity | method
-  day() | no lift | no laws | no identity | method
-  weekday() | no lift | no laws | no identity | method
-  gt(domain) | no lift | no laws | no identity | method
-  gte(domain) | no lift | no laws | no identity | method
-  lt(domain) | no lift | no laws | no identity | method
-  lte(domain) | no lift | no laws | no identity | method
-  eq(domain) | no lift | laws [commutative] | no identity | method
+Maybe (fromScalar -, valid -, encode -, decode -, methods -, primitive -, fields -, size -, samples -, module -)
+  isTop() | gives ? | no lift | no laws | no identity | size "scalar" | method
+  isBottom() | gives ? | no lift | no laws | no identity | size "scalar" | method
+  map(any) | gives ? | no lift | no laws | no identity | method
+  chain(any) | gives ? | no lift | no laws | no identity | method
+  valueOr(any) | gives ? | no lift | no laws | no identity | size {"size":[1,1]} | makes none | method
 
-NDVector (fromScalar -, valid yes, encode yes, methods -)
-  add(domain) | no lift | laws [commutative, associative] | identity NDVector({}) | method
-  subtract(domain) | no lift | no laws | no identity | method
-  multiply(domain) | no lift | laws [commutative, associative] | no identity | method
-  min(domain) | no lift | laws [commutative, associative, idempotent] | no identity | method
-  max(domain) | no lift | laws [commutative, associative, idempotent] | no identity | method
-  mergePreferNonZero(domain) | no lift | laws [associative, idempotent] | no identity | method
-  scale(number) | no lift | no laws | no identity | method
-  clamp(number, number) | no lift | no laws | no identity | method
-  dot(domain) | no lift | laws [commutative] | no identity | method
-  length() | no lift | no laws | no identity | method
-  norm1() | no lift | no laws | no identity | method
-  normInf() | no lift | no laws | no identity | method
-  equals(domain) | no lift | laws [commutative] | no identity | method
-  pick(any, boolean?) | no lift | no laws | no identity | method
-  withKeys(any) | no lift | no laws | no identity | method
-  get(string) | no lift | no laws | no identity | method
-  set(string, number) | no lift | no laws | no identity | method
+NDVector (fromScalar -, valid yes, encode yes, decode yes, methods -, primitive -, fields -, size -, samples -, module -)
+  add(domain) | gives domain | no lift | laws [commutative, associative] | identity NDVector({}) | size {"size":[1,1],"union":true} | makes a measured size | method
+  subtract(domain) | gives domain | no lift | no laws | no identity | size {"size":[1,1],"union":true} | makes a measured size | method
+  multiply(domain) | gives domain | no lift | laws [commutative, associative] | no identity | size {"size":[1,1],"union":true} | makes a measured size | method
+  min(domain) | gives domain | no lift | laws [commutative, associative, idempotent] | no identity | size {"size":[1,1],"union":true} | makes a measured size | method
+  max(domain) | gives domain | no lift | laws [commutative, associative, idempotent] | no identity | size {"size":[1,1],"union":true} | makes a measured size | method
+  mergePreferNonZero(domain) | gives domain | no lift | laws [associative, idempotent] | no identity | size {"size":[1,1],"union":true} | makes a measured size | method
+  scale(number) | gives domain | no lift | no laws | no identity | size {"size":[1,0]} | makes a measured size | method
+  clamp(number, number) | gives domain | no lift | no laws | no identity | size {"size":[1,0,0]} | makes a measured size | method
+  dot(domain) | gives number | no lift | laws [commutative] | no identity | size "scalar" | method
+  length() | gives number | no lift | no laws | no identity | size "scalar" | method
+  norm1() | gives number | no lift | no laws | no identity | size "scalar" | method
+  normInf() | gives number | no lift | no laws | no identity | size "scalar" | method
+  eq(domain) | gives boolean | no lift | laws [commutative] | no identity | size "scalar" | method
+  equals(domain) | gives boolean | no lift | laws [commutative] | no identity | size "scalar" | method
+  pick(any, boolean?) | gives domain | no lift | no laws | no identity | size {"size":[1,1,0],"union":true} | makes a measured size | method
+  withKeys(any) | gives domain | no lift | no laws | no identity | size {"size":[1,1],"union":true} | makes a measured size | method
+  get(string) | gives number | no lift | no laws | no identity | size "scalar" | method
+  set(string, number) | gives domain | no lift | no laws | no identity | size {"size":[1,1,0],"union":true} | makes a measured size | method
 
-NDVector(lifted) (fromScalar NDVector({"scalar":2}), valid yes, encode -, methods -)
-  add(domain) | lift true | laws [commutative, associative] | identity NDVector({}) | method
-  subtract(domain) | lift true | no laws | no identity | method
-  multiply(domain) | lift true | laws [commutative, associative] | no identity | method
-  min(domain) | no lift | laws [commutative, associative, idempotent] | no identity | method
-  max(domain) | no lift | laws [commutative, associative, idempotent] | no identity | method
-  mergePreferNonZero(domain) | no lift | laws [associative, idempotent] | no identity | method
-  scale(number) | no lift | no laws | no identity | method
-  clamp(number, number) | no lift | no laws | no identity | method
-  dot(domain) | lift true | laws [commutative] | no identity | method
-  length() | no lift | no laws | no identity | method
-  norm1() | no lift | no laws | no identity | method
-  normInf() | no lift | no laws | no identity | method
-  equals(domain) | no lift | laws [commutative] | no identity | method
-  pick(any, boolean?) | no lift | no laws | no identity | method
-  withKeys(any) | no lift | no laws | no identity | method
-  get(string) | no lift | no laws | no identity | method
-  set(string, number) | no lift | no laws | no identity | method
+NDVector(lifted) (fromScalar NDVector({"scalar":2}), valid yes, encode yes, decode yes, methods -, primitive -, fields -, size -, samples -, module -)
+  add(domain) | gives domain | lift true | laws [commutative, associative] | identity NDVector({}) | size {"size":[1,1],"union":true,"constant":true} | makes a measured size | method
+  subtract(domain) | gives domain | lift true | no laws | no identity | size {"size":[1,1],"union":true,"constant":true} | makes a measured size | method
+  multiply(domain) | gives domain | lift true | laws [commutative, associative] | no identity | size {"size":[1,1],"union":true,"constant":true} | makes a measured size | method
+  min(domain) | gives domain | no lift | laws [commutative, associative, idempotent] | no identity | size {"size":[1,1],"union":true} | makes a measured size | method
+  max(domain) | gives domain | no lift | laws [commutative, associative, idempotent] | no identity | size {"size":[1,1],"union":true} | makes a measured size | method
+  mergePreferNonZero(domain) | gives domain | no lift | laws [associative, idempotent] | no identity | size {"size":[1,1],"union":true} | makes a measured size | method
+  scale(number) | gives domain | no lift | no laws | no identity | size {"size":[1,0]} | makes a measured size | method
+  clamp(number, number) | gives domain | no lift | no laws | no identity | size {"size":[1,0,0]} | makes a measured size | method
+  dot(domain) | gives number | lift true | laws [commutative] | no identity | size "scalar" | method
+  length() | gives number | no lift | no laws | no identity | size "scalar" | method
+  norm1() | gives number | no lift | no laws | no identity | size "scalar" | method
+  normInf() | gives number | no lift | no laws | no identity | size "scalar" | method
+  eq(domain) | gives boolean | no lift | laws [commutative] | no identity | size "scalar" | method
+  equals(domain) | gives boolean | no lift | laws [commutative] | no identity | size "scalar" | method
+  pick(any, boolean?) | gives domain | no lift | no laws | no identity | size {"size":[1,1,0],"union":true} | makes a measured size | method
+  withKeys(any) | gives domain | no lift | no laws | no identity | size {"size":[1,1],"union":true} | makes a measured size | method
+  get(string) | gives number | no lift | no laws | no identity | size "scalar" | method
+  set(string, number) | gives domain | no lift | no laws | no identity | size {"size":[1,1,0],"union":true} | makes a measured size | method
 
-NumRecord (fromScalar -, valid -, encode -, methods -)
-  toNDVector() | no lift | no laws | no identity | fn
+Num (fromScalar -, valid yes, encode -, decode -, methods -, primitive number, fields -, size fixed, samples -, module yes)
+  add(number) | gives number | no lift | laws [commutative, associative] | identity 0 | moves [up, up] | slopes 2 | fn
+  subtract(number) | gives number | no lift | no laws | no identity | moves [up, down] | slopes 2 | fn
+  multiply(number) | gives number | no lift | laws [commutative, associative] | identity 1 | slopes 2 | fn
+  divide(number) | gives number | no lift | no laws | no identity | slopes 2 | fn
+  mod(number) | gives number | no lift | no laws | no identity | slopes 2 | fn
+  pow(number) | gives number | no lift | no laws | no identity | slopes 2 | fn
+  min(number) | gives number | no lift | laws [commutative, associative, idempotent] | no identity | moves [up, up] | slopes 2 | fn
+  max(number) | gives number | no lift | laws [commutative, associative, idempotent] | no identity | moves [up, up] | slopes 2 | fn
+  clamp(number, number) | gives number | no lift | no laws | no identity | moves [up, up, up] | slopes 3 | fn
+  abs() | gives number | no lift | no laws | no identity | slopes 1 | fn
+  negate() | gives number | no lift | no laws | no identity | moves [down] | slopes 1 | fn
+  sign() | gives number | no lift | no laws | no identity | moves [up] | slopes 1 | fn
+  sqrt() | gives number | no lift | no laws | no identity | slopes 1 | fn
+  ln() | gives number | no lift | no laws | no identity | slopes 1 | fn
+  exp() | gives number | no lift | no laws | no identity | slopes 1 | fn
+  log10() | gives number | no lift | no laws | no identity | slopes 1 | fn
+  sin() | gives number | no lift | no laws | no identity | slopes 1 | fn
+  cos() | gives number | no lift | no laws | no identity | slopes 1 | fn
+  asin() | gives number | no lift | no laws | no identity | slopes 1 | fn
+  hypot(number) | gives number | no lift | laws [commutative] | no identity | slopes 2 | fn
+  date(number, number) | gives domain:Date | no lift | no laws | no identity | fn
+  vec2(number) | gives domain:Vec2 | no lift | no laws | no identity | fn
+  xy(number) | gives domain:XY | no lift | no laws | no identity | fn
+  insets(number, number, number) | gives domain:Insets | no lift | no laws | no identity | fn
+  floor() | gives number | no lift | no laws | no identity | moves [up] | slopes 1 | fn
+  ceil() | gives number | no lift | no laws | no identity | moves [up] | slopes 1 | fn
+  round() | gives number | no lift | no laws | no identity | moves [up] | slopes 1 | fn
+  gt(number) | gives boolean | no lift | no laws | no identity | fn
+  gte(number) | gives boolean | no lift | no laws | no identity | fn
+  lt(number) | gives boolean | no lift | no laws | no identity | fn
+  lte(number) | gives boolean | no lift | no laws | no identity | fn
+  eq(number) | gives boolean | no lift | laws [commutative] | no identity | fn
+  floorMod(number) | gives number | no lift | no laws | no identity | slopes 2 | fn
+  roundHalfAway() | gives number | no lift | no laws | no identity | moves [up] | slopes 1 | fn
 
-Fn (fromScalar -, valid -, encode -, methods -)
-  invoke(?) | no lift | no laws | no identity | method
+NumRecord (fromScalar -, valid -, encode -, decode -, methods -, primitive -, fields -, size -, samples -, module -)
+  toNDVector() | gives domain:NDVector | no lift | no laws | no identity | size {"size":[1]} | makes a measured size | fn
 
-Maybe (fromScalar -, valid -, encode -, methods -)
-  isTop() | no lift | no laws | no identity | method
-  isBottom() | no lift | no laws | no identity | method
-  map(any) | no lift | no laws | no identity | method
-  chain(any) | no lift | no laws | no identity | method
-  valueOr(any) | no lift | no laws | no identity | method
+Quantity (fromScalar -, valid yes, encode -, decode yes, methods -, primitive -, fields value unit, size fixed, samples 3, module -)
+  value() | gives number | no lift | no laws | no identity | fn
+  unit() | gives string | no lift | no laws | no identity | fn
+  kind() | gives string | no lift | no laws | no identity | fn
+  convert(string) | gives domain | no lift | no laws | no identity | fn
+  valueIn(string) | gives number | no lift | no laws | no identity | fn
+  add(domain) | gives domain | no lift | no laws | no identity | fn
+  subtract(domain) | gives domain | no lift | no laws | no identity | fn
+  multiply(number) | gives domain | no lift | no laws | no identity | fn
+  divide(number) | gives domain | no lift | no laws | no identity | fn
+  ratio(domain) | gives number | no lift | no laws | no identity | fn
+  negate() | gives domain | no lift | no laws | no identity | fn
+  abs() | gives domain | no lift | no laws | no identity | fn
+  min(domain) | gives domain | no lift | no laws | no identity | fn
+  max(domain) | gives domain | no lift | no laws | no identity | fn
+  compare(domain) | gives number | no lift | no laws | no identity | fn
+  lt(domain) | gives boolean | no lift | no laws | no identity | fn
+  lte(domain) | gives boolean | no lift | no laws | no identity | fn
+  gt(domain) | gives boolean | no lift | no laws | no identity | fn
+  gte(domain) | gives boolean | no lift | no laws | no identity | fn
+  eq(domain) | gives boolean | no lift | no laws | no identity | fn
 
-Json (fromScalar -, valid -, encode -, methods -)
-  kind() | no lift | no laws | no identity | fn
-  kinds() | no lift | no laws | no identity | fn
-  fields() | no lift | no laws | no identity | fn
-  field(any) | no lift | no laws | no identity | fn
-  leaves(number) | no lift | no laws | no identity | fn
+Text (fromScalar -, valid -, encode -, decode -, methods -, primitive string, fields -, size -, samples -, module -)
+  concat(any) | gives string | no lift | no laws | no identity | size {"size":[1,"text"]} | makes a measured size | fn
+  length() | gives number | no lift | no laws | no identity | fn
+  codePoints() | gives list:number | no lift | no laws | no identity | size {"size":[1],"inner":[0],"item":[0],"keys":"position"} | makes a measured size | fn
+  epochMillis() | gives number | no lift | no laws | no identity | fn
+  upper() | gives string | no lift | no laws | no identity | size {"size":[1]} | makes a measured size | fn
+  lower() | gives string | no lift | no laws | no identity | size {"size":[1]} | makes a measured size | fn
+  trim() | gives string | no lift | no laws | no identity | size {"size":[1]} | makes a measured size | fn
+  contains(string) | gives boolean | no lift | no laws | no identity | fn
+  startsWith(string) | gives boolean | no lift | no laws | no identity | fn
+  slice(number, number?) | gives string | no lift | no laws | no identity | size {"size":[1,0,0]} | makes a measured size | fn
+  eq(string) | gives boolean | no lift | laws [commutative] | no identity | fn
 
-Quantity (fromScalar -, valid yes, encode yes, methods -)
-  value() | no lift | no laws | no identity | fn
-  unit() | no lift | no laws | no identity | fn
-  kind() | no lift | no laws | no identity | fn
-  convert(string) | no lift | no laws | no identity | fn
-  valueIn(string) | no lift | no laws | no identity | fn
-  add(domain) | no lift | no laws | no identity | fn
-  subtract(domain) | no lift | no laws | no identity | fn
-  multiply(number) | no lift | no laws | no identity | fn
-  divide(number) | no lift | no laws | no identity | fn
-  ratio(domain) | no lift | no laws | no identity | fn
-  negate() | no lift | no laws | no identity | fn
-  abs() | no lift | no laws | no identity | fn
-  min(domain) | no lift | no laws | no identity | fn
-  max(domain) | no lift | no laws | no identity | fn
-  compare(domain) | no lift | no laws | no identity | fn
-  lt(domain) | no lift | no laws | no identity | fn
-  lte(domain) | no lift | no laws | no identity | fn
-  gt(domain) | no lift | no laws | no identity | fn
-  gte(domain) | no lift | no laws | no identity | fn
-  eq(domain) | no lift | no laws | no identity | fn
+Vec2 (fromScalar (2, 2), valid yes, encode yes, decode yes, methods -, primitive -, fields -, size fixed, samples -, module yes)
+  x() | gives number | no lift | no laws | no identity | fn
+  y() | gives number | no lift | no laws | no identity | fn
+  add(domain) | gives domain | lift true | laws [commutative, associative] | identity (0, 0) | method
+  subtract(domain) | gives domain | lift true | no laws | no identity | method
+  multiply(domain) | gives domain | lift true | laws [commutative, associative] | identity (1, 1) | method
+  divide(domain) | gives domain | lift true | no laws | no identity | method
+  min(domain) | gives domain | lift true | laws [commutative, associative, idempotent] | no identity | method
+  max(domain) | gives domain | lift true | laws [commutative, associative, idempotent] | no identity | method
+  scale(number) | gives domain | no lift | no laws | no identity | method
+  negate() | gives domain | no lift | no laws | no identity | method
+  halve() | gives domain | no lift | no laws | no identity | method
+  abs() | gives domain | no lift | no laws | no identity | method
+  sign() | gives domain | no lift | no laws | no identity | method
+  round() | gives domain | no lift | no laws | no identity | method
+  floor() | gives domain | no lift | no laws | no identity | method
+  ceil() | gives domain | no lift | no laws | no identity | method
+  clamp(number, number) | gives domain | no lift | no laws | no identity | method
+  swap() | gives domain | no lift | no laws | no identity | method
+  compose(number, number) | gives domain | no lift | no laws | no identity | method
+  select(domain, domain) | gives domain | lift true | no laws | no identity | method
+  rotate(number) | gives domain | no lift | no laws | no identity | method
+  normalize() | gives domain | no lift | no laws | no identity | method
+  minAxis() | gives domain | no lift | no laws | no identity | method
+  lerp(domain, number) | gives domain | no lift | no laws | no identity | method
+  length() | gives number | no lift | no laws | no identity | method
+  lengthSq() | gives number | no lift | no laws | no identity | method
+  distance(domain) | gives number | no lift | laws [commutative] | no identity | method
+  dot(domain) | gives number | no lift | laws [commutative] | no identity | method
+  along(domain) | gives number | no lift | no laws | no identity | method
+  across(domain) | gives number | no lift | no laws | no identity | method
+  cross(domain) | gives number | no lift | no laws | no identity | method
+  angle() | gives number | no lift | no laws | no identity | method
+  area() | gives number | no lift | no laws | no identity | method
+  sum() | gives number | no lift | no laws | no identity | method
+  minComponent() | gives number | no lift | no laws | no identity | method
+  maxComponent() | gives number | no lift | no laws | no identity | method
+  eq(domain) | gives boolean | no lift | laws [commutative] | no identity | method
+  equals(domain) | gives boolean | no lift | laws [commutative] | no identity | method
+  anyNonPositive() | gives boolean | no lift | no laws | no identity | method
+  allPositive() | gives boolean | no lift | no laws | no identity | method
+  anyNegative() | gives boolean | no lift | no laws | no identity | method
+  allNonNegative() | gives boolean | no lift | no laws | no identity | method
+  anyZero() | gives boolean | no lift | no laws | no identity | method
+  allZero() | gives boolean | no lift | no laws | no identity | method
+  anyLessThan(number) | gives boolean | no lift | no laws | no identity | method
+  allLessThan(number) | gives boolean | no lift | no laws | no identity | method
+  anyGreaterThan(number) | gives boolean | no lift | no laws | no identity | method
+  allGreaterThan(number) | gives boolean | no lift | no laws | no identity | method
+  roundHalfAway() | gives domain | no lift | no laws | no identity | method
 
-Digraph (fromScalar -, valid -, encode -, methods -)
-  from(number) | no lift | no laws | no identity | fn
-  to(number) | no lift | no laws | no identity | fn
-  cost(number) | no lift | no laws | no identity | fn
-  depthFirst(string) | no lift | no laws | no identity | fn
-  aStar(number, number, any) | no lift | no laws | no identity | fn
+XY (fromScalar -, valid yes, encode -, decode -, methods -, primitive -, fields x y, size fixed, samples 3, module -)
+  x() | gives number | no lift | no laws | no identity | fn
+  y() | gives number | no lift | no laws | no identity | fn
+  add(domain) | gives domain | no lift | laws [commutative, associative] | identity (0, 0) | fn
+  subtract(domain) | gives domain | no lift | no laws | no identity | fn
+  multiply(domain) | gives domain | no lift | laws [commutative, associative] | identity (1, 1) | fn
+  divide(domain) | gives domain | no lift | no laws | no identity | fn
+  min(domain) | gives domain | no lift | laws [commutative, associative, idempotent] | no identity | fn
+  max(domain) | gives domain | no lift | laws [commutative, associative, idempotent] | no identity | fn
+  scale(number) | gives domain | no lift | no laws | no identity | fn
+  negate() | gives domain | no lift | no laws | no identity | fn
+  abs() | gives domain | no lift | no laws | no identity | fn
+  sign() | gives domain | no lift | no laws | no identity | fn
+  minAxis() | gives domain | no lift | no laws | no identity | fn
+  swap() | gives domain | no lift | no laws | no identity | fn
+  compose(number, number) | gives domain | no lift | no laws | no identity | fn
+  select(domain, domain) | gives domain | no lift | no laws | no identity | fn
+  floor() | gives domain | no lift | no laws | no identity | fn
+  ceil() | gives domain | no lift | no laws | no identity | fn
+  round() | gives domain | no lift | no laws | no identity | fn
+  dot(domain) | gives number | no lift | laws [commutative] | no identity | fn
+  along(domain) | gives number | no lift | no laws | no identity | fn
+  across(domain) | gives number | no lift | no laws | no identity | fn
+  length() | gives number | no lift | no laws | no identity | fn
+  distance(domain) | gives number | no lift | laws [commutative] | no identity | fn
+  area() | gives number | no lift | no laws | no identity | fn
+  sum() | gives number | no lift | no laws | no identity | fn
+  eq(domain) | gives boolean | no lift | laws [commutative] | no identity | fn
+  equals(domain) | gives boolean | no lift | laws [commutative] | no identity | fn
+  roundHalfAway() | gives domain | no lift | no laws | no identity | fn

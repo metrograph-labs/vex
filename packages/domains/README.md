@@ -18,6 +18,8 @@ npm install @mark1russell7/vex @mark1russell7/vex-domains
 | `XYDomain` | `{ x, y }`: a 2D vector as plain data in each tier | `x`, `y`, `add`, `max`, `multiply`, `floor`, `dot`, `along`, `across`, `compose`, `select`, `length` |
 | `InsetsDomain` | `{ startX, startY, endX, endY }`: the four sides of an inset as plain data. A number lifts to four sides | `startX`, `start`, `end`, `add`, `scale` |
 | `NDVectorDomain` | `NDVector`: a vector with named components | `add`, `subtract`, `min`, `max`, `scale`, `dot`, `get` |
+| `LiftedNDVectorDomain` | `NDVector`, as `NDVectorDomain`. A number argument `n` lifts to the vector `{ scalar: n }`. Use one of the two, because the first one in the list takes the value | `add`, `multiply`, `max` |
+| `NumRecordDomain` | plain objects of finite numbers | `toNDVector` |
 | `NumDomain` | numbers | `add`, `multiply`, `min`, `max`, `sqrt`, `floor`, `gt`, `vec2`, `xy`, `insets`, `date` |
 | `BoolDomain` | booleans | `and`, `or`, `xor`, `not` |
 | `TextDomain` | texts | `concat`, `length`, `codePoints`, `epochMillis`, `upper`, `lower`, `trim`, `contains`, `startsWith`, `slice` |
@@ -25,8 +27,9 @@ npm install @mark1russell7/vex @mark1russell7/vex-domains
 | `JsonDomain` | JSON data: texts, numbers, booleans, arrays and plain objects. Put it last. | `kind`, `kinds`, `fields`, `field`, `leaves` |
 | `ColorDomain` | `Color`: an RGB color | `mix`, `add`, `multiply`, `luminance`, `relativeLuminance`, `contrast` |
 | `AngleDomain` | `Angle`: an angle | `add`, `normalize`, `sin`, `cos`, `degrees` |
+| `DateDomain` | `LocalDate`: a day of the calendar, with no time and no time zone | `add`, `subtract`, `addMonths`, `endOfMonth`, `weekday`, `lte`, `max` |
 | `QuantityDomain` | `{ value, unit }`: an amount in a unit of `@mark1russell7/quantity`. Import it from `@mark1russell7/vex-domains/quantity` | `add`, `lte`, `max`, `ratio`, `convert`, `valueIn` |
-| `FnDomain`, `MaybeDomain` | Two example domains: function wrappers and `Maybe` | `invoke`, `map`, `chain`, `valueOr` |
+| `FnDomain`, `MaybeDomain` | Two example domains: function wrappers and `Maybe`. They are deprecated, and version 0.30.0 removes them. Use `Optional` of `@mark1russell7/optional` for an optional value | `invoke`, `map`, `chain`, `valueOr` |
 
 ## Example
 
@@ -72,7 +75,7 @@ The entry is apart from the main entry, so a bundle without amounts does not get
 
 ## The size and the copies
 
-The package has one file for each module, and its import has no side effects. Thus a bundler keeps only the domains that you import. A bundle with `ColorDomain` alone has less than 3 KB after the minifier, without `@mark1russell7/vex`.
+The package has one file for each module, and its import has no side effects. Thus a bundler keeps only the domains that you import. A bundle with `ColorDomain` alone has less than 3.2 KB after the minifier, without `@mark1russell7/vex`.
 
 A program can load two copies of this package, for example one in a bundle and one from npm. Each class has a shared mark, so the domains of one copy accept the values of the other copy. `instanceof` does not. To test a value, use the domain, for example `ColorDomain.is(value)`.
 
@@ -123,13 +126,15 @@ The claims have the form of a type library of `@mark1russell7/structures`. The f
 
 `SCHEMA_PROGRAM` is a Vex program that finds the schema of a list of JSON documents. It reads the documents from the name `docs`, and `SCHEMA_DOMAINS` gives its domains. It gives one `JsonFieldSchema` record for each field path, in the order that the paths first occur. A record has the path, the distinct kinds and the count of the documents with the path.
 
-The program goes into an object that is not empty at a depth under 3. It does not go into an array. A path joins the keys with a point. A point or a backslash in a key gets a backslash before it, so the key `a.b` has the path `a\.b`. `schemaOf(docs)` evaluates the program, and it throws when the program gives an error.
+The program goes into an object that is not empty at a depth under 3. It does not go into an array. `schemaProgram(depth)` gives the program for another depth. The kind of an array has the kinds of its items in the order of their texts. A path joins the keys with a point. A point or a backslash in a key gets a backslash before it, so the key `a.b` has the path `a\.b`. `schemaOf(docs)` evaluates the program, and it throws when the program gives an error.
+
+The program skips a document that is not an object, and a document with a value that is not JSON. `schemaReport(docs)` gives the fields and the faults: the position of each such document, and the reason.
 
 ```ts doctest
 import { schemaOf } from "@mark1russell7/vex-domains";
 
 const docs = [{ id: 1, tags: ["a", 2], meta: { by: null } }, { id: "2", meta: {} }];
-schemaOf(docs); // => [{ path: "id", kinds: ["number", "string"], count: 2 }, { path: "tags", kinds: ["array<string|number>"], count: 1 }, { path: "meta.by", kinds: ["null"], count: 1 }, { path: "meta", kinds: ["object"], count: 1 }]
+schemaOf(docs); // => [{ path: "id", kinds: ["number", "string"], count: 2 }, { path: "tags", kinds: ["array<number|string>"], count: 1 }, { path: "meta.by", kinds: ["null"], count: 1 }, { path: "meta", kinds: ["object"], count: 1 }]
 ```
 
 The page [Vectors](https://metrograph-labs.github.io/vex/learn/vectors/) tells more. The [domains page](https://metrograph-labs.github.io/vex/reference/domains/) lists each op with its laws.

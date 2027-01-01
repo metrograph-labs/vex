@@ -37,6 +37,7 @@ Direction: .#Direction
 Domain: .#Domain
 DomainFor: .#DomainFor
 DomainMembers: .#DomainMembers
+DomainOrderFault: .#DomainOrderFault
 DomainSpec: .#DomainSpec
 DomainValue: .#DomainValue
 type Envelope: @mark1russell7/coeval#Envelope (external)
@@ -176,6 +177,7 @@ defineDomain: .#defineDomain
 deps: .#deps
 describeType: .#describeType
 domainOf: .#domainOf
+domainOrderFaults: .#domainOrderFaults
 each: .#each
 errorAt: .#errorAt
 errorText: .#errorText
@@ -533,6 +535,13 @@ export type DomainFor<Dms extends readonly AnyDomain[], T> = Dms extends readonl
 ### .#DomainMembers
 export interface DomainMembers<Ctx extends ChainContext, Dm> {
   readonly _: OpsProxy<Ctx, Dm>;
+}
+
+### .#DomainOrderFault
+export interface DomainOrderFault {
+  readonly earlier: string;
+  readonly later: string;
+  readonly ops: readonly string[];
 }
 
 ### .#DomainSpec
@@ -1382,6 +1391,9 @@ export declare function describeType(u: unknown): string;
 
 ### .#domainOf
 export declare function domainOf(domains: readonly AnyDomain[], value: unknown): AnyDomain | undefined;
+
+### .#domainOrderFaults
+export declare function domainOrderFaults(domains: readonly AnyDomain[]): readonly DomainOrderFault[];
 
 ### .#each
 export declare function each(axis: Axis, body: Expr, at?: Addr, as?: ItemNames): ExprOf<"each">;

@@ -2,7 +2,7 @@
  * The typed builder. Method calls make an expression of the IR. The builder has no other job: it does not
  * evaluate anything until a caller asks for a value.
  */
-import type { AnyDomain, Domain, OpSpec, PrimitiveKind } from "./domain.ts";
+import { type AnyDomain, type Domain, domainOrderFaults, type OpSpec, type PrimitiveKind } from "./domain.ts";
 import type { VexError } from "./errors.ts";
 import { evaluateExpr, explainExpr, type EvalOptions, type ExtHandler, type FreeFn } from "./evaluate.ts";
 import { addrExprs, app, axisExprs, call as callExpr, children, dataLimit, each, ext, fix as fixExpr, fn as fnExpr, fold as foldExpr, index as indexMove, iterate as iterateExpr, key as keyMove, last as lastExpr, let_, lit, listOf, offset as offsetMove, other as otherMove, origin as originMove, parent as parentMove, rec, ref, toPath, v, type Addr, type Axis, type DataLimit, type Expr, type FixJoin, type ItemNames, type Move } from "./ir.ts";
@@ -1212,11 +1212,14 @@ class SheetImpl {
 
 /**
  * This function gives the entry point of the builder for a list of domains. The interpreter finds the op of a
- * value in the first domain that accepts the value.
+ * value in the first domain that accepts the value. The function throws a `TypeError` for two domains in an order that
+ * hides an op (DOMAIN.ORDER).
  */
 export function vex<const Dms extends readonly AnyDomain[]>(
   ...domains: Dms
 ): VexEntry<Dms> & { withOptions<const F extends FnTable = NoFns>(options: VexOptions<F>): VexEntry<Dms, F> } {
+  const [fault] = domainOrderFaults(domains);
+  if (fault !== undefined) throw new TypeError(`the domain ${fault.later} must come before the domain ${fault.earlier}, which hides its ops ${fault.ops.join(", ")}`);
   const make = <F extends FnTable>(options: VexOptions<F>): VexEntry<Dms, F> => ({
     domains,
     over: <K extends string, O>(s: Space<K, O>): Root<{ readonly domains: Dms; readonly keys: K; readonly record: Merge<O>; readonly fns: F }> =>
