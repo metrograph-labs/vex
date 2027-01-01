@@ -76,7 +76,7 @@ class Box {
   opt(o?: Box, k?: number): number {
     return this.v + (o?.v ?? 0) * (k ?? 1);
   }
-  /** A method with one declared parameter and a second argument of any kind. */
+  /** A method with a second argument of any kind. */
   pair(o: Box, x: unknown): string {
     return `${this.v + o.v}:${typeof x}`;
   }
@@ -113,8 +113,8 @@ const BoxDomain = defineDomain({
     deep: {},
     nothing: {},
     nil: {},
-    opt: { params: ["domain", "number"] },
-    pair: { params: ["domain"] },
+    opt: { params: ["domain", "number"], optional: 2 },
+    pair: { params: ["domain", "any"] },
     flag: { params: ["boolean", "string"] },
     // A declared op that the values do not have as a method. The free function of the same name gives the value.
     ghost: {},
@@ -419,6 +419,8 @@ describe("COMPILE.TIERED: the site of an op gives the result of the interpreter 
     ["a result that is not finite", app("bad", box), true],
     ["fewer arguments than parameters, one", app("opt", box), true],
     ["fewer arguments than parameters, two", app("opt", box, ref("arg")), true],
+    ["more arguments than parameters", app("opt", box, ref("arg"), lit(2), lit(3)), true],
+    ["fewer arguments than the parameters that a call must give", app("mix", box, ref("arg")), true],
     ["a second argument of any kind", app("pair", box, ref("arg"), ref("k")), true],
     ["a boolean and a text", app("flag", box, ref("on"), ref("word")), true],
     ["a receiver of each kind", app("get0", ext("recv", null)), true],

@@ -546,6 +546,11 @@ describe("compiled programs (EVAL.COMPILE)", () => {
   });
 });
 
+/** A lift that always throws, so a test sees if the interpreter started it. */
+const noLift = (): Pt => {
+  throw new Error("no lift");
+};
+
 describe("the edges of the interpreter", () => {
   const s = space.record({ A, B });
   const run = (e: Expr, extra: Partial<EvalOptions> = {}) => evaluate(e, at(s, "A", extra));
@@ -586,17 +591,39 @@ describe("the edges of the interpreter", () => {
     expect(error(run(app("hasOwnProperty"), { fns: {} })).code).toBe("#NAME?");
   });
 
-  it("CALL.PARAMS: boolean, string and any parameters, and arguments past the declared list", () => {
+  it("CALL.PARAMS CALL.COUNT: boolean, string and any parameters, and a wrong number of arguments", () => {
     const Tagged = defineDomain({
       name: "Tagged",
       is: (u: unknown): u is Pt => u instanceof Pt,
       ops: { label: { params: ["boolean", "string", "any"], fn: (p: Pt, b: boolean, t: string, x: unknown) => `${t}:${b}:${String(x)}:${p.x}` } },
     });
     const call = (...args: readonly Expr[]) => run(app("label", ref("position"), ...args), { domains: [Tagged] });
-    expect(value(call(lit(true), lit("t"), lit(1), lit("past")))).toBe("t:true:1:0");
-    expect(error(call(lit(1), lit("t"))).code).toBe("#VALUE!");
-    expect(error(call(lit(true), lit(2))).code).toBe("#VALUE!");
-    expect(value(run(app("scale", ref("position"), lit(2), lit("past"))))).toEqual(new Pt(0, 0));
+    expect(value(call(lit(true), lit("t"), lit(1)))).toBe("t:true:1:0");
+    expect(error(call(lit(1), lit("t"), lit(1))).message).toBe('argument 1 of "label" is a number, not a boolean');
+    expect(error(call(lit(true), lit(2), lit(1))).message).toBe('argument 2 of "label" is a number, not a string');
+    expect(error(call(lit(true), lit("t"), lit(1), lit("past")))).toMatchObject({ code: "#VALUE!", kind: "kind-mismatch", message: '"label" takes 3 arguments after its receiver, not 4' });
+    expect(error(call(lit(true), lit("t"))).message).toBe('"label" takes 3 arguments after its receiver, not 2');
+    expect(error(run(app("scale", ref("position"), lit(2), lit("past")))).message).toBe('"scale" takes 1 argument after its receiver, not 2');
+  });
+
+  it("CALL.COUNT: the last parameters can be optional, an op without params takes each number, and the count comes before the lift", () => {
+    const Counted = defineDomain({
+      name: "Counted",
+      is: (u: unknown): u is Pt => u instanceof Pt,
+      fromScalar: noLift,
+      ops: {
+        part: { params: ["number", "number", "number"], optional: 2, fn: (_p: Pt, ...rest: readonly number[]) => rest.length },
+        none: { params: [], fn: () => 0 },
+        each: { fn: (_p: Pt, ...rest: readonly unknown[]) => rest.length },
+        join: { params: ["domain"], liftScalar: true, fn: () => 1 },
+      },
+    });
+    const call = (op: string, count: number) => run(app(op, ref("position"), ...Array.from({ length: count }, () => lit(1))), { domains: [Counted] });
+    expect([1, 2, 3].map((n) => value(call("part", n)))).toEqual([1, 2, 3]);
+    expect([0, 4].map((n) => error(call("part", n)).message)).toEqual(['"part" takes 1 to 3 arguments after its receiver, not 0', '"part" takes 1 to 3 arguments after its receiver, not 4']);
+    expect([value(call("none", 0)), error(call("none", 1)).message]).toEqual([0, '"none" takes 0 arguments after its receiver, not 1']);
+    expect([0, 1, 5].map((n) => value(call("each", n)))).toEqual([0, 1, 5]);
+    expect([error(call("join", 1)).code, error(call("join", 2)).code]).toEqual(["#CALC!", "#VALUE!"]);
   });
 
   it("CALL.LIFT: a fromScalar that throws gives #CALC!", () => {

@@ -100,7 +100,7 @@ export function domainText(self: Entry): string {
   const rows = Object.entries(d.ops).map(([name, raw]) => {
     const spec = raw as OpSpec<unknown>;
     const declared = paramsOf(self, name, spec);
-    const params = declared === undefined ? `${type}, …` : [type, ...declared.map((k) => paramText(k, type))].join(", ");
+    const params = declared === undefined ? `${type}, …` : [type, ...declared.map((k, i) => (i < declared.length - (spec.optional ?? 0) ? paramText(k, type) : `[${paramText(k, type)}]`))].join(", ");
     const lift = spec.liftScalar === true ? "yes" : Array.isArray(spec.liftScalar) ? "some" : "";
     const identity = spec.identity === undefined ? "" : d.show === undefined ? JSON.stringify(spec.identity()) : d.show(spec.identity());
     return `| \`${name}\` | \`${name}(${params})\` | ${resultOf(self, name, spec)} | ${lift} | ${(spec.laws ?? []).join(", ")} | ${identity} | ${(spec.monotone ?? []).join(", ")} |`;

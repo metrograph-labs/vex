@@ -161,7 +161,7 @@ function fnOf(src: string, outside?: unknown): (...a: never[]) => unknown {
 /** This function gives the reason for a program that calls one op of a domain, with the function of that op from a source. */
 function reasonOfPick(src: string): string {
   const pick = fnOf(src, 1) as (x: object) => object;
-  const box = defineDomain({ name: "Box", is: (u: unknown): u is object => typeof u === "object" && u !== null, samples: () => [[1]], ops: { pick: { fn: pick, params: ["domain"], returns: "domain" } } });
+  const box = defineDomain({ name: "Box", is: (u: unknown): u is object => typeof u === "object" && u !== null, samples: () => [[1]], ops: { pick: { fn: pick, params: [], returns: "domain" } } });
   return reasonOf(op("pick", ref("o")), { domains: [NumDomain, box], schema: { fields: { o: "domain:Box" } } });
 }
 
@@ -2165,5 +2165,25 @@ describe("a data limit in a module (ITERATE.LIMIT.DATA)", () => {
         expectSame(make(sourceOf(e, { ...OPTIONS, fuse })), e, rs, { a, t });
       }),
     );
+  });
+});
+
+describe("the count of the arguments and the rounding in a module", () => {
+  it("CALL.COUNT: a wrong count of arguments is an error at each key, in a module and in tier 2", () => {
+    for (const e of [app("add", ref("n")), app("add", ref("n"), ref("w"), ref("w")), app("abs", ref("n"), lit(1)), app("slice", ref("s")), app("slice", ref("s"), lit(0), lit(1), lit(2))]) {
+      expectBothTiers(e, MANY, VARS);
+      const m = make(sourceOf(e));
+      expect(m.run(structuredClone(MANY), VARS)).toStrictEqual(MANY.map(() => m.VEX_ERROR));
+    }
+    expectBothTiers(app("slice", ref("s"), lit(1)), MANY, VARS);
+  });
+
+  it("NUM.FLOOR-MOD NUM.ROUND-HALF-AWAY: the ops have the result of the interpreter, with negative numbers and halves", () => {
+    for (const e of [app("floorMod", ref("n"), ref("w")), app("mod", ref("n"), ref("w")), app("roundHalfAway", ref("w")), app("round", ref("w"))]) {
+      expectBothTiers(e, MANY, VARS);
+      const m = make(sourceOf(e));
+      // The records have rows with a value, so the two tiers do not agree on errors only.
+      expect(m.run(structuredClone(MANY), VARS).some((x) => typeof x === "number")).toBe(true);
+    }
   });
 });

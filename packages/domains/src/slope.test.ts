@@ -194,6 +194,7 @@ describe("the parts that select (SLOPE.BRANCH)", () => {
 
   it("SLOPE.BRANCH: a rounding and a comparison have the slope zero", () => {
     expectSame(num("multiply", num("floor", D), num("round", num("multiply", D, 0.9))), POINTS);
+    expectSame(num("multiply", D, num("roundHalfAway", num("multiply", D, 0.9))), POINTS);
     expectSame(app("if", app("eq", num("sign", D), lit(1)), num("multiply", D, 2), D), POINTS);
   });
 

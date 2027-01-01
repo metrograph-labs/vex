@@ -123,7 +123,7 @@ describe("the names of a print (COMPILE.MODULE.NAMES)", () => {
   it("COMPILE.MODULE.NAMES: a name that the copy of an op reads from its host is not a defect of the printer", () => {
     // oxlint-disable-next-line typescript/no-implied-eval -- the test makes an op that reads a name outside itself.
     const read = new Function("outside", "return (a) => (a === 999 ? outside.k : a);") as (o: unknown) => (a: number) => number;
-    const leaky = defineDomain({ name: "Leaky", is: isNumber, primitive: "number", ops: { peek: { fn: read({ k: 1 }), params: ["number"], returns: "number" } } }) as AnyDomain;
+    const leaky = defineDomain({ name: "Leaky", is: isNumber, primitive: "number", ops: { peek: { fn: read({ k: 1 }), params: [], returns: "number" } } }) as AnyDomain;
     const program = app("peek", ref("n"));
     for (const m of [emitModule(program, { ...OPTIONS, domains: [leaky] }), emitModule(program, { ...DISPATCH, domains: [leaky] })]) {
       expect(sourceOf(m)).toContain("outside.k");

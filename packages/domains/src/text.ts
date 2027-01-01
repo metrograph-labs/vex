@@ -46,7 +46,7 @@ export const TextDomain: Domain<"Text", string, TextOps> = defineDomain<"Text", 
     // own text. The function reads no name outside itself, so a module can copy it.
     concat: { fn: (a: string, b: unknown): string => a + (typeof b === "object" && b !== null && Object.getPrototypeOf(b) === Object.prototype ? JSON.stringify(b) : String(b)), params: ["any"], returns: "string", size: { size: [1, "text"] }, makes: (a: string, b: unknown) => ({ text: a.length + (writesJson(b) ? jsonUnits(b) : stringUnits(b)) }) },
     // The length counts UTF-16 code units, like the function LEN of a spreadsheet.
-    length: { fn: (a: string): number => a.length, returns: "number" },
+    length: { fn: (a: string): number => a.length, params: [], returns: "number" },
     // The list has one item for each code point, so a pair of surrogates is one item, and a lone surrogate is an item
     // with its own value (TEXT.CODEPOINTS). The function reads no name of Vex, so a module can copy it. The rule tells
     // that the count is at most the length. Each item has a number and a new key, so `keys` adds a part for each item.
@@ -56,6 +56,7 @@ export const TextDomain: Domain<"Text", string, TextOps> = defineDomain<"Text", 
           kind: "vex.list",
           items: Object.freeze(Array.from(a, (ch, i) => ({ key: String(i), result: { ok: true as const, value: ch.codePointAt(0) as number } }))),
         }),
+      params: [],
       returns: "list:number",
       size: { size: [1], inner: [0], item: [0], keys: "position" },
       makes: (a: string) => ({ items: a.length }),
@@ -82,9 +83,9 @@ export const TextDomain: Domain<"Text", string, TextOps> = defineDomain<"Text", 
       params: [],
       returns: "number",
     },
-    upper: { fn: (a: string): string => a.toUpperCase(), returns: "string", size: { size: [1] }, makes: (a: string) => ({ text: 3 * a.length }) },
-    lower: { fn: (a: string): string => a.toLowerCase(), returns: "string", size: { size: [1] }, makes: (a: string) => ({ text: 3 * a.length }) },
-    trim: { fn: (a: string): string => a.trim(), returns: "string", size: { size: [1] }, makes: (a: string) => ({ text: a.length }) },
+    upper: { fn: (a: string): string => a.toUpperCase(), params: [], returns: "string", size: { size: [1] }, makes: (a: string) => ({ text: 3 * a.length }) },
+    lower: { fn: (a: string): string => a.toLowerCase(), params: [], returns: "string", size: { size: [1] }, makes: (a: string) => ({ text: 3 * a.length }) },
+    trim: { fn: (a: string): string => a.trim(), params: [], returns: "string", size: { size: [1] }, makes: (a: string) => ({ text: a.length }) },
     contains: { fn: (a: string, b: string): boolean => a.includes(b), params: ["string"], returns: "boolean" },
     startsWith: { fn: (a: string, b: string): boolean => a.startsWith(b), params: ["string"], returns: "boolean" },
     // The positions count UTF-16 code units, like `length`. Without `end`, the part goes to the end of the text
@@ -92,6 +93,7 @@ export const TextDomain: Domain<"Text", string, TextOps> = defineDomain<"Text", 
     slice: {
       fn: (a: string, start: number, end?: number): string => a.slice(start, end),
       params: ["number", "number"],
+      optional: 1,
       returns: "string",
       size: { size: [1, 0, 0] },
       makes: (a: string, start: number, end: number = a.length) => ({ text: Math.max(0, placeOf(end, a.length) - placeOf(start, a.length)) }),

@@ -19,7 +19,8 @@ export type FnOps = OpTable<Fn, "invoke">;
 export const FnDomain: Domain<"Fn", Fn, FnOps> = defineDomain<"Fn", Fn, FnOps>({
   name: "Fn",
   is: (u: unknown): u is Fn => u instanceof Fn,
-  // LOOP.SIZE.OPS: `invoke` calls a function of the value, so it has no size rule.
+  // LOOP.SIZE.OPS: `invoke` calls a function of the value, so it has no size rule. CALL.COUNT: the function can take each number of arguments, so the op
+  // declares no parameters.
   ops: { invoke: {} },
 });
 
@@ -67,5 +68,5 @@ export const MaybeDomain: Domain<"Maybe", Maybe<unknown>, MaybeOps> = defineDoma
   is: (u: unknown): u is Maybe<unknown> => u instanceof Maybe,
   // LOOP.SIZE.OPS: `map` and `chain` call a function of the value, so they have no size rule. WORK.OP: `valueOr` gives a
   // value that is there already.
-  ops: { isTop: { size: "scalar" }, isBottom: { size: "scalar" }, map: {}, chain: {}, valueOr: { size: { size: [1, 1] }, makes: "none" } },
+  ops: { isTop: { params: [], size: "scalar" }, isBottom: { params: [], size: "scalar" }, map: { params: ["any"] }, chain: { params: ["any"] }, valueOr: { params: ["any"], size: { size: [1, 1] }, makes: "none" } },
 });

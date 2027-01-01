@@ -141,6 +141,7 @@ Since decision D13 of coeval, the kernel is the core of Vex. It checks and analy
 - **[CALL.RECEIVER]** A receiver that no domain accepts gives `#VALUE!`, if no free function has the name of the op.
 - **[CALL.FREE]** A free function applies when no domain accepts the receiver.
 - **[CALL.PARAMS]** If an op declares the kinds of its parameters, an argument of the wrong kind gives `#VALUE!`.
+- **[CALL.COUNT]** An op that declares its parameters takes one argument for each parameter. The last `optional` parameters can be absent. Another count of arguments gives `#VALUE!`, and the op does not start. An op without declared parameters takes each count of arguments.
 - **[CALL.LIFT]** If an op declares `liftScalar`, the interpreter changes each number argument into a domain value with `fromScalar`.
 - **[CALL.THROW]** An op that throws gives `#CALC!`. The error keeps the thrown value. A full call stack gives `#DEPTH!` (EVAL.DEPTH).
 - **[CALL.RESULT]** An op result that is `undefined` or `null` gives `#CALC!`. A number that is not finite, or a domain value that fails the `valid` check of its domain, gives `#NUM!`.
@@ -342,7 +343,7 @@ A layout rule often works along a main axis and a cross axis, for example the to
 - **[JSON.KIND]** `kind(v)` gives the kind of a JSON value: `"boolean"`, `"number"`, `"string"`, `"array"` or `"object"`.
 - **[JSON.KINDS]** `kinds(c)` gives the kind of each item of an array, in order, or of each field of an object, in the order of `fields`. A `null`, an `undefined` or a hole gives `"null"`. The result is an array with the repeats, and the list ops read it (LIST.ARRAY). An item that is not a JSON value gives `#CALC!`.
 - **[JSON.FIELDS]** `fields(o)` gives the keys of the object `o`, in the order of `Object.keys`. An array or another receiver that is not an object gives `#CALC!`.
-- **[JSON.LEAVES]** `leaves(o, depth)` gives the leaves of the object `o`, in the order of a walk over its own fields, as `fields` reads them. The walk goes into an object with fields when the path of its field has fewer than `depth` keys. Each leaf is a record `{ path, kind, value }` with the kind of `kinds`, and a `"null"` leaf has no `value`. A path joins the keys with `.`, but after an empty path it is the key alone. A number `depth` that is not a whole number from 1 to 100 gives `#CALC!`. A receiver that is not an object, and a value that is not JSON, give `#CALC!` too.
+- **[JSON.LEAVES]** `leaves(o, depth)` gives the leaves of the object `o`, in the order of a walk over its own fields, as `fields` reads them. The walk goes into an object with fields when the path of its field has fewer than `depth` keys. Each leaf is a record `{ path, kind, value }` with the kind of `kinds`, and a `"null"` leaf has no `value`. A path joins the keys with `.`. A backslash or a point in a key gets a backslash before it, and an empty key is a part too. Thus two different lists of keys have different paths. A number `depth` that is not a whole number from 1 to 100 gives `#CALC!`. A receiver that is not an object, and a value that is not JSON, give `#CALC!` too.
 - **[JSON.FIELD]** `field(o, k)` gives the value of the own field `k` of the object `o`. A missing key, a field that is `null`, a key that is not a text and a receiver that is not an object give `#CALC!`. Thus an inherited member, for example `constructor`, is not a field.
 
 ### 7.3 The sign and the smallest axis
@@ -390,6 +391,30 @@ A force separation pushes two boxes apart along the axis of their smallest overl
 - **[DIGRAPH.ERRORS]** Wrong data gives `#CALC!`, and the message names the arc or the node. Such data is an arc with an end outside the graph, or a cost that is negative or not finite. An estimate that is not finite is wrong data too. A goal with no path, a `part` with another name and a graph with more than 1000000 nodes give `#CALC!` too.
 - **[DIGRAPH.PURE]** An op does not change its graph, and its list is frozen.
 - **[DIGRAPH.TRACE]** A search is one event of a trace (TRACE.EVENTS). Its result is the list of the op, and the steps of the search are not in the trace.
+
+### 7.7 The rounding and the remainder
+
+The ops of a program follow the math of JavaScript, and a spreadsheet follows other rules for negative numbers and halves. Each rule has its own op, and no op changes its rule. In the table, each row gives the result of the four rounding ops for one number.
+
+| n | `floor` | `ceil` | `round` | `roundHalfAway` |
+|---|---|---|---|---|
+| 2.4 | 2 | 3 | 2 | 2 |
+| 2.5 | 2 | 3 | 3 | 3 |
+| -2.4 | -3 | -2 | -2 | -2 |
+| -2.5 | -3 | -2 | -2 | -3 |
+| -2.6 | -3 | -2 | -3 | -3 |
+
+- **[NUM.FLOOR]** `floor(n)` gives the largest whole number that is not above `n`, as `Math.floor` does. Thus a negative number moves away from 0.
+- **[NUM.CEIL]** `ceil(n)` gives the smallest whole number that is not below `n`, as `Math.ceil` does. A number above -1 and below 0 gives -0.
+- **[NUM.ROUND]** `round(n)` gives the nearest whole number, as `Math.round` does. A half goes up, to the larger number: 2.5 gives 3 and -2.5 gives -2.
+- **[NUM.ROUND-HALF-AWAY]** `roundHalfAway(n)` gives the nearest whole number. A half goes away from 0: 2.5 gives 3 and -2.5 gives -3. This is the rule of `ROUND` in a spreadsheet.
+- **[NUM.MOD]** `mod(a, b)` gives the remainder of the operator `%` of JavaScript. It is `a - b * q`, where `q` is the quotient without its fraction. The result has the sign of `a`: `mod(-7, 3)` is -1 and `mod(7, -3)` is 1.
+- **[NUM.FLOOR-MOD]** `floorMod(a, b)` gives the remainder `a - b * q`, where `q` is the floor of the quotient. A result that is not 0 has the sign of `b`: `floorMod(-7, 3)` is 2 and `floorMod(7, -3)` is -2. This is the rule of `MOD` in a spreadsheet. A divisor of 0 gives `#NUM!` for both remainders.
+- **[VEC.ROUNDING]** `floor`, `ceil`, `round` and `roundHalfAway` of `Vec2Domain` and `XYDomain` give the op of `NumDomain` for each component.
+
+### 7.8 The data form of a vector
+
+- **[VEC.DECODE]** `decode` of `Vec2Domain` accepts a list of two finite numbers. `decode` of `NDVectorDomain` accepts an object whose values are finite numbers. Another value is an error, so a program from JSON with a wrong vector does not parse.
 
 ## 8. The builder
 

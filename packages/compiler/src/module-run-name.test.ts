@@ -17,7 +17,7 @@ const FAULTS = ["value", "throw"] as const;
 
 /** This function gives a domain with ops. */
 function shown(ops: Readonly<Record<string, Op>>): AnyDomain {
-  const entries = Object.entries(ops).map(([name, fn]) => [name, { fn, params: ["number"], returns: "number" }]);
+  const entries = Object.entries(ops).map(([name, fn]) => [name, { fn, params: [], returns: "number" }]);
   return defineDomain({ name: "Show", is: (u: unknown): u is number => typeof u === "number", primitive: "number", ops: Object.fromEntries(entries) as never }) as AnyDomain;
 }
 

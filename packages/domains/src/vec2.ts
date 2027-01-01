@@ -65,6 +65,7 @@ export class Vec2 {
   sign(): Vec2 {
     return new Vec2(Math.sign(this.x), Math.sign(this.y));
   }
+  /** The component-wise rounding to a whole number. A half goes up, so -2.5 gives -2. */
   round(): Vec2 {
     return new Vec2(Math.round(this.x), Math.round(this.y));
   }
@@ -192,6 +193,10 @@ export class Vec2 {
   allGreaterThan(n: number): boolean {
     return this.x > n && this.y > n;
   }
+  /** The component-wise rounding to a whole number. A half goes away from zero, so -2.5 gives -3. */
+  roundHalfAway(): Vec2 {
+    return new Vec2(Math.sign(this.x) * Math.round(Math.abs(this.x)), Math.sign(this.y) * Math.round(Math.abs(this.y)));
+  }
   toJSON(): { readonly x: number; readonly y: number } {
     return { x: this.x, y: this.y };
   }
@@ -205,7 +210,7 @@ type Vec2OpNames =
   | "floor" | "ceil" | "clamp" | "swap" | "compose" | "select" | "rotate" | "normalize" | "minAxis" | "lerp" | "length"
   | "lengthSq" | "distance" | "dot" | "along" | "across" | "cross" | "angle" | "area" | "sum" | "minComponent"
   | "maxComponent" | "equals" | "anyNonPositive" | "allPositive" | "anyNegative" | "allNonNegative" | "anyZero"
-  | "allZero" | "anyLessThan" | "allLessThan" | "anyGreaterThan" | "allGreaterThan";
+  | "allZero" | "anyLessThan" | "allLessThan" | "anyGreaterThan" | "allGreaterThan" | "roundHalfAway";
 
 /** The ops of `Vec2Domain`. The ops `x` and `y` give a component. */
 export type Vec2Ops = OpTable<Vec2, Vec2OpNames, "add" | "subtract" | "multiply" | "divide" | "min" | "max" | "select"> & {
@@ -224,9 +229,9 @@ export const Vec2Domain: Domain<"Vec2", Vec2, Vec2Ops> = defineDomain<"Vec2", Ve
   show: (v: Vec2): string => v.toString(),
   encode: (v: Vec2): readonly [number, number] => [v.x, v.y],
   decode: (u: unknown): Vec2 => {
-    // Stryker disable next-line ArrayDeclaration: a list with a text gives NaN components, like the empty list
-    const [x, y] = Array.isArray(u) ? (u as readonly unknown[]) : [];
-    return new Vec2(typeof x === "number" ? x : Number.NaN, typeof y === "number" ? y : Number.NaN);
+    // VEC.DECODE: a list with one number or with three numbers is not a vector.
+    if (!Array.isArray(u) || u.length !== 2 || !u.every((n) => Number.isFinite(n))) throw new TypeError("a 2D vector is a list of two finite numbers");
+    return new Vec2(u[0] as number, u[1] as number);
   },
   // COMPILE.MODULE.FORM: a module cannot hold this class, so a vector in a module is plain data.
   moduleForm: { ...VEC2_FORM, literal: (u: unknown): { readonly x: number; readonly y: number } | undefined => (u instanceof Vec2 ? u.toJSON() : undefined) },
@@ -279,5 +284,6 @@ export const Vec2Domain: Domain<"Vec2", Vec2, Vec2Ops> = defineDomain<"Vec2", Ve
     allLessThan: { params: ["number"], returns: "boolean" },
     anyGreaterThan: { params: ["number"], returns: "boolean" },
     allGreaterThan: { params: ["number"], returns: "boolean" },
+    roundHalfAway: { params: [], returns: "domain" },
   },
 });

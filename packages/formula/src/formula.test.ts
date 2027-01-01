@@ -397,6 +397,14 @@ describe("functions", () => {
     expect(error("ABS()").message).toBe("ABS needs 1 or more arguments, not 0");
   });
 
+  it("FORMULA.ROUNDING: MOD and ROUND give the answers of a spreadsheet, also for negative numbers and halves", () => {
+    expect([value("MOD(7, 3)"), value("MOD(-7, 3)"), value("MOD(7, -3)"), value("MOD(-7, -3)")]).toEqual([1, 2, -2, -1]);
+    expect([value("TRUNCMOD(-7, 3)"), value("TRUNCMOD(7, -3)")]).toEqual([-1, 1]);
+    expect([value("ROUND(2.5)"), value("ROUND(-2.4)"), value("ROUND(-2.5)")]).toEqual([3, -2, -3]);
+    expect([value("ROUNDHALFUP(2.5)"), value("ROUNDHALFUP(-2.5)")]).toEqual([3, -2]);
+    expect(value("ROUND(2.345, 2)")).toBe("#VALUE!");
+  });
+
   it("FORMULA.DOMAINS: Num, Bool, Text, Vec2, Color, Angle and Date, in that order", () => {
     expect(FORMULA_DOMAINS.map((d) => d.name)).toEqual(["Num", "Bool", "Text", "Vec2", "Color", "Angle", "Date"]);
   });
@@ -405,7 +413,7 @@ describe("functions", () => {
     const names = FUNCTIONS.map((f) => f.name);
     expect(new Set(names).size).toBe(names.length);
     for (const b of BUILT_IN_NAMES) expect(names).toContain(b);
-    for (const op of OP_NAMES.values()) expect(names).toContain(op.toUpperCase());
+    for (const name of OP_NAMES.keys()) expect(names).toContain(name.toUpperCase());
     expect(FUNCTIONS.find((f) => f.name === "DISTANCE")).toEqual({ name: "DISTANCE", signature: "DISTANCE(vector, value)", summary: "The op `distance` of the domain Vec2." });
     expect(FUNCTIONS.find((f) => f.name === "EQ")?.summary).toBe("The op `eq` of the domains Num, Bool, Text, Date.");
     for (const f of FUNCTIONS) expect(f.signature.startsWith(`${f.name}(`)).toBe(true);

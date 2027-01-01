@@ -27,7 +27,7 @@ const shown = (d: AnyDomain, u: unknown): string => (d.show === undefined ? JSON
 
 /** This function gives one line for an op. A missing field and an empty field give different text. */
 function opLine(d: AnyDomain, name: string, spec: OpSpec<unknown>): string {
-  const parts = [`  ${name}(${spec.params === undefined ? "?" : spec.params.join(", ")})`];
+  const parts = [`  ${name}(${spec.params === undefined ? "?" : spec.params.map((k, i, all) => (i < all.length - (spec.optional ?? 0) ? k : `${k}?`)).join(", ")})`];
   parts.push(spec.liftScalar === undefined ? "no lift" : `lift ${JSON.stringify(spec.liftScalar)}`);
   parts.push(spec.laws === undefined ? "no laws" : `laws [${spec.laws.join(", ")}]`);
   parts.push(spec.identity === undefined ? "no identity" : `identity ${shown(d, spec.identity())}`);

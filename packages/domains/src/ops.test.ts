@@ -134,9 +134,7 @@ describe("the ops of Vec2Domain", () => {
     expect(Vec2Domain.show?.(a)).toBe("(3, -4)");
     expect(Vec2Domain.encode?.(a)).toEqual([3, -4]);
     expect(Vec2Domain.decode?.([1, 2])).toEqual(v(1, 2));
-    const bad = Vec2Domain.decode?.("x") as Vec2;
-    expect(Number.isNaN(bad.x) && Number.isNaN(bad.y)).toBe(true);
-    expect(Vec2Domain.valid?.(bad)).toBe(false);
+    expect(Vec2Domain.valid?.(v(Number.NaN, 1))).toBe(false);
     expect(Vec2Domain.fromScalar?.(2)).toEqual(v(2, 2));
     expect(Vec2Domain.is(a)).toBe(true);
     expect(Vec2Domain.is({ x: 1, y: 2 })).toBe(false);
@@ -206,7 +204,7 @@ describe("the ops of XYDomain", () => {
     expect(Object.entries(XYDomain.ops).map(([name, op]) => `${name}: ${op.returns ?? "?"}`)).toEqual([
       "x: number", "y: number", "add: domain", "subtract: domain", "multiply: domain", "divide: domain", "min: domain", "max: domain", "scale: domain", "negate: domain",
       "abs: domain", "sign: domain", "minAxis: domain", "swap: domain", "compose: domain", "select: domain", "floor: domain", "ceil: domain", "round: domain", "dot: number", "along: number",
-      "across: number", "length: number", "distance: number", "area: number", "sum: number", "equals: boolean",
+      "across: number", "length: number", "distance: number", "area: number", "sum: number", "equals: boolean", "roundHalfAway: domain",
     ]);
   });
 });

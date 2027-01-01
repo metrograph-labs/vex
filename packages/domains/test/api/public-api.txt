@@ -391,6 +391,8 @@ export type NumOps = {
   readonly lt: FnOp<number, NumTest>;
   readonly lte: FnOp<number, NumTest>;
   readonly eq: FnOp<number, NumTest>;
+  readonly floorMod: FnOp<number, NumFn2>;
+  readonly roundHalfAway: FnOp<number, NumFn1>;
 };
 
 ### .#NumRecord
@@ -482,6 +484,7 @@ export declare class Vec2 {
   allLessThan(n: number): boolean;
   anyGreaterThan(n: number): boolean;
   allGreaterThan(n: number): boolean;
+  roundHalfAway(): Vec2;
   toJSON(): {
     readonly x: number;
     readonly y: number;
@@ -536,6 +539,7 @@ export type XYOps = {
   readonly area: FnOp<XY, XYNum1>;
   readonly sum: FnOp<XY, XYNum1>;
   readonly equals: FnOp<XY, (a: XY, b: XY) => boolean>;
+  readonly roundHalfAway: FnOp<XY, XYFn1>;
 };
 
 ### .#schemaOf
