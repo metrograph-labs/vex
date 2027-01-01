@@ -82,6 +82,10 @@ describe("Angle", () => {
 
   it("ANGLE.NORMALIZE: normalize gives the range from -π to π, without π", () => {
     expect(new Angle(3 * Math.PI).normalize().radians).toBeCloseTo(-Math.PI, 12);
+    // An angle in the range does not change, not by one bit.
+    const inside = [-Math.PI, -3.1, -0.1, 0, 1e-300, 0.1, 0.3, 1, Math.PI / 3, 3.1415926535897927];
+    expect(inside.map((radians) => new Angle(radians).normalize().radians)).toEqual(inside);
+    expect(new Angle(Math.PI).normalize().radians).toBe(-Math.PI);
   });
 });
 

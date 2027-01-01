@@ -334,23 +334,27 @@ export interface DomainOrderFault {
   readonly ops: readonly string[];
 }
 
-/** This function tells if the domain `a` accepts each sample of the domain `b`, and if `b` has a sample. */
-const acceptsAll = (a: AnyDomain, b: AnyDomain): boolean => {
+/**
+ * This function tells if the samples show that the domain `a` is more general than the domain `b`. Then `a` accepts each
+ * sample of `b`, and `b` refuses a sample of `a`. Without the samples of one of the two, nothing shows it.
+ */
+const isWider = (a: AnyDomain, b: AnyDomain): boolean => {
   const samples = b.samples?.() ?? [];
-  return samples.length > 0 && samples.every((sample) => a.is(sample));
+  return samples.length > 0 && samples.every((sample) => a.is(sample)) && (a.samples?.() ?? []).some((sample) => !b.is(sample));
 };
 
 /**
  * This function finds the domains of a list that are in the wrong order (DOMAIN.ORDER). The interpreter takes an op from
  * the first domain that accepts the value and that has the op. Thus a general domain hides an op of a special domain
  * that comes after it. The function reads the `samples` of the domains. When two domains accept the
- * samples of each other, they have no right order. Then the order of the list is a choice, and it is not a fault.
+ * samples of each other, they have no right order. Then the order of the list is a choice, and it is not a fault. The
+ * function finds no fault for a domain without samples.
  */
 export function domainOrderFaults(domains: readonly AnyDomain[]): readonly DomainOrderFault[] {
   return domains.flatMap((later, i) =>
     domains.slice(0, i).flatMap((earlier) => {
       const ops = Object.keys(later.ops).filter((name) => Object.hasOwn(earlier.ops, name) && earlier.ops[name] !== later.ops[name]);
-      return ops.length > 0 && acceptsAll(earlier, later) && !acceptsAll(later, earlier) ? [{ earlier: earlier.name, later: later.name, ops }] : [];
+      return ops.length > 0 && isWider(earlier, later) ? [{ earlier: earlier.name, later: later.name, ops }] : [];
     }),
   );
 }

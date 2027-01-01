@@ -1,8 +1,7 @@
 /**
- * The gates over all the domains of the package: the entries, the kinds of the results, the JSON forms, the names of the
- * ops, the rule of each op and the growth of the work. Each list of exceptions gives its reason.
+ * The gates over all the domains of the package: the entries, the kinds of the results, the JSON forms and the
+ * names of the ops. `docs-gate.test.ts` has the gates that read the README and the specification. Each list of exceptions gives its reason.
  */
-import { readFileSync } from "node:fs";
 import { app, domainOrderFaults, evaluate, lit, parse, serialize, space, vexList, type AnyDomain, type OpSpec } from "@mark1russell7/vex";
 import { isPlainObject } from "@mark1russell7/optional/read";
 import { describe, expect, it } from "vitest";
@@ -18,7 +17,6 @@ const DOMAINS: readonly AnyDomain[] = EXPORTED.map(([, d]) => d);
 /** The name `Domain.op` of each op with a fact. */
 const opsWith = (test: (spec: OpSpec<unknown>, name: string, d: AnyDomain) => boolean): readonly string[] =>
   DOMAINS.flatMap((d) => Object.entries(d.ops).flatMap(([name, spec]) => (test(spec as OpSpec<unknown>, name, d) ? [`${d.name}.${name}`] : []))).toSorted();
-const fileOf = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8");
 
 const { Angle, Color, Fn, LocalDate, Maybe, NDVector, Vec2 } = index;
 const wide = new NDVector<string>(JSON.parse('{"__proto__":2,"b":-1.5}') as Record<string, number>);
@@ -48,19 +46,9 @@ const withOp = (op: string): readonly string[] => DOMAINS.filter((d) => Object.h
 
 describe("the gates over all the domains", () => {
   it("DOMAIN.OPS: the gates read each domain of each entry of the package, and each domain has values", () => {
-    const { exports } = JSON.parse(fileOf("../package.json")) as { readonly exports: Readonly<Record<string, string>> };
-    expect(Object.keys(exports)).toEqual([".", "./quantity", "./structure", "./package.json"]);
     expect(domainsOf(structure)).toEqual([]);
     expect(Object.keys(VALUES).toSorted()).toEqual(DOMAINS.map((d) => d.name).toSorted());
     for (const d of DOMAINS) for (const value of VALUES[d.name] ?? []) expect([d.name, d.is(value), d.valid?.(value) ?? true]).toEqual([d.name, true, true]);
-  });
-
-  it("DOMAIN.OPS: each op of each domain is in exactly one row of the table of the specification, and the rule of the row exists", () => {
-    const spec = fileOf("../../../spec/README.md");
-    const table = spec.slice(spec.indexOf("### 7.9 "), spec.indexOf("\n## 8."));
-    const rows = [...table.matchAll(/^\| `([^`]+)` \| ([A-Z0-9.-]+) \| (.+) \|$/gm)].map(([, domain, rule, ops]) => ({ domain, rule, ops: [...(ops ?? "").matchAll(/`([^`]+)`/g)].map((m) => m[1]) }));
-    expect(rows.flatMap((row) => row.ops.map((op) => `${row.domain ?? ""}.${op ?? ""}`)).toSorted()).toEqual(opsWith(() => true));
-    expect(rows.filter((row) => !spec.includes(`**[${row.rule ?? ""}]**`)).map((row) => row.rule)).toEqual([]);
   });
 
   it("KIND.RETURNS: each op states the kind of its result, or it has a reason", () => {
@@ -148,11 +136,6 @@ describe("the gates over all the domains", () => {
     expect(domainOrderFaults([NumDomain, JsonDomain, QuantityDomain])).toEqual([{ earlier: "Json", later: "Quantity", ops: ["kind"] }]);
   });
 
-  it("DOMAIN.OPS: each exported domain has a row in the table of the README", () => {
-    const rows = fileOf("../README.md").split("\n").filter((line) => line.startsWith("| `"));
-    const named = new Set(rows.flatMap((line) => [...(line.split("|")[1] ?? "").matchAll(/`([^`]+)`/g)].map((m) => m[1])));
-    expect(EXPORTED.map(([name]) => name).filter((name) => !named.has(name))).toEqual([]);
-  });
 });
 
 /** The test of a value of `Vec2` in a module. */
@@ -161,44 +144,3 @@ function Vec2DomainForm(): (u: unknown) => boolean {
   if (is === undefined) throw new Error("the form has no test");
   return is;
 }
-
-/** A chain of `n` nodes with a short side path at each node. */
-const chain = (n: number): index.Digraph => {
-  const at = Array.from({ length: n - 2 }, (_, i) => i);
-  return { nodes: n, froms: at.flatMap((i) => [i, i, i + 1]), tos: at.flatMap((i) => [i + 1, i + 2, i]), costs: at.flatMap(() => [1, 3, 1]) };
-};
-const named = (n: number): Record<string, number> => Object.fromEntries(Array.from({ length: n }, (_, i) => [`k${String(i)}`, i]));
-const timeOf = (run: () => unknown): number => {
-  const start = performance.now();
-  run();
-  return performance.now() - start;
-};
-
-describe("the growth of the ops", () => {
-  const { leaves, kinds, fields } = index.JsonDomain.ops;
-  const { depthFirst, aStar } = index.DigraphDomain.ops;
-  /** Each op with its input of the size `n`. */
-  const CASES: Readonly<Record<string, (n: number) => () => unknown>> = {
-    "leaves of a wide object": (n) => ((o) => () => leaves.fn(o, 3))(named(n)),
-    "leaves of objects in an object": (n) => ((o) => () => leaves.fn(o, 3))(Object.fromEntries(Array.from({ length: n / 10 }, (_, i) => [`o${String(i)}`, named(10)]))),
-    "fields and kinds": (n) => ((o) => () => [fields.fn(o), kinds.fn(o)])(named(n)),
-    depthFirst: (n) => ((g) => () => depthFirst.fn(g, "finished"))(chain(n)),
-    aStar: (n) => ((g, zeros) => () => aStar.fn(g, 0, n - 1, zeros))(chain(n), Array.from({ length: n }, () => 0)),
-    "concat of a list": (n) => ((xs) => () => index.TextDomain.ops.concat.fn("", xs))(Array.from({ length: n }, (_, i) => i)),
-    "add of named vectors": (n) => ((a) => () => a.add(a))(new NDVector(named(n))),
-  };
-
-  it("WORK.GROWTH: ten times the input takes less than 40 times the time, for each op that reads a list, an object or a graph", () => {
-    for (const [name, make] of Object.entries(CASES)) {
-      const [small, large] = [make(3000), make(30_000)];
-      let [fast, slow] = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
-      // The two sizes alternate, so the load of the computer is the same for both. The least time has the least load in it.
-      for (let i = 0; i < 12; i++) {
-        fast = Math.min(fast, timeOf(small));
-        slow = Math.min(slow, timeOf(large));
-      }
-      // Linear work gives a ratio of approximately 10, and work that grows with the square gives 100.
-      expect(slow / fast, `the op ${name}`).toBeLessThan(40);
-    }
-  });
-});

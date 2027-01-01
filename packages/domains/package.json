@@ -73,6 +73,7 @@
     "@mark1russell7/algebra": "^0.9.24",
     "@mark1russell7/collections": "^0.12.8",
     "@mark1russell7/cue": "^9.0.0",
+    "@mark1russell7/rigor-bench": "^0.5.1",
     "@mark1russell7/rigor-generators": "^0.2.10",
     "@mark1russell7/structures": "^0.2.0",
     "@types/node": "^26.6.4",

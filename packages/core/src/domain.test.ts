@@ -94,5 +94,7 @@ describe("the order of the domains (DOMAIN.ORDER)", () => {
     const sharing = fields("Sharing", ["a", "b"], { size: wide.ops["size"] as OpSpec<Pair> }, [{ a: 1, b: 2 }]);
     const partly = fields("Partly", [], { size: { ...sizeOf } }, [{ a: 1 }, {} as Pair]);
     for (const later of [silent, empty, apart, twin, sharing, partly]) expect([later.name, domainOrderFaults([wide, later])]).toEqual([later.name, []]);
+    // The samples of the earlier domain must show that it accepts more values.
+    for (const first of [fields("Silent", ["a"], { size: { ...sizeOf } }), fields("Empty", ["a"], { size: { ...sizeOf } }, [])]) expect([first.name, domainOrderFaults([first, narrow])]).toEqual([first.name, []]);
   });
 });
