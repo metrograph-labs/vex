@@ -204,7 +204,7 @@ describe("COMPILE.MODULE.APPEND.LATE: a step after the step of the name reads th
 });
 
 describe("COMPILE.MODULE.APPEND.OTHER COMPILE.MODULE.APPEND.LATE P17: random steps and readers", () => {
-  it("COMPILE.MODULE.APPEND.OTHER COMPILE.MODULE.APPEND.LATE P17: random branches, lets and later readers give the values of the interpreter", () => {
+  it("COMPILE.MODULE.APPEND.OTHER COMPILE.MODULE.APPEND.LATE P17: random branches, lets and later readers give the values of the interpreter", async () => {
     const X = [one(n), one(op("divide", lit(1), w)), LIT, BAD, inv];
     const steps = fc.letrec<{ step: Expr }>((tie) => ({
       step: fc.oneof(
@@ -223,7 +223,7 @@ describe("COMPILE.MODULE.APPEND.OTHER COMPILE.MODULE.APPEND.LATE P17: random ste
     });
     let modules = 0;
     let runs = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(loops, fc.constantFrom(RECORDS, MANY), (e, records) => {
         runs++;
         if (!emitModule(e, OPTIONS).ok) return;
@@ -315,7 +315,7 @@ const KeyFill = defineDomain({
 });
 
 /** The end of a filter in place: the helper KS in a module with a cache of an array, or a write of the length (COMPILE.MODULE.SIZE.KEEP). */
-const KEEPS = /\bKS\(o\d+, n\d+\);|\bo\d+\.length = n\d+;/g;
+const KEEPS = /\bKS\(o\d+, n\d+\);|\bwhile \((o\d+)\.length > n\d+\) \1\.pop\(\);/g;
 
 const inPlace = (source: string): boolean => /const (o\d+) = (l\d+) === w\d+ \? \2 : \[\];/.test(source) && source.search(KEEPS) >= 0;
 
@@ -355,7 +355,7 @@ describe("COMPILE.MODULE.APPEND.KEEP: a filter of the list of the name in a bran
   it("COMPILE.MODULE.APPEND.KEEP: the filter of the sweep puts the kept pair at the next position, with no undo and no copy", () => {
     const sweep = folded(NONE, let_({ base: op("if", b, kept(acc), acc) }, op("if", op("gt", n, lit(-1)), op("append", base, one(n)), base)));
     const source = sourceOf(sweep);
-    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?\1\.length = \4;/);
+    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?while \(\1\.length > \4\) \1\.pop\(\);/);
     expect(source).not.toMatch(/\.length = m\d+;/);
     // A new value of the item gets a new pair. A value that can fail increments n after the put, as the old undo.
     const value = (x: Expr): string => sourceOf(folded(NONE, op("if", b, keep(acc, PASS.some, one(x)), op("append", acc, one(n)))));

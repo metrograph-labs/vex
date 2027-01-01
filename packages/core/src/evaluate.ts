@@ -15,7 +15,7 @@ import { isListOp, isVexList, vexList, type ListItem, type ListOp, type ListOpti
 import { fail, ok, type Result } from "./result.ts";
 import { axisTargets, fixAddr, resolveAddr, type Position, type Space } from "./space.ts";
 import type { Read, Trace, TraceEvent, TraceSink } from "./trace.ts";
-import { madePoints, maxWorkError, Meter, readPoints, WORK_STOP } from "./work.ts";
+import { joinPoints, madePoints, maxWorkError, Meter, opPoints, readPoints, WORK_STOP } from "./work.ts";
 
 export { describeType };
 
@@ -986,9 +986,9 @@ class Compiler {
           // The rules of resolveOp, without a closure for each call: the function of the spec, or a method of the
           // receiver for a declared op without a function, or for each op of a domain with `methods: "all"`.
           const spec = named && Object.hasOwn(d.ops, op) ? (d.ops[op] as OpSpec<unknown>) : undefined;
-          if (spec?.fn !== undefined) return this.#emit(c, info, f, this.#call(d, spec, spec.fn as OpFn, self, op, values.slice(1), f, path));
+          if (spec?.fn !== undefined) return this.#emit(c, info, f, this.#call(d, spec, spec.fn as OpFn, self, op, values.slice(1), f, path, c));
           const method = spec !== undefined || d.methods === "all" ? findMethod(self, op) : undefined;
-          if (method !== undefined) return this.#emit(c, info, f, this.#call(d, spec ?? NO_SPEC, (receiver, ...given) => method.apply(receiver, [...given]), self, op, values.slice(1), f, path));
+          if (method !== undefined) return this.#emit(c, info, f, this.#call(d, spec ?? NO_SPEC, (receiver, ...given) => method.apply(receiver, [...given]), self, op, values.slice(1), f, path, c));
         }
       }
       if (fn !== undefined) return this.#emit(c, info, f, this.#checkResult(this.#invoke(() => fn(...values), op, f, path), f, path, op));
@@ -1045,15 +1045,16 @@ class Compiler {
   }
 
   /** This method starts an op that resolveOp found, for example a method of the receiver. */
-  #callResolved(op: ResolvedOp, self: unknown, name: string, rest: readonly unknown[], f: Frame, path: readonly number[]): Result<unknown> {
-    return this.#call(op.domain, op.spec, (_self, ...args) => op.call(args), self, name, rest, f, path);
+  #callResolved(op: ResolvedOp, self: unknown, name: string, rest: readonly unknown[], f: Frame, path: readonly number[], c: Ctx | undefined): Result<unknown> {
+    return this.#call(op.domain, op.spec, (_self, ...args) => op.call(args), self, name, rest, f, path, c);
   }
 
   /**
    * This method starts the op `name` of the domain `domain` with the receiver `self` and the arguments `rest`. It lifts
-   * the numbers, checks the arguments and checks the result.
+   * the numbers, checks the arguments and checks the result. In a run with a limit, it spends the points of the largest
+   * result before the call (WORK.OP).
    */
-  #call(domain: AnyDomain, spec: OpSpec<unknown>, run: OpFn, self: unknown, name: string, rest: readonly unknown[], f: Frame, path: readonly number[]): Result<unknown> {
+  #call(domain: AnyDomain, spec: OpSpec<unknown>, run: OpFn, self: unknown, name: string, rest: readonly unknown[], f: Frame, path: readonly number[], c: Ctx | undefined): Result<unknown> {
     const lift = spec.liftScalar;
     const from = domain.fromScalar;
     let callArgs: readonly unknown[] = rest;
@@ -1067,6 +1068,11 @@ class Compiler {
         const kind = spec.params[i] ?? "any";
         if (!matchesKind(kind, callArgs[i], domain)) return this.#at(errorText.badParam(name, i, callArgs[i], kind, domain.name), f, path);
       }
+    }
+    if (c?.meter !== undefined && spec.makes !== undefined) {
+      const points = this.#invoke(() => opPoints(spec, self, callArgs), name, f, path);
+      if (!points.ok) return points;
+      spend(c, points.value as number);
     }
     let value: unknown;
     try {
@@ -1162,7 +1168,7 @@ class Compiler {
     };
     switch (op) {
       case "sortBy":
-        return this.#sortBy(okItems, okValues, optsArg, f, path);
+        return this.#sortBy(okItems, okValues, optsArg, f, path, c);
       case "take":
       case "drop": {
         const n = whole();
@@ -1201,7 +1207,9 @@ class Compiler {
         const sep = rest[0];
         if (typeof sep !== "string") return this.#err("kind-mismatch", `"join" needs a text separator, not a ${describeType(sep)}`, f, path, { op });
         const bad = okValues.find((x) => typeof x !== "string");
-        return bad === undefined ? ok(okValues.join(sep)) : this.#err("kind-mismatch", `"join" needs texts, but an item is a ${describeType(bad)}`, f, path, { op });
+        if (bad !== undefined) return this.#err("kind-mismatch", `"join" needs texts, but an item is a ${describeType(bad)}`, f, path, { op });
+        if (c !== undefined) spend(c, joinPoints(okValues as readonly string[], sep));
+        return ok(okValues.join(sep));
       }
       case "indexOf": {
         const x = rest[0];
@@ -1210,7 +1218,7 @@ class Compiler {
         return i >= 0 ? ok(i) : this.#err("missing-field", `the list has no item with the value ${JSON.stringify(x)}`, f, path, { op });
       }
       case "includes":
-        return this.#includes(rest[0], okValues, f, path);
+        return this.#includes(rest[0], okValues, f, path, c);
       case "nth": {
         const i = whole();
         if (!i.ok) return i;
@@ -1262,7 +1270,7 @@ class Compiler {
         return ok(!b.value.some((x) => x));
       }
       case "reduce":
-        return this.#reduce(rest[0], okValues, f, path, optsArg);
+        return this.#reduce(rest[0], okValues, f, path, optsArg, c);
     }
   }
 
@@ -1339,9 +1347,9 @@ class Compiler {
    * sort values are all numbers without NaN, or all texts. Texts compare by their UTF-16 code units. Without the option
    * `by`, the sort value of an item is its value (LIST.SORT.BY).
    */
-  #sortBy(items: readonly ListItem[], values: readonly unknown[], opts: unknown, f: Frame, path: readonly number[]): Result<VexList> {
+  #sortBy(items: readonly ListItem[], values: readonly unknown[], opts: unknown, f: Frame, path: readonly number[], c: Ctx | undefined): Result<VexList> {
     const by = (opts as { readonly by?: unknown } | null | undefined)?.by;
-    const sorted = by === undefined ? ok(values) : this.#sortValues(by, values, f, path);
+    const sorted = by === undefined ? ok(values) : this.#sortValues(by, values, f, path, c);
     if (!sorted.ok) return sorted;
     const keys = sorted.value;
     const kind = typeof keys[0];
@@ -1364,7 +1372,7 @@ class Compiler {
    * This method gives the sort value of each item for the option `by` of `sortBy` (LIST.SORT.BY). The op of the name
    * `by` applies to the value of each item, in the order of the list. The first error is the result.
    */
-  #sortValues(by: unknown, values: readonly unknown[], f: Frame, path: readonly number[]): Result<readonly unknown[]> {
+  #sortValues(by: unknown, values: readonly unknown[], f: Frame, path: readonly number[], c: Ctx | undefined): Result<readonly unknown[]> {
     if (typeof by !== "string") return this.#err("kind-mismatch", `the option "by" of "sortBy" needs an op name, but got a ${describeType(by)}`, f, path, { op: "sortBy" });
     const out: unknown[] = [];
     for (const x of values) {
@@ -1374,7 +1382,7 @@ class Compiler {
         if (op !== undefined) break;
       }
       if (op === undefined) return this.#at(errorText.noStep(by, x), f, path);
-      const r = this.#callResolved(op, x, by, [], f, path);
+      const r = this.#callResolved(op, x, by, [], f, path, c);
       if (!r.ok) return r;
       out.push(r.value);
     }
@@ -1386,7 +1394,7 @@ class Compiler {
    * the value compares the value with each item, in the order of the list. The first `true` stops the walk, and the first
    * error is the result. A value without such an op gives `#NAME?`, also for an empty list.
    */
-  #includes(x: unknown, values: readonly unknown[], f: Frame, path: readonly number[]): Result<boolean> {
+  #includes(x: unknown, values: readonly unknown[], f: Frame, path: readonly number[], c: Ctx | undefined): Result<boolean> {
     if (x === undefined) return this.#at(errorText.needsArgument("includes", 1), f, path);
     let op: ResolvedOp | undefined;
     for (const d of this.#domains) {
@@ -1395,7 +1403,7 @@ class Compiler {
     }
     if (op === undefined) return this.#at(errorText.noStep("eq", x), f, path);
     for (const item of values) {
-      const r = this.#callResolved(op, x, "eq", [item], f, path);
+      const r = this.#callResolved(op, x, "eq", [item], f, path, c);
       if (!r.ok) return r;
       if (typeof r.value !== "boolean") return this.#err("kind-mismatch", `"includes" needs a boolean from "eq", but "eq" gave a ${describeType(r.value)}`, f, path, { op: "includes" });
       if (r.value) return ok(true);
@@ -1407,7 +1415,7 @@ class Compiler {
    * This method folds the values with a domain op, from the left. An empty list gives the identity of the op, if one
    * domain has an identity for the op (LIST.EMPTY). The option `domain` names that domain when more domains have one.
    */
-  #reduce(opName: unknown, values: readonly unknown[], f: Frame, path: readonly number[], opts: unknown): Result<unknown> {
+  #reduce(opName: unknown, values: readonly unknown[], f: Frame, path: readonly number[], opts: unknown, c: Ctx | undefined): Result<unknown> {
     if (typeof opName !== "string") return this.#at(errorText.reduceName(opName), f, path);
     if (values.length === 0) {
       const named = (opts as { domain?: unknown } | null | undefined)?.domain;
@@ -1428,7 +1436,7 @@ class Compiler {
       const d = this.#domains.find((dom) => safeIs(dom, acc) && resolveOp(dom, acc, opName) !== undefined);
       const op = d === undefined ? undefined : resolveOp(d, acc, opName);
       if (op === undefined) return this.#at(errorText.noStep(opName, acc), f, path);
-      const r = this.#callResolved(op, acc, opName, [values[i]], f, path);
+      const r = this.#callResolved(op, acc, opName, [values[i]], f, path, c);
       if (!r.ok) return r;
       acc = r.value;
     }

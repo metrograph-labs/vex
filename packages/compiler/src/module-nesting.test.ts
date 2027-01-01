@@ -112,15 +112,15 @@ describe("COMPILE.MODULE.NESTING", () => {
     expect(m.ok ? "" : m.reason).toContain(nestingError(e));
   });
 
-  it("V-088 COMPILE.MODULE.NESTING P17: a generated program near the limit gives the result of the interpreter, or its reason", () => {
-    fc.assert(
+  it("V-088 COMPILE.MODULE.NESTING P17: a generated program near the limit gives the result of the interpreter, or its reason", async () => {
+    await fc.assert(
       fc.property(near, (e) => {
         expect(printed(e)).toStrictEqual(interpreted(e));
       }),
       { numRuns: 30 },
     );
     // A fixed sample holds programs on both sides of the limit, and at the limit.
-    const depths = fc.sample(near, { seed: 20261104, numRuns: 40 }).map((e) => nestingOf(e));
+    const depths = (await fc.sample(near, { seed: 20261104, numRuns: 40 })).map((e) => nestingOf(e));
     expect(depths.filter((d) => d > MAX_NESTING).length).toBeGreaterThan(4);
     expect(depths.filter((d) => d <= MAX_NESTING).length).toBeGreaterThan(4);
     expect(depths).toContain(MAX_NESTING);

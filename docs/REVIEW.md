@@ -781,7 +781,7 @@ This section gives the phases and their reasons. The list of the open items, wit
 | **P3 Assurance** | Conformance cases for each requirement ID, doc tests, the full property suite, TSTyche, golden traces, the Stryker lane, benchmarks | Each requirement has a test. Mutation score of 90 or more on the core. | parallel to P1–P2 |
 | **P4 Site** | D1, D2 and D3 from §10.6 | Each page passes the smoke test and ste-lint. The Lab runs each spec example. | 3–6 weeks, parallel |
 | **P5 Interop** | `sheet()` with `#CYCLE!`, `compile`, the grid layout pilot, a shared Optional package, tsdown build, Changesets, npm release as `@mark1russell7/vex` | The pilot gives the same layout as a reference in plain TypeScript. The package passes publint and attw. | 2–3 weeks |
-| **COMPILE-FUSE** (priority 1, planned) | The fusion of list ops in standalone modules: one loop for a chain, lists without error items with no scan of `V`, one envelope for each run. The design is in [`COMPILER.md`](./COMPILER.md) §7.6. | P17 passes with the fusion on and off. The bench of the shapes module of ireko gives the module call at 1.4 times the hand code or less. | 1–2 weeks |
+| **COMPILE-FUSE** (complete on 2026-12-29, pull requests 612, 624 and 630) | The fusion of list ops in standalone modules: one loop for a chain, lists without error items with no scan of `V`, one envelope for each run. The design is in [`COMPILER.md`](./COMPILER.md) §7.6. | P17 passes with the fusion on and off. The bench of the shapes module of ireko gives the module call at 1.4 times the hand code or less. | 1–2 weeks |
 
 **The first two weeks, in order:**
 

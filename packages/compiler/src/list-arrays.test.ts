@@ -200,9 +200,9 @@ const PROGRAM = fc.oneof(
 );
 
 describe("P17 COMPILE.LIST.ARRAY: on programs with list ops on arrays, a tiered program gives the result of the interpreter and of the kernel", () => {
-  it("P17 V-064 COMPILE.LIST.ARRAY: each result agrees, and the generator reaches the exception of the runtime", () => {
+  it("P17 V-064 COMPILE.LIST.ARRAY: each result agrees, and the generator reaches the exception of the runtime", async () => {
     const tally = { programs: 0, fallbacks: 0 };
-    fc.assert(
+    await fc.assert(
       fc.property(PROGRAM, (e) => {
         tally.programs++;
         if (agree(e) > 0) tally.fallbacks++;

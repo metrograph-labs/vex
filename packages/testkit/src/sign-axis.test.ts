@@ -37,16 +37,16 @@ const overlap: Expr = app("subtract", ref("half"), app("abs", ref("gap")));
 const PUSH: Expr = app("multiply", app("multiply", app("minAxis", overlap), app("sign", ref("gap"))), overlap);
 
 describe("the laws of sign", () => {
-  it("NUM.SIGN: sign gives the value of Math.sign for each number except NaN", () => {
-    fc.assert(
+  it("NUM.SIGN: sign gives the value of Math.sign for each number except NaN", async () => {
+    await fc.assert(
       fc.property(fc.double({ noNaN: true }), (n) => {
         expect(run([NumDomain], n, "sign")).toEqual({ ok: true, value: Math.sign(n) });
       }),
     );
   });
 
-  it("VEC2.SIGN: sign times abs gives the vector", () => {
-    fc.assert(
+  it("VEC2.SIGN: sign times abs gives the vector", async () => {
+    await fc.assert(
       fc.property(vec, (p) => {
         expect(p.sign().multiply(p.abs()).add(new Vec2(0, 0))).toEqual(p.add(new Vec2(0, 0)));
       }),
@@ -55,8 +55,8 @@ describe("the laws of sign", () => {
 });
 
 describe("the laws of minAxis", () => {
-  it("VEC2.MINAXIS: along of the axis gives minComponent, and across gives maxComponent", () => {
-    fc.assert(
+  it("VEC2.MINAXIS: along of the axis gives minComponent, and across gives maxComponent", async () => {
+    await fc.assert(
       fc.property(vec, (p) => {
         const axis = p.minAxis();
         expect(p.along(axis)).toBe(p.minComponent());
@@ -65,12 +65,12 @@ describe("the laws of minAxis", () => {
     );
   });
 
-  it("VEC2.MINAXIS: without a tie, swap of the vector swaps the axis", () => {
-    for (const p of fc.sample(vec.filter((u) => u.x !== u.y), SAMPLE)) expect(p.swap().minAxis()).toEqual(p.minAxis().swap());
+  it("VEC2.MINAXIS: without a tie, swap of the vector swaps the axis", async () => {
+    for (const p of await fc.sample(vec.filter((u) => u.x !== u.y), SAMPLE)) expect(p.swap().minAxis()).toEqual(p.minAxis().swap());
   });
 
-  it("XY.SIGN: sign and minAxis of XYDomain give the components of Vec2Domain at each edge", () => {
-    fc.assert(
+  it("XY.SIGN: sign and minAxis of XYDomain give the components of Vec2Domain at each edge", async () => {
+    await fc.assert(
       fc.property(edge, edge, fc.constantFrom("sign", "minAxis"), (x, y, op) => {
         expect(parts(run([XYDomain], { x, y }, op))).toEqual(parts(run([Vec2Domain], new Vec2(x, y), op)));
       }),
@@ -81,8 +81,8 @@ describe("the laws of minAxis", () => {
 describe("the axes of plain data", () => {
   const pair = fc.tuple(edge, edge);
 
-  it("XY.AXES: swap, compose and select of XYDomain give the components of Vec2Domain at each edge", () => {
-    fc.assert(
+  it("XY.AXES: swap, compose and select of XYDomain give the components of Vec2Domain at each edge", async () => {
+    await fc.assert(
       fc.property(pair, pair, pair, ([x, y], [ax, ay], [bx, by]) => {
         const [xy, vec2] = [{ x, y }, new Vec2(x, y)];
         expect(parts(run([XYDomain], xy, "swap"))).toEqual(parts(run([Vec2Domain], vec2, "swap")));
@@ -92,8 +92,8 @@ describe("the axes of plain data", () => {
     );
   });
 
-  it("XY.AXES: along and across of XYDomain give the numbers of Vec2Domain at each edge", () => {
-    fc.assert(
+  it("XY.AXES: along and across of XYDomain give the numbers of Vec2Domain at each edge", async () => {
+    await fc.assert(
       fc.property(pair, pair, fc.constantFrom("along", "across"), ([x, y], [dx, dy], op) => {
         expect(valueOrCode(run([XYDomain], { x, y }, op, { x: dx, y: dy }))).toEqual(valueOrCode(run([Vec2Domain], new Vec2(x, y), op, new Vec2(dx, dy))));
       }),
@@ -104,8 +104,8 @@ describe("the axes of plain data", () => {
 describe("the push of a force separation", () => {
   const box = fc.tuple(vec, vec.map((p) => p.abs())).map(([gap, half]) => ({ gap, half }));
 
-  it("VEC2.MINAXIS: the program gives the push of the plain code", () => {
-    fc.assert(
+  it("VEC2.MINAXIS: the program gives the push of the plain code", async () => {
+    await fc.assert(
       fc.property(box, ({ gap, half }) => {
         const r = evaluate(PUSH, { space: space.record({ A: { gap, half } }), origin: "A", domains: [Vec2Domain, NumDomain] });
         const push = pushOf(gap, half);

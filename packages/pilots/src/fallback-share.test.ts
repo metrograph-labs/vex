@@ -30,21 +30,21 @@ function wellFormed(report: ShareReport): void {
 }
 
 describe("the share of tier 2 on real programs", () => {
-  it("counts the runs and the fallbacks of two pilot programs", () => {
+  it("counts the runs and the fallbacks of two pilot programs", async () => {
     const cases = pilotCases({ seed: 7, scale: 0.1 }).filter((c) => c.name === "escape" || c.name === "heat");
     expect(cases.map((c) => c.name)).toStrictEqual(["escape", "heat"]);
-    const report = measureShare(cases);
+    const report = await measureShare(cases);
     expect(report.skipped).toStrictEqual([]);
     expect(report.programs.map((p) => p.name)).toStrictEqual(["escape", "heat"]);
     for (const p of report.programs) expect(p.runs).toBeGreaterThan(0);
     wellFormed(report);
   });
 
-  it("counts a fallback with the result of tier 1, and puts a case that throws in the skipped programs", () => {
+  it("counts a fallback with the result of tier 1, and puts a case that throws in the skipped programs", async () => {
     // The error item of a hole has the position of the call, so tier 1 gives `errors` of the array (COMPILE.LIST.ARRAY).
     const s = space.record({ A: { fr: [1, null] }, B: { fr: [null] }, C: { fr: [null, 3] } });
     const errors = app("count", each(axes.all, app("errors", ref("fr"))));
-    const report = measureShare([
+    const report = await measureShare([
       {
         name: "errors",
         run: (m) => {
@@ -68,12 +68,12 @@ describe("the share of tier 2 on real programs", () => {
     wellFormed(report);
   });
 
-  it("V-101: a name with compiles of two tiers counts as tier 1, with no runs of tier 2", () => {
+  it("V-101: a name with compiles of two tiers counts as tier 1, with no runs of tier 2", async () => {
     const s = space.record({ A: { n: 1 }, B: { n: 2 } });
     // Tier 2 refuses a program that is nested deeper than the limit, so its compile is tier 1.
     let deep: Expr = lit(1);
     for (let i = 0; i < MAX_NESTING; i++) deep = app("add", deep, lit(1));
-    const report = measureShare([
+    const report = await measureShare([
       {
         name: "two tiers",
         run: (m) => {

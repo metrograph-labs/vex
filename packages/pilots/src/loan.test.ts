@@ -24,8 +24,8 @@ describe("the loan pilot", () => {
     }
   });
 
-  it("gives the same schedule with the builder, the formulas and the reference, for random loans", () => {
-    fc.assert(
+  it("gives the same schedule with the builder, the formulas and the reference, for random loans", async () => {
+    await fc.assert(
       fc.property(fc.array(month, { minLength: 1, maxLength: 60 }), terms, (months, t) => {
         const ref = loanReference(months, t);
         const vexCells = loanVex(months, t);

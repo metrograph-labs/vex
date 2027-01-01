@@ -74,16 +74,16 @@ describe("the layout audit pilot (Jqy)", () => {
     expect(steps).toContainEqual(["subtract", "(-2, 6)"]);
   });
 
-  it("gives the same findings as the reference for random layouts", () => {
-    fc.assert(
+  it("gives the same findings as the reference for random layouts", async () => {
+    await fc.assert(
       fc.property(layout, (boxes) => {
         expect(auditVex(boxes, JQY_TUNING)).toEqual(auditReference(boxes, JQY_TUNING));
       }),
     );
   });
 
-  it("places each child of a radial parent where the reference places it", () => {
-    fc.assert(
+  it("places each child of a radial parent where the reference places it", async () => {
+    await fc.assert(
       fc.property(layout, (boxes) => {
         const placed = placedVex(boxes, JQY_TUNING);
         for (const [id, expected] of placedReference(boxes, JQY_TUNING)) {
@@ -94,8 +94,8 @@ describe("the layout audit pilot (Jqy)", () => {
     );
   });
 
-  it("gives the same overlapping pairs as the reference for random boxes", () => {
-    fc.assert(
+  it("gives the same overlapping pairs as the reference for random boxes", async () => {
+    await fc.assert(
       fc.property(layout, (boxes) => {
         expect(overlapsVex(boxes)).toEqual(overlapsReference(boxes));
       }),

@@ -134,7 +134,7 @@ const reference = plan.reference({ space: root.space, origin: "A" });
 if (!reference.ok || reference.value !== 5) throw new Error("the reference of the kernel gave " + JSON.stringify(reference));
 const agreement = plan.agree({ space: root.space, origin: "A" }, () => fromDoc);
 if (!agreement.ok) throw new Error("the tiers do not agree: " + agreement.reason);
-const failed = checkLaws(NumDomain, { arb: fc.integer({ min: -100, max: 100 }), numRuns: 50 }).filter((r) => !r.ok);
+const failed = (await checkLaws(NumDomain, { arb: fc.integer({ min: -100, max: 100 }), numRuns: 50 })).filter((r) => !r.ok);
 if (failed.length > 0) throw new Error("law failures: " + JSON.stringify(failed));
 if (!catalogText().includes("## \`XYDomain\`")) throw new Error("the catalog of the MCP server has no XYDomain");
 const evaluated = evaluateAll({ program: { tag: "app", op: "add", args: [{ tag: "ref", path: ["n"] }, { tag: "lit", value: 1 }] }, space: { kind: "array", records: [{ n: 2 }] } });

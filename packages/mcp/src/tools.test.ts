@@ -20,6 +20,13 @@ const doubled = (levels: number): unknown => {
   return { tag: "let", bind: { x0: app("fill", lit(1), lit(0)) }, body: e };
 };
 
+/** A small program whose text doubles at each level. The first text has 64 code units, so 40 levels give 2 ** 46. */
+const doubledText = (levels: number): unknown => {
+  let e = app("length", x(levels));
+  for (let i = levels; i > 0; i--) e = { tag: "let", bind: { [`x${String(i)}`]: app("concat", x(i - 1), x(i - 1)) }, body: e };
+  return { tag: "let", bind: { x0: lit("x".repeat(64)) }, body: e };
+};
+
 describe("the inputs of the tools", () => {
   it("names the domains by their import name or their own name, in the order of the input", () => {
     expect(domainsOf(undefined)).toBe(DEFAULT_DOMAINS);
@@ -176,6 +183,13 @@ describe("the tools", () => {
     expect(evaluateAll({ program: doubled(22), space })).toMatchObject([{ key: "0", ...stopped }, { key: "1", ...stopped }]);
     expect(evaluateAll({ program: doubled(10), space, origins: ["0"] })).toEqual([{ key: "0", ok: true, value: 1024 }]);
     expect(explainAt({ program: doubled(18), space, origin: "0" })).toContain("#WORK!");
+  });
+
+  it("WORK.LIMIT WORK.TEXT V-105: vex_evaluate and vex_explain stop a small program whose text doubles at each let [WORK.TEXT]", () => {
+    const space = { kind: "array" as const, records: [{}] };
+    expect(evaluateAll({ program: doubledText(40), space })).toMatchObject([{ key: "0", ok: false, error: { code: "#WORK!", kind: "work", path: [] } }]);
+    expect(evaluateAll({ program: doubledText(10), space })).toEqual([{ key: "0", ok: true, value: 65_536 }]);
+    expect(explainAt({ program: doubledText(40), space, origin: "0" })).toContain("#WORK!");
   });
 
   it("SLOPE.TOOLS: vex_slope gives the program of the slope, or the reason", () => {

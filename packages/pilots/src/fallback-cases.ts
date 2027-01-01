@@ -89,7 +89,7 @@ export interface CaseOptions {
 }
 
 /** This function gives `n` random inputs of `arb`, for the seed and the scale of `o`. */
-function sample<T>(arb: fc.Arbitrary<T>, n: number, o: CaseOptions): T[] {
+function sample<T>(arb: fc.Arbitrary<T>, n: number, o: CaseOptions): Promise<T[]> {
   const numRuns = Math.max(1, Math.round(n * (o.scale ?? 1)));
   return fc.sample(arb, { seed: o.seed, numRuns });
 }
@@ -112,9 +112,9 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
   return [
     {
       name: "escape",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("escape", ESCAPE_PROGRAM, { domains: ESCAPE_DOMAINS });
-        for (const nodes of sample(auditTree, 200, o)) {
+        for (const nodes of await sample(auditTree, 200, o)) {
           const s = escapeRun(nodes).space;
           for (const origin of s.keys) p.run({ space: s, origin });
         }
@@ -122,9 +122,9 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "grid",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("grid", GRID_PROGRAM, { domains: GRID_DOMAINS });
-        for (const i of [...sample(gridInput, 200, o), GRID_LINKED]) {
+        for (const i of [...await sample(gridInput, 200, o), GRID_LINKED]) {
           const { space: s, vars } = gridRun(i);
           for (const origin of s.keys) p.run({ space: s, origin, vars });
         }
@@ -132,9 +132,9 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "radial",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("radial", RADIAL_PROGRAM, { domains: RADIAL_DOMAINS });
-        for (const i of [...sample(radialRing(5), 20, o), RADIAL_MIXED]) {
+        for (const i of [...await sample(radialRing(5), 20, o), RADIAL_MIXED]) {
           const { space: s, vars } = radialRun(i);
           for (const origin of s.keys) p.run({ space: s, origin, vars });
         }
@@ -142,9 +142,9 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "layers",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("layers", LAYERS_PROGRAM, { domains: LAYERS_DOMAINS });
-        for (const i of sample(layersInput(5), 20, o)) {
+        for (const i of await sample(layersInput(5), 20, o)) {
           const { space: s, vars } = layersRun(i);
           for (const origin of s.keys) p.run({ space: s, origin, vars });
         }
@@ -152,9 +152,9 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "tree",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("tree", TREE_PROGRAM, { domains: TREE_DOMAINS });
-        for (const i of sample(treeInput(4, 3), 20, o)) {
+        for (const i of await sample(treeInput(4, 3), 20, o)) {
           const { space: s, vars } = treeRun(i);
           for (const origin of s.keys) p.run({ space: s, origin, vars });
         }
@@ -162,9 +162,9 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "overlap",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("overlap", OVERLAP_PROGRAM, { domains: OVERLAP_DOMAINS });
-        for (const nodes of sample(overlapTree, 20, o)) {
+        for (const nodes of await sample(overlapTree, 20, o)) {
           const s = overlapRun(nodes).space;
           for (const origin of s.keys) p.run({ space: s, origin });
         }
@@ -172,9 +172,9 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "bounds",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("bounds", BOUNDS_PROGRAM, { domains: BOUNDS_DOMAINS });
-        for (const { nodes, points } of sample(boundsInput, 20, o)) {
+        for (const { nodes, points } of await sample(boundsInput, 20, o)) {
           const s = boundsRun(nodes, points).space;
           for (const origin of s.keys) p.run({ space: s, origin });
         }
@@ -182,9 +182,9 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "between",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("between", BETWEEN_PROGRAM, { domains: BETWEEN_DOMAINS });
-        for (const { parents, edges } of sample(betweenInput, 20, o)) {
+        for (const { parents, edges } of await sample(betweenInput, 20, o)) {
           const s = betweenRun(parents, edges).space;
           for (const origin of s.keys) p.run({ space: s, origin });
         }
@@ -192,55 +192,55 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "route.direction",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("route.direction", EDGE_DIRECTION_PROGRAM, { domains: ROUTE_DOMAINS });
-        const s = space.array(directionRecords(sample(directedEdge(), 30, o)));
+        const s = space.array(directionRecords(await sample(directedEdge(), 30, o)));
         for (const origin of s.keys) p.run({ space: s, origin });
       },
     },
     {
       name: "route.label",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("route.label", LABEL_BOX_PROGRAM, { domains: ROUTE_DOMAINS });
-        const s = space.array(sample(routeNodes(6), 10, o).flatMap((i) => nodeRecords(i.nodes)));
+        const s = space.array((await sample(routeNodes(6), 10, o)).flatMap((i) => nodeRecords(i.nodes)));
         for (const origin of s.keys) p.run({ space: s, origin });
       },
     },
     {
       name: "route.obstacles",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("route.obstacles", OBSTACLES_PROGRAM, { domains: ROUTE_DOMAINS });
-        for (const { nodes, s, t } of sample(routeNodes(8), 20, o)) p.run({ ...obstaclesRun(nodes, s, t), origin: "0" });
+        for (const { nodes, s, t } of await sample(routeNodes(8), 20, o)) p.run({ ...obstaclesRun(nodes, s, t), origin: "0" });
       },
     },
     {
       name: "route.straight",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("route.straight", STRAIGHT_PROGRAM, { domains: ROUTE_DOMAINS });
-        const s = space.array(routerRecords(sample(routerEdge(0), 30, o)));
+        const s = space.array(routerRecords(await sample(routerEdge(0), 30, o)));
         for (const origin of s.keys) p.run({ space: s, origin });
       },
     },
     {
       name: "route.orthogonal",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("route.orthogonal", ORTHOGONAL_PROGRAM, { domains: ROUTE_DOMAINS });
-        const s = space.array(routerRecords(sample(routerEdge(0), 30, o)));
+        const s = space.array(routerRecords(await sample(routerEdge(0), 30, o)));
         for (const origin of s.keys) p.run({ space: s, origin });
       },
     },
     {
       name: "route.avoid",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("route.avoid", AVOID_PROGRAM, { domains: ROUTE_DOMAINS });
-        for (const edge of sample(routerEdge(2), 4, o)) p.run({ ...avoidRun(edge), origin: "0" });
+        for (const edge of await sample(routerEdge(2), 4, o)) p.run({ ...avoidRun(edge), origin: "0" });
       },
     },
     {
       name: "nodeShape",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("nodeShape", NODE_SHAPE, { domains: SHAPE_DOMAINS });
-        const random = sample(fc.tuple(fc.array(shapeChild, { minLength: 1, maxLength: 6 }), shapeExtent, shapeExtent, bandLimit(4)), 30, o);
+        const random = await sample(fc.tuple(fc.array(shapeChild, { minLength: 1, maxLength: 6 }), shapeExtent, shapeExtent, bandLimit(4)), 30, o);
         const nodes = [
           ...random.map(([kids, w, h, limit]) => ({ kids, vars: { w, h, limit } })),
           { kids: NODE_FIXED_KIDS, vars: { w: 100, h: 20, limit: 2 } },
@@ -251,17 +251,17 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "schema",
-      run: (m) => {
+      run: async (m) => {
         const p = m.program("schema", SCHEMA_PROGRAM, { domains: SCHEMA_DOMAINS });
         const s = space.array([{}]);
-        for (const docs of [...sample(schemaDocs, 100, o), SCHEMA_EXAMPLE, [], SCHEMA_DEEP, SCHEMA_ODD_KEYS, schemaSample()]) p.run({ space: s, origin: "0", vars: { docs } });
+        for (const docs of [...await sample(schemaDocs, 100, o), SCHEMA_EXAMPLE, [], SCHEMA_DEEP, SCHEMA_ODD_KEYS, schemaSample()]) p.run({ space: s, origin: "0", vars: { docs } });
       },
     },
     {
       name: "force",
-      run: (m) => {
+      run: async (m) => {
         // The test of the module gives random graphs and tunings, and the test of the interpreter gives a fixed graph.
-        const runs: [ForceOptions, typeof FORCE_FIXED][] = [...sample(fc.tuple(forceOptions, forceGraph), 50, o), [{ steps: 4, repel: 1, spring: 0.25, center: 0.05 }, FORCE_FIXED]];
+        const runs: [ForceOptions, typeof FORCE_FIXED][] = [...await sample(fc.tuple(forceOptions, forceGraph), 50, o), [{ steps: 4, repel: 1, spring: 0.25, center: 0.05 }, FORCE_FIXED]];
         for (const [options, g] of runs) {
           const p = m.program("force", forceProgram(options), { domains: FORCE_DOMAINS });
           const i = forceInput(g.nodes, g.edges);
@@ -272,16 +272,16 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "heat",
-      run: (m) => {
-        const runs: [HeatGrid, number, number][] = [...sample(fc.tuple(heatGrid, heatAlpha, heatSteps), 200, o), [HEAT_CENTER, 0.25, 1], [HEAT_CENTER, 0.25, 2]];
+      run: async (m) => {
+        const runs: [HeatGrid, number, number][] = [...await sample(fc.tuple(heatGrid, heatAlpha, heatSteps), 200, o), [HEAT_CENTER, 0.25, 1], [HEAT_CENTER, 0.25, 2]];
         for (const [grid, alpha, steps] of runs) heatVex(grid, alpha, steps, m.program("heat", heatStep(alpha).expr, { domains: [NumDomain] }));
       },
     },
     {
       name: "measure",
-      run: (m) => {
+      run: async (m) => {
         const compile = m.compiler(sheetNames);
-        for (const [children, vars] of sample(fc.tuple(fc.array(fitChild, { minLength: 1, maxLength: 6 }), measureVars), 40, o)) {
+        for (const [children, vars] of await sample(fc.tuple(fc.array(fitChild, { minLength: 1, maxLength: 6 }), measureVars), 40, o)) {
           const s = measureSpace(measureRecords(children));
           readAll(new SheetRun(MEASURE_COLUMNS, { space: s, domains: MEASURE_DOMAINS, vars: { ...vars }, compile }), MEASURE_COLUMNS.keys(), s.keys);
         }
@@ -289,9 +289,9 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "place",
-      run: (m) => {
+      run: async (m) => {
         const compile = m.compiler(sheetNames);
-        for (const { records, vars } of sample(placeTreeInput(12), 30, o)) {
+        for (const { records, vars } of await sample(placeTreeInput(12), 30, o)) {
           const s = placeSpace(records);
           readAll(new SheetRun(PLACE_COLUMNS, { space: s, domains: PLACE_DOMAINS, vars: { ...vars }, compile }), PLACE_COLUMNS.keys(), s.keys);
         }
@@ -299,9 +299,9 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "shapes",
-      run: (m) => {
+      run: async (m) => {
         const compile = m.compiler(sheetNames);
-        const runs: [readonly ShapeRecord[], number][] = [...sample(fc.tuple(shapeTree(6), bandLimit(4)), 20, o), [SHAPES_INFINITE, MAX_BANDS]];
+        const runs: [readonly ShapeRecord[], number][] = [...await sample(fc.tuple(shapeTree(6), bandLimit(4)), 20, o), [SHAPES_INFINITE, MAX_BANDS]];
         for (const [records, limit] of runs) {
           const s = shapeSpace(records);
           readAll(new SheetRun(SHAPE_COLUMNS, { space: s, domains: SHAPE_DOMAINS, vars: { limit }, compile }), SHAPE_COLUMNS.keys(), s.keys);
@@ -310,9 +310,9 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "bom",
-      run: (m) => {
+      run: async (m) => {
         const compile = m.compiler(sheetNames);
-        const runs: (readonly Part[])[] = [...sample(bomProduct, 200, o), BOM_BIKE, BOM_BROKEN];
+        const runs: (readonly Part[])[] = [...await sample(bomProduct, 200, o), BOM_BIKE, BOM_BROKEN];
         for (const parts of runs) {
           const cells = bomFormula(parts, compile);
           for (const p of parts) for (const c of BOM_COLUMNS) cells(p.id, c);
@@ -321,7 +321,7 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "grades",
-      run: (m) => {
+      run: async (m) => {
         const compile = m.compiler(sheetNames);
         const read = (classes: readonly SchoolClass[], classRows: boolean): void => {
           const cells = gradeFormula(classes, compile);
@@ -330,16 +330,16 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
             for (const k of keys) for (const col of GRADE_COLUMNS) cells(k, col);
           }
         };
-        for (const classes of sample(gradeSchool, 200, o)) read(classes, false);
+        for (const classes of await sample(gradeSchool, 200, o)) read(classes, false);
         // The fixed test also reads the cells of a class row.
         read(GRADE_CLASSES, true);
       },
     },
     {
       name: "invoice",
-      run: (m) => {
+      run: async (m) => {
         const compile = m.compiler(sheetNames);
-        const runs: (readonly Invoice[])[] = [...sample(invoiceList, 200, o), [INVOICE_GOOD], [INVOICE_BAD]];
+        const runs: (readonly Invoice[])[] = [...await sample(invoiceList, 200, o), [INVOICE_GOOD], [INVOICE_BAD]];
         for (const list of runs) {
           const cells = invoiceFormula(list, compile);
           for (const inv of list) {
@@ -353,8 +353,8 @@ export function pilotCases(o: CaseOptions): ShareCase[] {
     },
     {
       name: "loan",
-      run: (m) => {
-        const runs: [readonly LoanMonth[], LoanTerms][] = [...sample(fc.tuple(fc.array(loanMonth, { minLength: 1, maxLength: 60 }), loanTerms), 200, o), [LOAN_FOUR.months, LOAN_FOUR.terms], [LOAN_LONG.months, LOAN_LONG.terms]];
+      run: async (m) => {
+        const runs: [readonly LoanMonth[], LoanTerms][] = [...await sample(fc.tuple(fc.array(loanMonth, { minLength: 1, maxLength: 60 }), loanTerms), 200, o), [LOAN_FOUR.months, LOAN_FOUR.terms], [LOAN_LONG.months, LOAN_LONG.terms]];
         for (const [months, terms] of runs) {
           // The terms are literals of the formulas, so the names come from the formulas of these terms.
           const cells = loanFormula(months, terms, m.compiler(namer(formulas("loan", ["payment", "extra"], loanFormulas(terms)), "loan")));

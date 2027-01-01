@@ -90,8 +90,8 @@ function compareShapes(nodes: readonly Planned[]): readonly (Shape | undefined)[
 const childOf = (extent: MeasuredChild["extent"], i: number): MeasuredChild => ({ id: String(i), box: { width: extent.width, height: extent.height }, extent, mode: "linked" });
 
 describe("the hand code of the pilots gives the results of the published ireko", () => {
-  it("the shapes of random trees: the box, the move, the join and the merge of the bands", () => {
-    fc.assert(
+  it("the shapes of random trees: the box, the move, the join and the merge of the bands", async () => {
+    await fc.assert(
       fc.property(plannedTree(14), (nodes) => {
         expect(compareShapes(nodes)).toHaveLength(nodes.length);
       }),
@@ -106,8 +106,8 @@ describe("the hand code of the pilots gives the results of the published ireko",
     expect(own[1]?.rows.length).toBeGreaterThan(MAX_BANDS / 4);
   });
 
-  it("the test of a box in its container, with the tolerance of the audit", () => {
-    fc.assert(
+  it("the test of a box in its container, with the tolerance of the audit", async () => {
+    await fc.assert(
       fc.property(auditTree, (nodes) => {
         const expected = nodes.map((node) => {
           const holder = nodes[node.container];
@@ -118,8 +118,8 @@ describe("the hand code of the pilots gives the results of the published ireko",
     );
   });
 
-  it("the strategy layers: the layer of each child and the depth of each layer", () => {
-    fc.assert(
+  it("the strategy layers: the layer of each child and the depth of each layer", async () => {
+    await fc.assert(
       fc.property(layersInput(12), ({ extents, ...input }) => {
         const real = layersStrategy.arrange({ ...input, id: "a", depth: 0, children: extents.map(childOf) });
         const main = input.options.side === "bottom" || input.options.side === "top" ? "y" : "x";
@@ -128,8 +128,8 @@ describe("the hand code of the pilots gives the results of the published ireko",
     );
   });
 
-  it("the strategy layers with no edges: the two offsets of each child", () => {
-    fc.assert(
+  it("the strategy layers with no edges: the two offsets of each child", async () => {
+    await fc.assert(
       fc.property(layersInput(12), ({ extents, ...input }) => {
         const real = layersStrategy.arrange({ ...input, edges: [], id: "a", depth: 0, children: extents.map(childOf) });
         expect(layersArrange({ ...input, edges: [], extents }).offsets).toStrictEqual(real.offsets);
@@ -147,8 +147,8 @@ describe("the hand code of the pilots gives the results of the published ireko",
     expect(layersArrange({ ...input, extents }).offsets.map((o) => o.x)).toStrictEqual([0, 0, 20, 10, 30, 40]);
   });
 
-  it("the strategy grid", () => {
-    fc.assert(
+  it("the strategy grid", async () => {
+    await fc.assert(
       fc.property(gridInput, ({ extents, ...input }) => {
         const real = gridStrategy.arrange({ ...input, id: "a", depth: 0, children: extents.map(childOf) });
         expect(gridArrange({ ...input, extents }).offsets).toStrictEqual(real.offsets);
@@ -156,8 +156,8 @@ describe("the hand code of the pilots gives the results of the published ireko",
     );
   });
 
-  it("the strategy radial, with the pairs of a small ring and the neighbors of a large ring", () => {
-    fc.assert(
+  it("the strategy radial, with the pairs of a small ring and the neighbors of a large ring", async () => {
+    await fc.assert(
       fc.property(fc.oneof({ arbitrary: radialRing(9), weight: 9 }, { arbitrary: radialLarge, weight: 1 }), ({ children, ...input }) => {
         const real = radialStrategy.arrange({ ...input, id: "a", depth: 0, children: children.map((c, i) => ({ ...childOf(c.extent, i), box: c.box })) });
         expect(radialArrange({ ...input, children }).offsets).toStrictEqual(real.offsets);

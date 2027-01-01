@@ -57,9 +57,9 @@ describe("the ireko audit pilot", () => {
   const module = new Function(`${m.source.replaceAll(/^export /gm, "")}
 return escapes;`)() as (records: unknown, vars: unknown) => readonly boolean[];
 
-  it("COMPILE.MODULE: the program gives the findings ESCAPE of ireko in the interpreter, in tier 2 and in the module", () => {
+  it("COMPILE.MODULE: the program gives the findings ESCAPE of ireko in the interpreter, in tier 2 and in the module", async () => {
     expect(m.source).not.toContain("import");
-    fc.assert(
+    await fc.assert(
       fc.property(tree, (nodes) => {
         const expected = escapes(nodes);
         expect(valuesOf((r) => interpreted.run(r), nodes)).toEqual(expected);
@@ -265,8 +265,8 @@ describe("the overlap audit of ireko", () => {
     }
   };
 
-  it("COMPILE.MODULE: the program gives the pairs of ireko, in its order, in the interpreter, in tier 2 and in the module", () => {
-    fc.assert(fc.property(overlapTree, agrees));
+  it("COMPILE.MODULE: the program gives the pairs of ireko, in its order, in the interpreter, in tier 2 and in the module", async () => {
+    await fc.assert(fc.property(overlapTree, agrees));
     expect.hasAssertions();
   });
 
@@ -400,8 +400,8 @@ describe("the final bounds of ireko", () => {
     }
   };
 
-  it("COMPILE.MODULE: the program gives the bounds of ireko with the same bits in the interpreter, in tier 2 and in the module", () => {
-    fc.assert(fc.property(boundsInput, ({ nodes, points }) => agrees(nodes, points)));
+  it("COMPILE.MODULE: the program gives the bounds of ireko with the same bits in the interpreter, in tier 2 and in the module", async () => {
+    await fc.assert(fc.property(boundsInput, ({ nodes, points }) => agrees(nodes, points)));
     expect.hasAssertions();
   });
 
@@ -455,8 +455,8 @@ describe("the edges between children of ireko", () => {
   //    2 3    5
   const parents = [-1, 0, 1, 1, 0, 4];
 
-  it("COMPILE.MODULE: the program gives the record of ireko in the interpreter, in tier 2 and in the module", () => {
-    fc.assert(fc.property(betweenInput, (i) => agrees(i.parents, i.edges)));
+  it("COMPILE.MODULE: the program gives the record of ireko in the interpreter, in tier 2 and in the module", async () => {
+    await fc.assert(fc.property(betweenInput, (i) => agrees(i.parents, i.edges)));
     expect.hasAssertions();
   });
 

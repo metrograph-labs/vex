@@ -68,17 +68,17 @@ describe("the ireko layers pilot", () => {
   const generated = tiered(LAYERS_PROGRAM, { domains: LAYERS_DOMAINS });
   const layers = moduleOf();
 
-  it("COMPILE.MODULE: the module gives the layout of ireko with the same bits", () => {
-    fc.assert(
+  it("COMPILE.MODULE: the module gives the layout of ireko with the same bits", async () => {
+    await fc.assert(
       fc.property(input(14), (i) => {
         expect(moduleRun(layers, i)).toEqual(layersArrange(i));
       }),
     );
   });
 
-  it("COMPILE.TIERED: the program gives the layout of ireko in the interpreter and in tier 2", () => {
+  it("COMPILE.TIERED: the program gives the layout of ireko in the interpreter and in tier 2", async () => {
     // The interpreter searches the graph again at each child, so these runs have few children.
-    fc.assert(
+    await fc.assert(
       fc.property(input(5), (i) => {
         const expected = layersArrange(i);
         expect(arrangeWith((r) => interpreted.run(r), i)).toEqual(expected);
@@ -120,10 +120,10 @@ describe("the ireko layers pilot", () => {
     expect(orderOf(5, layer, CHART)).toEqual([[0], [1, 2], [3], [4]]);
   });
 
-  it("COMPILE.MODULE: the module gives the layout of ireko on a graph of 200 children", () => {
+  it("COMPILE.MODULE: the module gives the layout of ireko on a graph of 200 children", async () => {
     const large = fc.integer({ min: 180, max: 200 }).chain((k) => fc.tuple(fc.constant(k), edgeList(k)));
     // A failure stops without a shrink, because each run has more than 1000 steps of the search.
-    fc.assert(
+    await fc.assert(
       fc.property(large, ([k, list]) => {
         const i: LayersInput = { mode: "nested", self: { width: 0, height: 0 }, extents: Array.from({ length: k }, () => LEAF), gap: 10, options: DEFAULTS, edges: list };
         expect(moduleRun(layers, i)).toEqual(layersArrange(i));

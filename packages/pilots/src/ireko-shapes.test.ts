@@ -3,8 +3,8 @@ import { emitModule, emitSheetModule } from "@mark1russell7/vex-compiler/module"
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { BandDomain, type Band } from "./ireko-band.ts";
-import { irekoRun, loadModule } from "./ireko-modules.ts";
-import { bandLimit, childRecord, NODE_FIXED_KIDS, NODE_INFINITE, plainRecord, shapeChild as child, shapeExtent as extent, shapeLeaf as leaf, shapeRow, SHAPES_INFINITE, shapeTree as tree, type ShapeChild as Child } from "./inputs.ts";
+import { irekoRun, irekoSource, loadModule } from "./ireko-modules.ts";
+import { bandLimit, childRecord, NODE_FIXED_KIDS, NODE_INFINITE, plainRecord, shapeChild as child, shapeExtent as extent, shapeLeaf as leaf, SHAPES_INFINITE, shapeTree as tree, type ShapeChild as Child } from "./inputs.ts";
 import { boxShape, joinShapes, MAX_BANDS, mergeBands, moveShape, NODE_SCHEMA, NODE_SHAPE, SHAPE_COLUMNS, SHAPE_DOMAINS, SHAPE_KINDS, SHAPE_SCHEMA, shapeSpace, shapesTree, type Shape, type ShapeRecord } from "./ireko-shapes.ts";
 
 type Columns = Readonly<Record<string, readonly unknown[]>>;
@@ -17,6 +17,17 @@ function moduleOf(): Run {
   expect(m.source).not.toContain("import");
   // need reads the parent, and the bands read the children, so the module has no search.
   expect(m.source).not.toContain("function SH(");
+  // oxlint-disable-next-line typescript/no-implied-eval -- the source comes from emitSheetModule, as in the build of ireko.
+  return new Function(`${m.source.replaceAll(/^export /gm, "")}
+return shapesOf;`)() as Run;
+}
+
+/** This function gives the run of the module with fusion or without it. Each list of its result is an array of bands. */
+function plainModuleOf(fuse: boolean): Run {
+  const m = emitSheetModule(SHAPE_COLUMNS, { domains: SHAPE_DOMAINS, schema: SHAPE_SCHEMA, kinds: SHAPE_KINDS, space: "tree", name: "shapesOf", fuse, lists: "plain" });
+  if (!m.ok) throw new Error(m.reason);
+  // Without fusion, the module makes a pair of a key and a value for each band. With fusion, it makes no pair and no envelope.
+  expect(/\.push\(\[\w+, |vex\.list/.test(m.source)).toBe(!fuse);
   // oxlint-disable-next-line typescript/no-implied-eval -- the source comes from emitSheetModule, as in the build of ireko.
   return new Function(`${m.source.replaceAll(/^export /gm, "")}
 return shapesOf;`)() as Run;
@@ -76,8 +87,8 @@ describe("the ireko shapes pilot", () => {
       records.length,
     );
 
-  it("COMPILE.MODULE.SHEET.LIST COMPILE.MODULE.TREE COMPILE.MODULE.LIST.CALL: the module gives the shapes pass of ireko on random trees, with the same bits", () => {
-    fc.assert(
+  it("COMPILE.MODULE.SHEET.LIST COMPILE.MODULE.TREE COMPILE.MODULE.LIST.CALL: the module gives the shapes pass of ireko on random trees, with the same bits", async () => {
+    await fc.assert(
       fc.property(tree(12), bandLimit(5), (records, limit) => {
         expect(run(records, limit)).toStrictEqual(shapesTree(records, limit));
       }),
@@ -85,8 +96,24 @@ describe("the ireko shapes pilot", () => {
     );
   });
 
-  it("COMPILE.MODULE.SHEET.LIST: the sheet gives the shapes pass of ireko in SheetRun, the interpreter of the module", () => {
-    fc.assert(
+  it("COMPILE.MODULE.SHEET.SPEED P17: the module with plain lists gives the arrays of the shapes pass of ireko, with fuse true and fuse false", async () => {
+    const [fused, whole] = [plainModuleOf(true), plainModuleOf(false)];
+    await fc.assert(
+      fc.property(tree(12), bandLimit(5), (records, limit) => {
+        const parents = records.map((r) => r.p);
+        const out = fused(records, { limit }, parents);
+        expect(out).toStrictEqual(whole(records, { limit }, parents));
+        // A node without a need has two empty arrays in the module, and `undefined` in the hand code.
+        const expected = shapesTree(records, limit).map((s) => s ?? { rows: [], columns: [] });
+        expect(out["rows"]).toStrictEqual(expected.map((s) => s.rows));
+        expect(out["cols"]).toStrictEqual(expected.map((s) => s.columns));
+      }),
+      { numRuns: 60 },
+    );
+  });
+
+  it("COMPILE.MODULE.SHEET.LIST: the sheet gives the shapes pass of ireko in SheetRun, the interpreter of the module", async () => {
+    await fc.assert(
       fc.property(tree(6), bandLimit(4), (records, limit) => {
         expect(sheetShapes(records, limit)).toStrictEqual(shapesTree(records, limit));
       }),
@@ -205,8 +232,8 @@ describe("the ireko shapes pilot for one node", () => {
   if (!m.ok) throw new Error(m.reason);
   const run = loadModule(m.source, "nodeShape") as (records: unknown, vars: unknown) => readonly unknown[];
 
-  it("COMPILE.MODULE.LIST.INPUT: the module of one node reads the shapes of the children as input, and gives the join of ireko with the same bits", () => {
-    fc.assert(
+  it("COMPILE.MODULE.LIST.INPUT: the module of one node reads the shapes of the children as input, and gives the join of ireko with the same bits", async () => {
+    await fc.assert(
       fc.property(fc.array(child, { minLength: 1, maxLength: 6 }), extent, extent, bandLimit(4), (kids, w, h, limit) => {
         const values = run(kids.map(childRecord), { w, h, limit });
         expect(values).toHaveLength(kids.length);
@@ -269,29 +296,12 @@ describe("the ireko shapes pilot for one node", () => {
     }
   });
 
-  it("makes few new bands for a wide node: most open bands do not change the interval of a segment", () => {
-    // The clock of a machine does not change these counts.
-    let calls = 0;
-    let made = 0;
-    const { hull } = BandDomain.ops;
-    const counted = { ...BandDomain, ops: { ...BandDomain.ops, hull: { ...hull, fn: (a: Band, b: Band): Band => {
-      const c = hull.fn(a, b);
-      calls++;
-      if (c !== a && c !== b) made++;
-      return c;
-    } } } };
-    const domains = SHAPE_DOMAINS.map((d) => (d.name === "Band" ? counted : d)) as unknown as typeof SHAPE_DOMAINS;
-    // The largest share of new bands: each open band after the first one made a new band before the op `hull`.
-    for (const [mixed, share] of [[false, 1 / 2], [true, 1 / 3]] as const) {
-      calls = 0;
-      made = 0;
-      const kids = shapeRow(40, mixed);
-      const r = evaluate(NODE_SHAPE, { space: space.array(kids.map(childRecord)), origin: "0", vars: { w: 100, h: 40, limit: MAX_BANDS }, domains });
-      if (!r.ok) throw new Error(r.error.message);
-      expect(nodeShape(r.value)).toStrictEqual(reference(kids, 100, 40, MAX_BANDS));
-      expect(calls).toBeGreaterThan(500);
-      expect(made / calls).toBeLessThan(share);
-    }
+  it("COMPILE.MODULE.FIELDS: the fold over the open bands keeps the fields of its band in names", () => {
+    const source = irekoSource("shape", "value");
+    const [, state = ""] = /let \{ from: (l\d+)_from, to: \1_to, min: \1_min, max: \1_max \} = /.exec(source) ?? [];
+    expect(state).not.toBe("");
+    // The step only sets the two fields that can change, so the loop over the open bands makes no band.
+    expect(source.split("\n").filter((x) => x.trimStart().startsWith(`${state}_`)).map((x) => x.trim())).toStrictEqual(["min", "max"].map((f) => `${state}_${f} = n${state.slice(1)}_${f};`));
   });
 
   it("CALL.RESULT: the module of one node and the interpreter keep the bands with infinite ends, as ireko", () => {
@@ -334,9 +344,9 @@ describe("the ireko shapes pilot for one node with plain lists", () => {
 return { nodeShape, VEX_ERROR };`)() as { readonly nodeShape: (records: unknown, vars: unknown) => readonly unknown[]; readonly VEX_ERROR: unknown };
   const run = loaded.nodeShape;
 
-  it("COMPILE.MODULE.LIST.PLAIN: the module of one node reads the arrays of the bands, and gives the two arrays of the interpreter", () => {
+  it("COMPILE.MODULE.LIST.PLAIN: the module of one node reads the arrays of the bands, and gives the two arrays of the interpreter", async () => {
     expect(m.source).not.toContain("vex.list");
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(child, { minLength: 1, maxLength: 6 }), extent, extent, bandLimit(4), (kids, w, h, limit) => {
         const vars = { w, h, limit };
         const values = run(kids.map(plainRecord), vars);
@@ -351,7 +361,7 @@ return { nodeShape, VEX_ERROR };`)() as { readonly nodeShape: (records: unknown,
     );
   });
 
-  it("COMPILE.MODULE.INPUT: the module of a build trusts its input, and gives the two arrays of ireko with the same bits", () => {
+  it("COMPILE.MODULE.INPUT: the module of a build trusts its input, and gives the two arrays of ireko with the same bits", async () => {
     const committed = irekoRun("shape") as (records: unknown, vars: unknown) => readonly unknown[];
     const gives = (kids: readonly Child[], w: number, h: number, limit: number): void => {
       const { rows, columns } = reference(kids, w, h, limit);
@@ -361,7 +371,7 @@ return { nodeShape, VEX_ERROR };`)() as { readonly nodeShape: (records: unknown,
       expect(structuredClone(kids)).toStrictEqual(before);
     };
     for (const [kids, w, h] of NODE_INFINITE) gives(kids, w, h, MAX_BANDS);
-    fc.assert(fc.property(fc.array(child, { minLength: 1, maxLength: 6 }), extent, extent, bandLimit(4), gives), { numRuns: 60 });
+    await fc.assert(fc.property(fc.array(child, { minLength: 1, maxLength: 6 }), extent, extent, bandLimit(4), gives), { numRuns: 60 });
   });
 
   it("COMPILE.MODULE.LIST.PLAIN: an error item of a child is skipped as in the interpreter, and a list of the wrong shape is against the schema", () => {

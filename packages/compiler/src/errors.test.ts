@@ -453,8 +453,8 @@ const arbProgram: fc.Arbitrary<Expr> = fc.letrec<{ e: Expr }>((tie) => {
 }).e;
 
 describe("P17 COMPILE.ERRORS: generated programs with each code", () => {
-  it("P17 COMPILE.ERRORS CALL.ARGS REC.FIELDS: a tiered program gives the error of the interpreter, in each field", () => {
-    fc.assert(
+  it("P17 COMPILE.ERRORS CALL.ARGS REC.FIELDS: a tiered program gives the error of the interpreter, in each field", async () => {
+    await fc.assert(
       fc.property(arbProgram, fc.constantFrom(...S.keys), (e, origin) => {
         const p = tiered(e, OPTIONS);
         expect(p.run(runOf(S, origin))).toEqual(evaluate(e, { ...OPTIONS, ...runOf(S, origin) }));
@@ -463,11 +463,11 @@ describe("P17 COMPILE.ERRORS: generated programs with each code", () => {
     );
   });
 
-  it("COMPILE.ERRORS: the sample has each code and #ARGS, and tier 2 gives most of the errors", () => {
+  it("COMPILE.ERRORS: the sample has each code and #ARGS, and tier 2 gives most of the errors", async () => {
     const codes = new Map<string, number>();
     let errors = 0;
     let fast = 0;
-    for (const [e, origin] of fc.sample(fc.tuple(arbProgram, fc.constantFrom(...S.keys)), { seed: 20261103, numRuns: 1000 })) {
+    for (const [e, origin] of await fc.sample(fc.tuple(arbProgram, fc.constantFrom(...S.keys)), { seed: 20261103, numRuns: 1000 })) {
       const p = tiered(e, OPTIONS);
       const r = p.run(runOf(S, origin));
       if (r.ok) continue;

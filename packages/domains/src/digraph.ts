@@ -31,6 +31,15 @@ export type DigraphOps = {
   readonly aStar: FnOp<Digraph, (g: Digraph, start: number, goal: number, estimates: unknown) => VexList<number>>;
 };
 
+/** The most nodes of a graph of a search. A larger graph gives an error. */
+const MAX_NODES = 1_000_000;
+
+/**
+ * The size of a search (WORK.OP). The result has at most one item for each node or for each arc. The search also makes
+ * lists over the nodes and over the arcs, so the size counts the two. A graph above the limit of the nodes starts no search.
+ */
+const searchSize = (g: Digraph): { readonly items: number } => ({ items: g.nodes > MAX_NODES ? 0 : g.nodes + g.froms.length });
+
 /**
  * The domain of directed graphs. Its ops run the searches that are long as a loop of a program: a depth-first search and
  * the A* search. Each op is a function of plain data, so a standalone module can copy the domain. Put `DigraphDomain`
@@ -140,6 +149,7 @@ export const DigraphDomain: Domain<"Digraph", Digraph, DigraphOps> = defineDomai
       returns: "list:number",
       // The number `nodes` sets the length of the lists, so the size of the graph gives no bound.
       size: { size: ["unbounded", 0] },
+      makes: searchSize,
     },
     aStar: {
       fn: (g: Digraph, start: number, goal: number, estimates: unknown): VexList<number> => {
@@ -235,6 +245,7 @@ export const DigraphDomain: Domain<"Digraph", Digraph, DigraphOps> = defineDomai
       returns: "list:number",
       // A path has each arc at most one time.
       size: { size: [1, 0, 0, 0], inner: [0], item: [0], keys: "position" },
+      makes: searchSize,
     },
   },
 });

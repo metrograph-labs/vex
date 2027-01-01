@@ -71,17 +71,28 @@ describe("the law checker", () => {
     },
   });
 
-  it("gives one property for each declared law and identity, with its name", () => {
+  it("gives one property for each declared law and identity, with its name", async () => {
     expect(lawProperties(Claims, { arb: fc.integer({ min: -9, max: 9 }) }).map((p) => p.name)).toEqual([
       "Claims.pick commutative",
       "Claims.pick associative",
       "Claims.pick idempotent",
       "Claims.pick identity",
     ]);
-    expect(checkLaws(Claims, { arb: fc.integer({ min: -9, max: 9 }), numRuns: 20 }).every((r) => r.ok)).toBe(true);
+    expect((await checkLaws(Claims, { arb: fc.integer({ min: -9, max: 9 }), numRuns: 20 })).every((r) => r.ok)).toBe(true);
   });
 
-  it("finds a false claim of each kind of law", () => {
+  it("gives the result of one law with its check, with the number of runs of the caller", async () => {
+    const minus = defineDomain({ name: "Minus", is: num, ops: { minus: { fn: (x: number, y: number): number => x - y, laws: ["commutative"] } } });
+    let draws = 0;
+    const arb = fc.integer({ min: -9, max: 9 }).map((n) => ((draws += 1), n));
+    const [commutative] = lawProperties(Claims, { arb });
+    expect(await commutative?.check(20)).toEqual({ name: "Claims.pick commutative", ok: true });
+    expect(draws).toBe(40);
+    const [lie] = lawProperties(minus, { arb: fc.integer({ min: -9, max: 9 }) });
+    expect(await lie?.check(200)).toMatchObject({ name: "Minus.minus commutative", ok: false, message: expect.stringContaining("Property failed") as string });
+  });
+
+  it("finds a false claim of each kind of law", async () => {
     const False = defineDomain({
       name: "False",
       is: num,
@@ -90,7 +101,7 @@ describe("the law checker", () => {
         minus: { fn: (a: number, b: number): number => a - b, laws: ["commutative", "associative", "idempotent"], identity: (): number => 0 },
       },
     });
-    const results = checkLaws(False, { arb: fc.integer({ min: 1, max: 9 }), numRuns: 30 });
+    const results = await checkLaws(False, { arb: fc.integer({ min: 1, max: 9 }), numRuns: 30 });
     expect(results.map((r) => [r.name, r.ok])).toEqual([
       ["False.minus commutative", false],
       ["False.minus associative", false],
@@ -100,11 +111,11 @@ describe("the law checker", () => {
     expect(results.every((r) => r.message?.includes("Counterexample"))).toBe(true);
   });
 
-  it("assertLaws lists each failed law with its message, separated by an empty line", () => {
+  it("assertLaws lists each failed law with its message, separated by an empty line", async () => {
     const Two = defineDomain({ name: "Two", is: num, ops: { minus: { fn: (a: number, b: number): number => a - b, laws: ["commutative", "associative"] } } });
     let message = "";
     try {
-      assertLaws(Two, { arb: fc.integer({ min: 1, max: 9 }), numRuns: 20 });
+      await assertLaws(Two, { arb: fc.integer({ min: 1, max: 9 }), numRuns: 20 });
     } catch (e) {
       message = e instanceof Error ? e.message : "";
     }
@@ -112,7 +123,7 @@ describe("the law checker", () => {
     expect(message).toContain("\n\nTwo.minus associative: Property failed");
   });
 
-  it("runs each property the given number of times", () => {
+  it("runs each property the given number of times", async () => {
     let calls = 0;
     const Counted = defineDomain({
       name: "Counted",
@@ -127,14 +138,14 @@ describe("the law checker", () => {
         },
       },
     });
-    checkLaws(Counted, { arb: fc.integer({ min: 0, max: 9 }), numRuns: 7 });
+    await checkLaws(Counted, { arb: fc.integer({ min: 0, max: 9 }), numRuns: 7 });
     // Each run calls the op twice: a op b, and b op a.
     expect(calls).toBe(14);
   });
 
-  it("gives the cause of a failure: the op that the values do not have, a thrown text, or a false result", () => {
+  it("gives the cause of a failure: the op that the values do not have, a thrown text, or a false result", async () => {
     const NoOp = defineDomain({ name: "NoOp", is: num, ops: { join: { laws: ["commutative"] } } });
-    expect(checkLaws(NoOp, { arb: fc.integer(), numRuns: 3 })[0]?.message).toContain('Cause: NoOp has no op "join" for the value');
+    expect((await checkLaws(NoOp, { arb: fc.integer(), numRuns: 3 }))[0]?.message).toContain('Cause: NoOp has no op "join" for the value');
     const Throws = defineDomain({
       name: "Throws",
       is: num,
@@ -148,8 +159,8 @@ describe("the law checker", () => {
         },
       },
     });
-    expect(checkLaws(Throws, { arb: fc.integer(), numRuns: 3 })[0]?.message).toContain("Cause: plain text");
+    expect((await checkLaws(Throws, { arb: fc.integer(), numRuns: 3 }))[0]?.message).toContain("Cause: plain text");
     const Minus = defineDomain({ name: "Minus", is: num, ops: { minus: { fn: (a: number, b: number): number => a - b, laws: ["commutative"] } } });
-    expect(checkLaws(Minus, { arb: fc.integer({ min: 1, max: 9 }), numRuns: 30 })[0]?.message).toContain("Cause: Property failed by returning false");
+    expect((await checkLaws(Minus, { arb: fc.integer({ min: 1, max: 9 }), numRuns: 30 }))[0]?.message).toContain("Cause: Property failed by returning false");
   });
 });

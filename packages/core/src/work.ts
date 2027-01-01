@@ -4,9 +4,11 @@
  * item of `fill` are one point too.
  *
  * An item of a list that a list op makes is one point (WORK.LIST). A list op spends one point for each 100 items that
- * it reads (WORK.READ). The count is a count of the language, so the closure compiler and the kernel give the same
+ * it reads (WORK.READ). A domain op states the largest size of its result, and it spends the points of that size before
+ * the call (WORK.OP). A text costs one point for each 100 code units (WORK.TEXT). The count is a count of the language, so the closure compiler and the kernel give the same
  * count. The code `#WORK!` and the name `maxWork` come from the kernel of coeval. That kernel has the same limit for its own documents.
  */
+import type { MadeSize, OpSpec } from "./domain.ts";
 import { vexError, type VexError } from "./errors.ts";
 import { isVexList, type VexList } from "./list.ts";
 
@@ -26,7 +28,28 @@ export const readPoints = (items: number): number => Math.floor(items / READS_OF
 /** The list ops that make a list or an array from their items. `append` and `flat` spend their points before they make it. */
 const MAKERS: ReadonlySet<string> = /* @__PURE__ */ new Set(["values", "keys", "errors", "sortBy", "take", "drop", "setNth", "without", "distinct", "group"]);
 
-/** This function gives the points of the list or the array that a list op made (WORK.LIST). Another op makes no list. */
+/** The number of the code units of a new text for one point (WORK.TEXT). */
+const UNITS_OF_A_POINT = 100;
+
+/** This function gives the points of a new text of `units` code units (WORK.TEXT). */
+const textPoints = (units: number): number => Math.floor(units / UNITS_OF_A_POINT);
+
+/** This function gives the points of the text that `join` makes from `texts` (WORK.TEXT). It does not make the text. */
+export const joinPoints = (texts: readonly string[], sep: string): number => textPoints(texts.reduce((n, t) => n + t.length, sep.length * Math.max(0, texts.length - 1)));
+
+/**
+ * This function gives the points of one call of a domain op, before the call (WORK.OP). The points come from the largest
+ * size of the result that the op states. An op with no statement costs nothing. A statement that is not a size has no bound, so it stops
+ * each run with a limit.
+ */
+export function opPoints(spec: OpSpec<unknown> | undefined, self: unknown, args: readonly unknown[]): number {
+  const makes = spec?.makes;
+  if (typeof makes !== "function") return 0;
+  const { items = 0, text = 0 } = (makes as (self: unknown, ...args: readonly unknown[]) => MadeSize)(self, ...args);
+  return items >= 0 && text >= 0 ? Math.ceil(items) + textPoints(text) : Number.POSITIVE_INFINITY;
+}
+
+/** This function gives the points of the list or the array that a list op made (WORK.LIST). Another list op makes no list. */
 export function madePoints(op: string, value: unknown): number {
   if (!MAKERS.has(op)) return 0;
   const items = isVexList(value) ? value.items : (value as readonly unknown[]);
@@ -83,6 +106,9 @@ export function metered<T>(meter: Meter | undefined, run: () => T): T {
     current = outer;
   }
 }
+
+/** This function tells if the run of the kernel has a meter. */
+export const isMetered = (): boolean => current !== undefined;
 
 /** This function adds points to the meter of the run of the kernel. It gives the message of the stop, or `undefined`. */
 export const spendKernel = (points: number): string | undefined => (current === undefined || current.spend(points) ? undefined : workMessage(current.limit));

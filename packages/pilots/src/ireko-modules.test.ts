@@ -16,8 +16,8 @@ function sheetArgs(records: readonly { readonly p: number }[], vars: unknown): A
 }
 
 /** This function gives one value of a generator, with a fixed seed. */
-function one<T>(values: fc.Arbitrary<T>): T {
-  const [value] = fc.sample(values, { seed: 20261104, numRuns: 1 });
+async function one<T>(values: fc.Arbitrary<T>): Promise<T> {
+  const [value] = await fc.sample(values, { seed: 20261104, numRuns: 1 });
   if (value === undefined) throw new Error("The generator gave no value.");
   return value;
 }
@@ -27,18 +27,36 @@ function strategyArgs(run: Pick<ReturnType<typeof treeRun>, "space" | "vars">): 
   return [run.space.records, run.vars];
 }
 
-/** This table gives a valid input for each committed module. */
-const INPUTS: Readonly<Partial<Record<IrekoModule, () => Args>>> = {
-  measure: () => sheetArgs(measureRecords(one(fc.array(fitChild, { minLength: 1, maxLength: 3 }))), one(measureVars)),
-  place: () => {
-    const { records, vars } = one(placeTreeInput(4));
-    return sheetArgs(records, vars);
-  },
-  shape: () => [NODE_FIXED_KIDS.map(plainRecord), { w: 100, h: 20, limit: 2 }],
-  grid: () => strategyArgs(gridRun(GRID_LINKED)),
-  radial: () => strategyArgs(radialRun(RADIAL_TWO)),
-  tree: () => strategyArgs(treeRun(one(treeInput(4, 3)))),
-};
+/** This function gives a valid input for each committed module. It is not a table of functions, so the check of the awaits can follow each call. */
+async function inputOf(which: IrekoModule): Promise<Args> {
+  switch (which) {
+    case "measure":
+      return sheetArgs(measureRecords(await one(fc.array(fitChild, { minLength: 1, maxLength: 3 }))), await one(measureVars));
+    case "place": {
+      const { records, vars } = await one(placeTreeInput(4));
+      return sheetArgs(records, vars);
+    }
+    case "shape":
+      return [NODE_FIXED_KIDS.map(plainRecord), { w: 100, h: 20, limit: 2 }];
+    case "grid":
+      return strategyArgs(gridRun(GRID_LINKED));
+    case "radial":
+      return strategyArgs(radialRun(RADIAL_TWO));
+    case "tree":
+      return strategyArgs(treeRun(await one(treeInput(4, 3))));
+    case "avoid":
+    case "between":
+    case "bounds":
+    case "direction":
+    case "label":
+    case "layers":
+    case "obstacles":
+    case "orthogonal":
+    case "overlap":
+    case "straight":
+      return [];
+  }
+}
 
 /** This function gives the text with a fault of the printed code in the first catch of the function of the module. */
 function withFault(source: string, name: string): string {
@@ -100,9 +118,9 @@ describe("the standalone modules of ireko (COMPILE.MODULE.FAULT)", () => {
     expect(irekoSource(which, "value")).not.toContain("function FK(");
   });
 
-  it.each(IREKO_COMMITTED)("COMPILE.MODULE.FAULT: a fault of the printed code leaves the run of the module %s, and a build hides it", (which) => {
+  it.each(IREKO_COMMITTED)("COMPILE.MODULE.FAULT: a fault of the printed code leaves the run of the module %s, and a build hides it", async (which) => {
     const name = irekoName(which);
-    const args = INPUTS[which]?.() ?? [];
+    const args = await inputOf(which);
     const thrown = loadModule(withFault(irekoSource(which, "throw"), name), name) as (...a: Args) => unknown;
     const hidden = loadModule(withFault(irekoSource(which, "value"), name), name) as (...a: Args) => unknown;
     expect(() => thrown(...args)).toThrow(ReferenceError);

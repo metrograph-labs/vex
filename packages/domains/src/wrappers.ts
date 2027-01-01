@@ -65,6 +65,7 @@ export type MaybeOps = OpTable<Maybe<unknown>, "isTop" | "isBottom" | "map" | "c
 export const MaybeDomain: Domain<"Maybe", Maybe<unknown>, MaybeOps> = defineDomain<"Maybe", Maybe<unknown>, MaybeOps>({
   name: "Maybe",
   is: (u: unknown): u is Maybe<unknown> => u instanceof Maybe,
-  // LOOP.SIZE.OPS: `map` and `chain` call a function of the value, so they have no size rule.
-  ops: { isTop: { size: "scalar" }, isBottom: { size: "scalar" }, map: {}, chain: {}, valueOr: { size: { size: [1, 1] } } },
+  // LOOP.SIZE.OPS: `map` and `chain` call a function of the value, so they have no size rule. WORK.OP: `valueOr` gives a
+  // value that is there already.
+  ops: { isTop: { size: "scalar" }, isBottom: { size: "scalar" }, map: {}, chain: {}, valueOr: { size: { size: [1, 1] }, makes: "none" } },
 });

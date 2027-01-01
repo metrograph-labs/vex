@@ -226,7 +226,7 @@ describe("COMPILE.MODULE.FILL.RANGE: a range of fill in a module", () => {
     expect(ranged(off)).toBe(false);
   });
 
-  it("COMPILE.MODULE.FILL.RANGE P17: random loops and counts over ranges of fill give the values of the interpreter", () => {
+  it("COMPILE.MODULE.FILL.RANGE P17: random loops and counts over ranges of fill give the values of the interpreter", async () => {
     const count = fc.constantFrom(lit(0), lit(1), lit(3), lit(-0), lit(-1), lit(1.5), lit(2 ** 53), lit(100_001), lit("2"), n, b, op("divide", lit(1), w), op("divide", lit(1), lit(0)));
     const value = fc.constantFrom(lit(0), lit(7), w, op("divide", lit(1), w), op("divide", lit(1), lit(0)));
     const range: fc.Arbitrary<Expr> = fc.oneof(
@@ -246,7 +246,7 @@ describe("COMPILE.MODULE.FILL.RANGE: a range of fill in a module", () => {
       return guard(at(forms, form), form === 4);
     });
     let ranges = 0;
-    for (const e of fc.sample(program, { seed: 20261105, numRuns: 150 })) {
+    for (const e of await fc.sample(program, { seed: 20261105, numRuns: 150 })) {
       const source = expectSame(e);
       if (ranged(source)) ranges++;
     }

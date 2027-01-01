@@ -159,8 +159,8 @@ function walkOfLets(levels: number): number {
 const listOf = (count: number): Expr => lit(vexList(Array.from({ length: count }, (_, i) => ({ key: String(i), result: { ok: true, value: i } }))));
 
 describe("V-078 KEY: a key holds the meaning of each read", () => {
-  it("V-078 P17 KEY: two expressions with one key at their places have one value", () => {
-    fc.assert(
+  it("V-078 P17 KEY: two expressions with one key at their places have one value", async () => {
+    await fc.assert(
       fc.property(shape, fc.array(someName, { minLength: 1, maxLength: 6 }), fc.array(someName, { minLength: 1, maxLength: 6 }), site, site, (s, reads, others, here, there) => {
         const a = filled(s, reads);
         const b = filled(s, others);
@@ -172,8 +172,8 @@ describe("V-078 KEY: a key holds the meaning of each read", () => {
     );
   });
 
-  it("V-078 KEY: two keys of one table are equal if and only if their plain keys are equal", () => {
-    fc.assert(
+  it("V-078 KEY: two keys of one table are equal if and only if their plain keys are equal", async () => {
+    await fc.assert(
       fc.property(fc.array(fc.tuple(shape, fc.array(someName, { minLength: 1, maxLength: 6 }), site), { minLength: 2, maxLength: 6 }), (cases) => {
         const table = new KeyTable();
         const sites = cases.map(([s, reads, at]) => ({ e: filled(s, reads), scope: scopeOf(at) }));
@@ -242,8 +242,8 @@ describe("V-078 KEY: a key holds the meaning of each read", () => {
     expect(watch.faults).toContain("the key a has the marks var and app add 2");
   });
 
-  it("KEY: two expressions with one key have one mark", () => {
-    fc.assert(
+  it("KEY: two expressions with one key have one mark", async () => {
+    await fc.assert(
       fc.property(fc.array(fc.tuple(shape, fc.array(someName, { minLength: 1, maxLength: 6 }), site), { minLength: 2, maxLength: 6 }), (cases) => {
         const table = new KeyTable();
         const marks = new Map<string, string>();
@@ -262,8 +262,8 @@ describe("V-078 KEY: a key holds the meaning of each read", () => {
     expect(new Set(apart.map(markOf)).size).toBe(apart.length);
   });
 
-  it("KEY: a map of places gives the values of a map of keys", () => {
-    fc.assert(
+  it("KEY: a map of places gives the values of a map of keys", async () => {
+    await fc.assert(
       fc.property(fc.array(fc.tuple(shape, fc.array(someName, { minLength: 1, maxLength: 6 }), site), { maxLength: 8 }), (cases) => {
         const table = new KeyTable();
         const places = new PlaceMap<KeyScope, number>((e, scope) => keyText(e, scope, table));

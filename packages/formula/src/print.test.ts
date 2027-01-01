@@ -51,9 +51,9 @@ describe("formulaText", () => {
     }
   });
 
-  it("FORMULA.TEXT: each program of the operators and the functions compiles back from its text", () => {
+  it("FORMULA.TEXT: each program of the operators and the functions compiles back from its text", async () => {
     const known = program((e) => fc.constantFrom(...KNOWN).chain(([op, n]) => fc.array(e, { minLength: n, maxLength: n }).map((args) => app(op, ...args))));
-    fc.assert(
+    await fc.assert(
       fc.property(known, (expr) => {
         const text = formulaText(expr);
         expect(text).toBeDefined();
@@ -62,10 +62,10 @@ describe("formulaText", () => {
     );
   });
 
-  it("FORMULA.TEXT: a text of any op with any count of arguments compiles back, or there is no text", () => {
+  it("FORMULA.TEXT: a text of any op with any count of arguments compiles back, or there is no text", async () => {
     const ops = [...OP_NAMES.values(), "if", "ifError", "rank", "pmt", "unknown"];
     const any = program((e) => fc.tuple(fc.constantFrom(...ops), fc.array(e, { maxLength: 4 })).map(([op, args]) => app(op, ...args)));
-    fc.assert(
+    await fc.assert(
       fc.property(any, (expr) => {
         const text = formulaText(expr);
         expect(text === undefined ? expr : back(text)).toEqual(expr);

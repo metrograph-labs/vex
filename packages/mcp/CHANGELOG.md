@@ -1,5 +1,97 @@
 # @mark1russell7/vex-mcp
 
+## 0.20.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @mark1russell7/vex-compiler@0.27.1
+  - @mark1russell7/vex@0.27.1
+  - @mark1russell7/vex-domains@0.27.1
+
+## 0.20.1
+
+### Patch Changes
+
+- Updated dependencies [4443108]
+  - @mark1russell7/vex-domains@0.27.0
+  - @mark1russell7/vex-compiler@0.27.0
+  - @mark1russell7/vex@0.27.0
+
+## 0.20.0
+
+### Minor Changes
+
+- e901b06: An op of a domain can make a very long text or list. The tools `vex_evaluate` and `vex_explain` stop such a program. The step is a minor: a program that stayed under the limit of the tools before can give `#WORK!`.
+
+### Patch Changes
+
+- Updated dependencies [e901b06]
+  - @mark1russell7/vex@0.26.0
+  - @mark1russell7/vex-domains@0.26.0
+  - @mark1russell7/vex-compiler@0.26.0
+
+## 0.19.21
+
+### Patch Changes
+
+- @mark1russell7/vex-compiler@0.25.6
+  - @mark1russell7/vex@0.25.6
+  - @mark1russell7/vex-domains@0.25.6
+
+## 0.19.20
+
+### Patch Changes
+
+- Updated dependencies [542f3cc]
+  - @mark1russell7/vex-compiler@0.25.5
+  - @mark1russell7/vex@0.25.5
+  - @mark1russell7/vex-domains@0.25.5
+
+## 0.19.19
+
+### Patch Changes
+
+- Updated dependencies [478c0d0]
+  - @mark1russell7/vex-compiler@0.25.4
+  - @mark1russell7/vex@0.25.4
+  - @mark1russell7/vex-domains@0.25.4
+
+## 0.19.18
+
+### Patch Changes
+
+- Updated dependencies [cca8b7d]
+  - @mark1russell7/vex-compiler@0.25.3
+  - @mark1russell7/vex@0.25.3
+  - @mark1russell7/vex-domains@0.25.3
+
+## 0.19.17
+
+### Patch Changes
+
+- Updated dependencies [dd96af2]
+  - @mark1russell7/vex-domains@0.25.2
+  - @mark1russell7/vex-compiler@0.25.2
+  - @mark1russell7/vex@0.25.2
+
+## 0.19.16
+
+### Patch Changes
+
+- Updated dependencies [80836cd]
+  - @mark1russell7/vex-compiler@0.25.1
+  - @mark1russell7/vex@0.25.1
+  - @mark1russell7/vex-domains@0.25.1
+
+## 0.19.15
+
+### Patch Changes
+
+- @mark1russell7/vex-compiler@0.25.0
+  - @mark1russell7/vex@0.25.0
+  - @mark1russell7/vex-domains@0.25.0
+
 ## 0.19.14
 
 ### Patch Changes

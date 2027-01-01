@@ -9,6 +9,8 @@
  * does not change a text.
  */
 import { type Token, tokenizer, tokTypes } from "acorn";
+import { fieldStates } from "./module-fields.ts";
+import { blockEnd, codeOf, indentOf, inWord, wordAt } from "./module-lines.ts";
 
 /** The parts of a module for the pass. */
 export interface TidyParts {
@@ -28,30 +30,8 @@ export interface Tidied {
   readonly lines: readonly string[];
 }
 
-/** The tokens that hold a text of the code: a string, a part of a template and a regular expression. */
-const TEXT_TOKENS: ReadonlySet<unknown> = new Set([tokTypes.string, tokTypes.template, tokTypes.regexp]);
-
 // Each pattern of this file is a function that gives a new regular expression. Thus a mutant of a pattern starts only the
 // tests that use the pattern, not each test of the mutation lane (LANE.STATIC).
-
-/**
- * This function gives a line of code with spaces at the place of each text. Each other character keeps its offset. A
- * line with only plain texts needs no tokens, because each quote there starts or ends a text. The tokens of a long line
- * are a large part of the cost of a print (COMPILE.MODULE.COST).
- */
-export function codeOf(line: string): string {
-  // A line with one of these characters can hold another text than a plain `"…"`, or a comment.
-  const other = ["'", "`", "/", "\\"].some((x) => line.includes(x));
-  if (!other) return line.split('"').map((x, i) => (i % 2 === 1 ? " ".repeat(x.length + 2) : x)).join("");
-  let out = "";
-  let at = 0;
-  for (const token of tokenizer(line, { ecmaVersion: "latest" })) {
-    if (!TEXT_TOKENS.has(token.type)) continue;
-    out += line.slice(at, token.start) + " ".repeat(token.end - token.start);
-    at = token.end;
-  }
-  return out + line.slice(at);
-}
 
 /**
  * This function writes each match of `find` in the code of a line. A match in a text does not count, and each text
@@ -93,19 +73,6 @@ export function namesOfCode(code: string): ReadonlySet<string> {
   return names;
 }
 
-/** This function tells if the character at a place of a text is a part of a word. A place outside the text has no character. */
-function inWord(text: string, at: number): boolean {
-  const c = text.charCodeAt(at);
-  return (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || c === 95 || c === 36;
-}
-
-/** This function gives the next place of a whole word in a text from the place `from`, or -1. It makes no object, because a print starts it for each name and line. */
-function wordAt(text: string, name: string, from: number): number {
-  let at = text.indexOf(name, from);
-  while (at >= 0 && (inWord(text, at - 1) || inWord(text, at + name.length))) at = text.indexOf(name, at + 1);
-  return at;
-}
-
 /** This function tells if a text has a word. */
 export const hasWord = (text: string, name: string): boolean => wordAt(text, name, 0) >= 0;
 
@@ -121,17 +88,6 @@ function countOf(lines: readonly string[], name: string, from = 0, to = lines.le
   let sum = 0;
   for (let k = from; k < to; k++) sum += countIn(lines[k] as string, name);
   return sum;
-}
-
-/** This function gives the number of spaces at the start of a line. */
-const indentOf = (line: string): number => line.length - line.trimStart().length;
-
-/** This function gives the first line after `at` that is not in the block of the line `at`. */
-function blockEnd(lines: readonly string[], at: number): number {
-  const indent = indentOf(lines[at] as string);
-  let end = at + 1;
-  while (end < lines.length && indentOf(lines[end] as string) >= indent) end++;
-  return end;
 }
 
 /** This function gives the line that opens the block of the line `at`, or -1 at the top of the run. */
@@ -897,6 +853,9 @@ function opForm(text: string, globals: ReadonlySet<string>): OpForm | undefined 
  * name for each argument.
  */
 function withSite(text: string, f: OpForm): string | undefined {
+  // The walk reads each line for each op, and most lines have no call of the op. Such a line needs no pattern (COMPILE.MODULE.COST).
+  // Stryker disable next-line ConditionalExpression,StringLiteral: the pattern finds no call in a line without the name, so this test only saves the pattern.
+  if (!text.includes(`${f.name}(`)) return undefined;
   const site = new RegExp(`(?<![\\w$.])${f.name}\\(([A-Za-z_$][\\w$]*(?:, [A-Za-z_$][\\w$]*)*)\\)`, "g");
   const out = rewritten(text, site, (match) => {
     const args = (match[1] as string).split(", ");
@@ -968,12 +927,13 @@ const KEEP_FIRST = (): RegExp => /^(\s*)KS\((\w+), (\w+)\);$/;
 const CACHE_WRITE = (): RegExp => /\.(?:ix|vl) = (?!undefined)/;
 
 /**
- * This function prints the end of a filter in place as a write of the length (COMPILE.MODULE.SIZE.KEEP). The helper `KS`
- * also removes the caches of the array. A module where no declaration writes a cache has none to remove.
+ * This function prints the end of a filter in place with no call (COMPILE.MODULE.SIZE.KEEP). The helper `KS` also removes
+ * the caches of the array. A module where no declaration writes a cache has none to remove. The loop pops the last items,
+ * because V8 has a fast path for `pop`. A write of a shorter length goes to the runtime of V8 at each call.
  */
 export function keepsLength(parts: Tidied, kept: string): Tidied {
   if (!parts.decls.has("KS") || [kept, ...parts.decls.values(), ...parts.lines].some((x) => CACHE_WRITE().test(x))) return parts;
-  return { decls: new Map([...parts.decls].filter(([name]) => name !== "KS")), lines: parts.lines.map((x) => x.replace(KEEP_FIRST(), "$1$2.length = $3;")) };
+  return { decls: new Map([...parts.decls].filter(([name]) => name !== "KS")), lines: parts.lines.map((x) => x.replace(KEEP_FIRST(), "$1while ($2.length > $3) $2.pop();")) };
 }
 
 /** The kinds of statement where a rule of the pass can start. */
@@ -1061,7 +1021,8 @@ export function tidy(parts: TidyParts, faults: "value" | "throw" = "value"): Tid
   const decls = liveDecls(parts.decls, [parts.kept, ...lines].join("\n"));
   const live = keepsLength({ decls, lines }, parts.kept);
   const small = faults === "throw" ? live : inlineOps({ ...parts, ...live });
-  // Each change of the two rules removes a declaration. With no change, the declarations have no new dead one.
-  if (small.decls.size === decls.size) return { decls, lines };
-  return { decls: liveDecls(small.decls, [parts.kept, ...small.lines].join("\n")), lines: small.lines };
+  const named = fieldStates(small.decls, small.lines);
+  // Each change of the first two rules removes a declaration. With no change, the declarations have no new dead one.
+  if (small.decls.size === decls.size && named === small.lines) return { decls, lines };
+  return { decls: liveDecls(small.decls, [parts.kept, ...named].join("\n")), lines: named };
 }

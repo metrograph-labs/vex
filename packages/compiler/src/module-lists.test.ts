@@ -419,7 +419,7 @@ describe("COMPILE.MODULE.SORT.BY: sortBy with the option by in a module", () => 
     expect(run(programs.booleans)[0]).toBe(-1);
     expect(run(programs.empty)[0]).toBe(0);
     // The loop of the points fills the buffer of the sort, so the module sorts it in place with SKN (COMPILE.MODULE.FUSE.PIPE).
-    expect(sourceOf(programs.byX, XY_OPTIONS)).toContain("function SKN(l, f) {");
+    expect(sourceOf(programs.byX, XY_OPTIONS)).toContain("function SKN(l, k) {");
     // A second read keeps the clean list, so the module sorts a copy with SKC, the clean form of SK (COMPILE.MODULE.FUSE.CLEAN).
     const kept = let_({ l: op("append", ns, ns) }, op("add", op("count", op("sortBy", v("l"), by("abs"))), op("count", v("l"))));
     expect(sourceOf(kept, XY_OPTIONS)).toContain("function SKC(l, f) {");
@@ -544,8 +544,8 @@ describe("COMPILE.MODULE.LIST P17: random programs with lists", { timeout: prope
   });
   const programs = fc.oneof({ arbitrary: fc.tuple(list, uses).map(([l, use]) => use(l)), weight: 2 }, { arbitrary: growing, weight: 1 });
 
-  it("P17 COMPILE.MODULE.LIST LOOP.LIST: a module with the list ops of design E gives the value of the interpreter at each key", () => {
-    fc.assert(
+  it("P17 COMPILE.MODULE.LIST LOOP.LIST: a module with the list ops of design E gives the value of the interpreter at each key", async () => {
+    await fc.assert(
       fc.property(programs, records, fc.constantFrom("0", "1", "a", "x"), fc.boolean(), (e, rs, k, fuse) => {
         const options = { ...LOOP_OPTIONS, fuse };
         // `setNth` on an empty list can start a list of text. Then the number of the step does not fit, and a module refuses the loop.

@@ -66,6 +66,7 @@ export const TABLE: Table = {
   // Each of these files loads a file by a computed path, or holds the text of a test with an import.
   opaque: {
     "packages/compiler/src/module.test.ts": 1,
+    "packages/pilots/bench/shape-speed.ts": 1,
     "scripts/load-run-flip.ts": 1,
     "tools/lane/vitest.config.ts": 1,
   },

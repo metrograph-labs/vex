@@ -84,9 +84,9 @@ describe("COMPILE.MODULE.FUSE.OFF: the option fuse", () => {
     // The hashes of the shapes of ireko in version 0.10 of the compiler, before step 3 of COMPILE-FUSE, with the writes of
     // TREEALLOC to the array of a run. With fuse false, each key has its own list, so the list is not frozen
     // (COMPILE.MODULE.LIST.RESULT). The two programs have the op `hull` since the smaller merge of the bands. The compiler
-    // before COMPILE.MODULE.SIZE.COPY gives the same two hashes for them.
-    expect(hash(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })))).toBe("04d8f0bae394979f");
-    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })))).toBe("d3c45f24496a1092");
+    // before COMPILE.MODULE.FIELDS gives the same two hashes for the ops `hull`, `side`, `place` and `nothing` of today.
+    expect(hash(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })))).toBe("8282466e78ba09f8");
+    expect(hash(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })))).toBe("1a5615b67f0d262e");
     // The clean form changes the text of both modules.
     expect(sourceOf(emitModule(NODE_SHAPE, node))).not.toBe(sourceOf(emitModule(NODE_SHAPE, { ...node, fuse: false })));
     expect(sourceOf(emitSheetModule(SHAPE_COLUMNS, shapes))).not.toBe(sourceOf(emitSheetModule(SHAPE_COLUMNS, { ...shapes, fuse: false })));
@@ -592,7 +592,7 @@ describe("COMPILE.MODULE.FUSE: flat over an each is one loop", () => {
     // Each list of the children has a loop over the children and a loop over the bands of one child. UNSORTED has one loop.
     expect(source.match(/\.length = m\d+;/g)?.length).toBe(5);
     // The filter of the open bands moves the kept bands down in the array of the loop (COMPILE.MODULE.APPEND.KEEP).
-    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?\1\.length = \4;[\s\S]*? = AWC\(G\(b\d+\), \3\);/);
+    expect(source).toMatch(/const (o\d+) = (l\d+) === (w\d+) \? \2 : \[\];\n\s*let (n\d+) = 0;[\s\S]*?\1\[\4\+\+\] = \2\[q\d+\]\[0\] === 0 \? \2\[q\d+\] : \[0, y\d+\];[\s\S]*?while \(\1\.length > \4\) \1\.pop\(\);[\s\S]*? = AWC\(G\(b\d+\), \3\);/);
   });
 });
 
@@ -1175,10 +1175,10 @@ describe("COMPILE.MODULE.FUSE.ADOPT P17: random loops that append to the list of
     return fold(axes.list(two), { acc: first }, { acc: step }, last, undefined, ["y"]);
   });
 
-  it("P17 COMPILE.MODULE.FUSE.ADOPT COMPILE.MODULE.APPEND.OWN: the modules of fuse true and of fuse false give the values of the interpreter", () => {
+  it("P17 COMPILE.MODULE.FUSE.ADOPT COMPILE.MODULE.APPEND.OWN: the modules of fuse true and of fuse false give the values of the interpreter", async () => {
     let modules = 0;
     let runs = 0;
-    fc.assert(
+    await fc.assert(
       fc.property(loops, (e) => {
         runs++;
         if (!emitModule(e, OPTIONS).ok) return;
@@ -1217,7 +1217,7 @@ describe("COMPILE.MODULE.FUSE P17: random chains of flat over an each and of app
   });
   const records = fc.array(fc.record({ n: fc.integer({ min: -2, max: 3 }), w: fc.constantFrom(0, 1, -1, 2), b: fc.boolean(), xs: fc.array(fc.option(fc.integer({ min: -2, max: 3 }), { nil: undefined }), { maxLength: 3 }).map((x) => input(...x)) }, { noNullPrototype: true }), { maxLength: 5 });
 
-  it("P17 COMPILE.MODULE.FUSE COMPILE.MODULE.FUSE.ITEM: the modules of fuse true and of fuse false give the values of the interpreter", () => {
-    fc.assert(fc.property(chain, records, (e, rs) => expectSame(e, rs)), { numRuns: 300 });
+  it("P17 COMPILE.MODULE.FUSE COMPILE.MODULE.FUSE.ITEM: the modules of fuse true and of fuse false give the values of the interpreter", async () => {
+    await fc.assert(fc.property(chain, records, (e, rs) => expectSame(e, rs)), { numRuns: 300 });
   });
 });

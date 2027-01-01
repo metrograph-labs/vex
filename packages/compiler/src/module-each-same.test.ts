@@ -252,7 +252,7 @@ describe("COMPILE.MODULE.EACH.SAME: no op changes the array of the list", () => 
     expect(owned(sourceOf(forms["branch"] ?? NONE))).toBeGreaterThan(0);
   });
 
-  it("COMPILE.MODULE.EACH.SAME: the module gives the values of the interpreter for each set of records (P17)", () => {
+  it("COMPILE.MODULE.EACH.SAME: the module gives the values of the interpreter for each set of records (P17)", { timeout: propertyTimeout(60_000) }, async () => {
     const programs = [...Object.values(FORMS), folded(LIT, let_({ base: op("if", b, same(acc), acc) }, op("append", v("base"), one(n))))];
     const records = fc.array(
       fc.record({
@@ -264,11 +264,10 @@ describe("COMPILE.MODULE.EACH.SAME: no op changes the array of the list", () => 
       }).map((r) => ({ ...r })),
       { maxLength: 4 },
     );
-    fc.assert(
+    await fc.assert(
       fc.property(records, fc.integer({ min: 0, max: programs.length - 1 }), (rs, i) => {
         expectSame(programs[i] ?? NONE, rs);
       }),
-      { timeout: propertyTimeout(60_000) },
     );
   });
 });

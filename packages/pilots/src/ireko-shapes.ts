@@ -222,18 +222,18 @@ const UNSORTED = keep(v("bands"), ["b"], op("if", valid(v("b")), op("append", si
  * `place` gives 0 for an infinite position. The second sort puts the events at `-Infinity` first and the events at
  * `Infinity` last.
  *
- * The band `NOTHING` is an event at `Infinity` too, before the other events there. It comes after each event at a finite
- * position. Thus the step of this event joins the last segment, and the result has no join of its own.
+ * The band `NOTHING` is an event too, and the ops `place` and `side` put it after each other event. No band is open there. Thus the
+ * step of this event joins the last segment, and the result has no join of its own.
  */
-const events = op("sortBy", op("sortBy", op("append", single(NOTHING), UNSORTED), lit({ by: "place" })), lit({ by: "side" }));
+const events = op("sortBy", op("sortBy", op("append", UNSORTED, single(NOTHING)), lit({ by: "place" })), lit({ by: "side" }));
 
 /**
  * The band from the start of the event in the name `x` to the start of the event `to`, across the open bands. With no
  * open band, it has no size. The name `c` holds the lowest `min` and the highest `max` of the open bands.
  *
- * The op `hull` makes a new band only when neither band covers the other. Most open bands change nothing, so the fold
- * makes few objects. The op keeps the first of two equal values, as the comparisons of ireko do. Thus -0 and 0 keep the
- * order of the open bands. The ends stay inside the bands, so the program gets no infinite end as a number.
+ * The module keeps the fields of the name `c` in names (COMPILE.MODULE.FIELDS), so the fold makes no band for a step. The
+ * op `hull` keeps the first of two equal values, as the comparisons of ireko do. Thus -0 and 0 keep the order of the open
+ * bands. The ends stay inside the bands, so the program gets no infinite end as a number.
  */
 const span = (to: Expr): Expr => over(v("open"), ["b"], { c: NOTHING }, { c: op("hull", v("c"), v("b")) }, op("cut", v("c"), v("x"), to));
 

@@ -25,8 +25,8 @@ describe("the bill of materials pilot", () => {
     }
   });
 
-  it("gives the same costs and counts with the builder, the formulas and the reference, for random products", () => {
-    fc.assert(
+  it("gives the same costs and counts with the builder, the formulas and the reference, for random products", async () => {
+    await fc.assert(
       fc.property(product, (parts) => {
         const ref = bomReference(parts);
         const vexCells = bomVex(parts);

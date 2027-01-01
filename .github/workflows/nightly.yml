@@ -46,13 +46,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - uses: mark1russell7/template/.github/actions/pnpm-install@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       # The setup prints the seed. To repeat a failure, set FC_SEED to that seed.
       - run: pnpm --filter "$PACKAGE" run test
         env:
@@ -115,19 +115,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - uses: mark1russell7/template/.github/actions/pnpm-install@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       # Each record of the report names the CPU of the runner and the mode (packages/core/bench/measure.ts).
       - run: mkdir -p reports && node --input-type=module -e 'import { envLine } from "./packages/core/bench/measure.ts"; console.info(envLine("process"));' | tee reports/bench.txt
       # The times of the vitest bench are absolute times for this runner, and the report claims no ratio from them.
       - run: pnpm --filter @mark1russell7/vex run bench | tee -a reports/bench.txt
       # The two gates write their gate-run/1 records here, so each day main has a new read of each gate.
-      - uses: mark1russell7/template/.github/actions/gate-record@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+      - uses: mark1russell7/template/.github/actions/gate-record@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
         with:
           mode: start
       # The gate fails when Vex is much slower than the hand-written loops (bench/gate.ts gives the limits).
@@ -149,8 +149,8 @@ jobs:
       # fails only when the module does not give the route of ireko. The time does not make it fail.
       - if: ${{ !cancelled() }}
         run: BENCH_OUT=reports/avoid-speed.json node packages/pilots/bench/avoid-speed.ts | tee -a reports/bench.txt
-      # The shape of one node of ireko against its module. The step fails only when the module does not give the shape of
-      # ireko. The time does not make it fail.
+      # The gate of the shape of one node of ireko: its module takes at most 1.4 times the time of the code of ireko
+      # (COMPILE.MODULE.SHAPE.SPEED). A run with too much noise gives a warning and no verdict, and the step does not fail.
       - if: ${{ !cancelled() }}
         run: BENCH_OUT=reports/shape-speed.json node packages/pilots/bench/shape-speed.ts | tee -a reports/bench.txt
       - if: ${{ !cancelled() }}
@@ -166,7 +166,7 @@ jobs:
             reports/shape-speed.json
       # A gate that blocks also keeps its record.
       - if: always()
-        uses: mark1russell7/template/.github/actions/gate-record@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+        uses: mark1russell7/template/.github/actions/gate-record@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
         with:
           mode: upload
 
@@ -181,13 +181,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - uses: mark1russell7/template/.github/actions/pnpm-install@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - name: Typecheck with the next TypeScript
         run: |
           for p in core domains testkit compiler; do

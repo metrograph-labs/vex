@@ -42,8 +42,8 @@ function layersFrom(g: Digraph): number[] {
 }
 
 describe("the searches of DigraphDomain against hand code", () => {
-  it("DIGRAPH.DFS: the back arcs give the same layers as the depth-first search of ireko", () => {
-    fc.assert(
+  it("DIGRAPH.DFS: the back arcs give the same layers as the depth-first search of ireko", async () => {
+    await fc.assert(
       fc.property(GRAPH, (g) => {
         expect(layersFrom(g)).toEqual(layersOf(g.nodes, g.froms.map((from, i) => ({ from, to: g.tos[i] ?? 0 }))));
       }),
@@ -51,8 +51,8 @@ describe("the searches of DigraphDomain against hand code", () => {
     );
   });
 
-  it("DIGRAPH.DFS: the order and the parents agree, and an arc goes to a node that finishes earlier if it is not a back arc", () => {
-    fc.assert(
+  it("DIGRAPH.DFS: the order and the parents agree, and an arc goes to a node that finishes earlier if it is not a back arc", async () => {
+    await fc.assert(
       fc.property(GRAPH, (g) => {
         const [order, finished, parents, back] = ["order", "finished", "parents", "back"].map((part) => numbers(depthFirst.fn(g, part))) as [number[], number[], number[], number[]];
         const nodes = Array.from({ length: g.nodes }, (_, n) => n);
@@ -66,8 +66,8 @@ describe("the searches of DigraphDomain against hand code", () => {
     );
   });
 
-  it("DIGRAPH.ASTAR DIGRAPH.ASTAR.ESTIMATES: gives the cheapest path for each estimate that is not over the true cost", () => {
-    fc.assert(
+  it("DIGRAPH.ASTAR DIGRAPH.ASTAR.ESTIMATES: gives the cheapest path for each estimate that is not over the true cost", async () => {
+    await fc.assert(
       fc.property(GRAPH, fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { minLength: 9, maxLength: 9 }), (g, shares) => {
         const goal = g.nodes - 1;
         const costs = costsTo(g, goal);
@@ -84,8 +84,8 @@ describe("the searches of DigraphDomain against hand code", () => {
     );
   });
 
-  it("DIGRAPH.ERRORS: a goal with no path from the start throws, and each other goal has a path", () => {
-    fc.assert(
+  it("DIGRAPH.ERRORS: a goal with no path from the start throws, and each other goal has a path", async () => {
+    await fc.assert(
       fc.property(GRAPH, (g) => {
         const goal = g.nodes - 1;
         const reached = Number.isFinite(costsTo(g, goal)[0]);

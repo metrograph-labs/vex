@@ -6,70 +6,97 @@
 
 ## . (build/index.d.ts): names
 
-Angle: build/index.d.ts#Angle
-AngleDomain: build/index.d.ts#AngleDomain
-AngleOps: build/index.d.ts#AngleOps
-BoolDomain: build/index.d.ts#BoolDomain
-BoolOps: build/index.d.ts#BoolOps
-Color: build/index.d.ts#Color
-ColorDomain: build/index.d.ts#ColorDomain
-ColorOps: build/index.d.ts#ColorOps
-DateDomain: build/index.d.ts#DateDomain
-DateOps: build/index.d.ts#DateOps
-DepthFirstPart: build/index.d.ts#DepthFirstPart
-Digraph: build/index.d.ts#Digraph
-DigraphDomain: build/index.d.ts#DigraphDomain
-DigraphOps: build/index.d.ts#DigraphOps
-Fn: build/index.d.ts#Fn
-FnDomain: build/index.d.ts#FnDomain
-FnOps: build/index.d.ts#FnOps
-Insets: build/index.d.ts#Insets
-InsetsDomain: build/index.d.ts#InsetsDomain
-InsetsOps: build/index.d.ts#InsetsOps
-JsonDomain: build/index.d.ts#JsonDomain
-JsonFieldSchema: build/index.d.ts#JsonFieldSchema
-JsonItemKind: build/index.d.ts#JsonItemKind
-JsonKind: build/index.d.ts#JsonKind
-JsonLeaf: build/index.d.ts#JsonLeaf
-JsonOps: build/index.d.ts#JsonOps
-JsonValue: build/index.d.ts#JsonValue
-LiftedNDVectorDomain: build/index.d.ts#LiftedNDVectorDomain
-LiftedNDVectorOps: build/index.d.ts#LiftedNDVectorOps
-LocalDate: build/index.d.ts#LocalDate
-MAX_DAYS: build/index.d.ts#MAX_DAYS
-Maybe: build/index.d.ts#Maybe
-MaybeDomain: build/index.d.ts#MaybeDomain
-MaybeOps: build/index.d.ts#MaybeOps
-NDVector: build/index.d.ts#NDVector
-NDVectorDomain: build/index.d.ts#NDVectorDomain
-NDVectorOps: build/index.d.ts#NDVectorOps
-NumDomain: build/index.d.ts#NumDomain
-NumOps: build/index.d.ts#NumOps
-NumRecord: build/index.d.ts#NumRecord
-NumRecordDomain: build/index.d.ts#NumRecordDomain
-NumRecordOps: build/index.d.ts#NumRecordOps
-SCHEMA_DOMAINS: build/index.d.ts#SCHEMA_DOMAINS
-SCHEMA_PROGRAM: build/index.d.ts#SCHEMA_PROGRAM
-TextDomain: build/index.d.ts#TextDomain
-TextOps: build/index.d.ts#TextOps
-Vec2: build/index.d.ts#Vec2
-Vec2Domain: build/index.d.ts#Vec2Domain
-Vec2Ops: build/index.d.ts#Vec2Ops
-XY: build/index.d.ts#XY
-XYDomain: build/index.d.ts#XYDomain
-XYOps: build/index.d.ts#XYOps
-schemaOf: build/index.d.ts#schemaOf
+Angle: .#Angle
+AngleDomain: .#AngleDomain
+AngleOps: .#AngleOps
+BoolDomain: .#BoolDomain
+BoolOps: .#BoolOps
+Color: .#Color
+ColorDomain: .#ColorDomain
+ColorOps: .#ColorOps
+DateDomain: .#DateDomain
+DateOps: .#DateOps
+DepthFirstPart: .#DepthFirstPart
+Digraph: .#Digraph
+DigraphDomain: .#DigraphDomain
+DigraphOps: .#DigraphOps
+Fn: .#Fn
+FnDomain: .#FnDomain
+FnOps: .#FnOps
+Insets: .#Insets
+InsetsDomain: .#InsetsDomain
+InsetsOps: .#InsetsOps
+JsonDomain: .#JsonDomain
+JsonFieldSchema: .#JsonFieldSchema
+JsonItemKind: .#JsonItemKind
+JsonKind: .#JsonKind
+JsonLeaf: .#JsonLeaf
+JsonOps: .#JsonOps
+JsonValue: .#JsonValue
+LiftedNDVectorDomain: .#LiftedNDVectorDomain
+LiftedNDVectorOps: .#LiftedNDVectorOps
+LocalDate: .#LocalDate
+MAX_DAYS: .#MAX_DAYS
+Maybe: .#Maybe
+MaybeDomain: .#MaybeDomain
+MaybeOps: .#MaybeOps
+NDVector: .#NDVector
+NDVectorDomain: .#NDVectorDomain
+NDVectorOps: .#NDVectorOps
+NumDomain: .#NumDomain
+NumOps: .#NumOps
+NumRecord: .#NumRecord
+NumRecordDomain: .#NumRecordDomain
+NumRecordOps: .#NumRecordOps
+SCHEMA_DOMAINS: .#SCHEMA_DOMAINS
+SCHEMA_PROGRAM: .#SCHEMA_PROGRAM
+TextDomain: .#TextDomain
+TextOps: .#TextOps
+Vec2: .#Vec2
+Vec2Domain: .#Vec2Domain
+Vec2Ops: .#Vec2Ops
+XY: .#XY
+XYDomain: .#XYDomain
+XYOps: .#XYOps
+schemaOf: .#schemaOf
 
 ## ./quantity (build/quantity.d.ts): names
 
 type Quantity: @mark1russell7/quantity#Quantity (external)
-QuantityDomain: build/quantity.d.ts#QuantityDomain
-QuantityOps: build/quantity.d.ts#QuantityOps
-isQuantityValue: build/quantity.d.ts#isQuantityValue
+QuantityDomain: ./quantity#QuantityDomain
+QuantityOps: ./quantity#QuantityOps
+isQuantityValue: ./quantity#isQuantityValue
+
+## ./structure (build/structure.d.ts): names
+
+type AnyDomainStructures: ./structure#AnyDomainStructures
+type Binary: ./structure#Binary
+type Carrier: ./structure#Carrier
+type Claims: ./structure#Claims
+type CodecLaw: ./structure#CodecLaw
+type CodecStructure: ./structure#CodecStructure
+type Constant: ./structure#Constant
+type Decoded: ./structure#Decoded
+type DomainStructures: ./structure#DomainStructures
+type Draw: ./structure#Draw
+type Mapping: ./structure#Mapping
+type MonadLaw: ./structure#MonadLaw
+type MonadStructure: ./structure#MonadStructure
+type OperationLaw: ./structure#OperationLaw
+type OperationStructure: ./structure#OperationStructure
+type OrderLaw: ./structure#OrderLaw
+type OrderStructure: ./structure#OrderStructure
+type Refutation: ./structure#Refutation
+type RingLaw: ./structure#RingLaw
+type RingStructure: ./structure#RingStructure
+type Structure: ./structure#Structure
+TYPES: ./structure#TYPES
+type Tolerance: ./structure#Tolerance
+WITHOUT_STRUCTURE: ./structure#WITHOUT_STRUCTURE
 
 ## Declarations
 
-### build/index.d.ts#Angle
+### .#Angle
 export declare class Angle {
   readonly radians: number;
   constructor(radians: number);
@@ -86,16 +113,16 @@ export declare class Angle {
   toString(): string;
 }
 
-### build/index.d.ts#AngleDomain
+### .#AngleDomain
 export declare const AngleDomain: Domain<"Angle", Angle, AngleOps>;
 
-### build/index.d.ts#AngleOps
+### .#AngleOps
 export type AngleOps = OpTable<Angle, "add" | "subtract" | "scale" | "normalize" | "toVec2" | "sin" | "cos" | "degrees", "add" | "subtract">;
 
-### build/index.d.ts#BoolDomain
+### .#BoolDomain
 export declare const BoolDomain: Domain<"Bool", boolean, BoolOps>;
 
-### build/index.d.ts#BoolOps
+### .#BoolOps
 export type BoolOps = {
   readonly and: FnOp<boolean, BoolFn2>;
   readonly or: FnOp<boolean, BoolFn2>;
@@ -104,7 +131,7 @@ export type BoolOps = {
   readonly eq: FnOp<boolean, BoolFn2>;
 };
 
-### build/index.d.ts#Color
+### .#Color
 export declare class Color {
   readonly r: number;
   readonly g: number;
@@ -128,22 +155,22 @@ export declare class Color {
   toString(): string;
 }
 
-### build/index.d.ts#ColorDomain
+### .#ColorDomain
 export declare const ColorDomain: Domain<"Color", Color, ColorOps>;
 
-### build/index.d.ts#ColorOps
+### .#ColorOps
 export type ColorOps = OpTable<Color, "add" | "multiply" | "clamp" | "mix" | "luminance" | "relativeLuminance" | "contrast" | "equals">;
 
-### build/index.d.ts#DateDomain
+### .#DateDomain
 export declare const DateDomain: Domain<"Date", LocalDate, DateOps>;
 
-### build/index.d.ts#DateOps
+### .#DateOps
 export type DateOps = OpTable<LocalDate, "add" | "subtract" | "addMonths" | "endOfMonth" | "year" | "month" | "day" | "weekday" | "gt" | "gte" | "lt" | "lte" | "eq">;
 
-### build/index.d.ts#DepthFirstPart
+### .#DepthFirstPart
 export type DepthFirstPart = "order" | "finished" | "parents" | "back";
 
-### build/index.d.ts#Digraph
+### .#Digraph
 export interface Digraph {
   readonly nodes: number;
   readonly froms: readonly number[];
@@ -151,10 +178,10 @@ export interface Digraph {
   readonly costs?: readonly number[];
 }
 
-### build/index.d.ts#DigraphDomain
+### .#DigraphDomain
 export declare const DigraphDomain: Domain<"Digraph", Digraph, DigraphOps>;
 
-### build/index.d.ts#DigraphOps
+### .#DigraphOps
 export type DigraphOps = {
   readonly from: FnOp<Digraph, (g: Digraph, arc: number) => number>;
   readonly to: FnOp<Digraph, (g: Digraph, arc: number) => number>;
@@ -163,20 +190,20 @@ export type DigraphOps = {
   readonly aStar: FnOp<Digraph, (g: Digraph, start: number, goal: number, estimates: unknown) => VexList<number>>;
 };
 
-### build/index.d.ts#Fn
+### .#Fn
 export declare class Fn {
   readonly fn: (...args: never[]) => unknown;
   constructor(fn: (...args: never[]) => unknown);
   invoke(...args: readonly unknown[]): unknown;
 }
 
-### build/index.d.ts#FnDomain
+### .#FnDomain
 export declare const FnDomain: Domain<"Fn", Fn, FnOps>;
 
-### build/index.d.ts#FnOps
+### .#FnOps
 export type FnOps = OpTable<Fn, "invoke">;
 
-### build/index.d.ts#Insets
+### .#Insets
 export interface Insets {
   readonly startX: number;
   readonly startY: number;
@@ -184,10 +211,10 @@ export interface Insets {
   readonly endY: number;
 }
 
-### build/index.d.ts#InsetsDomain
+### .#InsetsDomain
 export declare const InsetsDomain: Domain<"Insets", Insets, InsetsOps>;
 
-### build/index.d.ts#InsetsOps
+### .#InsetsOps
 export type InsetsOps = {
   readonly startX: FnOp<Insets, InsetsNum1>;
   readonly startY: FnOp<Insets, InsetsNum1>;
@@ -203,30 +230,30 @@ export type InsetsOps = {
   readonly scale: FnOp<Insets, (a: Insets, k: number) => Insets>;
 };
 
-### build/index.d.ts#JsonDomain
+### .#JsonDomain
 export declare const JsonDomain: Domain<"Json", JsonValue, JsonOps>;
 
-### build/index.d.ts#JsonFieldSchema
+### .#JsonFieldSchema
 export interface JsonFieldSchema {
   readonly path: string;
   readonly kinds: readonly string[];
   readonly count: number;
 }
 
-### build/index.d.ts#JsonItemKind
+### .#JsonItemKind
 export type JsonItemKind = JsonKind | "null";
 
-### build/index.d.ts#JsonKind
+### .#JsonKind
 export type JsonKind = "boolean" | "number" | "string" | "array" | "object";
 
-### build/index.d.ts#JsonLeaf
+### .#JsonLeaf
 export interface JsonLeaf {
   readonly path: string;
   readonly kind: JsonItemKind;
   readonly value?: unknown;
 }
 
-### build/index.d.ts#JsonOps
+### .#JsonOps
 export type JsonOps = {
   readonly kind: FnOp<JsonValue, (v: JsonValue) => JsonKind>;
   readonly kinds: FnOp<JsonValue, (c: JsonValue) => readonly JsonItemKind[]>;
@@ -235,18 +262,18 @@ export type JsonOps = {
   readonly leaves: FnOp<JsonValue, (o: JsonValue, depth: number) => readonly JsonLeaf[]>;
 };
 
-### build/index.d.ts#JsonValue
+### .#JsonValue
 export type JsonValue = string | number | boolean | readonly unknown[] | {
   readonly [key: string]: unknown;
 };
 
-### build/index.d.ts#LiftedNDVectorDomain
+### .#LiftedNDVectorDomain
 export declare const LiftedNDVectorDomain: Domain<"NDVector(lifted)", NDVector, LiftedNDVectorOps>;
 
-### build/index.d.ts#LiftedNDVectorOps
+### .#LiftedNDVectorOps
 export type LiftedNDVectorOps = OpTable<NDVector, NDOpNames, "add" | "subtract" | "multiply" | "dot">;
 
-### build/index.d.ts#LocalDate
+### .#LocalDate
 export declare class LocalDate {
   readonly days: number;
   constructor(days: number);
@@ -268,10 +295,10 @@ export declare class LocalDate {
   toString(): string;
 }
 
-### build/index.d.ts#MAX_DAYS
+### .#MAX_DAYS
 export declare const MAX_DAYS = 1e8;
 
-### build/index.d.ts#Maybe
+### .#Maybe
 export declare class Maybe<T> {
   private constructor();
   static top<T>(value: T): Maybe<T>;
@@ -283,13 +310,13 @@ export declare class Maybe<T> {
   valueOr<U>(fallback: U): T | U;
 }
 
-### build/index.d.ts#MaybeDomain
+### .#MaybeDomain
 export declare const MaybeDomain: Domain<"Maybe", Maybe<unknown>, MaybeOps>;
 
-### build/index.d.ts#MaybeOps
+### .#MaybeOps
 export type MaybeOps = OpTable<Maybe<unknown>, "isTop" | "isBottom" | "map" | "chain" | "valueOr">;
 
-### build/index.d.ts#NDVector
+### .#NDVector
 export declare class NDVector<K extends string = string> {
   readonly c: Readonly<Record<K, number>>;
   constructor(c: Readonly<Record<K, number>>);
@@ -319,16 +346,16 @@ export declare class NDVector<K extends string = string> {
   toString(): string;
 }
 
-### build/index.d.ts#NDVectorDomain
+### .#NDVectorDomain
 export declare const NDVectorDomain: Domain<"NDVector", NDVector, NDVectorOps>;
 
-### build/index.d.ts#NDVectorOps
+### .#NDVectorOps
 export type NDVectorOps = OpTable<NDVector, NDOpNames>;
 
-### build/index.d.ts#NumDomain
+### .#NumDomain
 export declare const NumDomain: Domain<"Num", number, NumOps>;
 
-### build/index.d.ts#NumOps
+### .#NumOps
 export type NumOps = {
   readonly add: FnOp<number, NumFn2>;
   readonly subtract: FnOp<number, NumFn2>;
@@ -364,27 +391,27 @@ export type NumOps = {
   readonly eq: FnOp<number, NumTest>;
 };
 
-### build/index.d.ts#NumRecord
+### .#NumRecord
 export type NumRecord = Readonly<Record<string, number>>;
 
-### build/index.d.ts#NumRecordDomain
+### .#NumRecordDomain
 export declare const NumRecordDomain: Domain<"NumRecord", NumRecord, NumRecordOps>;
 
-### build/index.d.ts#NumRecordOps
+### .#NumRecordOps
 export type NumRecordOps = {
   readonly toNDVector: FnOp<NumRecord, (r: NumRecord) => NDVector>;
 };
 
-### build/index.d.ts#SCHEMA_DOMAINS
+### .#SCHEMA_DOMAINS
 export declare const SCHEMA_DOMAINS: readonly AnyDomain[];
 
-### build/index.d.ts#SCHEMA_PROGRAM
+### .#SCHEMA_PROGRAM
 export declare const SCHEMA_PROGRAM: Expr;
 
-### build/index.d.ts#TextDomain
+### .#TextDomain
 export declare const TextDomain: Domain<"Text", string, TextOps>;
 
-### build/index.d.ts#TextOps
+### .#TextOps
 export type TextOps = {
   readonly concat: FnOp<string, (a: string, b: unknown) => string>;
   readonly length: FnOp<string, (a: string) => number>;
@@ -399,7 +426,7 @@ export type TextOps = {
   readonly eq: FnOp<string, (a: string, b: string) => boolean>;
 };
 
-### build/index.d.ts#Vec2
+### .#Vec2
 export declare class Vec2 {
   readonly x: number;
   readonly y: number;
@@ -460,25 +487,25 @@ export declare class Vec2 {
   toString(): string;
 }
 
-### build/index.d.ts#Vec2Domain
+### .#Vec2Domain
 export declare const Vec2Domain: Domain<"Vec2", Vec2, Vec2Ops>;
 
-### build/index.d.ts#Vec2Ops
+### .#Vec2Ops
 export type Vec2Ops = OpTable<Vec2, Vec2OpNames, "add" | "subtract" | "multiply" | "divide" | "min" | "max" | "select"> & {
   readonly x: FnOp<Vec2, (v: Vec2) => number>;
   readonly y: FnOp<Vec2, (v: Vec2) => number>;
 };
 
-### build/index.d.ts#XY
+### .#XY
 export interface XY {
   readonly x: number;
   readonly y: number;
 }
 
-### build/index.d.ts#XYDomain
+### .#XYDomain
 export declare const XYDomain: Domain<"XY", XY, XYOps>;
 
-### build/index.d.ts#XYOps
+### .#XYOps
 export type XYOps = {
   readonly x: FnOp<XY, XYNum1>;
   readonly y: FnOp<XY, XYNum1>;
@@ -509,13 +536,13 @@ export type XYOps = {
   readonly equals: FnOp<XY, (a: XY, b: XY) => boolean>;
 };
 
-### build/index.d.ts#schemaOf
+### .#schemaOf
 export declare function schemaOf(docs: readonly unknown[]): readonly JsonFieldSchema[];
 
-### build/quantity.d.ts#QuantityDomain
+### ./quantity#QuantityDomain
 export declare const QuantityDomain: Domain<"Quantity", Quantity$1, QuantityOps>;
 
-### build/quantity.d.ts#QuantityOps
+### ./quantity#QuantityOps
 export type QuantityOps = {
   readonly value: FnOp<Quantity$1, (a: Quantity$1) => number>;
   readonly unit: FnOp<Quantity$1, (a: Quantity$1) => string>;
@@ -539,5 +566,178 @@ export type QuantityOps = {
   readonly eq: FnOp<Quantity$1, QTest>;
 };
 
-### build/quantity.d.ts#isQuantityValue
+### ./quantity#isQuantityValue
 export declare const isQuantityValue: (u: unknown) => u is Quantity$1;
+
+### ./structure#AnyDomainStructures
+type AnyDomainStructures = DomainStructures<any>;
+
+### ./structure#Binary
+interface Binary<A, B, R> {
+  readonly name: string;
+  readonly symbol: string;
+  readonly arity: 2;
+  readonly apply: (a: A, b: B) => R;
+}
+
+### ./structure#Carrier
+interface Carrier<T> {
+  readonly name: string;
+  readonly description: string;
+  readonly exact: true;
+  readonly equals: (a: T, b: T) => boolean;
+  readonly contains: (a: T) => boolean;
+  readonly sample: (random: Draw) => T;
+  readonly show: (a: T) => string;
+  readonly elements?: readonly T[];
+}
+
+### ./structure#Claims
+type Claims<L extends string> = { readonly [K in L]?: true; };
+
+### ./structure#CodecLaw
+type CodecLaw = "encodesToJson" | "decodesBack" | "refusesForeign";
+
+### ./structure#CodecStructure
+interface CodecStructure<T> {
+  readonly level: "codec";
+  readonly name: string;
+  readonly carrier: Carrier<T>;
+  readonly encode: Mapping<T, unknown>;
+  readonly decode: Mapping<unknown, Decoded<T>>;
+  readonly foreign: readonly unknown[];
+  readonly claims: Claims<CodecLaw>;
+}
+
+### ./structure#Constant
+interface Constant<T> {
+  readonly name: string;
+  readonly symbol: string;
+  readonly arity: 0;
+  readonly value: T;
+}
+
+### ./structure#Decoded
+type Decoded<T> = {
+  readonly tag: "ok";
+  readonly value: T;
+} | {
+  readonly tag: "err";
+  readonly error: string;
+};
+
+### ./structure#DomainStructures
+interface DomainStructures<T> {
+  readonly name: string;
+  readonly domain: Carrier<T>;
+  readonly codecs: readonly CodecStructure<T>[];
+  readonly structures: readonly Structure<T>[];
+  readonly maps: readonly [];
+  readonly tolerances: readonly Tolerance<T>[];
+}
+
+### ./structure#Draw
+interface Draw {
+  readonly int: (min: number, max: number) => number;
+  readonly chance: (p: number) => boolean;
+  readonly pick: <T>(items: readonly T[]) => T;
+}
+
+### ./structure#Mapping
+interface Mapping<A, B> {
+  readonly name: string;
+  readonly symbol: string;
+  readonly arity: 1;
+  readonly apply: (a: A) => B;
+}
+
+### ./structure#MonadLaw
+type MonadLaw = "mapIdentity" | "mapComposition" | "unitLeft" | "unitRight" | "flatMapAssociative" | "mapAgrees";
+
+### ./structure#MonadStructure
+interface MonadStructure<C, A> {
+  readonly level: "monad";
+  readonly name: string;
+  readonly carrier: Carrier<C>;
+  readonly element: Carrier<A>;
+  readonly map: Binary<C, (a: A) => A, C>;
+  readonly of: Mapping<A, C>;
+  readonly flatMap: Binary<C, (a: A) => C, C>;
+  readonly functions: readonly Mapping<A, A>[];
+  readonly arrows: readonly Mapping<A, C>[];
+  readonly claims: Claims<MonadLaw>;
+}
+
+### ./structure#OperationLaw
+type OperationLaw = "closed" | "associative" | "commutative" | "idempotent" | "leftIdentity" | "rightIdentity" | "inverseClosed" | "leftInverse" | "rightInverse";
+
+### ./structure#OperationStructure
+interface OperationStructure<T> {
+  readonly level: "magma" | "unital-magma" | "semigroup" | "monoid" | "group";
+  readonly name: string;
+  readonly carrier: Carrier<T>;
+  readonly op: Binary<T, T, T>;
+  readonly identity?: Constant<T>;
+  readonly inverse?: Mapping<T, T>;
+  readonly claims: Claims<OperationLaw>;
+  readonly refuted?: readonly Refutation<T, OperationLaw>[];
+}
+
+### ./structure#OrderLaw
+type OrderLaw = "reflexive" | "antisymmetric" | "transitive" | "total" | "meetAgrees" | "joinAgrees" | "meetAbsorbs" | "joinAbsorbs" | "distributive";
+
+### ./structure#OrderStructure
+interface OrderStructure<T> {
+  readonly level: "order" | "lattice" | "bounded-lattice";
+  readonly name: string;
+  readonly carrier: Carrier<T>;
+  readonly leq: Binary<T, T, boolean>;
+  readonly meet?: OperationStructure<T>;
+  readonly join?: OperationStructure<T>;
+  readonly claims: Claims<OrderLaw>;
+  readonly refuted?: readonly Refutation<T, OrderLaw>[];
+}
+
+### ./structure#Refutation
+interface Refutation<T, L extends string> {
+  readonly law: L;
+  readonly arguments: readonly T[];
+  readonly note: string;
+}
+
+### ./structure#RingLaw
+type RingLaw = "leftDistributive" | "rightDistributive";
+
+### ./structure#RingStructure
+interface RingStructure<T> {
+  readonly level: "ring";
+  readonly name: string;
+  readonly carrier: Carrier<T>;
+  readonly additive: OperationStructure<T>;
+  readonly multiplicative: OperationStructure<T>;
+  readonly claims: Claims<RingLaw>;
+}
+
+### ./structure#Structure
+type Structure<T> = OperationStructure<T> | RingStructure<T> | OrderStructure<T> | MonadStructure<T, number>;
+
+### ./structure#TYPES
+export declare const TYPES: readonly AnyDomainStructures[];
+
+### ./structure#Tolerance
+interface Tolerance<T> {
+  readonly law: "associative" | "commutative" | "leftDistributive";
+  readonly op: Binary<T, T, T>;
+  readonly over?: Binary<T, T, T>;
+  readonly tolerance: number;
+  readonly scale: "sum" | "product" | "products";
+  readonly parts: (a: T) => ReadonlyMap<string, number>;
+  readonly sample: (random: Draw) => T;
+  readonly note: string;
+}
+
+### ./structure#WITHOUT_STRUCTURE
+export declare const WITHOUT_STRUCTURE: readonly {
+  readonly name: string;
+  readonly reason: string;
+}[];

@@ -11,18 +11,20 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
     "fallback-share": "node bench/fallback-share.ts",
     "module-cost": "node bench/module-cost.ts",
+    "module-cost-day": "node bench/module-cost-day.ts",
     "share-record": "node bench/share-record.ts"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "^7.0.0",
+    "@mark1russell7/cue": "^9.0.0",
     "@mark1russell7/rigor-bench": "^0.5.1",
     "@mark1russell7/rigor-statistics": "^0.2.11",
+    "@mark1russell7/rigor-testkit": "^0.3.14",
     "@mark1russell7/vex-compiler": "workspace:*",
     "@mark1russell7/vex-mcp": "workspace:*",
     "@mark1russell7/vex-testkit": "workspace:*",
     "@types/node": "^26.6.4",
     "@vex/sheet-app": "workspace:*",
-    "fast-check": "^4.10.2",
+    "fast-check": "^5.0.0",
     "ireko": "^0.2.11",
     "typescript": "^7.0.2",
     "vitest": "^5.0.3"

@@ -10,10 +10,10 @@ const VALUE_COLUMNS = TABLE_COLUMNS;
 const outcome = (r: ReturnType<typeof compileAst>): unknown => (r.ok ? { expr: r.expr, reads: r.reads } : { error: r.error.message });
 
 describe("properties of the formula language", () => {
-  it("FORMULA.HIGHLIGHT and FORMULA.ERROR: for each text, the highlighter keeps each character, and the compiler gives a result", () => {
+  it("FORMULA.HIGHLIGHT and FORMULA.ERROR: for each text, the highlighter keeps each character, and the compiler gives a result", async () => {
     const ctx: FormulaContext = { valueColumns: ["a", "b"], formulaColumns: ["f"] };
     const texty = fc.oneof(fc.string({ unit: "binary" }), fc.stringMatching(/^[=a-z0-9 +\-*/^&<>(),."[\]]{0,20}$/));
-    fc.assert(
+    await fc.assert(
       fc.property(texty, (text) => {
         expect(highlightFormula(text).map((p) => p.text).join("")).toBe(text);
         const r = compileFormula(text, ctx);
@@ -22,9 +22,9 @@ describe("properties of the formula language", () => {
     );
   });
 
-  it("FORMULA.ROUND-TRIP: the text of a syntax tree gives the same expression as the tree", () => {
+  it("FORMULA.ROUND-TRIP: the text of a syntax tree gives the same expression as the tree", async () => {
     const ctx: FormulaContext = { valueColumns: [...VALUE_COLUMNS], formulaColumns: ["f"] };
-    fc.assert(
+    await fc.assert(
       fc.property(arbAst([...VALUE_COLUMNS, "f"]), (ast) => {
         expect(outcome(compileFormula(printAst(ast), ctx))).toEqual(outcome(compileAst(ast, ctx)));
       }),
@@ -81,9 +81,9 @@ const inlineNames = (names: Names, name: string, by: Expr): Names => Object.from
 const hasCellWithAddress = (e: Expr): boolean => JSON.stringify(e).includes('"kind":"vex.cell"') && /"column":"f1","at":\[[^\]]/.test(JSON.stringify(e));
 
 describe("the sheet evaluation of compiled formulas", () => {
-  it("FORMULA.SHEET: a formula of value columns gives the result of the reference evaluator at each row", () => {
+  it("FORMULA.SHEET: a formula of value columns gives the result of the reference evaluator at each row", async () => {
     const ctx: FormulaContext = { valueColumns: [...VALUE_COLUMNS], formulaColumns: [] };
-    fc.assert(
+    await fc.assert(
       fc.property(arbTable, arbAst(VALUE_COLUMNS), (t, ast) => {
         const r = compileAst(ast, ctx);
         fc.pre(r.ok);
@@ -96,10 +96,10 @@ describe("the sheet evaluation of compiled formulas", () => {
     );
   });
 
-  it("FORMULA.SHEET: a read of a formula column gives the result of that formula, for a formula that does not read the origin", () => {
+  it("FORMULA.SHEET: a read of a formula column gives the result of that formula, for a formula that does not read the origin", async () => {
     const ctx1: FormulaContext = { valueColumns: [...VALUE_COLUMNS], formulaColumns: [] };
     const ctx2: FormulaContext = { valueColumns: [...VALUE_COLUMNS], formulaColumns: ["f1"] };
-    fc.assert(
+    await fc.assert(
       fc.property(arbTable, arbAst(VALUE_COLUMNS), arbAst([...VALUE_COLUMNS, "f1"]), (t, ast1, ast2) => {
         const f1 = compileAst(ast1, ctx1);
         const f2 = compileAst(ast2, ctx2);

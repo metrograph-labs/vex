@@ -11,15 +11,27 @@
  * - The noise cap is the cap of `processNoiseCap` when its decide rate is 0.95 or more. Else the entry has no cap. A model
  *   with marked jobs has at least the cap of `other`.
  * - (a) The limit is the worst job median plus the spread of the job medians, rounded up to 2 decimals. For `other`, the
- *   spread is the largest spread in one model, because the difference between two models is not noise.
+ *   spread is the spread between the models together with the spread in one model. A held-out check of the rules chose it: it
+ *   has the fewest false fails. The row catches less than the row of a model. `OTHER_RULES` in `derive-limits.ts` has the
+ *   numbers.
  * - (b) `maxSlow` is the smallest count L with P(Binomial(11, p) > L) under 1 %. Here p is the upper Wilson end (95 %) of
  *   the rate of reads above the slow line.
+ * - A row of `TWO_MODES` in `derive-limits.ts` has the field `modes`. Its reads have two groups, because the engine takes one
+ *   of two paths in each process. `limit` is the limit of the upper group. The gain comes from this limit, because a slower
+ *   engine moves the reads of both groups up. The lower limit is the cut and `maxUpper` is 10 of 11, so these two checks
+ *   add almost nothing. Reads that only go from the lower group to the upper group pass, as they do with one limit.
+ * - `shapes` has its own file, `shapes-jobs.json`: 13 jobs with the module of 2026-12-29 or later. Each limit is under the
+ *   goal of 1.4. The reads of `shapes` in `limit-jobs.json` end on 2026-12-20, and each of the 40 jobs fails now. The module
+ *   just before pull request 630 had medians of 1.16 to 1.43, so the limit 1.35 of `other` does not catch all of that gain.
+ *   Only the 9V74 has 5 jobs, so each other model takes `other`. More jobs give more rows. It has no noise cap (`NO_CAP`).
  * - `walk` has the limit 1 and no jobs: the fix must not cost time. Its check (b) is a record only.
  * - `schema` has the limit 0.6 and no jobs. Its second arm is the interpreter, not hand-written loops. The module took
  *   0.17 to 0.46 of the time of the interpreter on a busy machine on 2026-12-22. A module that loses its gain fails.
  *
  * - `default` has the limit 0.25 and no jobs. Its second arm is tier 1 (`compileTier1`), and its first arm is `evaluate`
  *   on the default path of `installTier2`. A program that stays in tier 1 has a ratio near 1, so it fails.
+ * - `shapesPlain` has the limit 1.4 and no jobs. It is the goal of the fusion, and not a derivation: the shapes module takes
+ *   at most 1.4 times the time of the hand code when both give arrays of bands.
  *
  * With 5 to 8 jobs for each model, some values of `maxSlow` are 5 or more, so their check (b) adds nothing to check (a).
  * More jobs make the Wilson interval narrower. To add jobs, give their logs to `derive-limits.ts` and copy the table that it
@@ -36,7 +48,7 @@ export const LIMITS = {
     "8573C": { limit: 1.52, slow: 1.52, maxSlow: 3, noiseCap: 0.0513 },
     "9V45": { limit: 1.52, slow: 1.52, maxSlow: 4, noiseCap: 0.0559 },
     "9V74": { limit: 1.64, slow: 1.64, maxSlow: 5, noiseCap: 0.0462 },
-    other: { limit: 1.67, slow: 1.94, maxSlow: 2, noiseCap: 0.0513 },
+    other: { limit: 1.94, slow: 1.94, maxSlow: 2, noiseCap: 0.0513 },
   },
   life: {
     "7763": { limit: 1.25, slow: 1.25, maxSlow: 3 },
@@ -45,7 +57,7 @@ export const LIMITS = {
     "8573C": { limit: 1.56, slow: 1.56, maxSlow: 3, noiseCap: 0.0579 },
     "9V45": { limit: 1.29, slow: 1.29, maxSlow: 3, noiseCap: 0.061 },
     "9V74": { limit: 1.2, slow: 1.2, maxSlow: 4, noiseCap: 0.0508 },
-    other: { limit: 1.31, slow: 1.37, maxSlow: 2, noiseCap: 0.0579 },
+    other: { limit: 1.4, slow: 1.4, maxSlow: 2, noiseCap: 0.0579 },
   },
   linked: {
     "7763": { limit: 1.75, slow: 1.75, maxSlow: 4, noiseCap: 0.0733 },
@@ -53,8 +65,8 @@ export const LIMITS = {
     "6975P-C": { limit: 1.95, slow: 1.95, maxSlow: 2, noiseCap: 0.0944 },
     "8573C": { limit: 1.98, slow: 1.98, maxSlow: 3, noiseCap: 0.0944 },
     "9V45": { limit: 1.73, slow: 1.73, maxSlow: 3, noiseCap: 0.0835 },
-    "9V74": { limit: 1.88, slow: 1.88, maxSlow: 3 },
-    other: { limit: 1.87, slow: 1.91, maxSlow: 2, noiseCap: 0.0944 },
+    "9V74": { limit: 1.89, slow: 1.89, maxSlow: 3, modes: { cut: 1.76, lower: 1.76, maxUpper: 10 } },
+    other: { limit: 1.95, slow: 1.95, maxSlow: 2, noiseCap: 0.0944 },
   },
   nested: {
     "7763": { limit: 1.79, slow: 1.79, maxSlow: 7, noiseCap: 0.0929 },
@@ -63,7 +75,7 @@ export const LIMITS = {
     "8573C": { limit: 1.7, slow: 1.7, maxSlow: 5, noiseCap: 0.1186 },
     "9V45": { limit: 1.75, slow: 1.75, maxSlow: 4, noiseCap: 0.147 },
     "9V74": { limit: 1.85, slow: 1.85, maxSlow: 4, noiseCap: 0.1288 },
-    other: { limit: 1.85, slow: 1.99, maxSlow: 2, noiseCap: 0.1061 },
+    other: { limit: 1.99, slow: 1.99, maxSlow: 2, noiseCap: 0.1061 },
   },
   tree: {
     "7763": { limit: 0.58, slow: 0.58, maxSlow: 4, noiseCap: 0.1166 },
@@ -72,16 +84,11 @@ export const LIMITS = {
     "8573C": { limit: 0.64, slow: 0.64, maxSlow: 3, noiseCap: 0.1378 },
     "9V45": { limit: 0.61, slow: 0.61, maxSlow: 3, noiseCap: 0.1138 },
     "9V74": { limit: 0.6, slow: 0.6, maxSlow: 3, noiseCap: 0.105 },
-    other: { limit: 0.62, slow: 0.68, maxSlow: 2, noiseCap: 0.1054 },
+    other: { limit: 0.7, slow: 0.7, maxSlow: 2, noiseCap: 0.1054 },
   },
   shapes: {
-    "7763": { limit: 1.67, slow: 1.67, maxSlow: 7, noiseCap: 0.6529 },
-    "6973P-C": { limit: 1.99, slow: 1.99, maxSlow: 2, noiseCap: 0.5378 },
-    "6975P-C": { limit: 1.84, slow: 1.84, maxSlow: 3, noiseCap: 0.5378 },
-    "8573C": { limit: 2.02, slow: 2.02, maxSlow: 3, noiseCap: 0.5469 },
-    "9V45": { limit: 1.68, slow: 1.68, maxSlow: 5, noiseCap: 0.2605 },
-    "9V74": { limit: 1.92, slow: 1.92, maxSlow: 3 },
-    other: { limit: 1.92, slow: 1.92, maxSlow: 2, noiseCap: 0.5378 },
+    "9V74": { limit: 1.18, slow: 1.18, maxSlow: 4 },
+    other: { limit: 1.35, slow: 1.35, maxSlow: 2 },
   },
   share: {
     "7763": { limit: 2.02, slow: 2.02, maxSlow: 6 },
@@ -90,15 +97,16 @@ export const LIMITS = {
     "8573C": { limit: 2.03, slow: 2.03, maxSlow: 6, noiseCap: 0.0576 },
     "9V45": { limit: 2.03, slow: 2.03, maxSlow: 5, noiseCap: 0.1113 },
     "9V74": { limit: 2.01, slow: 2.01, maxSlow: 5, noiseCap: 0.0431 },
-    other: { limit: 2.08, slow: 2.11, maxSlow: 3, noiseCap: 0.0409 },
+    other: { limit: 2.14, slow: 2.14, maxSlow: 2, noiseCap: 0.0409 },
   },
   walk: { other: { limit: 1, slow: 1 } },
   schema: { other: { limit: 0.6, slow: 0.6 } },
   default: { other: { limit: 0.25, slow: 0.25 } },
+  shapesPlain: { other: { limit: 1.4, slow: 1.4 } },
 } as const satisfies Readonly<Record<string, Readonly<Record<string, ProcessLimits>> & { readonly other: ProcessLimits }>>;
 
 /** The name of a case of the limits. */
 export type LimitCase = keyof typeof LIMITS;
 
 /** The cases with no jobs. Their limits are a rule, not a derivation. */
-export const RULE_CASES: readonly LimitCase[] = ["walk", "schema", "default"];
+export const RULE_CASES: readonly LimitCase[] = ["walk", "schema", "default", "shapesPlain"];

@@ -78,8 +78,8 @@ describe("the text of a chain", () => {
 });
 
 describe("the builder model test (QUALITY-PLAN §4.1)", () => {
-  it("a random chain of builder calls gives the result of the model at each key", () => {
-    fc.assert(
+  it("a random chain of builder calls gives the result of the model at each key", async () => {
+    await fc.assert(
       fc.property(caseArb, ([s, chain]) => {
         const built = runChain(chain, rootOf(s));
         const expected = modelChain(chain);

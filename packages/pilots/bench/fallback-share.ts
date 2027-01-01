@@ -84,7 +84,7 @@ function text(report: ShareReport): string {
 }
 
 const start = performance.now();
-const report = measureShare(shareCases({ seed, scale }), { sites });
+const report = await measureShare(shareCases({ seed, scale }), { sites });
 const ms = performance.now() - start;
 console.log(text(report));
 console.log(`\nThe measurement took ${(ms / 1000).toFixed(1)} s. The records are in ${out}.`);

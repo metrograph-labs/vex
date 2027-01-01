@@ -12,14 +12,14 @@ npm install --save-dev @mark1russell7/vex-testkit fast-check
 
 ## Check the laws of a domain
 
-An op can declare laws, for example `commutative` and `associative`. `checkLaws` tests each law with random values:
+An op can declare laws, for example `commutative` and `associative`. `checkLaws` tests each law with random values, and gives a promise:
 
 ```ts doctest
 import { checkLaws } from "@mark1russell7/vex-testkit";
 import { NumDomain } from "@mark1russell7/vex-domains";
 import * as fc from "fast-check";
 
-const failed = checkLaws(NumDomain, { arb: fc.integer({ min: -1000, max: 1000 }), numRuns: 50 }).filter((r) => !r.ok);
+const failed = (await checkLaws(NumDomain, { arb: fc.integer({ min: -1000, max: 1000 }), numRuns: 50 })).filter((r) => !r.ok);
 failed; // => []
 ```
 
@@ -27,8 +27,8 @@ failed; // => []
 
 | Export | What it does |
 |---|---|
-| `checkLaws(domain, { arb, eq, numRuns })` | Tests each declared law, and gives one result for each law |
-| `assertLaws(domain, options)` | Throws an error that lists each failed law |
+| `checkLaws(domain, { arb, eq, numRuns })` | Tests each declared law, and gives a promise of one result for each law |
+| `assertLaws(domain, options)` | Rejects with an error that lists each failed law |
 | `arbSpace`, `arbExpr`, `arbOrigin`, `arbTreeInput` | Arbitraries for random spaces and programs |
 | `arbNumberSpace`, `arbNumberExpr` | Programs over numbers that most often give a value, to compare the values of two tiers |
 | `arbChangedDocument` | The document of a random program with one random change, to test the check of the documents |

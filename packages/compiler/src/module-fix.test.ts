@@ -282,12 +282,12 @@ function sameInTiers(e: Expr, g: FixGraph): void {
 }
 
 describe("P17: random columns in each tier", () => {
-  it("COMPILE.FIX COMPILE.FIX.MODULE P17: tier 1, tier 2 and the module give one result at each key of each generated program", () => {
+  it("COMPILE.FIX COMPILE.FIX.MODULE P17: tier 1, tier 2 and the module give one result at each key of each generated program", async () => {
     const graph = fc.oneof({ weight: 8, arbitrary: arbFixGraph }, { weight: 1, arbitrary: fc.constant(EMPTY) });
-    fc.assert(fc.property(arbFixProgram(), graph, sameInTiers), { numRuns: 300 });
+    await fc.assert(fc.property(arbFixProgram(), graph, sameInTiers), { numRuns: 300 });
   });
 
-  it("COMPILE.FIX P17: the generator reaches the cases that the property needs", () => {
+  it("COMPILE.FIX P17: the generator reaches the cases that the property needs", async () => {
     const seen = new Set<string>();
     const note = (e: Expr, inStep: boolean): void => {
       if (e.tag === "fix") {
@@ -303,7 +303,7 @@ describe("P17: random columns in each tier", () => {
     };
     const g: FixGraph = { records: { 0: { n: 0, b: true }, 1: { n: 2, b: false }, 2: { n: 1, b: true } }, edges: { 0: ["1"], 1: ["2", "0"], 2: [] } };
     const s = space.graph(g.records, g.edges);
-    for (const e of fc.sample(arbFixProgram(), { numRuns: 600, seed: 17 })) {
+    for (const e of await fc.sample(arbFixProgram(), { numRuns: 600, seed: 17 })) {
       walk(e, false);
       const r = evaluate(e, { domains: DOMAINS, space: s, origin: "1" });
       if (r.ok) seen.add("a value");

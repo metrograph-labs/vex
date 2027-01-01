@@ -17,16 +17,16 @@ describe("the heat pilot", () => {
     expect(heatReference(start, 0.25, 2)).toEqual(heatVex(start, 0.25, 2));
   });
 
-  it("gives the grid of the reference for random grids, values of alpha and numbers of steps", () => {
-    fc.assert(
+  it("gives the grid of the reference for random grids, values of alpha and numbers of steps", async () => {
+    await fc.assert(
       fc.property(grid, alpha, steps, (g, a, n) => {
         expect(maxDiff(heatVex(g, a, n), heatReference(g, a, n))).toBeLessThan(1e-9);
       }),
     );
   });
 
-  it("keeps the total heat, because no heat leaves the grid", () => {
-    fc.assert(
+  it("keeps the total heat, because no heat leaves the grid", async () => {
+    await fc.assert(
       fc.property(grid, alpha, steps, (g, a, n) => {
         const scale = 1 + g.flat().reduce((s, t) => s + Math.abs(t), 0);
         expect(Math.abs(totalHeat(heatVex(g, a, n)) - totalHeat(g)) / scale).toBeLessThan(1e-12);
@@ -34,8 +34,8 @@ describe("the heat pilot", () => {
     );
   });
 
-  it("does not make a value larger than the largest value or smaller than the smallest value", () => {
-    fc.assert(
+  it("does not make a value larger than the largest value or smaller than the smallest value", async () => {
+    await fc.assert(
       fc.property(grid, alpha, steps, (g, a, n) => {
         const after = heatVex(g, a, n).flat();
         expect(Math.max(...after)).toBeLessThanOrEqual(Math.max(...g.flat()) + 1e-9);

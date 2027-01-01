@@ -1,8 +1,9 @@
 /**
  * The sort of a fresh list (docs/COMPILER.md §7.6, step 8). A list of 64 items or fewer gets an insertion sort, and a
- * longer list gets the sort of the engine. With the option `by`, each list gets a merge of its sorted runs
- * (COMPILE.MODULE.FUSE.SORT). Each test compares the module of `fuse` true and
- * the module of `fuse` false with the interpreter (P17), at the limit and around it.
+ * longer list gets the sort of the engine (COMPILE.MODULE.FUSE.SORT). With the option `by`, a loop makes the sort values.
+ * A list of 48 items or fewer then gets an insertion sort, and a longer list gets a merge of its sorted runs
+ * (COMPILE.MODULE.SORT.KEYS). Each test compares the module of `fuse` true and the module of `fuse` false with the
+ * interpreter (P17), at the limits and around them.
  */
 import * as fc from "fast-check";
 import { app, defineDomain, evaluate, isVexList, lit, ref, space, vexList, type AnyDomain, type Expr, type ListItem } from "@mark1russell7/vex";
@@ -12,8 +13,8 @@ import { emitModule, type ModuleOptions } from "./module.ts";
 
 /** The limit of the insertion sort. */
 const LIMIT = 64;
-/** The sizes of the lists of the tests: the small lists, the limit, and the sizes around the limit. */
-const SIZES = [0, 1, 2, 3, 63, 64, 65, 66, 130] as const;
+/** The sizes of the lists of the tests: the small lists, the limit of each insertion sort, and the sizes around the limits. */
+const SIZES = [0, 1, 2, 3, 48, 49, 63, 64, 65, 66, 130] as const;
 
 /**
  * This domain gives the sort values that the other domains do not give. `mixed` gives a number or a text, `flag` gives a
@@ -156,10 +157,10 @@ describe("COMPILE.MODULE.FUSE.SORT: the sort of a fresh list", () => {
   it("COMPILE.MODULE.FUSE.SORT: the programs of this file sort in place", () => {
     for (const e of [FIRST_NUMBER_SORT, FIRST_TEXT_SORT]) expect(sourceOf(e, true)).toContain("function SBI(l) {");
     // A sort value with the kind "number" has the check of its kind, so its helper has no check of the kinds.
-    for (const name of ["abs", "negate", "big", "fails", "sqrt"]) expect(sourceOf(op("sortBy", NUMBERS, by(name)), true)).toMatch(/function SKN\(l, f\) \{(?!.*typeof)/);
-    expect(sourceOf(op("sortBy", TEXTS, by("length")), true)).toContain("function SKN(l, f) {");
-    for (const name of ["mixed", "flag", "lost"]) expect(sourceOf(op("sortBy", NUMBERS, by(name)), true)).toContain("function SKI(l, f) {");
-    expect(sourceOf(op("sortBy", TEXTS, by("upper")), true)).toContain("function SKI(l, f) {");
+    for (const name of ["abs", "negate", "big", "fails", "sqrt"]) expect(sourceOf(op("sortBy", NUMBERS, by(name)), true)).toMatch(/function SKN\(l, k\) \{(?!.*typeof)/);
+    expect(sourceOf(op("sortBy", TEXTS, by("length")), true)).toContain("function SKN(l, k) {");
+    for (const name of ["mixed", "flag", "lost"]) expect(sourceOf(op("sortBy", NUMBERS, by(name)), true)).toContain("function SKI(l, k) {");
+    expect(sourceOf(op("sortBy", TEXTS, by("upper")), true)).toContain("function SKI(l, k) {");
     expect(sourceOf(FIRST_NUMBER_SORT, false)).not.toContain("SBI");
   });
 
@@ -176,23 +177,43 @@ describe("COMPILE.MODULE.FUSE.SORT: the sort of a fresh list", () => {
     }
   });
 
-  it("COMPILE.MODULE.FUSE.SORT: the option by applies one time to each item, in order, and a sorted list needs one pass", () => {
+  it("COMPILE.MODULE.SORT.KEYS: a loop at the sort applies the option by one time to each item, in order", () => {
     const text = sourceOf(op("sortBy", NUMBERS, by("abs")), true);
-    const helper = /function SKN\(l, f\) \{[\s\S]*?\n\}/.exec(text)?.[0] ?? "";
+    expect(text).toMatch(/const (k\d+) = new Array\((o\d+)\.length\);\n\s+for \(let (q\d+) = 0; \3 < \2\.length; \3\+\+\) \{\n\s+const (x\d+) = \2\[\3\]\[1\];\n\s+\1\[\3\] = [^\n]*\b\4\b[^\n]*;\n\s+\}\n[^\n]*SKN\(\2, \1\)/);
+    // The sort of an unfused module applies the option in its helper.
+    expect(sourceOf(op("sortBy", NUMBERS, by("abs")), false)).not.toContain("SKN");
+  });
+
+  it("COMPILE.MODULE.SORT.KEYS: the helper sorts the items by the values, and equal values keep their order", () => {
+    const text = sourceOf(op("sortBy", NUMBERS, by("abs")), true);
+    const helper = /function SKN\(l, k\) \{[\s\S]*?\n\}/.exec(text)?.[0] ?? "";
     // oxlint-disable-next-line typescript/no-implied-eval -- the source comes from the printer, as in a build.
-    const sort = new Function(`${helper}\nreturn SKN;`)() as (l: [string, number][], f: (x: number) => number) => [string, number][];
+    const sort = new Function(`${helper}\nreturn SKN;`)() as (l: [string, number][], k: number[]) => [string, number][];
     for (const { of } of ORDERS) {
       for (const size of SIZES) {
         const items = numbersOf(of, size).map((x, i): [string, number] => [String(i), x]);
-        const seen: number[] = [];
-        const sorted = sort(items.slice(), (x) => {
-          seen.push(x);
-          return x;
-        });
-        expect(seen).toStrictEqual(items.map((x) => x[1]));
-        expect(sorted).toStrictEqual(items.toSorted((a, b) => a[1] - b[1]));
+        expect(sort(items.slice(), items.map((x) => x[1]))).toStrictEqual(items.toSorted((a, b) => a[1] - b[1]));
       }
     }
+  });
+
+  it("COMPILE.MODULE.SORT.KEYS: random lists sort as in the interpreter, with fuse true and fuse false", async () => {
+    const some = fc.oneof(fc.integer({ min: -9, max: 9 }), fc.constantFrom(-0, 0.5, 1e300));
+    // A list of sorted parts has some long runs, and a list of any numbers has many short runs.
+    const parts = fc.array(fc.array(some, { maxLength: 40, size: "max" }).map((x) => x.toSorted((a, b) => Math.abs(a) - Math.abs(b))), { maxLength: 6 }).map((x) => x.flat());
+    const numbers = fc.oneof(fc.array(some, { maxLength: 130, size: "max" }), parts);
+    const texts = fc.array(fc.constantFrom("", "a", "B", "b", "ab", "A", "é", "z"), { maxLength: 110, size: "max" });
+    const sorts = fc.constantFrom(...NUMBER_SORTS, ...TEXT_SORTS);
+    let long = 0;
+    await fc.assert(fc.property(sorts, numbers, texts, (e, xs, ts) => {
+      if (xs.length > 49) long++;
+      const records = [recordOf(xs, ts)];
+      const copy = structuredClone(records);
+      expectSame(e, records);
+      // The sort takes only an array that the module made.
+      expect(records).toStrictEqual(copy);
+    }), { numRuns: 300 });
+    expect(long).toBeGreaterThan(20);
   });
 
   it("COMPILE.MODULE.FUSE.SORT: the limit counts the items with values, because the list has no error item at the sort", () => {
@@ -269,13 +290,13 @@ describe("COMPILE.MODULE.FUSE.SORT: the sort of a fresh list", () => {
     expect(sourceOf(op("sortBy", NUMBERS), true)).not.toContain("=== E");
   });
 
-  it("P17 COMPILE.MODULE.FUSE.SORT: random lists around the limit give the results of the interpreter", () => {
+  it("P17 COMPILE.MODULE.FUSE.SORT: random lists around the limit give the results of the interpreter", async () => {
     const number = fc.oneof({ weight: 8, arbitrary: fc.integer({ min: -4, max: 4 }) }, { weight: 2, arbitrary: fc.constantFrom(0, -0, 0.5, -0.5, 1e21) }, { weight: 1, arbitrary: fc.constant(undefined) });
     const text = fc.oneof({ weight: 8, arbitrary: fc.constantFrom("", "a", "aa", "A", "b", "😀", "￿") }, { weight: 1, arbitrary: fc.constant(undefined) });
     const size = fc.constantFrom(0, 1, 2, 3, 8, 62, 63, 64, 65, 66, 67);
     const lists = size.chain((length) => fc.record({ xs: fc.array(number, { minLength: length, maxLength: length }), ts: fc.array(text, { minLength: length, maxLength: length }) }));
     const programs = [...NUMBER_SORTS, ...TEXT_SORTS];
-    fc.assert(
+    await fc.assert(
       fc.property(lists, fc.constantFrom(...programs), ({ xs, ts }, e) => {
         expectSame(e, [recordOf(xs, ts)]);
       }),

@@ -23,7 +23,9 @@ jobs:
   # The checks of each Node.js version: the shared CI of mark1russell7 (reusable-ci.yml of
   # mark1russell7/template, its CI.md)
   ci:
-    uses: mark1russell7/template/.github/workflows/reusable-ci.yml@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+    uses: mark1russell7/template/.github/workflows/reusable-ci.yml@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+    secrets:
+      CONVENTIONS_PRIVATE_NAMES: ${{ secrets.CONVENTIONS_PRIVATE_NAMES }}
     permissions:
       contents: read
     with:
@@ -32,8 +34,11 @@ jobs:
       # test:coverage: the coverage of @mark1russell7/vex from the tests of each package, with the thresholds of vitest.config.ts.
       # test:docs: the code blocks of the docs with the meta word "doctest": types, values and type errors.
       # check:conventions: the rules of @mark1russell7/conventions, with the exceptions and their reasons in package.json.
+      # build: the declarations of each package, because check:api reads them.
+      # check:api: the report of the API of each public package (test/api/public-api.txt), against the build. The shared CI
+      # checks the version bump of an API change (api-report semver) only when this list names check:api.
       # lint:ste: the writing rules (ASD-STE100) of the README files, the docs and the doc comments.
-      scripts: typecheck lint check:conventions test test:coverage test:docs lint:ste
+      scripts: typecheck lint check:conventions test test:coverage test:docs build check:api lint:ste
       node-versions: '["22", "24", "26"]'
       # On a push to main, the first cell (node 22) also starts the coverage action of the template, after the scripts.
       # The scripts take about 9 minutes and the coverage about 6, so the default limit of 15 minutes stopped this job.
@@ -51,18 +56,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
       - run: node scripts/workflow-gate.ts
-      - uses: mark1russell7/template/.github/actions/pnpm-install@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
       - run: pnpm --filter @vex/site run build
         env:
           ASTRO_TELEMETRY_DISABLED: "1"
       # The shared action installs the browsers from a cache, with a time limit and a second try for each install.
-      - uses: mark1russell7/template/.github/actions/setup-playwright@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+      - uses: mark1russell7/template/.github/actions/setup-playwright@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
         with:
           browsers: chromium firefox webkit
           command: pnpm --filter @vex/site exec playwright
@@ -79,7 +84,7 @@ jobs:
   # The site of .github/site.json: the build, the site check and the probe, with no deploy (CI.md of the
   # template, "The site config"). The Pages workflow deploys the same site from main.
   site-check:
-    uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@a55d71a690c38429fdaee0ec15e8863f1df45970 # main
+    uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
     permissions:
       contents: read
 

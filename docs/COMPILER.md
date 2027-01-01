@@ -254,6 +254,12 @@ The parser is a runtime dependency, because the option `domains` takes a domain 
 
 The test `packages/pilots/src/runner-text.test.ts` prints each module of ireko with Node, with `tsx` and in Vitest, and compares the bytes. The test also has the case `(a && b) || c`, because a formatter keeps these parentheses and `tsx` removes them.
 
+##### A function that reads only its parameters (COMPILE.MODULE.TEXT.CLOSED)
+
+A copy must give the values of its function. So a print runs the function and its copy for each list of samples. An op with four numbers has 2401 lists, and these lists took 3 ms of the print of `shape`.
+
+A function can read only its parameters, their fields, numbers and the words `true`, `false` and `null`. Then its text shows that a copy is the same function. The function `readsOnlyParams` reads the text for this. Such a function runs for `3 × n` lists at most, where `n` is the count of samples of the longest list. Each sample is in one list or more. Two parameters beside each other get samples at the same place, one place apart and two places apart. So a copy with two names in the wrong order gives another value. An op with four numbers runs for 21 lists. A text with another word, a string, a choice, a division or a function inside it keeps all the lists.
+
 #### The growth of a print (COMPILE.GROWTH)
 
 A key of a place holds what each read of an expression means at that place. A table in `scope-key.ts` walks each expression once. It keeps the form of the expression: the number of its structure and a shared list of its reads. A key at a new place reads that list, so its cost is linear in the reads and the binders of the expression.
@@ -374,7 +380,7 @@ Twelve reads of CI from 2026-12-24 and 2026-12-25 hold 216 pairs of a module and
 
 Each read writes `module-cost.jsonl`, and the job saves it with its text output (`COMPILE.MODULE.RECORD`). The log also shows the rows of the steps that test the gate, and these rows hold added work. So a read of a cost uses `gateRecords` on the record, and not the log.
 
-Each speed gate also writes its run as a `gate-run/1` record of `@mark1russell7/rigor-bench`: `core-speed`, `compiler-speed`, `compiler-growth` and `module-cost`. The writer is `packages/core/bench/gate-run.ts`. The speed gate and the nightly run upload the records in artifacts with a name that starts with `gate-run`. A record holds the outcome, the value and the limit of each case. A row with a known cost has the kind `catch`, so `gateRows` leaves it out of a comparison of two runs. With no `GATE_RECORD_DIR`, a gate writes no record.
+Each speed gate also writes its run as a `gate-run/1` record of `@mark1russell7/rigor-bench`: `core-speed`, `compiler-speed`, `compiler-growth`, `module-cost` and `module-cost-day`. The writer is `packages/core/bench/gate-run.ts`. The speed gate and the nightly run upload the records in artifacts with a name that starts with `gate-run`. A record holds the outcome, the value and the limit of each case. A row with a known cost has the kind `catch`, so `gateRows` leaves it out of a comparison of two runs. With no `GATE_RECORD_DIR`, a gate writes no record.
 
 The workflow holds the base as a fixed commit, so the base does not move with main. Only a pull request moves it, with a ruling on its reason and new limits from new reads. A move hides each cost that came since the old base. So the pull request states the ratio of the new base to the old base on the row `build`.
 
@@ -423,6 +429,73 @@ The same check made `radial` and `place` slower: 1.030 to 1.079 and 1.064 to 1.0
 That cut is the text of an op. The printer took the text of each op from a parser. The first run of the parser is a large part of a small print. After the cut, a small op, for example `(a, b) => a + b`, gets its text with no parser (`smallText` in `fn-text.ts`). In 12 of the 16 modules, no op text starts the parser. The heap bytes are 11 % lower for `between` and `place`, and 16 % lower for `bounds`.
 
 Three jobs of 2026-12-25 on 3 CPU models read the code after this cut. They read `measure` at 0.936 to 0.951 and `label` at 1.017 to 1.029. The worst read plus the spread is 0.97 and 1.05, so the median limit of the two modules is the target, 1.10. The table `TAIL_LINES` keeps the second pair limits of the old lines, 1.17 and 1.10, because the limit of the class is looser. They read `radial` at 0.975 to 0.986 and `place` at 0.890 to 0.922, so these modules need no line. The same jobs read `bounds` and `between` at 0.803 to 0.821.
+
+#### The time of a print against the main of the day (COMPILE.MODULE.COST.DAY)
+
+The limits of COMPILE.MODULE.COST read against one fixed commit. An earlier gain gives room under such a limit, and a later loss can use that room. On 2026-12-29 two merges made the print of `measure` 12 % slower, and each merge passed its gate. Only the third request failed, and it had no change of the printer.
+
+The gate `packages/pilots/bench/module-cost-day.ts` reads the branch against the last commit of main. The arms, the turns and the fresh processes are the ones of `module-cost.ts`. The job `modules` of the workflow "Speed gate" starts it.
+
+- **The limit.** The median ratio of each module is 1.03 or less. The A/A arm has the same rounds. When a module of that arm is more than 3 % from 1, the limit of the run is that distance.
+- **The looks.** The first look has 16 or 18 rounds, and each of two more looks adds 18. The run stops after a look with no module over 1.03 and a quiet A/A arm.
+- **A no read.** A module over 1.03 and under the limit of a loud run does not block. The check shows it as a warning, and the record has no pass for it.
+- **The last ten merges.** The first look has one more arm: the tenth merge before the main of the day. The ratio of the two ends is the sum of the ten losses, because the commits between them cancel. The summary shows the sum of each module and the mean. A sum over the limit is a warning. It does not block, because an earlier merge made that loss. A fault of that arm is also a warning, and the look starts again without the arm.
+- **A new module.** The main of the day has no time of such a module, so the check shows a warning. The fixed limits hold the module after the next move of the base.
+
+The rounds come from CI. The A/A arms of 49 jobs from 2026-12-24 to 2026-12-29 have 882 rows with 7 rounds. The median distance of a module from 1 was 0.6 % to 1.5 %, and the largest one was 7.2 %. So 7 rounds cannot hold a limit of 3 %. The table gives a simulation that draws its rounds from these reads, with 588 draws for each line.
+
+| Loss of one module | The gate blocks that module | The gate blocks another module | Looks |
+|---|---|---|---|
+| none | 0 % | 2.6 % | 1.6 |
+| 4 % | 82 % | 2.9 % | 2.8 |
+| 5 % | 98.6 % | 3.6 % | 3.0 |
+| 6 % | 99.8 % | 3.6 % | 3.0 |
+
+The flag `--catch` tests the gate. It adds 6 % of work to `grid` and `shape`, and the gate must fail the two modules. The gate also failed the merge that made the loss. It read #628 against the commit before it, on a local computer with 52 rounds. The ratio of `measure` was 1.130 and the ratio of `shape` was 1.037.
+
+A request can need a larger loss for a good reason. That is a ruling of the owner, as a move of the fixed base is. There is no table of exceptions, because an exception lets the next loss through.
+
+#### The passes of a print
+
+The table gives the time of each pass in ms before #628, after #628, after #630 and after this change. Each value is the median of 31 prints, each in a fresh process on one local computer (AMD Ryzen 9 9950X, Node.js v26.15.0). Compare the values of one line only. A pass can start another pass, so the lines have no sum. The passes with less than 0.2 ms are not in the table.
+
+| Pass | `measure` before | after #628 | after #630 | this change | `shape` before | after #628 | after #630 | this change |
+|---|---|---|---|---|---|---|---|---|
+| `total` | 20.25 | 23.61 | 23.68 | 21.01 | 38.39 | 39.45 | 40.88 | 38.77 |
+| `placesRead` | 0.40 | 0.35 | 0.35 | 0.41 | 0.40 | 0.38 | 0.37 | 0.42 |
+| `shapeError` | 0.77 | 0.80 | 0.78 | 0.78 | 0.43 | 0.43 | 0.43 | 0.43 |
+| `nestingError` | 0.18 | 0.20 | 0.20 | 0.18 | 0.15 | 0.14 | 0.16 | 0.15 |
+| `sizeError` | 0.39 | 0.40 | 0.41 | 0.42 | 7.01 | 6.46 | 6.58 | 6.48 |
+| `copied` | 1.14 | 1.16 | 1.15 | 1.27 | 6.18 | 7.09 | 7.57 | 5.88 |
+| `functionText` | 0.43 | 0.42 | 0.44 | 0.42 | 4.09 | 4.04 | 4.28 | 4.24 |
+| `treeText` | 0.00 | 0.00 | 0.00 | 0.00 | 3.51 | 3.50 | 3.69 | 3.68 |
+| `nameFault` | 1.90 | 2.33 | 1.98 | 1.89 | 1.48 | 1.65 | 1.68 | 1.66 |
+| `printModule` | 5.06 | 9.02 | 9.03 | 6.51 | 11.12 | 11.78 | 12.38 | 11.42 |
+| `tidy` | 2.34 | 5.25 | 5.34 | 3.64 | 7.40 | 8.21 | 8.70 | 7.93 |
+| `tidyLines` | 2.06 | 2.18 | 2.18 | 2.16 | 4.61 | 4.75 | 4.66 | 4.37 |
+| `deadKeys` | 0.19 | 0.20 | 0.19 | 0.19 | 0.25 | 0.23 | 0.25 | 0.23 |
+| `aliases` | 0.80 | 0.85 | 0.84 | 0.82 | 2.02 | 2.07 | 1.94 | 1.85 |
+| `deadConstants` | 0.31 | 0.32 | 0.32 | 0.32 | 0.32 | 0.33 | 0.32 | 0.33 |
+| `onceCells` | 0.00 | 0.00 | 0.00 | 0.00 | 0.35 | 0.37 | 0.40 | 0.39 |
+| `onceColumns` | 0.00 | 0.00 | 0.00 | 0.00 | 0.61 | 0.62 | 0.60 | 0.58 |
+| `literals` | 0.20 | 0.21 | 0.21 | 0.22 | 0.00 | 0.00 | 0.00 | 0.00 |
+| `stores` | 0.23 | 0.25 | 0.23 | 0.23 | 0.38 | 0.38 | 0.37 | 0.34 |
+| `copies` | 0.00 | 0.00 | 0.00 | 0.00 | 0.42 | 0.43 | 0.42 | 0.40 |
+| `liveDecls` | 0.10 | 0.11 | 0.11 | 0.11 | 0.56 | 0.35 | 0.35 | 0.31 |
+| `keepsLength` | 0.02 | 0.02 | 0.02 | 0.02 | 0.18 | 0.18 | 0.20 | 0.19 |
+| `inlineOps` | 0.07 | 0.08 | 0.08 | 0.09 | 1.87 | 1.84 | 1.96 | 1.75 |
+| `fieldStates` | 0.00 | 2.71 | 2.69 | 0.22 | 0.00 | 0.95 | 1.35 | 1.13 |
+
+- **`fieldStates`** is the pass that #628 added. It parsed the step of each state with `acorn`. The program `measure` has two states, and the two are numbers. So the pass started the parser for the first time, took 2.7 ms and then refused the two states. This change reads a step by its brackets and its signs, and a step with no record ends the pass at once.
+- **`copied`** ran an op with four numbers for each of its 2401 lists of samples. COMPILE.MODULE.TEXT.CLOSED cut that.
+- **`inlineOps`** made a pattern for each op on each line. This change makes a pattern only for a line with a call of the op.
+- **`tidy` of `measure`** still reads 1.3 ms over the first column. That is one garbage collection at another place. With a new space of 32 MB, the total is 20.05 ms before #628 and 20.12 ms with this change.
+
+That computer also read the two modules against the fixed base in 60 paired rounds. The ratio of `measure` was 0.925 before #628, 1.070 after #630 and 0.950 with this change. The ratio of `shape` was 0.913, 0.966 and 0.927. The A/A arm read 0.993 and 1.006.
+
+Eleven CI jobs read the same two modules against the fixed base. Five jobs of run `52663509649` read this change before its merge, and six jobs read it after the merge, one of them on main. The ratio of `measure` was 0.92 to 0.97, and the ratio of `shape` was 0.86 to 0.92. In the same five jobs, the gate of the day failed `grid` and `shape` with the added cost.
+
+The text of each of the 16 modules is the same byte for byte as after #630, with each value of `faults`. So the finished modules keep their speed. The gate of the heap bytes (`print-alloc.test.ts`) holds each of the three cuts, because a count of bytes has almost no noise.
 
 #### What the gate holds
 
@@ -744,7 +817,8 @@ The clean form does not move a part of the code. Thus each part evaluates in the
 - `LO` of a fused chain makes the items of the `vex.list` in the loop.
 - **Adoption (COMPILE.MODULE.FUSE.ADOPT).** `AO` takes a fresh list as its own array, so the first append of a loop makes no copy. A fresh list is the output of a fused chain or of `fill`, and no other part holds it. The last append to a name after its loop pushes into the array of the loop when no part reads the name after it. An append of `fill(1, x)` into that array pushes the item directly. The rules of the adoption follow this list.
 - **One envelope for each run (COMPILE.MODULE.FUSE.OUT).** A value of the run that does not depend on the key gets one `LS` for each run. Each key gets that object. The printer tests the levels of the value: a value with no levels reads no key. The `L` of the envelope evaluates on the first read, so a run with no keys makes no envelope. An error stays the error of each key. `LS` and `LSC` give a frozen list, because the keys share the object. They keep no object on the array. `LO` and `LOC` give a list of one key, and they print no freeze. Thus a module with no shared list has no freeze of a list.
-- **The cheap sort (COMPILE.MODULE.FUSE.SORT).** `SBI` uses an insertion sort for a list of 64 items or fewer, and it calls no comparator function. The test `>` moves an item only past a larger value, so equal values keep their order. A longer list uses the stable sort of the engine. With `by`, `SKI` and `SKN` merge the sorted runs of the list at each size, and they call no comparator function. Each pass halves the number of runs, and a sorted list needs one pass. Of two equal values, the item of the first run comes first. The check of the kinds of the sort values comes before each sort. `SKN` is `SKI` with no such check, because each sort value has the kind `number` and the check of that kind. The limit counts the items at the sort, because a fresh list has no error items. Only the sort in place changes. `SB`, `SK`, `SBC` and `SKC` keep the sort of the engine.
+- **The cheap sort (COMPILE.MODULE.FUSE.SORT).** `SBI` uses an insertion sort for a list of 64 items or fewer, and it calls no comparator function. The test `>` moves an item only past a larger value, so equal values keep their order. A longer list uses the stable sort of the engine. With `by`, `SKI` and `SKN` call no comparator function. The next part of this list tells how they sort. The check of the kinds of the sort values comes before each sort. `SKN` is `SKI` with no such check, because each sort value has the kind `number` and the check of that kind. The limit counts the items at the sort, because a fresh list has no error items. Only the sort in place changes. `SB`, `SK`, `SBC` and `SKC` keep the sort of the engine.
+- **The sort values (COMPILE.MODULE.SORT.KEYS).** With `by`, the module prints a loop at the sort. It puts the sort value of each item into a new array, and the helper gets the two arrays. Before, the helper called a function for each item. V8 can not inline that call, because each sort of a module gives another function to one helper. For 48 items or fewer, `SKI` and `SKN` use an insertion sort of the two arrays. For a longer list, they find the sorted runs one time and merge them in pairs. Each pass halves the number of runs, and a sorted list needs no merge. Of two equal values, the item of the first run comes first.
 - **Values without keys (COMPILE.MODULE.FUSE.VALUES).** A list is an array of the values of its items when no code of the module reads a key. Else it is an array of pairs. The two forms come from one print, as the next part tells.
 - **The input without a copy (COMPILE.MODULE.FUSE.INPUT).** `LA` checks each item of a plain list. In a module with lists of values, it gives the array of the host itself. An op changes only an array that the module made, so it does not change the input. `VW` and `GT` keep a note on the array of a list, so a module with one of them makes a copy of each list. The checker of the lists marks no list of the input as fresh, so a result is a copy.
 - The fused code uses no new global, so the test of `MODULE_GLOBALS` (V-060) does not change. It makes no own property on an array.
@@ -1834,7 +1908,7 @@ With `fuse`, a branch of another list of COMPILE.MODULE.APPEND.OTHER can be a fi
 - The body of the `each` does not read the name.
 - Each value of the body has at most one item. The body is `fill(0, x)`, `fill(1, x)`, a literal of at most one item or an `if` of such lists. `fill` is the op of the language.
 
-The output of the filter is the array of its list when that array is `w`. Each other list gets a new array, as before. The loop puts each kept item at the position `n`, and `n` then increases. Each item puts at most one item, at its end, so a put does not come before the read of the item at its position. `KS` sets the length to `n` after the loop.
+The output of the filter is the array of its list when that array is `w`. Each other list gets a new array, as before. The loop puts each kept item at the position `n`, and `n` then increases. Each item puts at most one item, at its end, so a put does not come before the read of the item at its position. `KS` drops the items after the position `n` when the loop ends. It uses `pop`, because a write of a shorter length goes to the runtime of V8 at each call.
 
 These rules keep the values of the interpreter:
 
@@ -2321,7 +2395,7 @@ The field `as` of `each` and `fold` names the value and the index of each item o
 
 #### The smaller form of a module (COMPILE.MODULE.SIZE)
 
-The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its largest modules. Fourteen rules make their code smaller. Three rules operate in the printer, and the file `module-tidy.ts` holds the others. This file is a last pass over the lines of the module. With `fuse: false`, no rule operates, so that text stays the same (COMPILE.MODULE.FUSE.OFF).
+The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its largest modules. Fourteen rules make their code smaller, and the rule COMPILE.MODULE.FIELDS makes it allocate less. The rule COMPILE.MODULE.FIELDS.HELD is a part of that rule. Three rules operate in the printer. The file `module-tidy.ts` holds the others, and `module-fields.ts` holds COMPILE.MODULE.FIELDS. They are a last pass over the lines of the module. With `fuse: false`, no rule operates, so that text stays the same (COMPILE.MODULE.FUSE.OFF).
 
 | Rule | The result | The limit of the rule |
 |---|---|---|
@@ -2335,8 +2409,10 @@ The ireko bundle must stay small, and `NODE_SHAPE` and `SHAPE_COLUMNS` are its l
 | COMPILE.MODULE.SIZE.STORE | A fresh name that carries a value to `x` is not printed, and the statement writes to `x` | The write is the last step of each way through the statement. No other code reads the fresh name. |
 | COMPILE.MODULE.SIZE.HELD | A value in a `try` prints at its read `G(b)` | The value has one read, in the next statement and not in a loop or a function. The value and the statement change no list. The module has no search for the cycles of a sheet. |
 | COMPILE.MODULE.SIZE.COPY | A loop pushes into the list of the loop around it, with no list between the two | The first list has only pushes and writes of its length. The code between does not read the second list, and it does not leave the loop. Each `try` between restores the length of the second list first. |
-| COMPILE.MODULE.SIZE.KEEP | A filter in place ends with `a.length = n;` | No declaration of the module keeps a note on an array. |
+| COMPILE.MODULE.SIZE.KEEP | A filter in place ends with `while (a.length > n) a.pop();` | No declaration of the module keeps a note on an array. |
 | COMPILE.MODULE.SIZE.INLINE | An op with one call prints its body at the call | Each argument is a name. The body is an expression that reads only its parameters and globals, and it has no assignment or function. |
+| COMPILE.MODULE.FIELDS | A fold that makes a new record at each item keeps the fields of the record in names, and the rule parses no expression | Each value of the state is the first value, the state or a record with the same fields. No other code reads the whole state, in the loop or after it. The step is an op with one call (COMPILE.MODULE.SIZE.INLINE). |
+| COMPILE.MODULE.FIELDS.HELD | A step tests only the parts of the check that read a changed field | The first value and each step passed the same check. The code shows a call of the check for the first value. |
 | COMPILE.MODULE.NAMES | The printer refuses a module that reads a name with no declaration | The result is `{ ok: false }` with the name in its reason. A read before the declaration in the same function is a refusal too. A name that a copy of a function of a domain reads from its host is not a refusal. |
 | COMPILE.MODULE.FAULT | With `faults` at `throw`, a fault of the printed code leaves the run | Each copy of a function of a domain has a wrapper that gives the error of Vex for each exception. Each other catch rethrows each value that is not the error of Vex. No op prints at its call. |
 | COMPILE.MODULE.BYTES | A committed module equals its print | The workflow `module-bytes.yml` prints each module from a pinned commit and compares the bytes. |
@@ -2393,3 +2469,130 @@ The script `packages/pilots/bench/shape-speed.ts` gave these times on one runner
 | 200 on different levels | 1.317 | 1.000 | 0.76 |
 
 Thus the new merge is faster for a wide node. A node with three children takes 9 % more time.
+
+#### The module of the shape against code by hand (COMPILE.MODULE.SHAPE.SPEED)
+
+The target of the module is at most 1.4 times the time of code by hand. There are two versions by hand, and they give different answers:
+
+- `joinShapes` is the code of ireko that the module replaces. The gate `shape-speed.ts` holds the limit against it.
+- `nodeShapeByHand` is a version for speed only. It has one list for each axis, and it sorts that list in place. The bench prints the ratio against it and a verdict, and this verdict is report only until CI has five reads.
+
+Five nightly runs from 2026-12-24 to 2026-12-28 gave the first ratio, before the repair below. Each cell is the median of 6 rounds in fresh processes.
+
+| Processor | 3 children | 12 children | 200 on one level | 200 on different levels |
+|---|---|---|---|---|
+| AMD EPYC 7763 | 1.047 | 1.058 | 1.172 | 0.969 |
+| AMD EPYC 7763, a second run | 1.050 | 1.049 | 1.194 | 0.970 |
+| AMD EPYC 9V74 | 1.052 | 1.079 | 1.226 | 0.992 |
+| Intel Xeon 6973P-C | 1.087 | 1.072 | 1.200 | 1.017 |
+| Intel Xeon Platinum 8573C | 1.060 | 1.097 | 1.317 | 1.000 |
+
+With the rule of the gate, each case of these runs is within 1.4, other than 200 children on one level on the 6973P-C. That case has too much noise at 6 rounds.
+
+The speed gate of the compiler reads the module of the whole sheet of the shapes on 1,111 nodes. Its base is the pass of ireko. Before the repair, the medians of the same five nightly runs were 1.164 to 1.426. The highest one is on the 8573C, over 1.4. The gate `shape-speed.ts` has a tree of 1,111 nodes too, with the module of one node. Its first read in CI is not made yet.
+
+No run of CI has the second ratio yet. A local run is not a basis for a limit, and it gave 1.8 to 2.2 after the repair. The next nightly run prints this ratio for each case, with the verdict `beyond` or `within`.
+
+A profile of the lines of the module shows where the time goes. No single part is the cause:
+
+- The sort of the events and of the bands takes approximately 37 % of a node with 12 children. A sort with insertion, a sort of numbers and a test for a sorted list gave no gain.
+- The loop of `hull` over the open bands takes approximately 25 % of a node with 200 children on different levels. Each step makes a band or tests one. The code by hand keeps the four numbers of the band in names.
+- The largest line was the end of the filter in place, `o56.length = n58;`, with 8 % of a node with 12 children. V8 sends each write of a shorter length to its runtime.
+
+The repair is the rule COMPILE.MODULE.SIZE.KEEP: a filter in place pops its last items. The rule is for each filter in place, not for this module only. In local runs, the module took 8 % to 19 % less time, and it is 8 bytes larger with gzip. A filter that drops nearly all of 100,000 items is slower: the pops took 0.06 ms where one write of the length took 0.001 ms. The loop of that filter took 0.16 ms.
+
+##### The records of a fold (COMPILE.MODULE.FIELDS)
+
+On a wide node, one fold made the module slower than the code by hand, because of its memory. For each child, the module folds the bands that are open at the same time into one band. The code by hand keeps the four numbers of that band in names. The module made a new record at each step. The state lives from one step to the next, so V8 can not remove these records.
+
+Its first value made each record larger. The first value was the empty band `{ from: Infinity, to: -Infinity, min: Infinity, max: -Infinity }`. V8 gives one hidden class to all the records with these fields. One field with `Infinity` makes each number of each band a separate object on the heap.
+
+The repair has two parts:
+
+- The rule COMPILE.MODULE.FIELDS keeps the fields of such a state in names. A state that a line reads as a whole stays a record.
+- The program of the shape has an empty band with finite numbers, `{ from: 0, to: -1, min: 0, max: -1 }`. The op `hull` takes the other band when `max` is less than `min`.
+
+The table gives the heap bytes of one call in relation to the code of ireko. The children are on one level. The last column has the bytes for each child at 800 children.
+
+| Module | 3 | 25 | 100 | 200 | 400 | 800 |
+|---|---|---|---|---|---|---|
+| Before the repair | 1.48 | 1.69 | 1.71 | 1.72 | 1.66 | 1.69 |
+| After the repair | 0.73 | 0.80 | 0.82 | 0.82 | 0.87 | 0.83 |
+
+The ratio is almost the same at each count, so the loss was a cost for each child. It was not a constant cost, and it was not a change of the tier of V8. The bytes are from Node 26 in a process with one thread. They are the same in each run, so the test `packages/pilots/src/shape-alloc.test.ts` holds them in CI. Its limit is 0.95.
+
+A print with `faults` at `throw` has no such rule, because it prints no op at its call. The op `hull` makes a band at each step there, and before the repair it returned one of its two bands when it could. For children on one level, that print makes 16 % fewer bytes than before. For 25 and 100 children on different levels, it makes 1.33 and 1.80 times the bytes. The interpreter also makes a band at each step.
+
+The bytes are not a time. A local run on an AMD Ryzen 9 9950X gave these times in relation to the code of ireko. The run has the inputs of the bench of ireko, 9 paired rounds and an A/A ratio of 1.002. A local run is not a basis for a limit.
+
+| Module | 25 | 200 | 800 |
+|---|---|---|---|
+| The module in ireko on 2026-12-29 | 0.93 | 1.06 | 1.07 |
+| The same module, with only the fold changed by hand to keep its fields in names | 0.89 | 0.98 | 0.99 |
+| The print before this repair | 0.86 | 0.98 | 0.99 |
+| The print after this repair | 0.72 | 0.81 | 0.88 |
+
+The second row shows the cause: the change of the fold alone removes the loss. No run in CI has these prints yet.
+
+The gate `shape-speed.ts` reads the time in CI. Its reads before this repair were of a print with `faults` at `throw`. That print has a wrapper for each function of a domain, and it prints no op at its call. The build of ireko has `faults` at `value`, so the gate reads that print. The ratios in the table of the nightly runs are of the print with `throw`.
+
+##### The differences from the code by hand
+
+After COMPILE.MODULE.FIELDS, the module still took 1.4 to 1.8 times the time of `nodeShapeByHand`. Two sorts of the events took 37 % to 50 % of a call. Each row below is one difference between the printed module and the code by hand. The numbers are the ratio to the code by hand before and after a change of that difference only.
+
+| Difference | 3 | 12 | 200 on one level | 200 on different levels | 1,111 nodes |
+|---|---|---|---|---|---|
+| Each sort value came from a call that V8 can not inline, and each merge looked for the runs again | 1.81 → 1.65 | 1.65 → 1.40 | 1.58 → 1.40 | 1.40 → 1.45 | 1.83 → 1.70 |
+| Each step of the fold tested the unchanged fields of its band again | 1.65 → 1.63 | 1.40 → 1.31 | 1.40 → 1.41 | 1.45 → 1.27 | 1.70 → 1.70 |
+| The event `nothing` came first, so the second sort got a list that was not sorted | 1.63 → 1.42 | 1.31 → 1.20 | 1.41 → 1.33 | 1.27 → 1.25 | 1.70 → 1.53 |
+| A short list used the merge, and the copy of the result called a function for each item | 1.42 → 1.24 | 1.20 → 1.19 | 1.33 → 1.30 | 1.25 → 1.27 | 1.53 → 1.34 |
+
+These numbers are from one local run with 11 rounds, and each arm had its own process. A difference of 0.05 is noise. The run gives the order of the differences only, and it is not a basis for a limit. No run of CI has these prints yet.
+
+The repair of each row is COMPILE.MODULE.SORT.KEYS, COMPILE.MODULE.FIELDS.HELD, a change of the program, and COMPILE.MODULE.SORT.KEYS with COMPILE.MODULE.LIST.COPY. In the program, `nothing` is the last event, and the op `place` puts it after each other event. Thus the second sort gets a sorted list, unless a band has an infinite start.
+
+| Print of `NODE_SHAPE` | Bytes | Bytes with gzip |
+|---|---|---|
+| Before | 7,404 | 2,442 |
+| With the sort values at the sort | 7,739 | 2,550 |
+| With the shorter check of the fold | 7,687 | 2,542 |
+| With the event `nothing` at the end | 7,726 | 2,560 |
+| With the insertion sort and the copy by the engine | 7,956 | 2,632 |
+
+These differences are left. Each number is the part of the time of the code by hand, in local runs:
+
+- The copy of the result takes at most 0.08 for 3 children. A proof that no array of the result is an array of the input removes it.
+- The columns of the two input lists take approximately 0.04 for 3 children and for the tree. A read of the list at the record removes them.
+- The check of each new band takes at most 0.05.
+- One sort with two sort values, a sort of the places, and typed arrays gave no gain.
+
+###### The module of the whole sheet (COMPILE.MODULE.SHEET.SPEED)
+
+The compiler gate also has the shapes module as a sheet, over a tree of 1,111 nodes. The code by hand gives arrays of bands. The case `shapes` prints the module with list envelopes. So the module makes a key and a result object for each band, in three columns. The code by hand does not do this work.
+
+The case `shapesPlain` prints the same sheet with `lists: "plain"`. Then both arms give arrays of bands, and the limit is the goal of 1.4. The table has the medians of 7 local runs, and the heap bytes of one call. It is not a basis for a limit.
+
+| Form | Before | After | Heap bytes of a call |
+|---|---|---|---|
+| List envelopes (`shapes`) | 1.09 | 1.01 | 12.9 MB |
+| Plain lists (`shapesPlain`) | 0.76 | 0.63 | 8.5 MB |
+| The code by hand | 1 | 1 | 5.5 MB |
+
+The machine of these runs has a large cache, so an allocation costs less there than on a runner of CI. One nightly job on an Intel Xeon 8573C gave 1.43 for `shapes` before these changes. The local ratio of that print was 1.09. So the local ratios do not show that a case is under its limit on a runner.
+
+Thirteen CI jobs give the ratios of the new module on a runner. Each ratio is the median of 11 processes, and lower is better.
+
+| CPU model | Jobs | List envelopes (`shapes`) | Plain lists (`shapesPlain`) |
+|---|---|---|---|
+| AMD EPYC 7763 | 3 | 1.03 to 1.04 | 0.68 to 0.72 |
+| AMD EPYC 9V74 | 5 | 1.07 to 1.12 | 0.67 to 0.72 |
+| AMD EPYC 9V45 | 2 | 1.07 to 1.12 | 0.68 to 0.69 |
+| Intel Xeon 6975P-C | 1 | 1.16 | 0.73 |
+| Intel Xeon 8370C | 1 | 1.04 | 0.70 |
+| Intel Xeon 8573C | 1 | 1.02 | 0.67 |
+
+The limits of `shapes` come from these jobs: 1.18 on the 9V74 and 1.35 on each other model. The limits before them were 1.67 to 2.05. Each of the 40 jobs that gave those limits fails the new ones. These jobs end on 2026-12-20, so they measure a module that is older than the last changes. The module just before the last change had medians of 1.16 to 1.43. So the limit 1.35 does not catch the loss of that one change on each model. With each model held out in turn, no good job fails.
+
+The reads of the two cases are in `packages/compiler/bench/shapes-jobs.json`. Two jobs are of main. The other jobs are of pull requests that did not change the printed text of the module. Five more jobs, of branches with other code, gave 0.96 to 1.17, and the file does not have them.
+
+Three Intel models have one job each, and the Intel Xeon 6973P-C has no job. That model takes the limit 1.35 until it has five jobs.

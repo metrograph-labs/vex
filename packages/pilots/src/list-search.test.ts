@@ -47,8 +47,8 @@ describe("a search that keeps its state in lists (LIST.SETNTH, LOOP.LIST)", () =
     for (const [, e] of FORMS) expect(sizeError(e, { domains: SEARCH_DOMAINS })).toBeUndefined();
   });
 
-  it("P17 LIST.SETNTH COMPILE.MODULE.SETNTH: both forms give the reference in tier 1, tier 2, the kernel and a module", () => {
-    fc.assert(
+  it("P17 LIST.SETNTH COMPILE.MODULE.SETNTH: both forms give the reference in tier 1, tier 2, the kernel and a module", async () => {
+    await fc.assert(
       fc.property(graphs, (next) => {
         const want = searchReference(next);
         const s = space.array(searchRecords(next));

@@ -25,15 +25,15 @@ const unit = fc.constantFrom(...UNIT);
 const SAMPLE = { seed: 20261024, numRuns: 200 } as const;
 
 describe("the frame ops of Vec2", () => {
-  it("VEC2.ALONG: along gives dot(v, dir), and across gives dot(v, swap(dir))", () => {
-    for (const [p, d] of fc.sample(fc.tuple(vec, vec), SAMPLE)) {
+  it("VEC2.ALONG: along gives dot(v, dir), and across gives dot(v, swap(dir))", async () => {
+    for (const [p, d] of await fc.sample(fc.tuple(vec, vec), SAMPLE)) {
       expect(value(app("along", lit(p), lit(d)))).toBe(value(app("dot", lit(p), lit(d))));
       expect(value(app("across", lit(p), lit(d)))).toBe(value(app("dot", lit(p), app("swap", lit(d)))));
     }
   });
 
-  it("VEC2.ALONG: on the axis (1, 0), along gives x and across gives y. On the axis (0, 1), they give y and x", () => {
-    fc.assert(
+  it("VEC2.ALONG: on the axis (1, 0), along gives x and across gives y. On the axis (0, 1), they give y and x", async () => {
+    await fc.assert(
       fc.property(vec, (p) => {
         expect(value(app("along", lit(p), lit(new Vec2(1, 0))))).toBe(p.x);
         expect(value(app("across", lit(p), lit(new Vec2(1, 0))))).toBe(p.y);
@@ -43,15 +43,15 @@ describe("the frame ops of Vec2", () => {
     );
   });
 
-  it("VEC2.COMPOSE: compose(dir, main, cross) gives dir * main + swap(dir) * cross", () => {
-    for (const [d, m, c] of fc.sample(fc.tuple(vec, small, small), SAMPLE)) {
+  it("VEC2.COMPOSE: compose(dir, main, cross) gives dir * main + swap(dir) * cross", async () => {
+    for (const [d, m, c] of await fc.sample(fc.tuple(vec, small, small), SAMPLE)) {
       const sum = app("add", app("multiply", lit(d), lit(m)), app("multiply", app("swap", lit(d)), lit(c)));
       expect(value(app("compose", lit(d), lit(m), lit(c)))).toEqual(value(sum));
     }
   });
 
-  it("VEC2.COMPOSE: on a unit axis, along and across of compose give main and cross, and compose of along and across gives the vector", () => {
-    fc.assert(
+  it("VEC2.COMPOSE: on a unit axis, along and across of compose give main and cross, and compose of along and across gives the vector", async () => {
+    await fc.assert(
       fc.property(unit, small, small, vec, (d, m, c, p) => {
         const composed = app("compose", lit(d), lit(m), lit(c));
         expect(value(app("along", composed, lit(d)))).toBe(m);
@@ -73,17 +73,17 @@ describe("the frame ops of Vec2", () => {
     expect(at("row")).toEqual({ ok: true, value: new Vec2(205, 90) });
   });
 
-  it("VEC2.SELECT: select takes a component of a where the mask component is not 0, else the component of b", () => {
+  it("VEC2.SELECT: select takes a component of a where the mask component is not 0, else the component of b", async () => {
     const mask = fc.tuple(fc.integer({ min: -2, max: 2 }), fc.integer({ min: -2, max: 2 })).map(([x, y]) => new Vec2(x, y));
-    fc.assert(
+    await fc.assert(
       fc.property(mask, vec, vec, (m, a, b) => {
         expect(value(app("select", lit(m), lit(a), lit(b)))).toEqual(new Vec2(m.x !== 0 ? a.x : b.x, m.y !== 0 ? a.y : b.y));
       }),
     );
   });
 
-  it("VEC2.SELECT: a number argument lifts to a vector with that number twice", () => {
-    for (const [m, n, b] of fc.sample(fc.tuple(vec, small, vec), SAMPLE)) {
+  it("VEC2.SELECT: a number argument lifts to a vector with that number twice", async () => {
+    for (const [m, n, b] of await fc.sample(fc.tuple(vec, small, vec), SAMPLE)) {
       expect(value(app("select", lit(m), lit(n), lit(b)))).toEqual(value(app("select", lit(m), lit(new Vec2(n, n)), lit(b))));
       expect(value(app("select", lit(m), lit(b), lit(n)))).toEqual(value(app("select", lit(m), lit(b), lit(new Vec2(n, n)))));
     }
@@ -95,8 +95,8 @@ describe("the frame ops of Vec2", () => {
     expect(value(app("max", lit(new Vec2(1, 1)), lit(Number.POSITIVE_INFINITY)))).toBe("#NUM!");
   });
 
-  it("VEC2.FINITE: select gives an open bound with no infinite value", () => {
-    fc.assert(
+  it("VEC2.FINITE: select gives an open bound with no infinite value", async () => {
+    await fc.assert(
       fc.property(vec, small, vec, (p, floor, hi) => {
         // A floor on y only: the x component has no bound.
         const yFloor = app("select", lit(new Vec2(0, 1)), app("max", lit(p), lit(floor)), lit(p));

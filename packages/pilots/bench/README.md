@@ -4,6 +4,7 @@ The pilot EXAMPLE.SCHEMA gives the schema of a collection from sample documents.
 
 - `schema-speed.ts` measures the warm interpreter. Each case runs 40 times after 10 runs, and the script gives the median.
 - `module-cost.ts` is the gate of the time of a print of each module of ireko against a fixed base commit (COMPILE.MODULE.COST). The speed gate runs it.
+- `module-cost-day.ts` is the gate of the same time against the main of the day, with a limit of 3 % for each module (COMPILE.MODULE.COST.DAY). It also gives the sum of the losses of the last ten merges.
 - `schema-cold.ts` measures the first sample in 10 new processes. It gives the median and the range of each part: `import`, `compile`, `first` and `second`.
 
 The job puts the numbers into the artifact `bench-report`, in `bench.txt`, `schema-speed.json` and `schema-cold.json`.
@@ -24,9 +25,23 @@ An A/A pair gives the noise floor. The script prints the prediction divided by t
 
 ## The shape of one node
 
-`shape-speed.ts` compares the build print of `NODE_SHAPE` with the code of ireko, `joinShapes`. The nodes have 3, 12 and 200 children on one level, and 200 children on different levels. A ratio is the time of the module divided by the time of ireko, so lower tells faster.
+`shape-speed.ts` is a gate (`COMPILE.MODULE.SHAPE.SPEED`). The build print of `NODE_SHAPE` takes at most 1.4 times the time of `joinShapes`, the code of ireko that it replaces. The nodes have 3, 12 and 200 children on one level, and 200 children on different levels. The last case is a tree of 1,111 nodes, where each of the 111 inner nodes has 10 children. A ratio is the time of an arm divided by the time of ireko, so lower tells faster.
 
-Each arm runs each case in a fresh process, and an A/A pair gives the noise floor. The option `BASE=<file>` adds the print of another version as the arm `base`. The script fails only when a module does not give the shape of ireko. The speed job of the nightly workflow starts it, and `shape-speed.json` holds each round.
+| Arm | The code | Its use |
+|---|---|---|
+| `ireko` | `joinShapes` | The base, and the A/A pair |
+| `module` | The build print of `NODE_SHAPE` | The gate: at most 1.4 |
+| `unfused` | The same print with fusion off | The catch: it must be beyond 1.4 in each case |
+| `fast` | `nodeShapeByHand`, a version by hand for speed only | A ratio against the module on the same limit, report only |
+| `base` | The print of another version | A ratio, only with `BASE=<file>` |
+
+- Each arm runs each case in a fresh process, and the order turns each round. An A/A pair gives the noise floor, and each record has the model of the processor.
+- The first read has 10 rounds. A case with too much noise gets one second read with two times the rounds.
+- When the noise stays too high, the script prints `no verdict` as a warning, and the exit code is 0. This is not a pass: the record of the run has the outcome `no read`.
+- `FUSE=off` turns the fusion off in the arm `module` too. The gate must then fail with the exit code 1.
+- The speed job of the nightly workflow starts it, and `shape-speed.json` holds each round. A person can start that workflow by hand on a branch.
+
+`shape-alloc.ts` counts the heap bytes of one call of the build print, or of `joinShapes`. The test `shape-alloc.test.ts` starts it on Node 26 or later and holds the ratio of the two at 0.95 or less (`COMPILE.MODULE.FIELDS`).
 
 ## How to read the numbers
 

@@ -50,8 +50,8 @@ describe("the ireko measure pilot", () => {
     );
   };
 
-  it("COMPILE.MODULE.SHEET COMPILE.MODULE.TREE: the module gives the fit of the measure pass of ireko, with the same bits", () => {
-    fc.assert(
+  it("COMPILE.MODULE.SHEET COMPILE.MODULE.TREE: the module gives the fit of the measure pass of ireko, with the same bits", async () => {
+    await fc.assert(
       fc.property(fc.array(child, { minLength: 1, maxLength: 30 }), vars, (children, v) => {
         expect(run(children, v)).toEqual(fitNode(children, v));
       }),
@@ -59,8 +59,8 @@ describe("the ireko measure pilot", () => {
     );
   });
 
-  it("COMPILE.MODULE.SHEET: the sheet gives the fit of ireko in SheetRun, the interpreter of the module", () => {
-    fc.assert(
+  it("COMPILE.MODULE.SHEET: the sheet gives the fit of ireko in SheetRun, the interpreter of the module", async () => {
+    await fc.assert(
       fc.property(fc.array(child, { minLength: 1, maxLength: 6 }), vars, (children, v) => {
         const records = measureRecords(children);
         const s = measureSpace(records);
@@ -133,14 +133,14 @@ describe("SHEET.CELL.COMPUTED: the bounds of a fit over an array", () => {
   ]);
   const options = { domains: MEASURE_DOMAINS, schema: MEASURE_SCHEMA, kinds: { seen: "boolean", lox: "number", leny: "number", lenx: "number", loy: "number" }, name: "boundsOf" } as const;
 
-  it("SHEET.CELL.COMPUTED COMPILE.MODULE.SHEET.COMPUTED: a read of the last key gives the bounds of ireko, with the same bits", () => {
+  it("SHEET.CELL.COMPUTED COMPILE.MODULE.SHEET.COMPUTED: a read of the last key gives the bounds of ireko, with the same bits", async () => {
     const m = emitSheetModule(columns, options);
     if (!m.ok) throw new Error(m.reason);
     // Each read of a cell reads a finished cell, so the module has no search.
     expect(m.source).not.toContain("function SH(");
     // oxlint-disable-next-line typescript/no-implied-eval -- the source comes from emitSheetModule, as in the build of ireko.
     const boundsOf = new Function(`${m.source.replaceAll(/^export /gm, "")}\nreturn boundsOf;`)() as (records: unknown, vars: unknown) => Columns;
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(child, { minLength: 1, maxLength: 30 }), vars, (children, x) => {
         const records = measureRecords(children).slice(1);
         const out = boundsOf(records, x);

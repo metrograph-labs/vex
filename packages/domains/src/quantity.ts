@@ -9,12 +9,11 @@ import {
   canonicalUnit,
   compare,
   convert,
-  convertExact,
   isCanonicalUnit,
   kindOfQuantity,
   max,
   min,
-  rationals,
+  ratio,
   scale,
   sub,
   valueIn,
@@ -62,18 +61,34 @@ const plain = (u: unknown): u is { readonly value?: unknown; readonly unit?: unk
 export const isQuantityValue = (u: unknown): u is Quantity =>
   plain(u) && Object.keys(u).length === 2 && typeof u.value === "number" && typeof u.unit === "string" && isCanonicalUnit(u.unit);
 
-/** This function gives the ratio a / b of two amounts of one kind, exactly. Each amount is in its own unit. */
-const ratioOf = (a: Quantity, b: Quantity): number =>
-  rationals.toNumber(rationals.div(convertExact(rationals.fromNumber(a.value), a.unit, b.unit), rationals.fromNumber(b.value)));
+/**
+ * This function gives an amount of the unit of `a`. An absolute temperature has no multiple and no opposite, so `scale`
+ * refuses it, also with the factor 1 (QTY.POINT).
+ */
+const multiple = (a: Quantity, amount: number): Quantity => ({ value: amount, unit: scale(a, 1).unit });
+
+/**
+ * This function gives the ratio a / b of two amounts of one kind, exactly. Each amount is in its own unit. The ratio to
+ * 0 is `NaN`, after the rule of the units: a level and an absolute temperature have no ratio (QTY.POINT).
+ */
+const ratioOf = (a: Quantity, b: Quantity): number => {
+  if (b.value !== 0) return ratio(a, b).value;
+  ratio(a, { value: 1, unit: b.unit });
+  return Number.NaN;
+};
 
 /**
  * The domain of amounts in units. Each op does its unit arithmetic with `@mark1russell7/quantity`.
  *
  * - `add`, `subtract`, `min` and `max` give the result in the unit of the receiver. They convert the argument exactly.
+ * - An absolute temperature in `degC` or `degF` is a point (QTY.POINT). A sum of two points gives an error with the reason.
+ *   The difference of two points is in `K`, and a point plus a difference in `K` is a point.
  * - The comparisons convert exactly too. Thus `lte` of 155 mm and 16 cm is `true`.
  * - Two amounts of different kinds, for example a length and a mass, give an error value with the reason.
  * - `multiply` and `divide` take a number. `ratio` divides two amounts of one kind, and it gives a number.
  * - No op lifts a number: a number has no unit.
+ * - A sum or a ratio of levels, for example in `dB`, and a ratio of absolute temperatures give an error with the
+ *   reason.
  * - A value that is not finite is not valid, so an op that gives one gives `#NUM!`.
  *
  * Put `QuantityDomain` before `NumRecordDomain` and `JsonDomain`, because they accept the same objects.
@@ -108,10 +123,10 @@ export const QuantityDomain: Domain<"Quantity", Quantity, QuantityOps> = defineD
     subtract: { fn: (a: Quantity, b: Quantity): Quantity => sub(a, b), params: ["domain"], returns: "domain" },
     multiply: { fn: (a: Quantity, k: number): Quantity => scale(a, k), params: ["number"], returns: "domain" },
     // A division by 0 gives a value that is not finite, so the check of the result gives #NUM!.
-    divide: { fn: (a: Quantity, k: number): Quantity => ({ value: a.value / k, unit: a.unit }), params: ["number"], returns: "domain" },
-    ratio: { fn: (a: Quantity, b: Quantity): number => (b.value === 0 ? Number.NaN : ratioOf(a, b)), params: ["domain"], returns: "number" },
-    negate: { fn: (a: Quantity): Quantity => ({ value: -a.value, unit: a.unit }), params: [], returns: "domain" },
-    abs: { fn: (a: Quantity): Quantity => ({ value: Math.abs(a.value), unit: a.unit }), params: [], returns: "domain" },
+    divide: { fn: (a: Quantity, k: number): Quantity => multiple(a, a.value / k), params: ["number"], returns: "domain" },
+    ratio: { fn: ratioOf, params: ["domain"], returns: "number" },
+    negate: { fn: (a: Quantity): Quantity => multiple(a, -a.value), params: [], returns: "domain" },
+    abs: { fn: (a: Quantity): Quantity => multiple(a, Math.abs(a.value)), params: [], returns: "domain" },
     min: { fn: (a: Quantity, b: Quantity): Quantity => convert(min(a, b), a.unit), params: ["domain"], returns: "domain" },
     max: { fn: (a: Quantity, b: Quantity): Quantity => convert(max(a, b), a.unit), params: ["domain"], returns: "domain" },
     compare: { fn: (a: Quantity, b: Quantity): number => compare(a, b), params: ["domain"], returns: "number" },

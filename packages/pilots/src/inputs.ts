@@ -330,6 +330,22 @@ export const shapeRow = (count: number, mixed: boolean): readonly ShapeChild[] =
   });
 };
 
+/** The boxes of the 1,000 leaves of `treeShape`. */
+const TREE_LEAVES = Array.from({ length: 1000 }, (_, i) => boxShape(40 + ((i * 37) % 80), 20 + ((i * 17) % 40)));
+
+/**
+ * This function gives the shape of the root of a tree of 1,111 nodes, with 10 children for each inner node. `node` makes
+ * the shape of each of the 111 inner nodes from the shapes of its children, from the leaves to the root.
+ */
+export function treeShape(node: (kids: readonly ShapeChild[]) => Shape): Shape {
+  let level: readonly Shape[] = TREE_LEAVES;
+  for (let step = 90; level.length > 1; step *= 10) {
+    const kids = level;
+    level = Array.from({ length: kids.length / 10 }, (_, at) => node(kids.slice(at * 10, at * 10 + 10).map((shape, i) => ({ ox: i * step, oy: 60 + (i % 3) * 15, shape }))));
+  }
+  return level[0] ?? boxShape(0, 0);
+}
+
 /** The children of the fixed node, which the test gives to the interpreter with the variables `w: 100, h: 20, limit: 2`. */
 export const NODE_FIXED_KIDS: readonly ShapeChild[] = [
   { ox: 0, oy: 30, shape: boxShape(10, 10) },

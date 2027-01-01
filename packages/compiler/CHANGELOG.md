@@ -1,5 +1,71 @@
 # @mark1russell7/vex-compiler
 
+## 0.27.1
+
+### Patch Changes
+
+- Release the files that the current dependencies build. The shipped files differed from npm at the same version, and no code of the package changed (a dependency or tool update).
+- @mark1russell7/vex@0.27.1
+
+## 0.27.0
+
+### Patch Changes
+
+- @mark1russell7/vex@0.27.0
+
+## 0.26.0
+
+### Patch Changes
+
+- Updated dependencies [e901b06]
+  - @mark1russell7/vex@0.26.0
+
+## 0.25.6
+
+### Patch Changes
+
+- @mark1russell7/vex@0.25.6
+
+## 0.25.5
+
+### Patch Changes
+
+- 542f3cc: The compiler prints a module faster. The rule that keeps the record state of a fold in names parses no expression. An op that reads only its parameters runs for a part of the lists of samples and not for each list. The printed modules do not change.
+- @mark1russell7/vex@0.25.5
+
+## 0.25.4
+
+### Patch Changes
+
+- 478c0d0: A module with fusion takes less time. The gain is in a sort with the option `by`, a fold with a record state and a plain result. The loop of the sort values is at the sort, and a list of 48 items or fewer has an insertion sort. A step of the fold tests only the parts of the check that read a changed field. The engine makes the copy of a plain list with no keys. The values and the errors stay the same. A module with such a sort, fold or result has a new text.
+- @mark1russell7/vex@0.25.4
+
+## 0.25.3
+
+### Patch Changes
+
+- cca8b7d: A fold that makes a new record at each item keeps the fields of the record in names, with no object between two items. The printed module allocates less, and it prints the same values and errors. Only a module with such a fold changes its text.
+- @mark1russell7/vex@0.25.3
+
+## 0.25.2
+
+### Patch Changes
+
+- @mark1russell7/vex@0.25.2
+
+## 0.25.1
+
+### Patch Changes
+
+- 80836cd: A printed module ends a filter in place with `while (a.length > n) a.pop();` and no write of the length. V8 has a fast path for `pop`, and it sends each write of a shorter length to its runtime. The values and the errors stay the same.
+- @mark1russell7/vex@0.25.1
+
+## 0.25.0
+
+### Patch Changes
+
+- @mark1russell7/vex@0.25.0
+
 ## 0.24.3
 
 ### Patch Changes
