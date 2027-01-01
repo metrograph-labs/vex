@@ -777,6 +777,9 @@ importers:
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.10
         version: 0.2.13
+      '@mark1russell7/structures':
+        specifier: ^0.2.0
+        version: 0.2.0
       '@mark1russell7/text':
         specifier: ^0.2.0
         version: 0.2.0
