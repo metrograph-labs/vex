@@ -45,6 +45,8 @@ export const TABLE: Table = {
       entries: ["core", "domains", "testkit", "compiler"].map((name) => `tools/lane/vitest.${name}.config.ts`),
       within: ["tools/lane/"],
       files: ["mutation.json", "mutation-costs.json", "tools/lane/package.json", "packages/compiler/test/module-fault.setup.ts"],
+      // A new version of these tools can write other copies, parts or settings, or fail the first test run.
+      tools: ["@mark1russell7/rigor-mutation", "@stryker-mutator/core", "@stryker-mutator/vitest-runner"],
       lock: false,
     },
   ],

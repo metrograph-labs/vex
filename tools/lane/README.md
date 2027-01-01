@@ -57,7 +57,8 @@ After a change of a disable, start `pnpm exec rigor-mutation disables --write` a
 - It states 43 jobs and 3000 job minutes for the weekly run of 40 parts.
 - It starts `compare.ts` after each full weekly run (`LANE.COMPARE`).
 - It starts `rigor-mutation load-check --collect` in the dry run, in place of `vitest list`. This check also refuses a test file with no test and a test file that no part starts.
-- It adds these two faults to `LANE.DRYRUN` of the spec, and it removes this section.
+- It writes new cost maps only when each part has a plan. With a missing plan, the lines of that part get the cost 0.
+- It adds the two faults of the dry run to `LANE.DRYRUN` of the spec, and it removes this section.
 
 ## Static mutants
 

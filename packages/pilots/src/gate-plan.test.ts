@@ -58,6 +58,9 @@ describe("the gates that a change starts", () => {
   it("are the gates of a package with a new version in the lock file", () => {
     expect(started(["pnpm-lock.yaml"], uses("packages/pilots", "@mark1russell7/rigor-bench"))).toEqual(["speed", "catch"]);
     expect(started(["pnpm-lock.yaml"], uses(".", "oxlint"))).toEqual([]);
+    for (const name of ["@mark1russell7/rigor-mutation", "@stryker-mutator/core", "@stryker-mutator/vitest-runner"]) {
+      expect([name, ...started(["pnpm-lock.yaml"], uses(".", name))]).toEqual([name, "lane"]);
+    }
   });
 
   it("names only files of the repository in the table", () => {
