@@ -138,6 +138,7 @@ function faultsOf(doc: unknown, document: number, depth: number): readonly Schem
  */
 export function schemaReport(docs: readonly unknown[], depth: number = DEPTH): SchemaReport {
   const fields = schemaOf(docs, depth);
-  const faults = docs.flatMap((doc, i) => faultsOf(doc, i, depth));
+  // `flatMap` skips the holes of an array. `Array.from` makes each hole `undefined`, so the hole has a fault too.
+  const faults = Array.from(docs).flatMap((doc, i) => faultsOf(doc, i, depth));
   return { fields, documents: docs.length, skipped: faults.filter((fault) => fault.path === undefined).length, faults };
 }

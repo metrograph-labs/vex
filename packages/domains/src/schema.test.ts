@@ -77,6 +77,9 @@ describe("the schema program (SCHEMA_PROGRAM)", () => {
         { document: 4, reason: "the document is not an object" },
       ],
     });
+    const hole: unknown[] = [{ a: 1 }];
+    hole[2] = { a: 2 };
+    expect(schemaReport(hole)).toEqual({ fields: [{ path: "a", kinds: ["number"], count: 2 }], documents: 3, skipped: 1, faults: [{ document: 1, reason: "the document is not an object" }] });
     expect(schemaReport(DOCS)).toEqual({ fields: WANT, documents: 3, skipped: 0, faults: [] });
     // The array is under the depth of the walk, so the schema does not read it.
     expect(schemaReport([{ d: { e: [() => 1] } }], 1)).toEqual({ fields: [{ path: "d", kinds: ["object"], count: 1 }], documents: 1, skipped: 0, faults: [] });

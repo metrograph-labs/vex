@@ -25,6 +25,7 @@ Breaking:
 - `LocalDate.parse` reads only the forms that `toString` writes. `subtract` of a date refuses a value that is not a date or a number.
 - `from`, `to` and `cost` of a graph refuse a wrong end and a wrong cost. `leaves` has a limit of 1000000 leaves. The limit of `aStar` counts arcs, and it grows with the graph.
 - The kind of an array in a schema has its parts in the order of their texts: `array<number|string>` and not `array<string|number>`.
+- `@mark1russell7/vex-domains` names its minimum version of Node.js, 22.12, in `engines`.
 - `QuantityDomain` has no `encode`, because its values are plain data.
 
 Repaired:

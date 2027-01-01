@@ -2368,7 +2368,7 @@ const m = emitModule(SCHEMA_PROGRAM, {
 - A list is an object with an array of keys and an array of values. A domain, a record and the host get a `vex.list`. The module keeps the pair of the two forms in a map for the run. Thus a list that goes into a record and comes back costs no new list.
 - The kind `any` in the schema takes each value (COMPILE.MODULE.DISPATCH.ANY). A record is a value too (COMPILE.MODULE.DISPATCH.RECORD).
 - The op of `reduce` and the option `by` of `sortBy` are literals, because the printer prints a function for each op.
-- An error item has the error `VEX_ERROR`. Thus the text that `concat` makes from a list with an error item is not the text of the interpreter. This is the one known difference of a value.
+- An error item has the error `VEX_ERROR`. `concat` makes no text from a list with an error item: the interpreter and the module give an error.
 
 | The schema roll-up of 20 documents of 30 fields | Time for each run |
 |---|---|
