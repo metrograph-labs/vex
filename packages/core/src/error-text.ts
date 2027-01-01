@@ -82,6 +82,12 @@ export const errorText = {
     message: `argument ${String(i + 1)} of "${op}" is a ${describeType(value)}, not a ${kind === "domain" ? domain : kind}`,
     op,
   }),
+  /** An op that got a wrong count of arguments (CALL.COUNT). `most` and `optional` come from its parameters. */
+  badCount: (op: string, most: number, optional: number, got: number): ErrorText => ({
+    kind: "kind-mismatch",
+    message: `"${op}" takes ${optional > 0 ? `${String(most - optional)} to ` : ""}${String(most)} ${most === 1 ? "argument" : "arguments"} after its receiver, not ${String(got)}`,
+    op,
+  }),
   /** An op that gave `undefined` or `null`. */
   noValue: (op: string): ErrorText => ({ kind: "undefined-result", message: `"${op}" gave no value`, op }),
   /** An op that gave a number that is not finite. */

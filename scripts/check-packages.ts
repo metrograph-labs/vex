@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { fakeHost } from "../packages/sheet-app/test/fake-page.ts";
+import { checkColorSize } from "./bundle-size.ts";
 
 const root = resolve(import.meta.dirname, "..");
 // The package sheet is not on npm yet. Its files still pass each check of a published package.
@@ -143,6 +144,7 @@ console.info("package check: the tarballs install, import and run");
 `,
   );
   run("node", ["smoke.mjs"], app);
+  await checkColorSize(join(app, "node_modules/@mark1russell7/vex-domains/build/index.js"));
   await checkSheet(join(app, "node_modules/@mark1russell7/vex-sheet"));
   await checkCommand(join(app, "node_modules/@mark1russell7/vex-mcp/build/main.js"));
   // The type Optional comes from a dev dependency, so the declarations must hold a copy of it, not an import.

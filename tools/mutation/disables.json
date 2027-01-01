@@ -520,10 +520,6 @@
     "comment": "// Stryker disable next-line BooleanLiteral: flat skips an error item (LIST.BUILD), so a document without a kind gives no notes with true too"
   },
   {
-    "file": "packages/domains/src/vec2.ts",
-    "comment": "// Stryker disable next-line ArrayDeclaration: a list with a text gives NaN components, like the empty list"
-  },
-  {
     "file": "packages/testkit/src/builder-model.ts",
     "comment": "// Stryker disable next-line UpdateOperator: fresh-- also gives a new name at each call"
   },

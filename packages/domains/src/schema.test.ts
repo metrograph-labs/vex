@@ -31,6 +31,13 @@ describe("the schema program (SCHEMA_PROGRAM)", () => {
     expect(schemaOf([[{ a: 1 }], { a: [] }])).toEqual([{ path: "a", kinds: ["array"], count: 1 }]);
   });
 
+  it("V-106 EXAMPLE.SCHEMA: a key with a point and two nested keys are two fields", () => {
+    expect(schemaOf([{ "a.b": 1, a: { b: "x" } }])).toEqual([
+      { path: "a\\.b", kinds: ["number"], count: 1 },
+      { path: "a.b", kinds: ["string"], count: 1 },
+    ]);
+  });
+
   it("EXAMPLE.SCHEMA: schemaOf skips a document with a value that is not JSON, and throws the code of an error of the program", () => {
     expect(schemaOf([{ a: Number.NaN }, { b: { c: new Map() } }, { d: 1 }])).toEqual([{ path: "d", kinds: ["number"], count: 1 }]);
     expect(() => schemaOf("notalist" as unknown as readonly unknown[])).toThrow(/^the schema program gave #ARGS: /);

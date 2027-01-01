@@ -1,4 +1,5 @@
 import { defineDomain, type Domain, type FnOp, type OpTable } from "@mark1russell7/vex";
+import { markOf } from "./mark.ts";
 import { VEC2_FORM } from "./vec2-form.ts";
 
 /**
@@ -65,6 +66,7 @@ export class Vec2 {
   sign(): Vec2 {
     return new Vec2(Math.sign(this.x), Math.sign(this.y));
   }
+  /** The component-wise rounding to a whole number. A half goes up, so -2.5 gives -2. */
   round(): Vec2 {
     return new Vec2(Math.round(this.x), Math.round(this.y));
   }
@@ -192,6 +194,10 @@ export class Vec2 {
   allGreaterThan(n: number): boolean {
     return this.x > n && this.y > n;
   }
+  /** The component-wise rounding to a whole number. A half goes away from zero, so -2.5 gives -3. */
+  roundHalfAway(): Vec2 {
+    return new Vec2(Math.sign(this.x) * Math.round(Math.abs(this.x)), Math.sign(this.y) * Math.round(Math.abs(this.y)));
+  }
   toJSON(): { readonly x: number; readonly y: number } {
     return { x: this.x, y: this.y };
   }
@@ -200,12 +206,15 @@ export class Vec2 {
   }
 }
 
+/** The test for the values of `Vec2`, also of another copy of this package (DOMAIN.COPIES). */
+const isVec2 = markOf(Vec2, "Vec2");
+
 type Vec2OpNames =
   | "add" | "subtract" | "multiply" | "divide" | "min" | "max" | "scale" | "negate" | "halve" | "abs" | "sign" | "round"
   | "floor" | "ceil" | "clamp" | "swap" | "compose" | "select" | "rotate" | "normalize" | "minAxis" | "lerp" | "length"
   | "lengthSq" | "distance" | "dot" | "along" | "across" | "cross" | "angle" | "area" | "sum" | "minComponent"
   | "maxComponent" | "equals" | "anyNonPositive" | "allPositive" | "anyNegative" | "allNonNegative" | "anyZero"
-  | "allZero" | "anyLessThan" | "allLessThan" | "anyGreaterThan" | "allGreaterThan";
+  | "allZero" | "anyLessThan" | "allLessThan" | "anyGreaterThan" | "allGreaterThan" | "roundHalfAway";
 
 /** The ops of `Vec2Domain`. The ops `x` and `y` give a component. */
 export type Vec2Ops = OpTable<Vec2, Vec2OpNames, "add" | "subtract" | "multiply" | "divide" | "min" | "max" | "select"> & {
@@ -218,18 +227,18 @@ export const Vec2Domain: Domain<"Vec2", Vec2, Vec2Ops> = defineDomain<"Vec2", Ve
   name: "Vec2",
   // LOOP.SIZE.OPS: each value has a fixed size, so each op has a size rule.
   size: "fixed",
-  is: (u: unknown): u is Vec2 => u instanceof Vec2,
+  is: isVec2,
   fromScalar: (n: number): Vec2 => Vec2.scalar(n),
   valid: (v: Vec2): boolean => Number.isFinite(v.x) && Number.isFinite(v.y),
   show: (v: Vec2): string => v.toString(),
   encode: (v: Vec2): readonly [number, number] => [v.x, v.y],
   decode: (u: unknown): Vec2 => {
-    // Stryker disable next-line ArrayDeclaration: a list with a text gives NaN components, like the empty list
-    const [x, y] = Array.isArray(u) ? (u as readonly unknown[]) : [];
-    return new Vec2(typeof x === "number" ? x : Number.NaN, typeof y === "number" ? y : Number.NaN);
+    // VEC.DECODE: a list with one number or with three numbers is not a vector.
+    if (!Array.isArray(u) || u.length !== 2 || !u.every((n) => Number.isFinite(n))) throw new TypeError("a 2D vector is a list of two finite numbers");
+    return new Vec2(u[0] as number, u[1] as number);
   },
   // COMPILE.MODULE.FORM: a module cannot hold this class, so a vector in a module is plain data.
-  moduleForm: { ...VEC2_FORM, literal: (u: unknown): { readonly x: number; readonly y: number } | undefined => (u instanceof Vec2 ? u.toJSON() : undefined) },
+  moduleForm: { ...VEC2_FORM, literal: (u: unknown): { readonly x: number; readonly y: number } | undefined => (isVec2(u) ? u.toJSON() : undefined) },
   ops: {
     // The components are fields of a vector, not methods, so these two ops are functions.
     x: { fn: (v: Vec2): number => v.x, params: [], returns: "number" },
@@ -279,5 +288,6 @@ export const Vec2Domain: Domain<"Vec2", Vec2, Vec2Ops> = defineDomain<"Vec2", Ve
     allLessThan: { params: ["number"], returns: "boolean" },
     anyGreaterThan: { params: ["number"], returns: "boolean" },
     allGreaterThan: { params: ["number"], returns: "boolean" },
+    roundHalfAway: { params: [], returns: "domain" },
   },
 });

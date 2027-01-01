@@ -1,16 +1,60 @@
 import { defineDomain, type Domain, type OpTable } from "@mark1russell7/vex";
+import { markOf } from "./mark.ts";
+
+/** The number of the range from `lo` to `hi` that is nearest to `channel`. */
+const within = (channel: number, lo = 0, hi = 255): number => Math.min(hi, Math.max(lo, channel));
 
 /** The two hex digits of a color channel. The channel is rounded and limited to the range from 0 to 255. */
-function hexPart(channel: number): string {
-  return Math.min(255, Math.max(0, Math.round(channel))).toString(16).padStart(2, "0");
-}
+const hexPart = (channel: number): string => within(Math.round(channel)).toString(16).padStart(2, "0");
 
-/** The linear value of an sRGB channel from 0 to 255, with the sRGB transfer function of WCAG 2.1. */
-function linear(channel: number): number {
-  const s = Math.min(1, Math.max(0, channel / 255));
+/** This function gives an odd function from its part for the numbers from 0. The value of `-n` is the opposite of the value of `n`. */
+const mirrored = (f: (n: number) => number) => (n: number): number => Math.sign(n) * f(Math.abs(n));
+
+/** The linear value of an sRGB channel. The channel 255 gives 1. A channel below 0 gives the value below 0 of its opposite. */
+const toLinear = mirrored((channel) => {
+  const s = channel / 255;
   // For integer channels, the sRGB threshold 0.04045 and the WCAG threshold 0.03928 give the same result.
   return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-}
+});
+
+/** The sRGB channel of a linear value: the inverse of `toLinear`. */
+const fromLinear = mirrored((s) => 255 * (s <= 0.0031308 ? s * 12.92 : 1.055 * s ** (1 / 2.4) - 0.055));
+
+/** The linear value of a channel in the range from 0 to 255, for the luminance of WCAG 2.1. */
+const linear = (channel: number): number => toLinear(within(channel));
+
+/** The sum of three channels with the Rec. 709 weights. */
+const weigh = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/** The three color channels. An alpha after them has no effect. */
+type Triple = readonly [number, number, number, number?];
+
+/** The product of a matrix, as its three rows, and three numbers. */
+const times = (rows: readonly [Triple, Triple, Triple], [x, y, z]: Triple): Triple => rows.map(([a, b, c]) => a * x + b * y + c * z) as [number, number, number];
+
+const mapThree = ([x, y, z]: Triple, f: (n: number) => number): Triple => [f(x), f(y), f(z)];
+
+/** The three channels as amounts of light. */
+const lightOf = (c: Triple): Triple => mapThree(c, toLinear);
+/** The three channels of the amounts of light: the inverse of `lightOf`. */
+const channelsOf = (c: Triple): Triple => mapThree(c, fromLinear);
+
+/**
+ * A color space of `mix`, with its CSS name. `srgb` mixes the channels as they are. `srgb-linear` mixes the amounts of
+ * light. `oklab` mixes in OKLab, where equal steps look equal.
+ */
+export type ColorSpace = "srgb" | "srgb-linear" | "oklab";
+
+/** The way of the three channels into each color space, and the way back. */
+const SPACES: Readonly<Record<ColorSpace, readonly [(c: Triple) => Triple, (c: Triple) => Triple]>> = {
+  srgb: [(c) => c, (c) => c],
+  "srgb-linear": [lightOf, channelsOf],
+  // OKLab is a linear map of the cube roots of the cone responses, so a linear mix of the roots is the mix in OKLab.
+  oklab: [
+    (c) => mapThree(times([[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566], [0.0883024619, 0.2817188376, 0.6299787005]], lightOf(c)), Math.cbrt),
+    (c) => channelsOf(times([[4.0767416621, -3.3077115913, 0.2309699292], [-1.2684380046, 2.6097574011, -0.3413193965], [-0.0041960863, -0.7034186147, 1.707614701]], mapThree(c, (n) => n ** 3))),
+  ],
+};
 
 /**
  * An immutable RGBA color. The channels have no fixed range: use `clamp` to limit them. `add` adds the color
@@ -54,28 +98,38 @@ export class Color {
   }
   /** Each color channel times `factor`. The alpha does not change. */
   multiply(factor: number): Color {
-    return new Color(this.r * factor, this.g * factor, this.b * factor, this.a);
+    return withChannels(this, (x) => x * factor);
   }
   /** Each color channel in the range from `lo` to `hi`. */
   clamp(lo = 0, hi = 255): Color {
-    const c = (x: number): number => Math.min(hi, Math.max(lo, x));
-    return new Color(c(this.r), c(this.g), c(this.b), this.a);
+    return withChannels(this, (x) => within(x, lo, hi));
   }
-  /** The linear mix from this color to `o`. */
-  mix(o: Color, t: number): Color {
+  /**
+   * The linear mix from this color to `o` in the color space `space`. The weight 0 gives this color, and the weight 1
+   * gives `o`. A mix of a color with itself gives the same color. The alpha has a linear mix in each space.
+   */
+  mix(o: Color, t: number, space: ColorSpace = "srgb"): Color {
+    if (!Object.hasOwn(SPACES, space)) throw new RangeError(`"mix" has no color space "${space}"`);
+    // The way into a space and back rounds, and so does the mix. These results are exact, so they do not go that way.
+    if (t === 0 || this.equals(o)) return this;
+    if (t === 1) return o;
+    const [into, back] = SPACES[space];
     const m = (x: number, y: number): number => x + (y - x) * t;
-    return new Color(m(this.r, o.r), m(this.g, o.g), m(this.b, o.b), m(this.a, o.a));
+    const x = into(this.toArray());
+    const y = into(o.toArray());
+    const [r, g, b] = back([m(x[0], y[0]), m(x[1], y[1]), m(x[2], y[2])]);
+    return new Color(r, g, b, m(this.a, o.a));
   }
   /** The relative luminance (Rec. 709 weights) of the color channels. */
   luminance(): number {
-    return 0.2126 * this.r + 0.7152 * this.g + 0.0722 * this.b;
+    return weigh(this.r, this.g, this.b);
   }
   /**
    * The relative luminance of WCAG 2.1, from 0 (black) to 1 (white). Each channel from 0 to 255 becomes a linear
    * value with the sRGB transfer function. A channel outside the range counts as the nearest end of the range.
    */
   relativeLuminance(): number {
-    return 0.2126 * linear(this.r) + 0.7152 * linear(this.g) + 0.0722 * linear(this.b);
+    return weigh(linear(this.r), linear(this.g), linear(this.b));
   }
   /** The contrast ratio of WCAG 2.1 between this color and `o`: 1 for equal luminance, 21 for black and white. */
   contrast(o: Color): number {
@@ -106,19 +160,28 @@ export class Color {
     return [this.r, this.g, this.b, this.a];
   }
   toString(): string {
-    return `rgba(${this.r}, ${this.g}, ${this.b}, ${this.a})`;
+    return `rgba(${this.toArray().join(", ")})`;
   }
 }
 
+/** This function gives the color with `f` of each color channel. The alpha does not change. */
+const withChannels = (c: Color, f: (channel: number) => number): Color => new Color(f(c.r), f(c.g), f(c.b), c.a);
+
+/** The test for the values of `Color`, also of another copy of this package (DOMAIN.COPIES). */
+const isColor = markOf(Color, "Color");
+
 /** The ops of `ColorDomain`. */
 export type ColorOps = OpTable<Color, "add" | "multiply" | "clamp" | "mix" | "luminance" | "relativeLuminance" | "contrast" | "equals">;
+
+/** An op of two colors, in each order. */
+const SYMMETRIC = { laws: ["commutative"], params: ["domain"] } as const;
 
 /** The domain of colors. */
 export const ColorDomain: Domain<"Color", Color, ColorOps> = defineDomain<"Color", Color, ColorOps>({
   name: "Color",
   // LOOP.SIZE.OPS: each value has a fixed size, so each op has a size rule.
   size: "fixed",
-  is: (u: unknown): u is Color => u instanceof Color,
+  is: isColor,
   fromScalar: (n: number): Color => Color.gray(n),
   valid: (c: Color): boolean => c.toArray().every((x) => Number.isFinite(x)),
   show: (c: Color): string => c.toString(),
@@ -130,11 +193,11 @@ export const ColorDomain: Domain<"Color", Color, ColorOps> = defineDomain<"Color
   ops: {
     add: { laws: ["commutative", "associative"], identity: (): Color => Color.none, params: ["domain"] },
     multiply: { params: ["number"] },
-    clamp: { params: ["number", "number"] },
-    mix: { params: ["domain", "number"] },
-    luminance: {},
-    relativeLuminance: {},
-    contrast: { laws: ["commutative"], params: ["domain"] },
-    equals: { laws: ["commutative"], params: ["domain"] },
+    clamp: { params: ["number", "number"], optional: 2 },
+    mix: { params: ["domain", "number", "string"], optional: 1 },
+    luminance: { params: [] },
+    relativeLuminance: { params: [] },
+    contrast: SYMMETRIC,
+    equals: SYMMETRIC,
   },
 });

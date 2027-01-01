@@ -330,6 +330,9 @@ importers:
       '@mark1russell7/cue':
         specifier: ^9.0.0
         version: 9.0.0
+      '@mark1russell7/structures':
+        specifier: ^0.2.0
+        version: 0.2.0
       '@types/node':
         specifier: ^26.6.4
         version: 26.6.12
@@ -741,6 +744,9 @@ importers:
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.10
         version: 0.2.13
+      '@mark1russell7/structures':
+        specifier: ^0.2.0
+        version: 0.2.0
       '@mark1russell7/text':
         specifier: ^0.2.0
         version: 0.2.0
@@ -771,6 +777,9 @@ importers:
       '@mark1russell7/rigor-generators':
         specifier: ^0.2.10
         version: 0.2.13
+      '@mark1russell7/structures':
+        specifier: ^0.2.0
+        version: 0.2.0
       '@mark1russell7/text':
         specifier: ^0.2.0
         version: 0.2.0
@@ -2303,6 +2312,10 @@ packages:
     resolution: {integrity: sha512-4NHybRMSYyP96WXs9WKPISe6ZjEGADMMnyTWnav/puPVIL8iPCAqNKelzuok8lLPbOQLaEqNKAqnIaI2uf4y7Q==}
     engines: {node: ^22.18.0 || >=24.11.0}
     hasBin: true
+
+  '@mark1russell7/structures@0.2.0':
+    resolution: {integrity: sha512-wZv7B8pntUZIacmvbbuOSOu7K7oTOK8Lf9IfNo/vyP12hxjZon69da1N5wBnVr9g3nVWLmX0eqp0FNkYpiYI2Q==}
+    engines: {node: '>=22'}
 
   '@mark1russell7/template-cli@0.1.18':
     resolution: {integrity: sha512-dFltiepqFAoaK5gOKtUM6ACQV35q0DL5qRcmSyAkDlT256IqGtrKWMYb2abwvWw1LiBCAUuZA8qiRlhxJMOUqg==}
@@ -6928,6 +6941,12 @@ snapshots:
       '@babel/parser': 8.1.9
       '@mark1russell7/files': 0.1.1
       js-tokens: 10.0.3
+
+  '@mark1russell7/structures@0.2.0':
+    dependencies:
+      '@mark1russell7/integer': 0.1.4
+      '@mark1russell7/rational': 0.1.8
+      '@mark1russell7/rigor-generators': 0.2.14
 
   '@mark1russell7/template-cli@0.1.18':
     dependencies:

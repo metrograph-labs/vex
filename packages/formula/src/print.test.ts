@@ -44,6 +44,11 @@ describe("formulaText", () => {
       [app("concat", app("concat", lit(""), qty), lit('"')), 'Qty & """"'],
       [app("if", app("gt", cell("Cost"), lit(10)), lit("High"), ref(["unit cost"])), 'IF(Cost > 10, "High", [unit cost])'],
       [ref(["all"]), "[all]"],
+      // FORMULA.ROUNDING: a program keeps its op, so the text has the name of the function with that op.
+      [app("floorMod", qty, lit(3)), "MOD(Qty, 3)"],
+      [app("mod", qty, lit(3)), "TRUNCMOD(Qty, 3)"],
+      [app("roundHalfAway", qty), "ROUND(Qty)"],
+      [app("round", qty), "ROUNDHALFUP(Qty)"],
     ];
     for (const [expr, text] of cases) {
       expect(formulaText(expr)).toBe(text);

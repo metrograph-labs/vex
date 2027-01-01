@@ -15,6 +15,7 @@ interface OpRow {
   readonly identity?: unknown;
   readonly liftScalar?: boolean | readonly boolean[];
   readonly params?: readonly ParamKind[];
+  readonly optional?: number;
 }
 
 /** The table of one domain, or of each domain. */
@@ -48,7 +49,7 @@ export default function DomainTable(props: { readonly name?: string }): ReactEle
                     <td>
                       <code>{name}</code>
                     </td>
-                    <td>{op.params === undefined ? <span className="vx-muted">not checked</span> : op.params.length === 0 ? "none" : op.params.join(", ")}</td>
+                    <td>{op.params === undefined ? <span className="vx-muted">not checked</span> : op.params.length === 0 ? "none" : op.params.map((p, i, all) => (i < all.length - (op.optional ?? 0) ? p : `[${p}]`)).join(", ")}</td>
                     <td>{(op.laws ?? []).join(", ")}</td>
                     <td>{op.liftScalar === true ? "yes" : Array.isArray(op.liftScalar) ? "some" : ""}</td>
                     <td>{op.identity === undefined ? "" : "yes"}</td>

@@ -1,173 +1,112 @@
 /**
  * The laws of the structures of the domains (the entry `/structure` of `@mark1russell7/vex-domains`), with seeded values.
- * Each claim holds, each refutation breaks its law, and each tolerance covers its law. The structures have the form of
- * `@mark1russell7/structures/catalog`. When that package is on npm, its `assertPackage` replaces `CLAIMS` of this file.
+ * `checkPackage` of `@mark1russell7/structures` tests the form, each claim and each refutation. This file adds the
+ * tolerances of the floats, and a wrong operation for each law of the angles and of the colors.
  */
 import { random } from "@mark1russell7/rigor-generators";
+import { assertPackage, checkClaims, checkPackage, partsOf, type AnyStructure, type Carrier, type LawName, type Monad } from "@mark1russell7/structures/catalog";
 import * as domains from "@mark1russell7/vex-domains";
+import manifest from "@mark1russell7/vex-domains/package.json" with { type: "json" };
 import { QuantityDomain } from "@mark1russell7/vex-domains/quantity";
-import { TYPES, WITHOUT_STRUCTURE, type AnyDomainStructures, type Carrier, type CodecStructure, type DomainStructures, type MonadStructure, type OperationStructure, type OrderStructure, type RingStructure, type Tolerance } from "@mark1russell7/vex-domains/structure";
+import * as structures from "@mark1russell7/vex-domains/structure";
+import { ANGLE_ADD, ANGLE_JSON, ANGLES, CIRCLE, CIRCLE_TOLERANCE, COLOR_ADD, COLOR_JSON, COLOR_MIXES, COLORS, TURN_ADD, TYPES, WITHOUT_STRUCTURE, type AnyDomainStructures, type Tolerance } from "@mark1russell7/vex-domains/structure";
 import * as fc from "fast-check";
 import { describe, expect, test } from "vitest";
 
 /** A value of any domain. */
 type Value = Parameters<AnyDomainStructures["domain"]["show"]>[0];
-/** One law at the values `a`, `b` and `c`. */
-type LawAt = (a: Value, b: Value, c: Value) => boolean;
-interface Claim {
-  readonly name: string;
-  readonly law: string;
-  readonly carrier: Carrier<Value>;
-  readonly at: LawAt;
-  /** The values that break the law, for a refutation. */
-  readonly broken?: readonly unknown[];
-}
-
-function operationLaws({ carrier, op, identity, inverse }: OperationStructure<Value>): Record<string, LawAt> {
-  const { equals } = carrier;
-  const f = op.apply;
-  return {
-    closed: (a, b) => carrier.contains(f(a, b)),
-    associative: (a, b, c) => equals(f(f(a, b), c), f(a, f(b, c))),
-    commutative: (a, b) => equals(f(a, b), f(b, a)),
-    idempotent: (a) => equals(f(a, a), a),
-    leftIdentity: (a) => equals(f(identity?.value, a), a),
-    rightIdentity: (a) => equals(f(a, identity?.value), a),
-    inverseClosed: (a) => carrier.contains(inverse?.apply(a)),
-    leftInverse: (a) => equals(f(inverse?.apply(a), a), identity?.value),
-    rightInverse: (a) => equals(f(a, inverse?.apply(a)), identity?.value),
-  };
-}
-
-function ringLaws({ carrier: { equals }, additive, multiplicative }: RingStructure<Value>): Record<string, LawAt> {
-  const add = additive.op.apply;
-  const times = multiplicative.op.apply;
-  return {
-    leftDistributive: (a, b, c) => equals(times(a, add(b, c)), add(times(a, b), times(a, c))),
-    rightDistributive: (a, b, c) => equals(times(add(a, b), c), add(times(a, c), times(b, c))),
-  };
-}
-
-function orderLaws({ carrier: { equals }, leq, meet, join }: OrderStructure<Value>): Record<string, LawAt> {
-  const below = leq.apply;
-  const low = (a: unknown, b: unknown): unknown => meet?.op.apply(a, b);
-  const high = (a: unknown, b: unknown): unknown => join?.op.apply(a, b);
-  return {
-    reflexive: (a) => below(a, a),
-    antisymmetric: (a, b) => !(below(a, b) && below(b, a)) || equals(a, b),
-    transitive: (a, b, c) => !(below(a, b) && below(b, c)) || below(a, c),
-    total: (a, b) => below(a, b) || below(b, a),
-    meetAgrees: (a, b) => below(a, b) === equals(low(a, b), a),
-    joinAgrees: (a, b) => below(a, b) === equals(high(a, b), b),
-    meetAbsorbs: (a, b) => equals(low(a, high(a, b)), a),
-    joinAbsorbs: (a, b) => equals(high(a, low(a, b)), a),
-    distributive: (a, b, c) => equals(low(a, high(b, c)), high(low(a, b), low(a, c))),
-  };
-}
-
-function codecLaws({ carrier, encode, decode, foreign }: CodecStructure<Value>): Record<string, LawAt> {
-  return {
-    encodesToJson: (a) => {
-      const json = encode.apply(a);
-      expect(JSON.parse(JSON.stringify(json))).toEqual(json);
-      return true;
-    },
-    decodesBack: (a) => {
-      const back = decode.apply(encode.apply(a));
-      return back.tag === "ok" && carrier.equals(back.value, a);
-    },
-    refusesForeign: () => foreign.length > 0 && foreign.every((json) => decode.apply(json).tag === "err"),
-  };
-}
-
-/** A law of the monad holds when it holds for each function of the structure. */
-function monadLaws({ carrier: { equals }, element, map, of, flatMap, functions, arrows }: MonadStructure<Value, number>): Record<string, LawAt> {
-  const one = of.apply;
-  const chain = flatMap.apply;
-  return {
-    mapIdentity: (a) => equals(map.apply(a, (x) => x), a),
-    mapComposition: (a) => functions.every((f) => functions.every((g) => equals(map.apply(map.apply(a, f.apply), g.apply), map.apply(a, (x) => g.apply(f.apply(x)))))),
-    unitLeft: (a) => arrows.every((f) => [0, 1, -2, Number.NaN, a.valueOr(3)].every((x) => element.contains(x) && equals(chain(one(x), f.apply), f.apply(x)))),
-    unitRight: (a) => equals(chain(a, one), a),
-    flatMapAssociative: (a) => arrows.every((f) => arrows.every((g) => equals(chain(chain(a, f.apply), g.apply), chain(a, (x) => chain(f.apply(x), g.apply))))),
-    mapAgrees: (a) => functions.every((f) => equals(map.apply(a, f.apply), chain(a, (x) => one(f.apply(x))))),
-  };
-}
-
-type Any = DomainStructures<Value>["structures"][number] | CodecStructure<Value>;
-
-function lawsOf(structure: Any): Record<string, LawAt> {
-  switch (structure.level) {
-    case "ring":
-      return ringLaws(structure);
-    case "order":
-    case "lattice":
-    case "bounded-lattice":
-      return orderLaws(structure);
-    case "monad":
-      return monadLaws(structure);
-    case "codec":
-      return codecLaws(structure);
-    case "magma":
-    case "unital-magma":
-    case "semigroup":
-    case "monoid":
-    case "group":
-      return operationLaws(structure);
-  }
-}
-
-/** The operations inside a structure: each one has claims of its own. */
-const partsOf = (structure: Any): readonly Any[] =>
-  structure.level === "ring" ? [structure.additive, structure.multiplicative] : "leq" in structure ? [structure.meet, structure.join].filter((part) => part !== undefined) : [];
-
-function claimsOf(structure: Any): readonly Claim[] {
-  const laws = lawsOf(structure);
-  const claim = (law: string, broken?: readonly unknown[]): Claim => ({
-    name: structure.name,
-    law,
-    carrier: structure.carrier,
-    at: laws[law] ?? (() => expect.unreachable(`no law "${law}"`)),
-    ...(broken === undefined ? {} : { broken }),
-  });
-  const refuted = "refuted" in structure ? (structure.refuted ?? []) : [];
-  return [...Object.keys(structure.claims).map((law) => claim(law)), ...refuted.map((r) => claim(r.law, r.arguments)), ...partsOf(structure).flatMap(claimsOf)];
-}
-
-/** The laws of the carrier: a sample is a member, a value equals itself, and two texts are equal when the values are. */
-const carrierClaims = (carrier: Carrier<Value>): readonly Claim[] =>
-  Object.entries<LawAt>({
-    sampleIsMember: (a) => carrier.contains(a),
-    equalsItself: (a) => carrier.equals(a, a),
-    showAgrees: (a, b) => carrier.equals(a, b) === (carrier.show(a) === carrier.show(b)),
-  }).map(([law, at]) => ({ name: carrier.name, law, carrier, at }));
-
-const CLAIMS = TYPES.map((type): readonly [string, readonly Claim[]] => [type.name, [...carrierClaims(type.domain), ...[...type.codecs, ...type.structures].flatMap(claimsOf)]]);
 
 /** The seeds of the values. */
 const SEEDS = fc.integer({ min: 0, max: 2 ** 32 - 1 });
 
+test("the package is a type library: each claim holds, and each refutation breaks its law", () => {
+  const report = checkPackage(manifest, structures);
+  assertPackage(report);
+  // Each of the 13 domains has the three laws of its values, so a list that lost its types is red here.
+  expect(report.reports.filter((law) => law.path.endsWith("/domain"))).toHaveLength(TYPES.length * 3);
+});
+
+/** The value of a wrong operation that is not in the carrier of an angle or a color. */
+const FOREIGN = { not: "a value" };
+/** A structure of an angle or a color, with the fields that a wrong operation replaces. */
+type Loose = AnyStructure & Record<"op" | "set" | "encode" | "decode" | "inverse", { readonly apply: (...args: Value[]) => Value }> & { readonly identity?: { readonly value: Value } };
+/** This function replaces the function of one field of a structure. */
+const plant = (s: Loose, field: "op" | "set" | "encode" | "decode" | "inverse", apply: (...args: Value[]) => Value): AnyStructure => ({ ...s, [field]: { ...s[field], apply } }) as AnyStructure;
+/** This function gives a value of the carrier that is not the identity. */
+const other = (s: Loose): Value => s.carrier.sample(random(7));
+
+/** A wrong operation for each law. */
+const WRONG: Partial<Record<LawName, (s: Loose) => AnyStructure>> = {
+  closed: (s) => plant(s, "op", () => FOREIGN),
+  // An operation that gives one of its two values does not commute, and each value is an identity only on one side.
+  commutative: (s) => plant(s, "op", (a) => a),
+  leftIdentity: (s) => plant(s, "op", (a) => a),
+  rightIdentity: (s) => plant(s, "op", (_a, b) => b),
+  // The difference is not associative.
+  associative: (s) => plant(s, "op", (a, b) => s.op.apply(a, s["inverse"].apply(b))),
+  idempotent: (s) => plant(s, "op", () => other(s)),
+  inverseClosed: (s) => plant(s, "inverse", () => FOREIGN),
+  leftInverse: (s) => plant(s, "inverse", (a) => a),
+  rightInverse: (s) => plant(s, "inverse", (a) => a),
+  setClosed: (s) => plant(s, "set", () => FOREIGN),
+  getOfSet: (s) => plant(s, "set", (old) => old),
+  setOfGet: (s) => plant(s, "set", () => other(s)),
+  setOfSet: (s) => plant(s, "set", (old, next) => (old as domains.Color).add(next as domains.Color)),
+  encodesToJson: (s) => plant(s, "encode", () => undefined),
+  decodesBack: (s) => plant(s, "decode", () => ({ tag: "ok", value: other(s) })),
+  refusesForeign: (s) => plant(s, "decode", (json) => ({ tag: "ok", value: json })),
+};
+
+const ANGLES_AND_COLORS: readonly AnyStructure[] = [ANGLE_JSON, ANGLE_ADD, TURN_ADD, CIRCLE, COLOR_JSON, COLOR_ADD, ...Object.values(COLOR_MIXES).flatMap(({ quarter, start, end }) => [quarter, start, end])];
+const failed = (s: AnyStructure): readonly string[] => checkClaims(s).filter((law) => law.failure !== null).map((law) => law.law);
+
+describe("the laws of the angles and of the colors", () => {
+  const laws = ANGLES_AND_COLORS.flatMap((s) => Object.keys(s.claims).map((law) => ({ name: s.name, law: law as LawName, structure: s as Loose })));
+  test.each(laws)("$name: $law fails for a wrong operation", ({ law, structure }) => {
+    expect(failed(structure)).toEqual([]);
+    expect(failed(WRONG[law]?.(structure) ?? structure)).toContain(law);
+  });
+
+  test("the add of numbers is not the add on the circle", () => {
+    expect(failed(plant(CIRCLE as unknown as Loose, "op", (a, b) => ANGLE_ADD.op.apply(a as domains.Angle, b as domains.Angle)))).toContain("closed");
+  });
+
+  test.each(Object.keys(COLOR_MIXES) as domains.ColorSpace[])("a weight near 0 or 1 is not one of the two colors in %s", (space) => {
+    const { start, end } = COLOR_MIXES[space];
+    const mix = (a: Value, b: Value, t: number): Value => (a as domains.Color).mix(b as domains.Color, t, space);
+    expect(failed(plant(start as unknown as Loose, "set", (old, next) => mix(next, old, 1e-9)))).toContain("getOfSet");
+    expect(failed(plant(end as unknown as Loose, "set", (old, next) => mix(old, next, 1 - 1e-9)))).toContain("getOfSet");
+  });
+
+  test("an angle is within the stated tolerance of its direction", async () => {
+    const { Angle } = domains;
+    await fc.assert(
+      fc.property(SEEDS, (seed) => {
+        const angle = TURN_ADD.carrier.sample(random(seed));
+        const near = CIRCLE.op.apply(angle, Angle.zero);
+        expect(CIRCLE.carrier.contains(near)).toBe(true);
+        // The distance on the circle: an angle near π is near -π.
+        const apart = Math.abs(angle.subtract(near).normalize().radians);
+        expect(apart).toBeLessThanOrEqual(CIRCLE_TOLERANCE * (1 + 1e-9));
+      }),
+    );
+    expect(CIRCLE_TOLERANCE).toBe(Math.PI / 65_536);
+  });
+
+  test("each part has a name in the entry", () => {
+    const angle = TYPES.find((type) => type.name === "Angle");
+    const color = TYPES.find((type) => type.name === "Color");
+    expect([angle?.domain, ...(angle?.codecs ?? []), ...(angle?.structures ?? [])]).toEqual([ANGLES, ANGLE_JSON, ANGLE_ADD, TURN_ADD, CIRCLE]);
+    expect([color?.domain, ...(color?.codecs ?? []), ...(color?.structures ?? [])]).toEqual([COLORS, COLOR_JSON, COLOR_ADD, ...ANGLES_AND_COLORS.slice(6)]);
+  });
+});
+
 /** This function tells if a law holds at three seeded values, and with one value two times: two samples are seldom equal. */
-function holdsAt(seed: number, sample: Carrier<Value>["sample"], at: LawAt): boolean {
+function holdsAt(seed: number, sample: Carrier<Value>["sample"], at: (a: Value, b: Value, c: Value) => boolean): boolean {
   const draw = random(seed);
   const [a, b, c] = [sample(draw), sample(draw), sample(draw)];
   return at(a, b, c) && at(a, a, b);
 }
-
-describe.each(CLAIMS)("the structures of %s", (_name, claims) => {
-  test.each(claims.filter((claim) => claim.broken === undefined))("$name: $law", async ({ carrier, at }) => {
-    await fc.assert(fc.property(SEEDS, (seed) => {
-      expect(holdsAt(seed, carrier.sample, at)).toBe(true);
-    }));
-  });
-  for (const { name, law, carrier, at, broken } of claims) {
-    if (broken === undefined) continue;
-    test(`${name}: not ${law}`, () => {
-      expect(broken.every((a) => carrier.contains(a))).toBe(true);
-      expect(at(broken[0], broken[1], broken[2])).toBe(false);
-    });
-  }
-});
 
 /** This function gives the two results of a law and the scale of each part. */
 function sidesOf({ law, op, over, scale, parts }: Tolerance<Value>, a: unknown, b: unknown, c: unknown): readonly (readonly [number, number, number])[] {
@@ -180,7 +119,7 @@ function sidesOf({ law, op, over, scale, parts }: Tolerance<Value>, a: unknown, 
   return [...names].map((name) => {
     const at = (part: ReadonlyMap<string, number>): number => part.get(name) ?? 0;
     const [x, y, z] = [Math.abs(at(pa)), Math.abs(at(pb)), law === "commutative" ? 0 : Math.abs(at(pc))];
-    return [at(pl), at(pr), scale === "sum" ? x + y + z : scale === "product" ? x * y * z : x * y + x * z];
+    return [at(pl), at(pr), scale === "one" ? 1 : scale === "sum" ? x + y + z : scale === "product" ? x * y * z : x * y + x * z];
   });
 }
 
@@ -188,8 +127,7 @@ const TOLERANCES = TYPES.flatMap((type) => type.tolerances.map((claim) => ({ nam
 
 test("the order of named vectors reads each name, also a name that no sample has", () => {
   for (const type of TYPES.filter((t) => t.name.endsWith("NDVector"))) {
-    const lattice = type.structures.find((s) => "leq" in s) as OrderStructure<Value>;
-    const leq = lattice.leq.apply;
+    const leq = type.structures.find((s) => "leq" in s)?.leq.apply as (a: Value, b: Value) => boolean;
     const [five, one] = [new domains.NDVector({ other: 5 }), new domains.NDVector({ other: 1 })];
     expect([leq(five, one), leq(one, five)]).toEqual([false, true]);
     expect([leq(domains.NDVector.zero(), one), leq(one, domains.NDVector.zero())]).toEqual([true, false]);
@@ -219,7 +157,8 @@ describe("the laws of floats with a tolerance", () => {
   test("each refuted law of a float op has a tolerance", () => {
     for (const type of TYPES) {
       const bounded = type.tolerances.map((claim) => `${claim.op.name} ${claim.law}`);
-      const refuted = type.structures.flatMap((s) => ("op" in s ? (s.refuted ?? []).filter((r) => r.law === "associative").map((r) => `${s.op.name} ${r.law}`) : []));
+      // A mix is not associative for exact numbers too, so its refutation is not about the rounding. It does not commute.
+      const refuted = type.structures.flatMap((s) => ("op" in s && s.claims.commutative === true ? (s.refuted ?? []).filter((r) => r.law === "associative").map((r) => `${s.op.name} ${r.law}`) : []));
       expect(bounded).toEqual(expect.arrayContaining(refuted));
     }
   });
@@ -231,18 +170,18 @@ test("each domain has its structures, or a reason to have none", () => {
 });
 
 /** This function gives the lines of a structure: its name, its operations, its laws and the laws that it breaks. */
-function linesOf(structure: Any): readonly string[] {
-  const { carrier } = structure;
+function linesOf(structure: AnyStructure): readonly string[] {
+  const carrier: Carrier<Value> = structure.carrier;
   const symbols = Object.values(structure).flatMap((part: unknown) => (typeof part === "object" && part !== null && "symbol" in part && "name" in part ? [`${String(part.name)} ${String(part.symbol)}`] : []));
   const lines = [
     `  ${structure.level} "${structure.name}" on "${carrier.name}": ${symbols.join(", ")}`,
     `    holds: ${Object.keys(structure.claims).join(", ")}`,
   ];
-  if ("identity" in structure && structure.identity !== undefined) lines.push(`    identity: ${carrier.show(structure.identity.value)}`);
-  if ("functions" in structure) lines.push(`    with: ${[...structure.functions, ...structure.arrows].map((g) => `${g.name} ${g.symbol}`).join(", ")}`);
+  if ("identity" in structure) lines.push(`    identity: ${carrier.show((structure as unknown as Loose).identity?.value)}`);
+  if (structure.level === "monad") lines.push(`    with: ${[...structure.functions, ...(structure as Monad<Value, Value>).arrows].map((g) => `${g.name} ${g.symbol}`).join(", ")}`);
   if ("foreign" in structure) lines.push(`    refuses: ${structure.foreign.map((json) => JSON.stringify(json)).join(" ")}`);
   if ("refuted" in structure) for (const r of structure.refuted ?? []) lines.push(`    not ${r.law}: ${r.arguments.map((a) => carrier.show(a)).join(" and ")}${r.note === "" ? "" : `, because ${r.note}`}`);
-  return [...lines, ...partsOf(structure).flatMap((part) => linesOf(part).map((line) => `  ${line}`))];
+  return [...lines, ...partsOf(structure).flatMap(([, part]) => linesOf(part).map((line) => `  ${line}`))];
 }
 
 /** This function gives the texts of six seeded values. */
@@ -256,13 +195,13 @@ const carrierLines = (carrier: Carrier<Value>): readonly string[] => [`  values 
 
 test("the text of each structure is the text of the golden file", async () => {
   const lines = TYPES.flatMap((type) => {
-    const all: readonly Any[] = [...type.codecs, ...type.structures];
+    const all: readonly AnyStructure[] = [...type.codecs, ...type.structures];
     return [
       type.name,
       ...[...new Set([type.domain, ...all.map((s) => s.carrier)])].flatMap(carrierLines),
       ...all.flatMap(linesOf),
       ...type.tolerances.flatMap((r) => [
-        `  ${r.law} within ${String(r.tolerance / 2 ** -53)} × 2^-53 of the ${r.scale}: ${r.op.name} ${r.op.symbol}${r.over === undefined ? "" : ` over ${r.over.name} ${r.over.symbol}`}, because ${r.note}`,
+        `  ${r.law} within ${String(r.tolerance / 2 ** -53)} × 2^-53 of ${r.scale === "one" ? r.scale : `the ${r.scale}`}: ${r.op.name} ${r.op.symbol}${r.over === undefined ? "" : ` over ${r.over.name} ${r.over.symbol}`}, because ${r.note}`,
         `    for example: ${samplesOf(r.sample, type.domain.show)}`,
       ]),
       "",

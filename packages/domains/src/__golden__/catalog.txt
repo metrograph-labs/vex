@@ -8,48 +8,50 @@ Num (fromScalar -, valid yes, encode -, methods -)
   min(number) | no lift | laws [commutative, associative, idempotent] | no identity | moves [up, up] | slopes 2 | fn
   max(number) | no lift | laws [commutative, associative, idempotent] | no identity | moves [up, up] | slopes 2 | fn
   clamp(number, number) | no lift | no laws | no identity | moves [up, up, up] | slopes 3 | fn
-  abs(?) | no lift | no laws | no identity | slopes 1 | fn
-  negate(?) | no lift | no laws | no identity | moves [down] | slopes 1 | fn
-  sign(?) | no lift | no laws | no identity | moves [up] | slopes 1 | fn
-  sqrt(?) | no lift | no laws | no identity | slopes 1 | fn
-  ln(?) | no lift | no laws | no identity | slopes 1 | fn
-  exp(?) | no lift | no laws | no identity | slopes 1 | fn
-  log10(?) | no lift | no laws | no identity | slopes 1 | fn
-  sin(?) | no lift | no laws | no identity | slopes 1 | fn
-  cos(?) | no lift | no laws | no identity | slopes 1 | fn
-  asin(?) | no lift | no laws | no identity | slopes 1 | fn
+  abs() | no lift | no laws | no identity | slopes 1 | fn
+  negate() | no lift | no laws | no identity | moves [down] | slopes 1 | fn
+  sign() | no lift | no laws | no identity | moves [up] | slopes 1 | fn
+  sqrt() | no lift | no laws | no identity | slopes 1 | fn
+  ln() | no lift | no laws | no identity | slopes 1 | fn
+  exp() | no lift | no laws | no identity | slopes 1 | fn
+  log10() | no lift | no laws | no identity | slopes 1 | fn
+  sin() | no lift | no laws | no identity | slopes 1 | fn
+  cos() | no lift | no laws | no identity | slopes 1 | fn
+  asin() | no lift | no laws | no identity | slopes 1 | fn
   hypot(number) | no lift | laws [commutative] | no identity | slopes 2 | fn
   date(number, number) | no lift | no laws | no identity | fn
   vec2(number) | no lift | no laws | no identity | fn
   xy(number) | no lift | no laws | no identity | fn
   insets(number, number, number) | no lift | no laws | no identity | fn
-  floor(?) | no lift | no laws | no identity | moves [up] | slopes 1 | fn
-  ceil(?) | no lift | no laws | no identity | moves [up] | slopes 1 | fn
-  round(?) | no lift | no laws | no identity | moves [up] | slopes 1 | fn
+  floor() | no lift | no laws | no identity | moves [up] | slopes 1 | fn
+  ceil() | no lift | no laws | no identity | moves [up] | slopes 1 | fn
+  round() | no lift | no laws | no identity | moves [up] | slopes 1 | fn
   gt(number) | no lift | no laws | no identity | fn
   gte(number) | no lift | no laws | no identity | fn
   lt(number) | no lift | no laws | no identity | fn
   lte(number) | no lift | no laws | no identity | fn
   eq(number) | no lift | laws [commutative] | no identity | fn
+  floorMod(number) | no lift | no laws | no identity | slopes 2 | fn
+  roundHalfAway() | no lift | no laws | no identity | moves [up] | slopes 1 | fn
 
 Bool (fromScalar -, valid -, encode -, methods -)
   and(boolean) | no lift | laws [commutative, associative, idempotent] | identity true | moves [up, up] | fn
   or(boolean) | no lift | laws [commutative, associative, idempotent] | identity false | moves [up, up] | fn
   xor(boolean) | no lift | laws [commutative, associative] | identity false | fn
-  not(?) | no lift | no laws | no identity | moves [down] | fn
+  not() | no lift | no laws | no identity | moves [down] | fn
   eq(boolean) | no lift | laws [commutative] | no identity | fn
 
 Text (fromScalar -, valid -, encode -, methods -)
   concat(any) | no lift | no laws | no identity | fn
-  length(?) | no lift | no laws | no identity | fn
-  codePoints(?) | no lift | no laws | no identity | fn
+  length() | no lift | no laws | no identity | fn
+  codePoints() | no lift | no laws | no identity | fn
   epochMillis() | no lift | no laws | no identity | fn
-  upper(?) | no lift | no laws | no identity | fn
-  lower(?) | no lift | no laws | no identity | fn
-  trim(?) | no lift | no laws | no identity | fn
+  upper() | no lift | no laws | no identity | fn
+  lower() | no lift | no laws | no identity | fn
+  trim() | no lift | no laws | no identity | fn
   contains(string) | no lift | no laws | no identity | fn
   startsWith(string) | no lift | no laws | no identity | fn
-  slice(number, number) | no lift | no laws | no identity | fn
+  slice(number, number?) | no lift | no laws | no identity | fn
   eq(string) | no lift | laws [commutative] | no identity | fn
 
 Vec2 (fromScalar (2, 2), valid yes, encode yes, methods -)
@@ -100,6 +102,7 @@ Vec2 (fromScalar (2, 2), valid yes, encode yes, methods -)
   allLessThan(number) | no lift | no laws | no identity | method
   anyGreaterThan(number) | no lift | no laws | no identity | method
   allGreaterThan(number) | no lift | no laws | no identity | method
+  roundHalfAway() | no lift | no laws | no identity | method
 
 XY (fromScalar -, valid yes, encode -, methods -)
   x() | no lift | no laws | no identity | fn
@@ -129,6 +132,7 @@ XY (fromScalar -, valid yes, encode -, methods -)
   area() | no lift | no laws | no identity | fn
   sum() | no lift | no laws | no identity | fn
   equals(domain) | no lift | laws [commutative] | no identity | fn
+  roundHalfAway() | no lift | no laws | no identity | fn
 
 Insets (fromScalar (2, 2, 2, 2), valid yes, encode -, methods -)
   startX() | no lift | no laws | no identity | fn
@@ -145,10 +149,10 @@ Insets (fromScalar (2, 2, 2, 2), valid yes, encode -, methods -)
 Color (fromScalar rgba(2, 2, 2, 1), valid yes, encode yes, methods -)
   add(domain) | no lift | laws [commutative, associative] | identity rgba(0, 0, 0, 0) | method
   multiply(number) | no lift | no laws | no identity | method
-  clamp(number, number) | no lift | no laws | no identity | method
-  mix(domain, number) | no lift | no laws | no identity | method
-  luminance(?) | no lift | no laws | no identity | method
-  relativeLuminance(?) | no lift | no laws | no identity | method
+  clamp(number?, number?) | no lift | no laws | no identity | method
+  mix(domain, number, string?) | no lift | no laws | no identity | method
+  luminance() | no lift | no laws | no identity | method
+  relativeLuminance() | no lift | no laws | no identity | method
   contrast(domain) | no lift | laws [commutative] | no identity | method
   equals(domain) | no lift | laws [commutative] | no identity | method
 
@@ -156,21 +160,21 @@ Angle (fromScalar 2 rad, valid yes, encode yes, methods -)
   add(domain) | lift true | laws [commutative, associative] | identity 0 rad | method
   subtract(domain) | lift true | no laws | no identity | method
   scale(number) | no lift | no laws | no identity | method
-  normalize(?) | no lift | no laws | no identity | method
-  toVec2(number) | no lift | no laws | no identity | method
-  sin(?) | no lift | no laws | no identity | method
-  cos(?) | no lift | no laws | no identity | method
-  degrees(?) | no lift | no laws | no identity | method
+  normalize() | no lift | no laws | no identity | method
+  toVec2(number?) | no lift | no laws | no identity | method
+  sin() | no lift | no laws | no identity | method
+  cos() | no lift | no laws | no identity | method
+  degrees() | no lift | no laws | no identity | method
 
 Date (fromScalar -, valid yes, encode yes, methods -)
   add(number) | no lift | no laws | no identity | method
   subtract(any) | no lift | no laws | no identity | method
   addMonths(number) | no lift | no laws | no identity | method
   endOfMonth(number) | no lift | no laws | no identity | method
-  year(?) | no lift | no laws | no identity | method
-  month(?) | no lift | no laws | no identity | method
-  day(?) | no lift | no laws | no identity | method
-  weekday(?) | no lift | no laws | no identity | method
+  year() | no lift | no laws | no identity | method
+  month() | no lift | no laws | no identity | method
+  day() | no lift | no laws | no identity | method
+  weekday() | no lift | no laws | no identity | method
   gt(domain) | no lift | no laws | no identity | method
   gte(domain) | no lift | no laws | no identity | method
   lt(domain) | no lift | no laws | no identity | method
@@ -187,12 +191,12 @@ NDVector (fromScalar -, valid yes, encode yes, methods -)
   scale(number) | no lift | no laws | no identity | method
   clamp(number, number) | no lift | no laws | no identity | method
   dot(domain) | no lift | laws [commutative] | no identity | method
-  length(?) | no lift | no laws | no identity | method
-  norm1(?) | no lift | no laws | no identity | method
-  normInf(?) | no lift | no laws | no identity | method
+  length() | no lift | no laws | no identity | method
+  norm1() | no lift | no laws | no identity | method
+  normInf() | no lift | no laws | no identity | method
   equals(domain) | no lift | laws [commutative] | no identity | method
-  pick(?) | no lift | no laws | no identity | method
-  withKeys(?) | no lift | no laws | no identity | method
+  pick(any, boolean?) | no lift | no laws | no identity | method
+  withKeys(any) | no lift | no laws | no identity | method
   get(string) | no lift | no laws | no identity | method
   set(string, number) | no lift | no laws | no identity | method
 
@@ -206,27 +210,27 @@ NDVector(lifted) (fromScalar NDVector({"scalar":2}), valid yes, encode -, method
   scale(number) | no lift | no laws | no identity | method
   clamp(number, number) | no lift | no laws | no identity | method
   dot(domain) | lift true | laws [commutative] | no identity | method
-  length(?) | no lift | no laws | no identity | method
-  norm1(?) | no lift | no laws | no identity | method
-  normInf(?) | no lift | no laws | no identity | method
+  length() | no lift | no laws | no identity | method
+  norm1() | no lift | no laws | no identity | method
+  normInf() | no lift | no laws | no identity | method
   equals(domain) | no lift | laws [commutative] | no identity | method
-  pick(?) | no lift | no laws | no identity | method
-  withKeys(?) | no lift | no laws | no identity | method
+  pick(any, boolean?) | no lift | no laws | no identity | method
+  withKeys(any) | no lift | no laws | no identity | method
   get(string) | no lift | no laws | no identity | method
   set(string, number) | no lift | no laws | no identity | method
 
 NumRecord (fromScalar -, valid -, encode -, methods -)
-  toNDVector(?) | no lift | no laws | no identity | fn
+  toNDVector() | no lift | no laws | no identity | fn
 
 Fn (fromScalar -, valid -, encode -, methods -)
   invoke(?) | no lift | no laws | no identity | method
 
 Maybe (fromScalar -, valid -, encode -, methods -)
-  isTop(?) | no lift | no laws | no identity | method
-  isBottom(?) | no lift | no laws | no identity | method
-  map(?) | no lift | no laws | no identity | method
-  chain(?) | no lift | no laws | no identity | method
-  valueOr(?) | no lift | no laws | no identity | method
+  isTop() | no lift | no laws | no identity | method
+  isBottom() | no lift | no laws | no identity | method
+  map(any) | no lift | no laws | no identity | method
+  chain(any) | no lift | no laws | no identity | method
+  valueOr(any) | no lift | no laws | no identity | method
 
 Json (fromScalar -, valid -, encode -, methods -)
   kind() | no lift | no laws | no identity | fn

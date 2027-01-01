@@ -4,6 +4,7 @@ The function `catalogText` of `packages/mcp` makes this file from the domain obj
 
 - An op applies to a receiver, the first argument. The first domain in `vex(...)` whose `is` accepts the receiver gives the op.
 - In the builder, write `value._.op(...rest)`. In the IR, write `app("op", receiver, ...rest)`.
+- An argument in brackets is optional. Another count of arguments gives `#VALUE!`.
 - "Lifts numbers" means that a number argument becomes a value of the domain, for example 2 becomes the vector (2, 2).
 - "Laws" are the claims of the op. The law checker of `@mark1russell7/vex-testkit` tests them.
 - "Identity" is the value of `reduce` over an empty list.
@@ -95,6 +96,8 @@ Numbers. A result that is not finite gives `#NUM!`. The values are of the type `
 | `lt` | `lt(number, number)` | boolean |  |  |  |  |
 | `lte` | `lte(number, number)` | boolean |  |  |  |  |
 | `eq` | `eq(number, number)` | boolean |  | commutative |  |  |
+| `floorMod` | `floorMod(number, number)` | number |  |  |  |  |
+| `roundHalfAway` | `roundHalfAway(number)` | number |  |  |  | up |
 
 ## `BoolDomain`
 
@@ -123,7 +126,7 @@ Texts. `epochMillis` reads an ISO 8601 time with `Z` or an offset, and cuts a fr
 | `trim` | `trim(string)` | string |  |  |  |  |
 | `contains` | `contains(string, string)` | boolean |  |  |  |  |
 | `startsWith` | `startsWith(string, string)` | boolean |  |  |  |  |
-| `slice` | `slice(string, number, number)` | string |  |  |  |  |
+| `slice` | `slice(string, number, [number])` | string |  |  |  |  |
 | `eq` | `eq(string, string)` | boolean |  | commutative |  |  |
 
 ## `Vec2Domain`
@@ -179,6 +182,7 @@ Texts. `epochMillis` reads an ISO 8601 time with `Z` or an offset, and cuts a fr
 | `allLessThan` | `allLessThan(Vec2, number)` | boolean |  |  |  |  |
 | `anyGreaterThan` | `anyGreaterThan(Vec2, number)` | boolean |  |  |  |  |
 | `allGreaterThan` | `allGreaterThan(Vec2, number)` | boolean |  |  |  |  |
+| `roundHalfAway` | `roundHalfAway(Vec2)` | Vec2 |  |  |  |  |
 
 ## `XYDomain`
 
@@ -213,6 +217,7 @@ Texts. `epochMillis` reads an ISO 8601 time with `Z` or an offset, and cuts a fr
 | `area` | `area(XY)` | number |  |  |  |  |
 | `sum` | `sum(XY)` | number |  |  |  |  |
 | `equals` | `equals(XY, XY)` | boolean |  | commutative |  |  |
+| `roundHalfAway` | `roundHalfAway(XY)` | XY |  |  |  |  |
 
 ## `InsetsDomain`
 
@@ -250,8 +255,8 @@ Vectors with named components. A component that one vector does not have counts 
 | `norm1` | `norm1(NDVector)` | number |  |  |  |  |
 | `normInf` | `normInf(NDVector)` | number |  |  |  |  |
 | `equals` | `equals(NDVector, NDVector)` | boolean |  | commutative |  |  |
-| `pick` | `pick(NDVector, …)` | not declared |  |  |  |  |
-| `withKeys` | `withKeys(NDVector, …)` | not declared |  |  |  |  |
+| `pick` | `pick(NDVector, value, [boolean])` | not declared |  |  |  |  |
+| `withKeys` | `withKeys(NDVector, value)` | not declared |  |  |  |  |
 | `get` | `get(NDVector, string)` | number |  |  |  |  |
 | `set` | `set(NDVector, string, number)` | NDVector |  |  |  |  |
 
@@ -274,8 +279,8 @@ The vectors of `NDVectorDomain`, but a number argument of `add`, `subtract`, `mu
 | `norm1` | `norm1(NDVector)` | number |  |  |  |  |
 | `normInf` | `normInf(NDVector)` | number |  |  |  |  |
 | `equals` | `equals(NDVector, NDVector)` | boolean |  | commutative |  |  |
-| `pick` | `pick(NDVector, …)` | not declared |  |  |  |  |
-| `withKeys` | `withKeys(NDVector, …)` | not declared |  |  |  |  |
+| `pick` | `pick(NDVector, value, [boolean])` | not declared |  |  |  |  |
+| `withKeys` | `withKeys(NDVector, value)` | not declared |  |  |  |  |
 | `get` | `get(NDVector, string)` | number |  |  |  |  |
 | `set` | `set(NDVector, string, number)` | NDVector |  |  |  |  |
 
@@ -295,8 +300,8 @@ RGB colors, with the WCAG ops of contrast. The values are of the type `Color`. A
 |---|---|---|---|---|---|---|
 | `add` | `add(Color, Color)` | Color |  | commutative, associative | rgba(0, 0, 0, 0) |  |
 | `multiply` | `multiply(Color, number)` | Color |  |  |  |  |
-| `clamp` | `clamp(Color, number, number)` | Color |  |  |  |  |
-| `mix` | `mix(Color, Color, number)` | Color |  |  |  |  |
+| `clamp` | `clamp(Color, [number], [number])` | Color |  |  |  |  |
+| `mix` | `mix(Color, Color, number, [string])` | Color |  |  |  |  |
 | `luminance` | `luminance(Color)` | number |  |  |  |  |
 | `relativeLuminance` | `relativeLuminance(Color)` | number |  |  |  |  |
 | `contrast` | `contrast(Color, Color)` | number |  | commutative |  |  |
@@ -312,7 +317,7 @@ Angles. The values are of the type `Angle`. A number lifts to a value of the dom
 | `subtract` | `subtract(Angle, Angle)` | Angle | yes |  |  |  |
 | `scale` | `scale(Angle, number)` | Angle |  |  |  |  |
 | `normalize` | `normalize(Angle)` | Angle |  |  |  |  |
-| `toVec2` | `toVec2(Angle, number)` | Vec2 |  |  |  |  |
+| `toVec2` | `toVec2(Angle, [number])` | Vec2 |  |  |  |  |
 | `sin` | `sin(Angle)` | number |  |  |  |  |
 | `cos` | `cos(Angle)` | number |  |  |  |  |
 | `degrees` | `degrees(Angle)` | number |  |  |  |  |

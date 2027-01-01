@@ -107,8 +107,13 @@ export interface OpSpec<D = never> {
   readonly identity?: () => D;
   /** Scalar lifting: `true` lifts each number argument with `fromScalar`. An array sets it for each argument. */
   readonly liftScalar?: boolean | readonly boolean[];
-  /** The kinds of the parameters after the receiver. When set, the interpreter checks the arguments. */
+  /** The kinds of the parameters after the receiver. When set, the interpreter checks the number and the kinds of the arguments. */
   readonly params?: readonly ParamKind[];
+  /**
+   * The number of the last parameters that a call can leave out. It is 0 by default. An op with `params` takes no other
+   * number of arguments (CALL.COUNT).
+   */
+  readonly optional?: number;
   /**
    * The kind of the result. It is `domain` for a value of this domain, or `domain:Name` for a value of the domain `Name`.
    * It is `list:Kind` for a `vex.list` with items of that primitive type (KIND.RETURNS.LIST). A compiler reads it to know
@@ -304,6 +309,15 @@ export function resolveOp(domain: AnyDomain, self: unknown, name: string): Resol
 /** This function gives the domain of a value: the first domain whose `is` accepts it. */
 export function domainOf(domains: readonly AnyDomain[], value: unknown): AnyDomain | undefined {
   return domains.find((d) => d.is(value));
+}
+
+/**
+ * This function tells if an op takes `count` arguments after its receiver (CALL.COUNT). An op without `params` takes each
+ * count.
+ */
+export function takesCount(spec: Pick<OpSpec, "params" | "optional">, count: number): boolean {
+  const most = spec.params?.length;
+  return most === undefined || (count <= most && count >= most - (spec.optional ?? 0));
 }
 
 /** This function tells if the `liftScalar` setting lifts the argument at `index`. */
