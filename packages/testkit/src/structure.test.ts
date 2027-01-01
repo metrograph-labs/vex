@@ -132,8 +132,8 @@ test("the order of named vectors reads each name, also a name that no sample has
     expect([leq(five, one), leq(one, five)]).toEqual([false, true]);
     expect([leq(domains.NDVector.zero(), one), leq(one, domains.NDVector.zero())]).toEqual([true, false]);
     expect(type.tolerances.map((t) => t.parts(five).get("other"))).toEqual(type.tolerances.map(() => 5));
-    // An op loses a component with the name of the prototype, so the carrier refuses such a vector.
-    expect(type.domain.contains(new domains.NDVector(JSON.parse('{"__proto__": 1}') as Record<string, number>))).toBe(false);
+    // An op keeps a component with the name of the prototype (NDVEC.NAMES), so the carrier has such a vector.
+    expect(type.domain.contains(new domains.NDVector(JSON.parse('{"__proto__": 1}') as Record<string, number>))).toBe(true);
   }
 });
 

@@ -4,8 +4,11 @@ import { markOf } from "./mark.ts";
 /** The number of the range from `lo` to `hi` that is nearest to `channel`. */
 const within = (channel: number, lo = 0, hi = 255): number => Math.min(hi, Math.max(lo, channel));
 
-/** The two hex digits of a color channel. The channel is rounded and limited to the range from 0 to 255. */
-const hexPart = (channel: number): string => within(Math.round(channel)).toString(16).padStart(2, "0");
+/** The two hex digits of a color channel. The channel is rounded and limited to the range from 0 to 255. `NaN` has no digits (COLOR.HEX). */
+const hexPart = (channel: number, name: string): string => {
+  if (Number.isNaN(channel)) throw new RangeError(`the channel ${name} is NaN`);
+  return within(Math.round(channel)).toString(16).padStart(2, "0");
+};
 
 /** This function gives an odd function from its part for the numbers from 0. The value of `-n` is the opposite of the value of `n`. */
 const mirrored = (f: (n: number) => number) => (n: number): number => Math.sign(n) * f(Math.abs(n));
@@ -111,7 +114,7 @@ export class Color {
   mix(o: Color, t: number, space: ColorSpace = "srgb"): Color {
     if (!Object.hasOwn(SPACES, space)) throw new RangeError(`"mix" has no color space "${space}"`);
     // The way into a space and back rounds, and so does the mix. These results are exact, so they do not go that way.
-    if (t === 0 || this.equals(o)) return this;
+    if (t === 0 || this.eq(o)) return this;
     if (t === 1) return o;
     const [into, back] = SPACES[space];
     const m = (x: number, y: number): number => x + (y - x) * t;
@@ -131,7 +134,11 @@ export class Color {
   relativeLuminance(): number {
     return weigh(linear(this.r), linear(this.g), linear(this.b));
   }
-  /** The contrast ratio of WCAG 2.1 between this color and `o`: 1 for equal luminance, 21 for black and white. */
+  /**
+   * The contrast ratio of WCAG 2.1 between this color and `o`: 1 for equal luminance, 21 for black and white. The two
+   * colors must be opaque: the alpha has no effect. For a color with an alpha below 1, first `mix` it over its
+   * background.
+   */
   contrast(o: Color): number {
     const a = this.relativeLuminance();
     const b = o.relativeLuminance();
@@ -139,7 +146,7 @@ export class Color {
   }
   /**
    * The candidate with the highest WCAG 2.1 contrast on this color, for text on a colored fill. The first candidate
-   * wins a tie. An empty list gives opaque black.
+   * wins a tie. An empty list gives opaque black. Each color must be opaque, as for `contrast`.
    */
   readableOn(candidates: readonly Color[]): Color {
     let best = candidates[0] ?? new Color(0, 0, 0);
@@ -148,13 +155,18 @@ export class Color {
   }
   /**
    * The opaque hex text `#rrggbb` of the color. Each channel is rounded and limited to the range from 0 to 255. The
-   * alpha is not in the text.
+   * alpha is not in the text. A channel `NaN` throws a `RangeError` that names the channel.
    */
   toHex(): string {
-    return `#${hexPart(this.r)}${hexPart(this.g)}${hexPart(this.b)}`;
+    return `#${hexPart(this.r, "r")}${hexPart(this.g, "g")}${hexPart(this.b, "b")}`;
   }
-  equals(o: Color): boolean {
+  /** True if the three channels and the alpha are equal. */
+  eq(o: Color): boolean {
     return this.r === o.r && this.g === o.g && this.b === o.b && this.a === o.a;
+  }
+  /** @deprecated since 0.28.0. Use `eq`. Version 0.30.0 removes `equals` (EQ.NAME). */
+  equals(o: Color): boolean {
+    return this.eq(o);
   }
   toArray(): readonly [number, number, number, number] {
     return [this.r, this.g, this.b, this.a];
@@ -171,33 +183,36 @@ const withChannels = (c: Color, f: (channel: number) => number): Color => new Co
 const isColor = markOf(Color, "Color");
 
 /** The ops of `ColorDomain`. */
-export type ColorOps = OpTable<Color, "add" | "multiply" | "clamp" | "mix" | "luminance" | "relativeLuminance" | "contrast" | "equals">;
+export type ColorOps = OpTable<Color, "add" | "multiply" | "clamp" | "mix" | "luminance" | "relativeLuminance" | "contrast" | "eq" | "equals">;
 
 /** An op of two colors, in each order. */
-const SYMMETRIC = { laws: ["commutative"], params: ["domain"] } as const;
+const SYMMETRIC = { laws: ["commutative"], params: ["domain"], returns: "boolean" } as const;
 
-/** The domain of colors. */
+/** The domain of colors. A channel has no range, and the alpha is from 0 to 1 (COLOR.VALID). No op lifts a number. */
 export const ColorDomain: Domain<"Color", Color, ColorOps> = defineDomain<"Color", Color, ColorOps>({
   name: "Color",
   // LOOP.SIZE.OPS: each value has a fixed size, so each op has a size rule.
   size: "fixed",
   is: isColor,
-  fromScalar: (n: number): Color => Color.gray(n),
-  valid: (c: Color): boolean => c.toArray().every((x) => Number.isFinite(x)),
+  valid: (c: Color): boolean => c.toArray().every(Number.isFinite) && c.a >= 0 && c.a <= 1,
   show: (c: Color): string => c.toString(),
   encode: (c: Color): readonly number[] => c.toArray(),
   decode: (u: unknown): Color => {
-    const [r, g, b, a] = (Array.isArray(u) ? u : []) as readonly number[];
-    return new Color(r ?? Number.NaN, g ?? Number.NaN, b ?? Number.NaN, a ?? 1);
+    // COLOR.DECODE: only a list of three items has the alpha 1. An item that is not a number gives NaN, so the color is not valid.
+    const list: readonly unknown[] = Array.isArray(u) && (u.length === 3 || u.length === 4) ? u : [];
+    const [r, g, b, a] = [0, 1, 2, 3].map((i) => (typeof list[i] === "number" ? list[i] : Number.NaN)) as [number, number, number, number];
+    return new Color(r, g, b, list.length === 3 ? 1 : a);
   },
   ops: {
-    add: { laws: ["commutative", "associative"], identity: (): Color => Color.none, params: ["domain"] },
-    multiply: { params: ["number"] },
-    clamp: { params: ["number", "number"], optional: 2 },
-    mix: { params: ["domain", "number", "string"], optional: 1 },
-    luminance: { params: [] },
-    relativeLuminance: { params: [] },
-    contrast: SYMMETRIC,
+    add: { laws: ["commutative", "associative"], identity: (): Color => Color.none, params: ["domain"], returns: "domain" },
+    multiply: { params: ["number"], returns: "domain" },
+    clamp: { params: ["number", "number"], returns: "domain", optional: 2 },
+    mix: { params: ["domain", "number", "string"], optional: 1, returns: "domain" },
+    luminance: { params: [], returns: "number" },
+    relativeLuminance: { params: [], returns: "number" },
+    contrast: { ...SYMMETRIC, returns: "number" },
+    eq: SYMMETRIC,
+    // EQ.NAME: the earlier name of `eq`.
     equals: SYMMETRIC,
   },
 });

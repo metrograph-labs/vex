@@ -51,15 +51,19 @@ NumRecordDomain: .#NumRecordDomain
 NumRecordOps: .#NumRecordOps
 SCHEMA_DOMAINS: .#SCHEMA_DOMAINS
 SCHEMA_PROGRAM: .#SCHEMA_PROGRAM
+SchemaFault: .#SchemaFault
+SchemaReport: .#SchemaReport
 TextDomain: .#TextDomain
 TextOps: .#TextOps
 Vec2: .#Vec2
 Vec2Domain: .#Vec2Domain
 Vec2Ops: .#Vec2Ops
-XY: .#XY
+type XY: .#XY
 XYDomain: .#XYDomain
 XYOps: .#XYOps
 schemaOf: .#schemaOf
+schemaProgram: .#schemaProgram
+schemaReport: .#schemaReport
 
 ## ./quantity (build/quantity.d.ts): names
 
@@ -149,6 +153,7 @@ export declare class Color {
   contrast(o: Color): number;
   readableOn(candidates: readonly Color[]): Color;
   toHex(): string;
+  eq(o: Color): boolean;
   equals(o: Color): boolean;
   toArray(): readonly [number, number, number, number];
   toString(): string;
@@ -158,7 +163,7 @@ export declare class Color {
 export declare const ColorDomain: Domain<"Color", Color, ColorOps>;
 
 ### .#ColorOps
-export type ColorOps = OpTable<Color, "add" | "multiply" | "clamp" | "mix" | "luminance" | "relativeLuminance" | "contrast" | "equals">;
+export type ColorOps = OpTable<Color, "add" | "multiply" | "clamp" | "mix" | "luminance" | "relativeLuminance" | "contrast" | "eq" | "equals">;
 
 ### .#ColorSpace
 export type ColorSpace = "srgb" | "srgb-linear" | "oklab";
@@ -167,7 +172,7 @@ export type ColorSpace = "srgb" | "srgb-linear" | "oklab";
 export declare const DateDomain: Domain<"Date", LocalDate, DateOps>;
 
 ### .#DateOps
-export type DateOps = OpTable<LocalDate, "add" | "subtract" | "addMonths" | "endOfMonth" | "year" | "month" | "day" | "weekday" | "gt" | "gte" | "lt" | "lte" | "eq">;
+export type DateOps = OpTable<LocalDate, "add" | "subtract" | "addMonths" | "endOfMonth" | "min" | "max" | "year" | "month" | "day" | "weekday" | "gt" | "gte" | "lt" | "lte" | "eq">;
 
 ### .#DepthFirstPart
 export type DepthFirstPart = "order" | "finished" | "parents" | "back";
@@ -287,6 +292,8 @@ export declare class LocalDate {
   weekday(): number;
   add(n: number): LocalDate;
   subtract(x: LocalDate | number): LocalDate | number;
+  min(o: LocalDate): LocalDate;
+  max(o: LocalDate): LocalDate;
   addMonths(n: number): LocalDate;
   endOfMonth(n: number): LocalDate;
   gt(o: LocalDate): boolean;
@@ -342,6 +349,7 @@ export declare class NDVector<K extends string = string> {
   length(): number;
   norm1(): number;
   normInf(): number;
+  eq(o: NDVector): boolean;
   equals(o: NDVector): boolean;
   isFinite(): boolean;
   toJSON(): Readonly<Record<K, number>>;
@@ -412,6 +420,21 @@ export declare const SCHEMA_DOMAINS: readonly AnyDomain[];
 ### .#SCHEMA_PROGRAM
 export declare const SCHEMA_PROGRAM: Expr;
 
+### .#SchemaFault
+export interface SchemaFault {
+  readonly document: number;
+  readonly path?: string;
+  readonly reason: string;
+}
+
+### .#SchemaReport
+export interface SchemaReport {
+  readonly fields: readonly JsonFieldSchema[];
+  readonly documents: number;
+  readonly skipped: number;
+  readonly faults: readonly SchemaFault[];
+}
+
 ### .#TextDomain
 export declare const TextDomain: Domain<"Text", string, TextOps>;
 
@@ -473,6 +496,7 @@ export declare class Vec2 {
   sum(): number;
   minComponent(): number;
   maxComponent(): number;
+  eq(o: Vec2): boolean;
   equals(o: Vec2): boolean;
   anyNonPositive(): boolean;
   allPositive(): boolean;
@@ -502,7 +526,7 @@ export type Vec2Ops = OpTable<Vec2, Vec2OpNames, "add" | "subtract" | "multiply"
 };
 
 ### .#XY
-export interface XY {
+interface XY {
   readonly x: number;
   readonly y: number;
 }
@@ -538,12 +562,19 @@ export type XYOps = {
   readonly distance: FnOp<XY, (a: XY, b: XY) => number>;
   readonly area: FnOp<XY, XYNum1>;
   readonly sum: FnOp<XY, XYNum1>;
+  readonly eq: FnOp<XY, (a: XY, b: XY) => boolean>;
   readonly equals: FnOp<XY, (a: XY, b: XY) => boolean>;
   readonly roundHalfAway: FnOp<XY, XYFn1>;
 };
 
 ### .#schemaOf
-export declare function schemaOf(docs: readonly unknown[]): readonly JsonFieldSchema[];
+export declare function schemaOf(docs: readonly unknown[], depth?: number): readonly JsonFieldSchema[];
+
+### .#schemaProgram
+export declare function schemaProgram(depth: number): Expr;
+
+### .#schemaReport
+export declare function schemaReport(docs: readonly unknown[], depth?: number): SchemaReport;
 
 ### ./quantity#QuantityDomain
 export declare const QuantityDomain: Domain<"Quantity", Quantity$1, QuantityOps>;

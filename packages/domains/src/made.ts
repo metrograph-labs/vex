@@ -4,6 +4,8 @@
  * record. The functions thus measure each object one time and add its size at each place.
  */
 
+import type { VexList } from "@mark1russell7/vex";
+
 /** The number of the code units of a text of JSON for one code unit of a text: the longest escape is `\\u0000`. */
 const ESCAPED = 6;
 
@@ -62,15 +64,33 @@ export const jsonUnits = (value: unknown): number =>
     (u) => (Array.isArray(u) ? (u as readonly unknown[]) : Object.values(u)).map(written),
   );
 
+/** This function tells if a value is a list of Vex, as `concat` reads it. */
+const isList = (u: object): u is VexList => (u as VexList).kind === "vex.list" && Array.isArray((u as VexList).items);
+
+/** This function gives the values that `concat` joins in an array or in a list of Vex. An error item has no value, and the op gives an error for it. */
+const itemsOf = (u: object): readonly unknown[] => {
+  if (Array.isArray(u)) return u as readonly unknown[];
+  return isList(u) ? u.items.map((item) => (item.result.ok ? item.result.value : null)) : [];
+};
+
 /**
- * This function gives a bound of the length of the text that `String` gives for a value. The text of an array joins the
- * texts of its items. An object of another kind writes its own text, and that text does not repeat a part.
+ * This function gives a bound of the length of the text that `concat` gives for a value (TEXT.CONCAT). The text of an
+ * array or of a list joins the texts of its items, and the text of a record is its JSON text. An object of a class writes its own text, and
+ * that text does not repeat a part. A value without a text has the size 0, because the op gives an error for it.
  */
-export const stringUnits = (value: unknown): number =>
+export const joinUnits = (value: unknown): number =>
   total(
     value,
-    (u) => (Array.isArray(u) ? u.length : typeof u === "string" ? u.length : String(u).length),
-    (u) => (Array.isArray(u) ? (u as readonly unknown[]) : []),
+    (u) => {
+      if (typeof u === "string") return u.length;
+      if (typeof u === "function") return 0;
+      if (!isObject(u)) return String(u).length;
+      if (Array.isArray(u) || isList(u)) return itemsOf(u).length;
+      const own = (u as { readonly toString?: unknown }).toString;
+      const whole: unknown = u;
+      return [Object.prototype, null].includes(Object.getPrototypeOf(u) as object | null) ? jsonUnits(u) : own === Object.prototype.toString ? 0 : String(whole).length;
+    },
+    (u) => itemsOf(u),
   );
 
 /** This function gives the length of a key in a path: a point and a backslash get a backslash before them (JSON.LEAVES). */

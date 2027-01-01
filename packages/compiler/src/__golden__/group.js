@@ -18,7 +18,6 @@ const s4_2 = R.site(k4, 2);
 const s4_2_f = s4_2.fn;
 const mo0 = R.memo();
 const s5_2 = R.site(k5, 2);
-const s5_2_f = s5_2.fn;
 const d1 = R.domain(1);
 const d0 = R.domain(0);
 const threw_ = R.threw;
@@ -92,15 +91,18 @@ return function vex(l0, l1, l2, l3) {
           if (!((l22 !== F))) continue L3; // an op
           if (!(l12)) continue L3; // a key with a value
           S2: {
-            if (d1.is(l22)) {
-              if (!(typeof l7 === "number")) { l23 = s5_2(l22, l7); break S2; }
-              try { l23 = s5_2_f(l22, l7); } catch (e) { l23 = threw_(e); }
-              if (l23 !== F) {
-                if (l23 === undefined || l23 === null || (typeof l23 === "number" && !Number.isFinite(l23))) l23 = bad_(l23);
-                else if (d0.is(l23)) { try { if (!d0.valid(l23)) l23 = bad_(l23); } catch (e) { l23 = invalid_(e, 0); } }
-                else if (d1.is(l23)) { try { if (!d1.valid(l23)) l23 = bad_(l23); } catch (e) { l23 = invalid_(e, 1); } }
+            if (typeof l22 === "object" && l22 !== null) {
+              const mS2 = s5_2.m;
+              if (mS2 !== undefined && l22[k5] === mS2 && d0.is(l22)) {
+                if (!(d0.is(l7))) { l23 = s5_2(l22, l7); break S2; }
+                try { l23 = l22[k5](l7); } catch (e) { l23 = threw_(e); }
+                if (l23 !== F) {
+                  if (l23 === undefined || l23 === null || (typeof l23 === "number" && !Number.isFinite(l23))) l23 = bad_(l23);
+                  else if (d0.is(l23)) { try { if (!d0.valid(l23)) l23 = bad_(l23); } catch (e) { l23 = invalid_(e, 0); } }
+                  else if (d1.is(l23)) { try { if (!d1.valid(l23)) l23 = bad_(l23); } catch (e) { l23 = invalid_(e, 1); } }
+                }
+                break S2;
               }
-              break S2;
             }
             l23 = s5_2(l22, l7);
           }
@@ -179,15 +181,18 @@ return function vex(l0, l1, l2, l3) {
         }
         if (!((l38 !== F))) continue L4; // an op
         S5: {
-          if (d1.is(l34)) {
-            if (!(typeof l38 === "number")) { l39 = s5_2(l34, l38); break S5; }
-            try { l39 = s5_2_f(l34, l38); } catch (e) { l39 = threw_(e); }
-            if (l39 !== F) {
-              if (l39 === undefined || l39 === null || (typeof l39 === "number" && !Number.isFinite(l39))) l39 = bad_(l39);
-              else if (d0.is(l39)) { try { if (!d0.valid(l39)) l39 = bad_(l39); } catch (e) { l39 = invalid_(e, 0); } }
-              else if (d1.is(l39)) { try { if (!d1.valid(l39)) l39 = bad_(l39); } catch (e) { l39 = invalid_(e, 1); } }
+          if (typeof l34 === "object" && l34 !== null) {
+            const mS5 = s5_2.m;
+            if (mS5 !== undefined && l34[k5] === mS5 && d0.is(l34)) {
+              if (!(d0.is(l38))) { l39 = s5_2(l34, l38); break S5; }
+              try { l39 = l34[k5](l38); } catch (e) { l39 = threw_(e); }
+              if (l39 !== F) {
+                if (l39 === undefined || l39 === null || (typeof l39 === "number" && !Number.isFinite(l39))) l39 = bad_(l39);
+                else if (d0.is(l39)) { try { if (!d0.valid(l39)) l39 = bad_(l39); } catch (e) { l39 = invalid_(e, 0); } }
+                else if (d1.is(l39)) { try { if (!d1.valid(l39)) l39 = bad_(l39); } catch (e) { l39 = invalid_(e, 1); } }
+              }
+              break S5;
             }
-            break S5;
           }
           l39 = s5_2(l34, l38);
         }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defineDomain, domainOf, findMethod, liftsAt, resolveOp, type OpTable } from "./domain.ts";
+import { vex } from "./builder.ts";
+import { type AnyDomain, defineDomain, domainOf, domainOrderFaults, findMethod, liftsAt, type OpSpec, type OpTable, resolveOp } from "./domain.ts";
 
 class Thing {
   readonly n: number;
@@ -58,5 +59,40 @@ describe("the edges of op lookup", () => {
     expect(liftsAt([false, true], 1)).toBe(true);
     expect(liftsAt([false, true], 0)).toBe(false);
     expect(liftsAt(undefined, 0)).toBe(false);
+  });
+});
+
+describe("the order of the domains (DOMAIN.ORDER)", () => {
+  interface Pair {
+    readonly a: number;
+    readonly b?: number;
+  }
+  const sizeOf = { params: [], returns: "number", fn: (p: Pair): number => p.a } as const;
+  /** A domain of the objects with the fields `names`. `samples` are its examples. */
+  const fields = (name: string, names: readonly string[], ops: Readonly<Record<string, OpSpec<Pair>>>, samples?: readonly Pair[]): AnyDomain =>
+    defineDomain<string, Pair, Readonly<Record<string, OpSpec<Pair>>>>({
+      name,
+      is: (u: unknown): u is Pair => typeof u === "object" && u !== null && names.every((field) => field in u),
+      ops,
+      ...(samples === undefined ? {} : { samples: () => samples }),
+    });
+  const wide = fields("Wide", ["a"], { size: { ...sizeOf }, other: { ...sizeOf } }, [{ a: 1 }, { a: 1, b: 2 }]);
+  const narrow = fields("Narrow", ["a", "b"], { size: { ...sizeOf }, own: { ...sizeOf } }, [{ a: 1, b: 2 }]);
+
+  it("V-129 DOMAIN.ORDER: a general domain before a special one with the same op is a fault, and vex throws for it", () => {
+    expect(domainOrderFaults([wide, narrow])).toEqual([{ earlier: "Wide", later: "Narrow", ops: ["size"] }]);
+    expect(domainOrderFaults([narrow, wide])).toEqual([]);
+    expect(() => vex(wide, narrow)).toThrow(new TypeError("the domain Narrow must come before the domain Wide, which hides its ops size"));
+    expect(vex(narrow, wide).domains).toEqual([narrow, wide]);
+  });
+
+  it("DOMAIN.ORDER: no fault for a domain without samples, without a shared op, or with the same values or ops", () => {
+    const silent = fields("Silent", ["a", "b"], { size: { ...sizeOf } });
+    const empty = fields("Empty", ["a", "b"], { size: { ...sizeOf } }, []);
+    const apart = fields("Apart", ["a", "b"], { own: { ...sizeOf } }, [{ a: 1, b: 2 }]);
+    const twin = fields("Twin", ["a"], { size: { ...sizeOf } }, [{ a: 3 }]);
+    const sharing = fields("Sharing", ["a", "b"], { size: wide.ops["size"] as OpSpec<Pair> }, [{ a: 1, b: 2 }]);
+    const partly = fields("Partly", [], { size: { ...sizeOf } }, [{ a: 1 }, {} as Pair]);
+    for (const later of [silent, empty, apart, twin, sharing, partly]) expect([later.name, domainOrderFaults([wide, later])]).toEqual([later.name, []]);
   });
 });

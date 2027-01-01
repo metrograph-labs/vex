@@ -80,7 +80,7 @@ describe("Angle", () => {
     expect(value(c.result("A"))).toBeCloseTo(5, 12);
   });
 
-  it("normalize gives the range from -π to π", () => {
+  it("ANGLE.NORMALIZE: normalize gives the range from -π to π, without π", () => {
     expect(new Angle(3 * Math.PI).normalize().radians).toBeCloseTo(-Math.PI, 12);
   });
 });

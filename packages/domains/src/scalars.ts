@@ -134,9 +134,9 @@ export const NumDomain: Domain<"Num", number, NumOps> = defineDomain<"Num", numb
     asin: { fn: (a: number): number => Math.asin(a), params: [], returns: "number", slopes: NUM_SLOPES.asin },
     hypot: { fn: (a: number, b: number): number => Math.hypot(a, b), laws: ["commutative"], params: ["number"], returns: "number", slopes: NUM_SLOPES.hypot },
     // The year is the receiver: date(year, month, day). The result is a LocalDate, so a chain continues in DateDomain.
-    date: { fn: (year: number, month: number, day: number): LocalDate => LocalDate.of(year, month, day), params: ["number", "number"] },
+    date: { fn: (year: number, month: number, day: number): LocalDate => LocalDate.of(year, month, day), params: ["number", "number"], returns: "domain:Date" },
     // The x component is the receiver: vec2(x, y). The result is a Vec2, so a chain continues in Vec2Domain.
-    vec2: { fn: (x: number, y: number): Vec2 => new Vec2(x, y), params: ["number"] },
+    vec2: { fn: (x: number, y: number): Vec2 => new Vec2(x, y), params: ["number"], returns: "domain:Vec2" },
     // The same as plain data, for a standalone module: xy(x, y). The result is a value of XYDomain.
     xy: { fn: (x: number, y: number): XY => ({ x, y }), params: ["number"], returns: "domain:XY" },
     // The leading sides, then the trailing sides: insets(startX, startY, endX, endY). The result is a value of InsetsDomain.
