@@ -1,0 +1,26 @@
+diff --git a/.github/workflows/nightly.yml b/.github/workflows/nightly.yml
+index 9e53cb11..a32b4193 100644
+--- a/.github/workflows/nightly.yml
++++ b/.github/workflows/nightly.yml
+@@ -194,7 +194,7 @@ jobs:
+       # fails only when the module does not give the route of ireko. The time does not make it fail.
+       - if: ${{ !cancelled() }}
+         run: BENCH_OUT=reports/avoid-speed.json node packages/pilots/bench/avoid-speed.ts | tee -a reports/bench.txt
+-      # The gate of the shape of one node of ireko: its module takes at most 1.4 times the time of the code of ireko
++      # The gate of the shape of one node of ireko: its module takes at most 0.9 times the time of the code of ireko
+       # (COMPILE.MODULE.SHAPE.SPEED). A run with too much noise gives a warning and no verdict, and the step does not fail.
+       - if: ${{ !cancelled() }}
+         run: BENCH_OUT=reports/shape-speed.json node packages/pilots/bench/shape-speed.ts | tee -a reports/bench.txt
+diff --git a/.github/workflows/speed-gate.yml b/.github/workflows/speed-gate.yml
+index 15919a46..0e631c97 100644
+--- a/.github/workflows/speed-gate.yml
++++ b/.github/workflows/speed-gate.yml
+@@ -231,7 +231,7 @@ jobs:
+         with:
+           mode: upload
+ 
+-  # The module of the shape of one node of ireko takes at most 1.4 times the time of the code of ireko
++  # The module of the shape of one node of ireko takes at most 0.9 times the time of the code of ireko
+   # (COMPILE.MODULE.SHAPE.SPEED). Each read also shows that the gate fails the module with fusion off.
+   shape:
+     if: ${{ !inputs.case && github.event_name != 'schedule' }}

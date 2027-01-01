@@ -25,14 +25,14 @@ An A/A pair gives the noise floor. The script prints the prediction divided by t
 
 ## The shape of one node
 
-`shape-speed.ts` is a gate (`COMPILE.MODULE.SHAPE.SPEED`). The build print of `NODE_SHAPE` takes at most 1.4 times the time of `joinShapes`, the code of ireko that it replaces. The nodes have 3, 12 and 200 children on one level, and 200 children on different levels. The last case is a tree of 1,111 nodes, where each of the 111 inner nodes has 10 children. A ratio is the time of an arm divided by the time of ireko, so lower tells faster.
+`shape-speed.ts` is a gate (`COMPILE.MODULE.SHAPE.SPEED`). The build print of `NODE_SHAPE` takes at most 0.9 times the time of `joinShapes`, the code of ireko that it replaces. The nodes have 3, 12 and 200 children on one level, and 200 children on different levels. The last case is a tree of 1,111 nodes, where each of the 111 inner nodes has 10 children. A ratio is the time of an arm divided by the time of ireko, so lower tells faster.
 
 | Arm | The code | Its use |
 |---|---|---|
 | `ireko` | `joinShapes` | The base, and the A/A pair |
-| `module` | The build print of `NODE_SHAPE` | The gate: at most 1.4 |
-| `unfused` | The same print with fusion off | The catch: it must be beyond 1.4 in each case |
-| `fast` | `nodeShapeByHand`, a version by hand for speed only | A ratio against the module on the same limit, report only |
+| `module` | The build print of `NODE_SHAPE` | The gate: at most 0.9 |
+| `unfused` | The same print with fusion off | The catch: it must be beyond 0.9 in each case |
+| `fast` | `nodeShapeByHand`, a version by hand for speed only | A ratio against the module on the limit 1.4, report only |
 | `base` | The print of another version | A ratio, only with `BASE=<file>` |
 
 - Each arm runs each case in a fresh process, and the order turns each round. An A/A pair gives the noise floor, and each record has the model of the processor.

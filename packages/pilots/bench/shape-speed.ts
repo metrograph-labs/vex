@@ -1,13 +1,13 @@
 /**
- * The gate of the time of the shape of one node of ireko: the module of `NODE_SHAPE` takes at most 1.4 times the time of
- * the hand code, for small and for wide nodes and for a tree of 1,111 nodes.
+ * The gate of the time of the shape of one node of ireko: the module of `NODE_SHAPE` takes at most 0.9 times the time of
+ * the code of ireko, for small and for wide nodes and for a tree of 1,111 nodes.
  * `shape-speed-verdict.ts` has the limit and the rule.
  *
  * - `ireko` is `joinShapes`, the code that the module replaces. It is the base, and the gate holds the limit against it.
  * - `module` is the standalone module of `NODE_SHAPE`, with the options of the build of ireko.
  * - `unfused` is the same module with fusion off. It is the catch: the gate must read it beyond the limit in each case.
  * - `fast` is `nodeShapeByHand`, a version by hand for speed only. The script prints the ratio against it, with its
- *   verdict on the same limit. That verdict does not decide the gate.
+ *   verdict on the limit 1.4. That verdict does not decide the gate.
  * - `base` is the print of another version of the program or of the compiler. It is an arm only with `BASE=<file>`.
  *
  * Start it from the repo root with `node packages/pilots/bench/shape-speed.ts`. It needs Node 24 or later, for the type
@@ -126,7 +126,7 @@ async function timesOf(ids: readonly string[], cases: readonly string[], rounds:
 function show(title: string, verdict: LimitVerdict): void {
   for (const c of verdict.cases) {
     const aa = c.noiseCheck?.spread;
-    console.log(`${title}, ${c.case}: ${c.ratio.toFixed(3)} (${c.floor.toFixed(3)} to ${c.bound.toFixed(3)}), A/A spread ${aa === undefined ? "none" : aa.toFixed(3)}, limit ${String(LIMIT)}: ${c.outcome === "cannot decide" ? "no verdict" : c.outcome}`);
+    console.log(`${title}, ${c.case}: ${c.ratio.toFixed(3)} (${c.floor.toFixed(3)} to ${c.bound.toFixed(3)}), A/A spread ${aa === undefined ? "none" : aa.toFixed(3)}, limit ${String(verdict.limit)}: ${c.outcome === "cannot decide" ? "no verdict" : c.outcome}`);
   }
 }
 
