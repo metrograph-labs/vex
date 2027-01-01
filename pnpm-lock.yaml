@@ -669,7 +669,7 @@ importers:
         version: 5.3.1
       '@mark1russell7/text':
         specifier: ^0.2.0
-        version: 0.2.0
+        version: 0.2.1
       '@mark1russell7/vex':
         specifier: workspace:*
         version: link:../core
@@ -767,7 +767,7 @@ importers:
         version: 0.2.0
       '@mark1russell7/text':
         specifier: ^0.2.0
-        version: 0.2.0
+        version: 0.2.1
       '@mark1russell7/vex-domains':
         specifier: workspace:*
         version: link:../domains
@@ -809,7 +809,7 @@ importers:
         version: 0.2.0
       '@mark1russell7/text':
         specifier: ^0.2.0
-        version: 0.2.0
+        version: 0.2.1
       '@mark1russell7/vex-domains':
         specifier: workspace:*
         version: link:../../packages/domains
@@ -2393,8 +2393,8 @@ packages:
     resolution: {integrity: sha512-IwKQHx9U+k5AbEzZ8q4CxImQCuYXSFhvzMOSgy5UGYrZRIBO9RES7SYrXDrKqQFtMl5qD2QbibffevUPsrUW+A==}
     engines: {node: '>=22.12'}
 
-  '@mark1russell7/text@0.2.0':
-    resolution: {integrity: sha512-RwATyhH9VchY4BdPh46isz+Zi7ebZwF89JcvKnZ+Cr4ie/FAPZSpfZu50ziHxtnLCzAxgNddit0CuYDPZs5TEQ==}
+  '@mark1russell7/text@0.2.1':
+    resolution: {integrity: sha512-ct6MZyZMu8jAWH3JRGx63sjQpZUOKxOOSA89kZKAuyslBkJfV1/PUQ9GwoLfd578hJTAVNXuIMpdli1kuIdGkg==}
     engines: {node: '>=22.12'}
 
   '@modelcontextprotocol/sdk@1.32.3':
@@ -6874,7 +6874,7 @@ snapshots:
 
   '@mark1russell7/cue@9.0.0':
     dependencies:
-      '@mark1russell7/text': 0.2.0
+      '@mark1russell7/text': 0.2.1
 
   '@mark1russell7/files@0.0.13': {}
 
@@ -7060,7 +7060,7 @@ snapshots:
 
   '@mark1russell7/text@0.0.6': {}
 
-  '@mark1russell7/text@0.2.0': {}
+  '@mark1russell7/text@0.2.1': {}
 
   '@modelcontextprotocol/sdk@1.32.3(@cfworker/json-schema@4.2.0)(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
