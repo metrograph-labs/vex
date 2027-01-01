@@ -1,7 +1,6 @@
 /**
- * The arithmetic of 2D vectors as plain data, one time. `XYDomain` and the form of `Vec2Domain` in a module take their ops
- * from this table, so an op of the two has one text. The methods of `Vec2` have the same arithmetic, and a test compares
- * their bits with the form.
+ * The ops of 2D vectors, each one time: the function over plain data, the laws, the identity and the kinds. `XYDomain`,
+ * `Vec2Domain`, the methods of `Vec2` and the form of `Vec2Domain` in a module all take their ops from this table.
  *
  * Each function reads no name outside itself, so a standalone module can copy its text.
  */
@@ -19,72 +18,84 @@ export interface XY {
 /** The values for the check of a copy in a module. */
 export const planeSamples = (): readonly XY[] => [{ x: 0, y: 0 }, { x: 1.5, y: -2 }, { x: 3, y: 4 }];
 
-/** The identity of `add` and the identity of `multiply`. */
-export const PLANE_IDENTITIES = { add: (): XY => ({ x: 0, y: 0 }), multiply: (): XY => ({ x: 1, y: 1 }) } as const;
+/** The op `eq`. The deprecated name `equals` has the same op. */
+const EQ = { fn: (a: XY, b: XY): boolean => a.x === b.x && a.y === b.y, laws: ["commutative"], params: ["domain"], returns: "boolean" } as const;
 
-/** The functions of the ops, by their names. */
+/** The ops of the plane, by their names. */
 export const PLANE = {
-  add: (a: XY, b: XY): XY => ({ x: a.x + b.x, y: a.y + b.y }),
-  subtract: (a: XY, b: XY): XY => ({ x: a.x - b.x, y: a.y - b.y }),
-  multiply: (a: XY, b: XY): XY => ({ x: a.x * b.x, y: a.y * b.y }),
-  divide: (a: XY, b: XY): XY => ({ x: a.x / b.x, y: a.y / b.y }),
-  min: (a: XY, b: XY): XY => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) }),
-  max: (a: XY, b: XY): XY => ({ x: Math.max(a.x, b.x), y: Math.max(a.y, b.y) }),
-  scale: (a: XY, k: number): XY => ({ x: a.x * k, y: a.y * k }),
-  negate: (a: XY): XY => ({ x: -a.x, y: -a.y }),
-  halve: (a: XY): XY => ({ x: a.x * 0.5, y: a.y * 0.5 }),
-  abs: (a: XY): XY => ({ x: Math.abs(a.x), y: Math.abs(a.y) }),
-  sign: (a: XY): XY => ({ x: Math.sign(a.x), y: Math.sign(a.y) }),
-  round: (a: XY): XY => ({ x: Math.round(a.x), y: Math.round(a.y) }),
-  floor: (a: XY): XY => ({ x: Math.floor(a.x), y: Math.floor(a.y) }),
-  ceil: (a: XY): XY => ({ x: Math.ceil(a.x), y: Math.ceil(a.y) }),
-  clamp: (a: XY, lo: number, hi: number): XY => ({ x: Math.min(hi, Math.max(lo, a.x)), y: Math.min(hi, Math.max(lo, a.y)) }),
-  swap: (a: XY): XY => ({ x: a.y, y: a.x }),
-  compose: (a: XY, main: number, cross: number): XY => ({ x: a.x * main + a.y * cross, y: a.y * main + a.x * cross }),
-  select: (mask: XY, a: XY, b: XY): XY => ({ x: mask.x !== 0 ? a.x : b.x, y: mask.y !== 0 ? a.y : b.y }),
-  rotate: (a: XY, radians: number): XY => {
-    const c = Math.cos(radians);
-    const s = Math.sin(radians);
-    return { x: c * a.x - s * a.y, y: s * a.x + c * a.y };
+  add: { fn: (a: XY, b: XY): XY => ({ x: a.x + b.x, y: a.y + b.y }), laws: ["commutative", "associative"], identity: (): XY => ({ x: 0, y: 0 }), params: ["domain"], returns: "domain" },
+  subtract: { fn: (a: XY, b: XY): XY => ({ x: a.x - b.x, y: a.y - b.y }), params: ["domain"], returns: "domain" },
+  multiply: { fn: (a: XY, b: XY): XY => ({ x: a.x * b.x, y: a.y * b.y }), laws: ["commutative", "associative"], identity: (): XY => ({ x: 1, y: 1 }), params: ["domain"], returns: "domain" },
+  divide: { fn: (a: XY, b: XY): XY => ({ x: a.x / b.x, y: a.y / b.y }), params: ["domain"], returns: "domain" },
+  min: { fn: (a: XY, b: XY): XY => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y) }), laws: ["commutative", "associative", "idempotent"], params: ["domain"], returns: "domain" },
+  max: { fn: (a: XY, b: XY): XY => ({ x: Math.max(a.x, b.x), y: Math.max(a.y, b.y) }), laws: ["commutative", "associative", "idempotent"], params: ["domain"], returns: "domain" },
+  scale: { fn: (a: XY, k: number): XY => ({ x: a.x * k, y: a.y * k }), params: ["number"], returns: "domain" },
+  negate: { fn: (a: XY): XY => ({ x: -a.x, y: -a.y }), params: [], returns: "domain" },
+  halve: { fn: (a: XY): XY => ({ x: a.x * 0.5, y: a.y * 0.5 }), params: [], returns: "domain" },
+  abs: { fn: (a: XY): XY => ({ x: Math.abs(a.x), y: Math.abs(a.y) }), params: [], returns: "domain" },
+  sign: { fn: (a: XY): XY => ({ x: Math.sign(a.x), y: Math.sign(a.y) }), params: [], returns: "domain" },
+  round: { fn: (a: XY): XY => ({ x: Math.round(a.x), y: Math.round(a.y) }), params: [], returns: "domain" },
+  floor: { fn: (a: XY): XY => ({ x: Math.floor(a.x), y: Math.floor(a.y) }), params: [], returns: "domain" },
+  ceil: { fn: (a: XY): XY => ({ x: Math.ceil(a.x), y: Math.ceil(a.y) }), params: [], returns: "domain" },
+  clamp: { fn: (a: XY, lo: number, hi: number): XY => ({ x: Math.min(hi, Math.max(lo, a.x)), y: Math.min(hi, Math.max(lo, a.y)) }), params: ["number", "number"], returns: "domain" },
+  swap: { fn: (a: XY): XY => ({ x: a.y, y: a.x }), params: [], returns: "domain" },
+  compose: { fn: (a: XY, main: number, cross: number): XY => ({ x: a.x * main + a.y * cross, y: a.y * main + a.x * cross }), params: ["number", "number"], returns: "domain" },
+  select: { fn: (mask: XY, a: XY, b: XY): XY => ({ x: mask.x !== 0 ? a.x : b.x, y: mask.y !== 0 ? a.y : b.y }), params: ["domain", "domain"], returns: "domain" },
+  rotate: {
+    fn: (a: XY, radians: number): XY => {
+      const c = Math.cos(radians);
+      const s = Math.sin(radians);
+      return { x: c * a.x - s * a.y, y: s * a.x + c * a.y };
+    },
+    params: ["number"],
+    returns: "domain",
   },
   // VEC2.NORMALIZE: a length near an end of the range of a double, or its inverse, is not exact. Then the larger component first becomes 1 or -1.
-  normalize: (a: XY): XY => {
-    const len = Math.hypot(a.x, a.y);
-    if (len === 0 || (len > 1e-300 && len < 1e300)) return len === 0 ? { x: a.x, y: a.y } : { x: a.x * (1 / len), y: a.y * (1 / len) };
-    const top = Math.max(Math.abs(a.x), Math.abs(a.y));
-    const x = a.x / top;
-    const y = a.y / top;
-    const part = Math.hypot(x, y);
-    return { x: x * (1 / part), y: y * (1 / part) };
+  normalize: {
+    fn: (a: XY): XY => {
+      const len = Math.hypot(a.x, a.y);
+      if (len === 0 || (len > 1e-300 && len < 1e300)) return len === 0 ? { x: a.x, y: a.y } : { x: a.x * (1 / len), y: a.y * (1 / len) };
+      const top = Math.max(Math.abs(a.x), Math.abs(a.y));
+      const x = a.x / top;
+      const y = a.y / top;
+      const part = Math.hypot(x, y);
+      return { x: x * (1 / part), y: y * (1 / part) };
+    },
+    params: [],
+    returns: "domain",
   },
   // The rules of VEC2.MINAXIS. NaN components fail the check of the result, so `NaN` gives #NUM!.
-  minAxis: (a: XY): XY => (Number.isNaN(a.x) || Number.isNaN(a.y) ? { x: Number.NaN, y: Number.NaN } : a.x <= a.y ? { x: 1, y: 0 } : { x: 0, y: 1 }),
+  minAxis: { fn: (a: XY): XY => (Number.isNaN(a.x) || Number.isNaN(a.y) ? { x: Number.NaN, y: Number.NaN } : a.x <= a.y ? { x: 1, y: 0 } : { x: 0, y: 1 }), params: [], returns: "domain" },
   // VEC2.LERP: the weights 0 and 1 give one of the two vectors with no rounding.
-  lerp: (a: XY, b: XY, t: number): XY => (t === 0 ? { x: a.x, y: a.y } : t === 1 ? { x: b.x, y: b.y } : { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }),
-  length: (a: XY): number => Math.hypot(a.x, a.y),
-  lengthSq: (a: XY): number => a.x * a.x + a.y * a.y,
-  distance: (a: XY, b: XY): number => Math.hypot(a.x - b.x, a.y - b.y),
-  dot: (a: XY, b: XY): number => a.x * b.x + a.y * b.y,
+  lerp: { fn: (a: XY, b: XY, t: number): XY => (t === 0 ? { x: a.x, y: a.y } : t === 1 ? { x: b.x, y: b.y } : { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }), params: ["domain", "number"], returns: "domain" },
+  length: { fn: (a: XY): number => Math.hypot(a.x, a.y), params: [], returns: "number" },
+  lengthSq: { fn: (a: XY): number => a.x * a.x + a.y * a.y, params: [], returns: "number" },
+  distance: { fn: (a: XY, b: XY): number => Math.hypot(a.x - b.x, a.y - b.y), laws: ["commutative"], params: ["domain"], returns: "number" },
+  dot: { fn: (a: XY, b: XY): number => a.x * b.x + a.y * b.y, laws: ["commutative"], params: ["domain"], returns: "number" },
   // The axes of a layout (VEC2.ALONG, VEC2.COMPOSE, VEC2.SELECT, XY.AXES).
-  along: (a: XY, dir: XY): number => a.x * dir.x + a.y * dir.y,
-  across: (a: XY, dir: XY): number => a.x * dir.y + a.y * dir.x,
-  cross: (a: XY, o: XY): number => a.x * o.y - a.y * o.x,
+  along: { fn: (a: XY, dir: XY): number => a.x * dir.x + a.y * dir.y, params: ["domain"], returns: "number" },
+  across: { fn: (a: XY, dir: XY): number => a.x * dir.y + a.y * dir.x, params: ["domain"], returns: "number" },
+  cross: { fn: (a: XY, o: XY): number => a.x * o.y - a.y * o.x, params: ["domain"], returns: "number" },
   // VEC2.ANGLE: the sum with 0 turns -0 into 0.
-  angle: (a: XY): number => Math.atan2(a.y + 0, a.x + 0),
-  area: (a: XY): number => a.x * a.y,
-  sum: (a: XY): number => a.x + a.y,
-  minComponent: (a: XY): number => Math.min(a.x, a.y),
-  maxComponent: (a: XY): number => Math.max(a.x, a.y),
-  anyNonPositive: (a: XY): boolean => a.x <= 0 || a.y <= 0,
-  allPositive: (a: XY): boolean => a.x > 0 && a.y > 0,
-  anyNegative: (a: XY): boolean => a.x < 0 || a.y < 0,
-  allNonNegative: (a: XY): boolean => a.x >= 0 && a.y >= 0,
-  anyZero: (a: XY): boolean => a.x === 0 || a.y === 0,
-  allZero: (a: XY): boolean => a.x === 0 && a.y === 0,
-  anyLessThan: (a: XY, n: number): boolean => a.x < n || a.y < n,
-  allLessThan: (a: XY, n: number): boolean => a.x < n && a.y < n,
-  anyGreaterThan: (a: XY, n: number): boolean => a.x > n || a.y > n,
-  allGreaterThan: (a: XY, n: number): boolean => a.x > n && a.y > n,
-  roundHalfAway: (a: XY): XY => ({ x: Math.sign(a.x) * Math.round(Math.abs(a.x)), y: Math.sign(a.y) * Math.round(Math.abs(a.y)) }),
-  eq: (a: XY, b: XY): boolean => a.x === b.x && a.y === b.y,
+  angle: { fn: (a: XY): number => Math.atan2(a.y + 0, a.x + 0), params: [], returns: "number" },
+  area: { fn: (a: XY): number => a.x * a.y, params: [], returns: "number" },
+  sum: { fn: (a: XY): number => a.x + a.y, params: [], returns: "number" },
+  minComponent: { fn: (a: XY): number => Math.min(a.x, a.y), params: [], returns: "number" },
+  maxComponent: { fn: (a: XY): number => Math.max(a.x, a.y), params: [], returns: "number" },
+  // oxlint-disable typescript/no-unnecessary-type-assertion -- `isolatedDeclarations` reads the type of a name only from an assertion.
+  eq: EQ as typeof EQ,
+  // EQ.NAME: the earlier name of `eq`.
+  equals: EQ as typeof EQ,
+  // oxlint-enable typescript/no-unnecessary-type-assertion
+  anyNonPositive: { fn: (a: XY): boolean => a.x <= 0 || a.y <= 0, params: [], returns: "boolean" },
+  allPositive: { fn: (a: XY): boolean => a.x > 0 && a.y > 0, params: [], returns: "boolean" },
+  anyNegative: { fn: (a: XY): boolean => a.x < 0 || a.y < 0, params: [], returns: "boolean" },
+  allNonNegative: { fn: (a: XY): boolean => a.x >= 0 && a.y >= 0, params: [], returns: "boolean" },
+  anyZero: { fn: (a: XY): boolean => a.x === 0 || a.y === 0, params: [], returns: "boolean" },
+  allZero: { fn: (a: XY): boolean => a.x === 0 && a.y === 0, params: [], returns: "boolean" },
+  anyLessThan: { fn: (a: XY, n: number): boolean => a.x < n || a.y < n, params: ["number"], returns: "boolean" },
+  allLessThan: { fn: (a: XY, n: number): boolean => a.x < n && a.y < n, params: ["number"], returns: "boolean" },
+  anyGreaterThan: { fn: (a: XY, n: number): boolean => a.x > n || a.y > n, params: ["number"], returns: "boolean" },
+  allGreaterThan: { fn: (a: XY, n: number): boolean => a.x > n && a.y > n, params: ["number"], returns: "boolean" },
+  roundHalfAway: { fn: (a: XY): XY => ({ x: Math.sign(a.x) * Math.round(Math.abs(a.x)), y: Math.sign(a.y) * Math.round(Math.abs(a.y)) }), params: [], returns: "domain" },
 } as const;

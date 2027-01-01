@@ -520,13 +520,13 @@ export declare class Vec2 {
 export declare const Vec2Domain: Domain<"Vec2", Vec2, Vec2Ops>;
 
 ### .#Vec2Ops
-export type Vec2Ops = OpTable<Vec2, Vec2OpNames, "add" | "subtract" | "multiply" | "divide" | "min" | "max" | "select"> & {
+export type Vec2Ops = OpTable<Vec2, keyof typeof PLANE, "add" | "subtract" | "multiply" | "divide" | "min" | "max" | "select"> & {
   readonly x: FnOp<Vec2, (v: Vec2) => number>;
   readonly y: FnOp<Vec2, (v: Vec2) => number>;
 };
 
 ### .#XY
-interface XY {
+export interface XY {
   readonly x: number;
   readonly y: number;
 }

@@ -3,9 +3,11 @@
  * the method with its name. A new op of the domain without a form fails the first test.
  */
 import { resolveOp, type AnyDomain } from "@mark1russell7/vex";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { PLANE } from "./plane.ts";
 import { NumDomain } from "./scalars.ts";
 import { Vec2, Vec2Domain } from "./vec2.ts";
+import { XYDomain } from "./xy.ts";
 
 type Fn = (...args: unknown[]) => unknown;
 
@@ -91,5 +93,32 @@ describe("the form of Vec2Domain in a module (COMPILE.MODULE.FORM)", () => {
     expect(Vec2Domain.is({ x: 1, y: 2 })).toBe(false);
     expect(resolveOp(domain, new Vec2(1, 2), "add")?.call([new Vec2(3, 4)])).toBeInstanceOf(Vec2);
     expect(Vec2Domain.ops.add.identity?.()).toBe(Vec2.zero);
+  });
+});
+
+describe("one definition for each op of the plane", () => {
+  const names = Object.keys(PLANE) as (keyof typeof PLANE)[];
+
+  it.each(names)("the method %s of Vec2 calls the function of the table and has no arithmetic of its own", (name) => {
+    const args = PLANE[name].params.map((kind) => (kind === "domain" ? new Vec2(3, 4) : 2));
+    const planted = PLANE[name].returns === "domain" ? { x: 7, y: 8 } : PLANE[name].returns === "number" ? 7 : "planted";
+    // `equals` has the op object of `eq`, so a spy on one of them is a spy on the two.
+    const spy = vi.spyOn(PLANE[name] as { fn: Fn }, "fn").mockReturnValue(planted);
+    try {
+      expect(plainOf(resolveOp(domain, new Vec2(1, 2), name)?.call(args))).toStrictEqual(planted);
+      expect(spy).toHaveBeenCalledOnce();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it.each(names)("%s has the same laws and kinds in each domain of the plane", (name) => {
+    const { fn, laws, params, returns } = PLANE[name] as { fn: Fn; laws?: readonly string[]; params: readonly string[]; returns: string };
+    expect(domain.ops[name]).toMatchObject({ params, returns });
+    expect([domain.ops[name]?.laws, domain.ops[name]?.fn]).toStrictEqual([laws, undefined]);
+    expect(formOps[name]?.fn).toBe(fn);
+    // XYDomain leaves out some ops, for example `rotate`.
+    const xy: AnyDomain = XYDomain;
+    expect([PLANE[name], undefined]).toContain(xy.ops[name]);
   });
 });
