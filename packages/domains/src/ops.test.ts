@@ -219,7 +219,9 @@ describe("the ops of AngleDomain", () => {
     expect(value(run([AngleDomain], quarter, "subtract", quarter))).toEqual(new Angle(0));
     expect(value(run([AngleDomain], quarter, "scale", 2))).toEqual(new Angle(Math.PI));
     expect((value(run([AngleDomain], new Angle(3 * Math.PI), "normalize")) as Angle).radians).toBeCloseTo(-Math.PI, 12);
-    expect((value(run([AngleDomain], new Angle(-0.5), "normalize")) as Angle).radians).toBeCloseTo(-0.5, 12);
+    // An angle in the range does not change, and its lowest value is -π.
+    for (const radians of [-0.5, 0.1, -Math.PI, 3.1]) expect(value(run([AngleDomain], new Angle(radians), "normalize"))).toEqual(new Angle(radians));
+    expect(value(run([AngleDomain], new Angle(Math.PI), "normalize"))).toEqual(new Angle(-Math.PI));
     const vec = value(run([AngleDomain, Vec2Domain], quarter, "toVec2", 2)) as Vec2;
     expect(vec.x).toBeCloseTo(0, 12);
     expect(vec.y).toBeCloseTo(2, 12);
@@ -254,6 +256,35 @@ describe("the ops of ColorDomain", () => {
     expect(value(run([ColorDomain], new Color(1, 1, 1), "luminance"))).toBeCloseTo(1, 12);
     expect(value(run([ColorDomain], red, "equals", new Color(200, 10, 0, 0.5)))).toBe(true);
     expect(value(run([ColorDomain], red, "equals", new Color(200, 10, 0, 1)))).toBe(false);
+  });
+
+  it("mix names its color space", () => {
+    const [pure, blue, white, black] = [new Color(255, 0, 0), new Color(0, 0, 255, 0.5), new Color(255, 255, 255), new Color(0, 0, 0)];
+    const mixed = (a: Color, b: Color, t: number, ...named: readonly string[]): string => (value(run([ColorDomain], a, "mix", b, t, ...named)) as Color).toHex();
+    expect(mixed(pure, blue, 0.5)).toBe("#800080");
+    expect(mixed(pure, blue, 0.5, "srgb")).toBe("#800080");
+    // The mixes of red and blue that CSS Color 5 gives for `color-mix` in the same two spaces.
+    expect(mixed(pure, blue, 0.5, "srgb-linear")).toBe("#bc00bc");
+    expect(mixed(pure, blue, 0.5, "oklab")).toBe("#8c53a2");
+    expect(mixed(black, white, 0.5, "srgb-linear")).toBe("#bcbcbc");
+    expect(mixed(black, white, 0.5, "oklab")).toBe("#636363");
+    expect(mixed(black, white, 0.01, "srgb-linear")).toBe("#191919");
+    expect(mixed(black, new Color(10, 10, 10), 0.5, "srgb-linear")).toBe("#050505");
+    expect(pure.mix(blue, 0.5, "oklab").a).toBe(0.75);
+    // A channel has no range, so a channel below 0 goes through each space too.
+    expect(new Color(-255, 0, 0).mix(black, 0.5, "srgb-linear").r).toBeCloseTo(-187.516, 3);
+    expect(value(run([ColorDomain], pure, "mix", blue, 0.5, "hsl"))).toBe("#CALC! threw");
+    expect(value(run([ColorDomain], pure, "mix", blue, 0.5, "toString"))).toBe("#CALC! threw");
+    expect(value(run([ColorDomain], pure, "mix", blue, 0.5, 1))).toBe("#VALUE! kind-mismatch");
+    expect(() => pure.mix(blue, 0.5, "hsl" as never)).toThrow(new RangeError('"mix" has no color space "hsl"'));
+  });
+
+  it("mix gives one of the two colors at the weights 0 and 1, and the same color for two equal colors", () => {
+    const [a, b] = [new Color(0.1, 77.7, 1e-9, 0.3), new Color(200.3, 0.7, 33.3, 0.9)];
+    for (const name of ["srgb", "srgb-linear", "oklab"] as const) {
+      expect([a.mix(b, 0, name), a.mix(b, 1, name)]).toEqual([a, b]);
+      for (const t of [-1, 0.1, 0.5, 2]) expect(a.mix(new Color(...a.toArray()), t, name)).toEqual(a);
+    }
   });
 
   it("the helpers of the class and of the domain", () => {

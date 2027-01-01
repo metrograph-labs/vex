@@ -79,6 +79,7 @@ A float add rounds, so `(0.1 + 0.2) + 0.3` and `0.1 + (0.2 + 0.3)` are different
 | Ops | Laws within a bound | Bound of the difference |
 |---|---|---|
 | `add` of numbers, vectors, insets, angles and colors | associative | `5 · 2^-53 · (\|a\| + \|b\| + \|c\|)` |
+| `add` and then `normalize` of angles | associative | `2^-45` for the cosine and the sine |
 | `multiply` of numbers and vectors | associative | `5 · 2^-53 · \|a · b · c\|` |
 | `multiply` over `add` | distributive | `5 · 2^-53 · (\|a · b\| + \|a · c\|)` |
 | `add`, `min` and `max` of amounts in different units | associative, commutative | `2^-50` times the sum of the sizes |
@@ -91,7 +92,26 @@ num?.structures.map((structure) => structure.level); // => ["unital-magma", "uni
 num?.tolerances[0]?.tolerance; // => 5 * 2 ** -53
 ```
 
-The claims have the form of a type library of `@mark1russell7/structures`. The field `laws` of an op is a different claim: it lets a reduction change its order.
+### Angles and colors
+
+The parts of the angles and the colors also have names. `CIRCLE` is the group of the angles on the circle. It has 65536 directions, and its operation gives the nearest direction. `CIRCLE_TOLERANCE` is the largest distance of an angle from its direction: `π / 65536` radians.
+
+`COLOR_MIXES` has the laws of `mix` for each color space: `srgb`, `srgb-linear` and `oklab`. A mix of a color with itself gives the same color. The weight 0 gives the first color, and the weight 1 gives the second color.
+
+```ts doctest
+import { Angle, Color } from "@mark1russell7/vex-domains";
+import { CIRCLE } from "@mark1russell7/vex-domains/structure";
+
+const half = new Angle(-Math.PI);
+CIRCLE.op.apply(half, half).radians; // => 0
+
+const red = new Color(255, 0, 0);
+const blue = new Color(0, 0, 255);
+red.mix(blue, 0.5).toHex(); // => "#800080"
+red.mix(blue, 0.5, "oklab").toHex(); // => "#8c53a2"
+```
+
+The claims have the form of a type library of `@mark1russell7/structures`. The function `checkPackage` of that package tests them. The field `laws` of an op is a different claim: it lets a reduction change its order.
 
 ## The schema of JSON documents
 

@@ -25,8 +25,10 @@ export class Angle {
   scale(k: number): Angle {
     return new Angle(this.radians * k);
   }
-  /** The same angle in the range from -π (included) to π (not included). */
+  /** The same angle in the range from -π (included) to π (not included). An angle in this range does not change. */
   normalize(): Angle {
+    // The steps below round, so an angle in the range does not take them.
+    if (this.radians >= -Math.PI && this.radians < Math.PI) return this;
     const twoPi = Math.PI * 2;
     // Stryker disable next-line ArithmeticOperator: x + π and x - π differ by 2π, so the result after mod 2π is the same
     return new Angle((((this.radians + Math.PI) % twoPi) + twoPi) % twoPi - Math.PI);

@@ -5,12 +5,48 @@ function hexPart(channel: number): string {
   return Math.min(255, Math.max(0, Math.round(channel))).toString(16).padStart(2, "0");
 }
 
-/** The linear value of an sRGB channel from 0 to 255, with the sRGB transfer function of WCAG 2.1. */
-function linear(channel: number): number {
-  const s = Math.min(1, Math.max(0, channel / 255));
+/** The linear value of an sRGB channel. The channel 255 gives 1. A channel below 0 gives the value below 0 of its opposite. */
+function toLinear(channel: number): number {
+  const s = Math.abs(channel) / 255;
   // For integer channels, the sRGB threshold 0.04045 and the WCAG threshold 0.03928 give the same result.
-  return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  return Math.sign(channel) * (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4);
 }
+
+/** The sRGB channel of a linear value: the inverse of `toLinear`. */
+function fromLinear(value: number): number {
+  const s = Math.abs(value);
+  return Math.sign(value) * 255 * (s <= 0.0031308 ? s * 12.92 : 1.055 * s ** (1 / 2.4) - 0.055);
+}
+
+/** The linear value of a channel in the range from 0 to 255, for the luminance of WCAG 2.1. */
+const linear = (channel: number): number => toLinear(Math.min(255, Math.max(0, channel)));
+
+type Triple = readonly [number, number, number];
+
+/** The product of a matrix, as its three rows, and three numbers. */
+const times = (rows: readonly [Triple, Triple, Triple], [x, y, z]: Triple): Triple => {
+  const row = ([a, b, c]: Triple): number => a * x + b * y + c * z;
+  return [row(rows[0]), row(rows[1]), row(rows[2])];
+};
+
+const mapThree = ([x, y, z]: Triple, f: (n: number) => number): Triple => [f(x), f(y), f(z)];
+
+/**
+ * A color space of `mix`, with its CSS name. `srgb` mixes the channels as they are. `srgb-linear` mixes the amounts of
+ * light. `oklab` mixes in OKLab, where equal steps look equal.
+ */
+export type ColorSpace = "srgb" | "srgb-linear" | "oklab";
+
+/** The way of the three channels into each color space, and the way back. */
+const SPACES: Readonly<Record<ColorSpace, readonly [(c: Triple) => Triple, (c: Triple) => Triple]>> = {
+  srgb: [(c) => c, (c) => c],
+  "srgb-linear": [(c) => mapThree(c, toLinear), (c) => mapThree(c, fromLinear)],
+  // OKLab is a linear map of the cube roots of the cone responses, so a linear mix of the roots is the mix in OKLab.
+  oklab: [
+    (c) => mapThree(times([[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566], [0.0883024619, 0.2817188376, 0.6299787005]], mapThree(c, toLinear)), Math.cbrt),
+    (c) => mapThree(times([[4.0767416621, -3.3077115913, 0.2309699292], [-1.2684380046, 2.6097574011, -0.3413193965], [-0.0041960863, -0.7034186147, 1.707614701]], mapThree(c, (n) => n ** 3)), fromLinear),
+  ],
+};
 
 /**
  * An immutable RGBA color. The channels have no fixed range: use `clamp` to limit them. `add` adds the color
@@ -61,10 +97,20 @@ export class Color {
     const c = (x: number): number => Math.min(hi, Math.max(lo, x));
     return new Color(c(this.r), c(this.g), c(this.b), this.a);
   }
-  /** The linear mix from this color to `o`. */
-  mix(o: Color, t: number): Color {
+  /**
+   * The linear mix from this color to `o` in the color space `space`. The weight 0 gives this color, and the weight 1
+   * gives `o`. A mix of a color with itself gives the same color. The alpha has a linear mix in each space.
+   */
+  mix(o: Color, t: number, space: ColorSpace = "srgb"): Color {
+    if (!Object.hasOwn(SPACES, space)) throw new RangeError(`"mix" has no color space ${JSON.stringify(space)}`);
+    // The way into a space and back rounds, and so does the mix. These results are exact, so they do not go that way.
+    if (t === 0 || this.equals(o)) return this;
+    if (t === 1) return o;
+    const [into, back] = SPACES[space];
     const m = (x: number, y: number): number => x + (y - x) * t;
-    return new Color(m(this.r, o.r), m(this.g, o.g), m(this.b, o.b), m(this.a, o.a));
+    const x = into([this.r, this.g, this.b]);
+    const y = into([o.r, o.g, o.b]);
+    return new Color(...back([m(x[0], y[0]), m(x[1], y[1]), m(x[2], y[2])]), m(this.a, o.a));
   }
   /** The relative luminance (Rec. 709 weights) of the color channels. */
   luminance(): number {
@@ -131,7 +177,7 @@ export const ColorDomain: Domain<"Color", Color, ColorOps> = defineDomain<"Color
     add: { laws: ["commutative", "associative"], identity: (): Color => Color.none, params: ["domain"] },
     multiply: { params: ["number"] },
     clamp: { params: ["number", "number"] },
-    mix: { params: ["domain", "number"] },
+    mix: { params: ["domain", "number", "string"] },
     luminance: {},
     relativeLuminance: {},
     contrast: { laws: ["commutative"], params: ["domain"] },
