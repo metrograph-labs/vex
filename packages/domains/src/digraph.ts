@@ -194,29 +194,29 @@ export const DigraphDomain: Domain<"Digraph", Digraph, DigraphOps> = defineDomai
         const heap = new Int32Array(nodes);
         const places = new Int32Array(nodes).fill(-1);
         let count = 0;
-        const before = (a: number, b: number): boolean => (total[a] ?? 0) < (total[b] ?? 0) || (total[a] === total[b] && a < b);
+        const before = (a: number, b: number): boolean => (total[a] as number) < (total[b] as number) || (total[a] === total[b] && a < b);
         const put = (node: number, i: number): void => {
           heap[i] = node;
           places[node] = i;
         };
         const rise = (node: number, from: number): void => {
           let i = from;
-          for (let up = (i - 1) >> 1; i > 0 && before(node, heap[up] ?? 0); up = (i - 1) >> 1) {
-            put(heap[up] ?? 0, i);
+          for (let up = (i - 1) >> 1; i > 0 && before(node, heap[up] as number); up = (i - 1) >> 1) {
+            put(heap[up] as number, i);
             i = up;
           }
           put(node, i);
         };
         const pop = (): number => {
-          const top = heap[0] ?? 0;
+          const top = heap[0] as number;
           places[top] = -1;
-          const last = heap[--count] ?? 0;
+          const last = heap[--count] as number;
           if (count === 0) return top;
           let i = 0;
           for (let down = 1; down < count; down = 2 * i + 1) {
-            if (down + 1 < count && before(heap[down + 1] ?? 0, heap[down] ?? 0)) down++;
-            if (!before(heap[down] ?? 0, last)) break;
-            put(heap[down] ?? 0, i);
+            if (down + 1 < count && before(heap[down + 1] as number, heap[down] as number)) down++;
+            if (!before(heap[down] as number, last)) break;
+            put(heap[down] as number, i);
             i = down;
           }
           put(last, i);
@@ -233,24 +233,24 @@ export const DigraphDomain: Domain<"Digraph", Digraph, DigraphOps> = defineDomai
           const node = pop();
           if (node === goal) {
             const path: number[] = [];
-            for (let at = goal; at !== start; at = froms[path.at(-1) ?? 0] ?? start) path.push(via[at] ?? 0);
+            for (let at = goal; at !== start; at = froms[path.at(-1) ?? 0] ?? start) path.push(via[at] as number);
             path.reverse();
             return Object.freeze({ kind: "vex.list", items: Object.freeze(path.map((value, i) => ({ key: String(i), result: { ok: true as const, value } }))) });
           }
-          const end = first[node + 1] ?? 0;
-          if (expanded[node] === 1) again += 1 + end - (first[node] ?? 0);
+          const end = first[node + 1] as number;
+          if (expanded[node] === 1) again += 1 + end - (first[node] as number);
           if (again > most) throw new Error(`"aStar" read arcs again more than ${most} times. The estimates fall too fast along an arc`);
           expanded[node] = 1;
-          for (let place = first[node] ?? 0; place < end; place++) {
-            const arc = arcs[place] ?? 0;
-            const to = tos[arc] ?? 0;
-            const sum = (best[node] ?? 0) + (costs === undefined ? 1 : (costs[arc] ?? 0));
+          for (let place = first[node] as number; place < end; place++) {
+            const arc = arcs[place] as number;
+            const to = tos[arc] as number;
+            const sum = (best[node] as number) + (costs === undefined ? 1 : (costs[arc] as number));
             if (sum === Number.POSITIVE_INFINITY) over = true;
-            if (sum >= (best[to] ?? 0)) continue;
+            if (sum >= (best[to] as number)) continue;
             best[to] = sum;
             total[to] = sum + (guess[to] as number);
             via[to] = arc;
-            const held = places[to] ?? -1;
+            const held = places[to] as number;
             rise(to, held === -1 ? count++ : held);
           }
         }
