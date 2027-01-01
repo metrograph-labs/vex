@@ -75,7 +75,7 @@ The entry is apart from the main entry, so a bundle without amounts does not get
 
 ## The size and the copies
 
-The package has one file for each module, and its import has no side effects. Thus a bundler keeps only the domains that you import. A bundle with `ColorDomain` alone has less than 3 KB after the minifier, without `@mark1russell7/vex`.
+The package has one file for each module, and its import has no side effects. Thus a bundler keeps only the domains that you import. A bundle with `ColorDomain` alone has less than 3.2 KB after the minifier, without `@mark1russell7/vex`.
 
 A program can load two copies of this package, for example one in a bundle and one from npm. Each class has a shared mark, so the domains of one copy accept the values of the other copy. `instanceof` does not. To test a value, use the domain, for example `ColorDomain.is(value)`.
 

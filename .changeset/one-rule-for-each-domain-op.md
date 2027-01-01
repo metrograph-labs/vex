@@ -13,7 +13,7 @@ New:
 - `DateDomain` has `min` and `max`.
 - `schemaProgram(depth)` and the second argument of `schemaOf` give the depth of a schema. `schemaReport` names each document and each field that a schema does not have.
 - `domainOrderFaults` of `@mark1russell7/vex` finds the domains of a list in an order that hides an op.
-- Almost each op states the kind of its result, so the compiler reads more programs.
+- Almost each op states the kind of its result, so the compiler reads more programs. A bundle with `ColorDomain` alone grows from 2970 to 3155 bytes.
 - `decode` of `Vec2Domain` reads the JSON text of a `Vec2` too.
 
 Breaking:
