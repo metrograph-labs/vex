@@ -224,6 +224,14 @@ type Decoded<T> = {
   readonly error: string;
 };
 
+### ~#EQ
+declare const EQ: {
+  readonly fn: (a: XY, b: XY) => boolean;
+  readonly laws: readonly ["commutative"];
+  readonly params: readonly ["domain"];
+  readonly returns: "boolean";
+};
+
 ### ~#Evidence
 interface Evidence {
   readonly verdict: "irreducible" | "reducible" | "unknown";
@@ -370,6 +378,245 @@ interface Order<T> {
 ### ~#OrderLaw
 type OrderLaw = "reflexive" | "antisymmetric" | "transitive" | "total" | "meetAgrees" | "joinAgrees" | "meetAbsorbs" | "joinAbsorbs" | "distributive";
 
+### ~#PLANE
+declare const PLANE: {
+  readonly add: {
+    readonly fn: (a: XY, b: XY) => XY;
+    readonly laws: readonly ["commutative", "associative"];
+    readonly identity: () => XY;
+    readonly params: readonly ["domain"];
+    readonly returns: "domain";
+  };
+  readonly subtract: {
+    readonly fn: (a: XY, b: XY) => XY;
+    readonly params: readonly ["domain"];
+    readonly returns: "domain";
+  };
+  readonly multiply: {
+    readonly fn: (a: XY, b: XY) => XY;
+    readonly laws: readonly ["commutative", "associative"];
+    readonly identity: () => XY;
+    readonly params: readonly ["domain"];
+    readonly returns: "domain";
+  };
+  readonly divide: {
+    readonly fn: (a: XY, b: XY) => XY;
+    readonly params: readonly ["domain"];
+    readonly returns: "domain";
+  };
+  readonly min: {
+    readonly fn: (a: XY, b: XY) => XY;
+    readonly laws: readonly ["commutative", "associative", "idempotent"];
+    readonly params: readonly ["domain"];
+    readonly returns: "domain";
+  };
+  readonly max: {
+    readonly fn: (a: XY, b: XY) => XY;
+    readonly laws: readonly ["commutative", "associative", "idempotent"];
+    readonly params: readonly ["domain"];
+    readonly returns: "domain";
+  };
+  readonly scale: {
+    readonly fn: (a: XY, k: number) => XY;
+    readonly params: readonly ["number"];
+    readonly returns: "domain";
+  };
+  readonly negate: {
+    readonly fn: (a: XY) => XY;
+    readonly params: readonly [];
+    readonly returns: "domain";
+  };
+  readonly halve: {
+    readonly fn: (a: XY) => XY;
+    readonly params: readonly [];
+    readonly returns: "domain";
+  };
+  readonly abs: {
+    readonly fn: (a: XY) => XY;
+    readonly params: readonly [];
+    readonly returns: "domain";
+  };
+  readonly sign: {
+    readonly fn: (a: XY) => XY;
+    readonly params: readonly [];
+    readonly returns: "domain";
+  };
+  readonly round: {
+    readonly fn: (a: XY) => XY;
+    readonly params: readonly [];
+    readonly returns: "domain";
+  };
+  readonly floor: {
+    readonly fn: (a: XY) => XY;
+    readonly params: readonly [];
+    readonly returns: "domain";
+  };
+  readonly ceil: {
+    readonly fn: (a: XY) => XY;
+    readonly params: readonly [];
+    readonly returns: "domain";
+  };
+  readonly clamp: {
+    readonly fn: (a: XY, lo: number, hi: number) => XY;
+    readonly params: readonly ["number", "number"];
+    readonly returns: "domain";
+  };
+  readonly swap: {
+    readonly fn: (a: XY) => XY;
+    readonly params: readonly [];
+    readonly returns: "domain";
+  };
+  readonly compose: {
+    readonly fn: (a: XY, main: number, cross: number) => XY;
+    readonly params: readonly ["number", "number"];
+    readonly returns: "domain";
+  };
+  readonly select: {
+    readonly fn: (mask: XY, a: XY, b: XY) => XY;
+    readonly params: readonly ["domain", "domain"];
+    readonly returns: "domain";
+  };
+  readonly rotate: {
+    readonly fn: (a: XY, radians: number) => XY;
+    readonly params: readonly ["number"];
+    readonly returns: "domain";
+  };
+  readonly normalize: {
+    readonly fn: (a: XY) => XY;
+    readonly params: readonly [];
+    readonly returns: "domain";
+  };
+  readonly minAxis: {
+    readonly fn: (a: XY) => XY;
+    readonly params: readonly [];
+    readonly returns: "domain";
+  };
+  readonly lerp: {
+    readonly fn: (a: XY, b: XY, t: number) => XY;
+    readonly params: readonly ["domain", "number"];
+    readonly returns: "domain";
+  };
+  readonly length: {
+    readonly fn: (a: XY) => number;
+    readonly params: readonly [];
+    readonly returns: "number";
+  };
+  readonly lengthSq: {
+    readonly fn: (a: XY) => number;
+    readonly params: readonly [];
+    readonly returns: "number";
+  };
+  readonly distance: {
+    readonly fn: (a: XY, b: XY) => number;
+    readonly laws: readonly ["commutative"];
+    readonly params: readonly ["domain"];
+    readonly returns: "number";
+  };
+  readonly dot: {
+    readonly fn: (a: XY, b: XY) => number;
+    readonly laws: readonly ["commutative"];
+    readonly params: readonly ["domain"];
+    readonly returns: "number";
+  };
+  readonly along: {
+    readonly fn: (a: XY, dir: XY) => number;
+    readonly params: readonly ["domain"];
+    readonly returns: "number";
+  };
+  readonly across: {
+    readonly fn: (a: XY, dir: XY) => number;
+    readonly params: readonly ["domain"];
+    readonly returns: "number";
+  };
+  readonly cross: {
+    readonly fn: (a: XY, o: XY) => number;
+    readonly params: readonly ["domain"];
+    readonly returns: "number";
+  };
+  readonly angle: {
+    readonly fn: (a: XY) => number;
+    readonly params: readonly [];
+    readonly returns: "number";
+  };
+  readonly area: {
+    readonly fn: (a: XY) => number;
+    readonly params: readonly [];
+    readonly returns: "number";
+  };
+  readonly sum: {
+    readonly fn: (a: XY) => number;
+    readonly params: readonly [];
+    readonly returns: "number";
+  };
+  readonly minComponent: {
+    readonly fn: (a: XY) => number;
+    readonly params: readonly [];
+    readonly returns: "number";
+  };
+  readonly maxComponent: {
+    readonly fn: (a: XY) => number;
+    readonly params: readonly [];
+    readonly returns: "number";
+  };
+  readonly eq: typeof EQ;
+  readonly equals: typeof EQ;
+  readonly anyNonPositive: {
+    readonly fn: (a: XY) => boolean;
+    readonly params: readonly [];
+    readonly returns: "boolean";
+  };
+  readonly allPositive: {
+    readonly fn: (a: XY) => boolean;
+    readonly params: readonly [];
+    readonly returns: "boolean";
+  };
+  readonly anyNegative: {
+    readonly fn: (a: XY) => boolean;
+    readonly params: readonly [];
+    readonly returns: "boolean";
+  };
+  readonly allNonNegative: {
+    readonly fn: (a: XY) => boolean;
+    readonly params: readonly [];
+    readonly returns: "boolean";
+  };
+  readonly anyZero: {
+    readonly fn: (a: XY) => boolean;
+    readonly params: readonly [];
+    readonly returns: "boolean";
+  };
+  readonly allZero: {
+    readonly fn: (a: XY) => boolean;
+    readonly params: readonly [];
+    readonly returns: "boolean";
+  };
+  readonly anyLessThan: {
+    readonly fn: (a: XY, n: number) => boolean;
+    readonly params: readonly ["number"];
+    readonly returns: "boolean";
+  };
+  readonly allLessThan: {
+    readonly fn: (a: XY, n: number) => boolean;
+    readonly params: readonly ["number"];
+    readonly returns: "boolean";
+  };
+  readonly anyGreaterThan: {
+    readonly fn: (a: XY, n: number) => boolean;
+    readonly params: readonly ["number"];
+    readonly returns: "boolean";
+  };
+  readonly allGreaterThan: {
+    readonly fn: (a: XY, n: number) => boolean;
+    readonly params: readonly ["number"];
+    readonly returns: "boolean";
+  };
+  readonly roundHalfAway: {
+    readonly fn: (a: XY) => XY;
+    readonly params: readonly [];
+    readonly returns: "domain";
+  };
+};
+
 ### ~#Predicate
 interface Predicate<T> {
   readonly name: string;
@@ -503,9 +750,6 @@ interface UnitalMagma<T> extends Magma<T> {
   readonly identity: Constant<T>;
   readonly claims: Claims<"closed" | "leftIdentity" | "rightIdentity", OptionalMagmaLaw>;
 }
-
-### ~#Vec2OpNames
-type Vec2OpNames = "add" | "subtract" | "multiply" | "divide" | "min" | "max" | "scale" | "negate" | "halve" | "abs" | "sign" | "round" | "floor" | "ceil" | "clamp" | "swap" | "compose" | "select" | "rotate" | "normalize" | "minAxis" | "lerp" | "length" | "lengthSq" | "distance" | "dot" | "along" | "across" | "cross" | "angle" | "area" | "sum" | "minComponent" | "maxComponent" | "eq" | "equals" | "anyNonPositive" | "allPositive" | "anyNegative" | "allNonNegative" | "anyZero" | "allZero" | "anyLessThan" | "allLessThan" | "anyGreaterThan" | "allGreaterThan" | "roundHalfAway";
 
 ### ~#XYFn1
 type XYFn1 = (a: XY) => XY;
