@@ -29,7 +29,7 @@ describe("the gates that a change starts", () => {
     ["growth", ["packages/compiler/src/module.ts", "packages/compiler/test/growth.ts"]],
     ["places", ["packages/compiler/src/unshared.ts"]],
     ["names", ["scripts/name-run.ts", "packages/compiler/src/module.test.ts", "packages/compiler/src/scope-key.test.ts", "packages/testkit/src/fc-setup.ts"]],
-    ["flip", ["scripts/gate-flip.ts", "scripts/load-run-flip.ts", "packages/core/bench/fault.ts", "packages/testkit/test/budget-flip/budget.flip.ts", "tools/mutation/lane-read.ts"]],
+    ["flip", ["scripts/gate-flip.ts", "scripts/flip-read.ts", "scripts/load-run-flip.ts", "packages/core/bench/fault.ts", "packages/testkit/test/budget-flip/budget.flip.ts", "tools/mutation/lane-read.ts"]],
     ["lane", ["tools/mutation/plan.ts", "tools/mutation/layout.ts", "tools/mutation/stryker.config.mjs", ".github/actions/mutation-part/action.yml"]],
   ])("start %s for its workflow, its programs and their imports", (id, files) => {
     const workflow = TABLE.gates.find((gate) => gate.id === id)?.workflow ?? "";
