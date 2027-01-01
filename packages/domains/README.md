@@ -123,7 +123,7 @@ The claims have the form of a type library of `@mark1russell7/structures`. The f
 
 `SCHEMA_PROGRAM` is a Vex program that finds the schema of a list of JSON documents. It reads the documents from the name `docs`, and `SCHEMA_DOMAINS` gives its domains. It gives one `JsonFieldSchema` record for each field path, in the order that the paths first occur. A record has the path, the distinct kinds and the count of the documents with the path.
 
-The program goes into an object that is not empty at a depth under 3. It does not go into an array. `schemaOf(docs)` evaluates the program, and it throws when the program gives an error.
+The program goes into an object that is not empty at a depth under 3. It does not go into an array. A path joins the keys with a point. A point or a backslash in a key gets a backslash before it, so the key `a.b` has the path `a\.b`. `schemaOf(docs)` evaluates the program, and it throws when the program gives an error.
 
 ```ts doctest
 import { schemaOf } from "@mark1russell7/vex-domains";

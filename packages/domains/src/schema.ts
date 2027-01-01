@@ -13,6 +13,7 @@ import { TextDomain } from "./text.ts";
 
 /** A record of the schema: one field path, its distinct kinds in the order of their first occurrence, and its count of documents. */
 export interface JsonFieldSchema {
+  /** The keys from the document to the field, with a point between them. A point or a backslash in a key has a backslash before it (JSON.LEAVES). */
   readonly path: string;
   readonly kinds: readonly string[];
   readonly count: number;
