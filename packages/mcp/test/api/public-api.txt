@@ -33,9 +33,21 @@ default: .#vexModule
 mcpInstructions: ./module:mcpInstructions#INSTRUCTIONS
 mcpNamespaces: ./module#mcpNamespaces
 
-## bin: 1 commands
+## bin: commands
 
 vex-mcp: ./build/main.js
+
+## Names: form 2
+
+AnyDomain: @mark1russell7/vex#AnyDomain
+Expr: @mark1russell7/vex#Expr
+McpHost: @procedures/mcp-server#McpHost
+McpHostOptions: @procedures/mcp-server#McpHostOptions
+ProcedureModule: @procedures/client#ProcedureModule
+Result: @mark1russell7/vex#Result
+Schema: @mark1russell7/vex-compiler#Schema
+Space: @mark1russell7/vex#Space
+VexStep: @mark1russell7/vex#VexStep
 
 ## Declarations
 
