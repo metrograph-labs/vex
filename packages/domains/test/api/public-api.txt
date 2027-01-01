@@ -97,6 +97,425 @@ TYPES: ./structure#TYPES
 type Tolerance: ./structure#Tolerance
 WITHOUT_STRUCTURE: ./structure#WITHOUT_STRUCTURE
 
+## Names: form 2
+
+AnyDomain: @mark1russell7/vex#AnyDomain
+Domain: @mark1russell7/vex#Domain
+Expr: @mark1russell7/vex#Expr
+FnOp: @mark1russell7/vex#FnOp
+OpTable: @mark1russell7/vex#OpTable
+Quantity$1: @mark1russell7/quantity#Quantity
+VexList: @mark1russell7/vex#VexList
+
+## Private declarations
+
+### ~#Action
+interface Action<A, P> {
+  readonly level: "action";
+  readonly name: string;
+  readonly carrier: Carrier<P>;
+  readonly actor: Monoid<A>;
+  readonly act: {
+    readonly name: string;
+    readonly symbol: string;
+    readonly arity: 2;
+    readonly apply: (a: A, p: P) => P;
+  };
+  readonly over?: Magma<P>;
+  readonly claims: Claims<"actionClosed" | "actionIdentity" | "actionAssociative", "actionDistributive">;
+  readonly refuted?: readonly Refutation<unknown>[];
+  readonly construction?: Construction;
+}
+
+### ~#ActionLaw
+type ActionLaw = "actionClosed" | "actionIdentity" | "actionAssociative" | "actionDistributive";
+
+### ~#AnyStructure
+type AnyStructure = Structure<any>;
+
+### ~#Binary
+interface Binary<T> {
+  readonly name: string;
+  readonly symbol: string;
+  readonly arity: 2;
+  readonly apply: (a: T, b: T) => T;
+}
+
+### ~#BoolFn1
+type BoolFn1 = (a: boolean) => boolean;
+
+### ~#BoolFn2
+type BoolFn2 = (a: boolean, b: boolean) => boolean;
+
+### ~#BoundedLevel
+type BoundedLevel = "bounded-lattice" | "boolean-algebra" | "choice";
+
+### ~#Carrier
+interface Carrier<T> {
+  readonly name: string;
+  readonly description: string;
+  readonly exact: boolean;
+  readonly equals: (a: T, b: T) => boolean;
+  readonly contains: (a: T) => boolean;
+  readonly sample: (random: Random) => T;
+  readonly show: (a: T) => string;
+  readonly elements?: readonly T[];
+}
+
+### ~#ChoiceLaw
+type ChoiceLaw = "nextCovers" | "previousCovers";
+
+### ~#Claims
+type Claims<Required extends LawName, Optional extends LawName = never> = { readonly [K in Required]: true; } & { readonly [K in Optional]?: true; };
+
+### ~#Codec
+interface Codec<T> {
+  readonly level: "codec";
+  readonly name: string;
+  readonly carrier: Carrier<T>;
+  readonly encode: Mapping<T, Json>;
+  readonly decode: Mapping<unknown, Decoded<T>>;
+  readonly foreign: readonly unknown[];
+  readonly claims: Claims<CodecLaw>;
+  readonly refuted?: readonly Refutation<unknown>[];
+  readonly construction?: Construction;
+}
+
+### ~#CodecLaw
+type CodecLaw = "encodesToJson" | "decodesBack" | "refusesForeign";
+
+### ~#Commutative
+type Commutative<S> = S & {
+  readonly claims: {
+    readonly commutative: true;
+  };
+};
+
+### ~#ComplementLaw
+type ComplementLaw = "complementClosed" | "complementMeets" | "complementJoins";
+
+### ~#CongruenceLaw
+type CongruenceLaw = "reduceSettles" | "memberAgrees" | "congruentLeft" | "congruentRight" | "absorbsLeft" | "absorbsRight";
+
+### ~#Constant
+interface Constant<T> {
+  readonly name: string;
+  readonly symbol: string;
+  readonly arity: 0;
+  readonly value: T;
+}
+
+### ~#Construction
+interface Construction {
+  readonly name: "quotient" | "polynomial-ring" | "root-extension" | "record";
+  readonly inputs: Readonly<Record<string, AnyStructure>>;
+  readonly evidence?: Evidence;
+}
+
+### ~#ContainerLaw
+type ContainerLaw = "mapIdentity" | "mapComposition" | "unitLeft" | "unitRight" | "flatMapAssociative" | "mapAgrees";
+
+### ~#Decoded
+type Decoded<T> = {
+  readonly tag: "ok";
+  readonly value: T;
+} | {
+  readonly tag: "err";
+  readonly error: string;
+};
+
+### ~#Evidence
+interface Evidence {
+  readonly verdict: "irreducible" | "reducible" | "unknown";
+  readonly method: "degree-one" | "trial-division" | "rational-root" | "eisenstein" | "none";
+  readonly note: string;
+}
+
+### ~#Functor
+interface Functor<C, A> {
+  readonly level: "functor" | "monad";
+  readonly name: string;
+  readonly carrier: Carrier<C>;
+  readonly map: {
+    readonly name: string;
+    readonly symbol: string;
+    readonly arity: 2;
+    readonly apply: (container: C, f: (a: A) => A) => C;
+  };
+  readonly functions: readonly Mapping<A, A>[];
+  readonly claims: Claims<"mapIdentity" | "mapComposition", "unitLeft" | "unitRight" | "flatMapAssociative" | "mapAgrees">;
+  readonly refuted?: readonly Refutation<unknown>[];
+  readonly construction?: Construction;
+}
+
+### ~#Group
+interface Group<T> extends Monoid<T> {
+  readonly level: "group";
+  readonly inverse: Unary<T>;
+  readonly claims: Claims<"closed" | "associative" | "leftIdentity" | "rightIdentity" | "inverseClosed" | "leftInverse" | "rightInverse", OptionalMagmaLaw>;
+}
+
+### ~#InsetsNum1
+type InsetsNum1 = (a: Insets) => number;
+
+### ~#InsetsVec1
+type InsetsVec1 = (a: Insets) => Vec2;
+
+### ~#InsetsXY1
+type InsetsXY1 = (a: Insets) => XY;
+
+### ~#Json
+type Json = null | boolean | number | string | readonly Json[] | {
+  readonly [key: string]: Json;
+};
+
+### ~#LawName
+type LawName = MagmaLaw | RingLaw | OrderLaw | ComplementLaw | ChoiceLaw | CongruenceLaw | MapLaw | CodecLaw | ActionLaw | SumLaw | LensLaw | ContainerLaw;
+
+### ~#Lens
+interface Lens<S, A> {
+  readonly level: "lens";
+  readonly name: string;
+  readonly carrier: Carrier<S>;
+  readonly focus: Carrier<A>;
+  readonly get: Mapping<S, A>;
+  readonly set: {
+    readonly name: string;
+    readonly symbol: string;
+    readonly arity: 2;
+    readonly apply: (whole: S, part: A) => S;
+  };
+  readonly claims: Claims<LensLaw>;
+  readonly refuted?: readonly Refutation<unknown>[];
+  readonly construction?: Construction;
+}
+
+### ~#LensLaw
+type LensLaw = "setClosed" | "getOfSet" | "setOfGet" | "setOfSet";
+
+### ~#Magma
+interface Magma<T> {
+  readonly level: "magma" | "semigroup" | "unital-magma" | "monoid" | "group";
+  readonly name: string;
+  readonly carrier: Carrier<T>;
+  readonly op: Binary<T>;
+  readonly claims: Claims<"closed", OptionalMagmaLaw>;
+  readonly refuted?: readonly Refutation<T>[];
+  readonly construction?: Construction;
+}
+
+### ~#MagmaLaw
+type MagmaLaw = "closed" | "associative" | "commutative" | "idempotent" | "leftIdentity" | "rightIdentity" | "inverseClosed" | "leftInverse" | "rightInverse";
+
+### ~#MapLaw
+type MapLaw = "mapClosed" | "keepsOperations" | "keepsIdentities" | "keepsInverses" | "keepsOrder" | "keepsOperationsWithin" | "injective";
+
+### ~#Mapping
+interface Mapping<A, B> {
+  readonly name: string;
+  readonly symbol: string;
+  readonly arity: 1;
+  readonly apply: (a: A) => B;
+}
+
+### ~#Monoid
+interface Monoid<T> extends Semigroup<T>, UnitalMagma<T> {
+  readonly level: "monoid" | "group";
+  readonly claims: Claims<"closed" | "associative" | "leftIdentity" | "rightIdentity", OptionalMagmaLaw>;
+}
+
+### ~#NDOpNames
+type NDOpNames = "add" | "subtract" | "multiply" | "min" | "max" | "mergePreferNonZero" | "scale" | "clamp" | "dot" | "length" | "norm1" | "normInf" | "eq" | "equals" | "pick" | "withKeys" | "get" | "set";
+
+### ~#NormalSubgroup
+interface NormalSubgroup<T> {
+  readonly level: "normal-subgroup" | "ideal";
+  readonly name: string;
+  readonly carrier: Carrier<T>;
+  readonly group: Group<T>;
+  readonly member: Predicate<T>;
+  readonly reduce: Unary<T>;
+  readonly representatives?: readonly T[];
+  readonly claims: Claims<"reduceSettles" | "memberAgrees" | "congruentLeft" | "congruentRight">;
+  readonly refuted?: readonly Refutation<T>[];
+  readonly construction?: Construction;
+}
+
+### ~#NumFn1
+type NumFn1 = (a: number) => number;
+
+### ~#NumFn2
+type NumFn2 = (a: number, b: number) => number;
+
+### ~#NumFn3
+type NumFn3 = (a: number, b: number, c: number) => number;
+
+### ~#NumTest
+type NumTest = (a: number, b: number) => boolean;
+
+### ~#OptionalMagmaLaw
+type OptionalMagmaLaw = "associative" | "commutative" | "idempotent";
+
+### ~#Order
+interface Order<T> {
+  readonly level: "order" | "lattice" | BoundedLevel;
+  readonly name: string;
+  readonly carrier: Carrier<T>;
+  readonly leq: Relation<T>;
+  readonly claims: Claims<"reflexive" | "antisymmetric" | "transitive", "total">;
+  readonly refuted?: readonly Refutation<T>[];
+  readonly construction?: Construction;
+}
+
+### ~#OrderLaw
+type OrderLaw = "reflexive" | "antisymmetric" | "transitive" | "total" | "meetAgrees" | "joinAgrees" | "meetAbsorbs" | "joinAbsorbs" | "distributive";
+
+### ~#Predicate
+interface Predicate<T> {
+  readonly name: string;
+  readonly symbol: string;
+  readonly arity: 1;
+  readonly apply: (a: T) => boolean;
+}
+
+### ~#QFn2
+type QFn2 = (a: Quantity$1, b: Quantity$1) => Quantity$1;
+
+### ~#QTest
+type QTest = (a: Quantity$1, b: Quantity$1) => boolean;
+
+### ~#Random
+interface Random {
+  readonly seed: number;
+  next(): number;
+  int(min: number, max: number): number;
+  below(n: number): number;
+  range(min: number, max: number): number;
+  chance(p: number): boolean;
+  pick<T>(items: readonly T[]): T;
+  weighted(weights: readonly number[]): number;
+  shuffle<T>(items: readonly T[]): T[];
+  sample<T>(items: readonly T[], k: number): T[];
+  normal(mean?: number, sd?: number): number;
+  gumbel(location?: number, scale?: number): number;
+  fork(label: string): Random;
+}
+
+### ~#Refutation
+interface Refutation<T> {
+  readonly law: LawName;
+  readonly arguments: readonly T[];
+  readonly note: string;
+}
+
+### ~#Relation
+interface Relation<T> {
+  readonly name: string;
+  readonly symbol: string;
+  readonly arity: 2;
+  readonly apply: (a: T, b: T) => boolean;
+}
+
+### ~#Ring
+interface Ring<T> {
+  readonly level: "ring" | "field";
+  readonly name: string;
+  readonly carrier: Carrier<T>;
+  readonly additive: Commutative<Group<T>>;
+  readonly multiplicative: Monoid<T>;
+  readonly claims: Claims<"leftDistributive" | "rightDistributive", "noZeroDivisors">;
+  readonly refuted?: readonly Refutation<T>[];
+  readonly construction?: Construction;
+}
+
+### ~#RingLaw
+type RingLaw = "leftDistributive" | "rightDistributive" | "noZeroDivisors" | "nontrivial" | "unitsAreNonzero" | "unitsAgree";
+
+### ~#Semigroup
+interface Semigroup<T> extends Magma<T> {
+  readonly level: "semigroup" | "monoid" | "group";
+  readonly claims: Claims<"closed" | "associative", OptionalMagmaLaw>;
+}
+
+### ~#Structure
+type Structure<T> = Magma<T> | Ring<T> | Order<T> | NormalSubgroup<T> | StructureMap<T, any> | Codec<T> | Action<any, T> | TaggedSum<T> | Lens<T, any> | Functor<T, any>;
+
+### ~#StructureMap
+interface StructureMap<A, B> {
+  readonly level: "structure-map" | "homomorphism";
+  readonly name: string;
+  readonly carrier: Carrier<A>;
+  readonly source: Structure<A>;
+  readonly target: Structure<B>;
+  readonly map: Mapping<A, B>;
+  readonly back?: Mapping<B, A | undefined>;
+  readonly within?: Relation<B>;
+  readonly claims: Claims<"mapClosed", Exclude<MapLaw, "mapClosed">>;
+  readonly refuted?: readonly Refutation<A>[];
+  readonly construction?: Construction;
+}
+
+### ~#SumCase
+interface SumCase<T, P> {
+  readonly carrier: Carrier<P>;
+  readonly inject: (value: P) => T;
+  readonly project: (member: T) => P;
+}
+
+### ~#SumLaw
+type SumLaw = "injectClosed" | "tagReads" | "projectInjects" | "injectProjects";
+
+### ~#TaggedSum
+interface TaggedSum<T> {
+  readonly level: "sum";
+  readonly name: string;
+  readonly carrier: Carrier<T>;
+  readonly cases: Readonly<Record<string, SumCase<T, any>>>;
+  readonly tagOf: Mapping<T, string>;
+  readonly claims: Claims<SumLaw>;
+  readonly refuted?: readonly Refutation<unknown>[];
+  readonly construction?: Construction;
+}
+
+### ~#TextFn1
+type TextFn1 = (a: string) => string;
+
+### ~#TypeForm
+interface TypeForm<T> {
+  readonly name: string;
+  readonly domain: Carrier<T>;
+  readonly codecs: readonly Codec<T>[];
+  readonly structures: readonly AnyStructure[];
+  readonly maps: readonly StructureMap<any, any>[];
+}
+
+### ~#Unary
+interface Unary<T> {
+  readonly name: string;
+  readonly symbol: string;
+  readonly arity: 1;
+  readonly apply: (a: T) => T;
+}
+
+### ~#UnitalMagma
+interface UnitalMagma<T> extends Magma<T> {
+  readonly level: "unital-magma" | "monoid" | "group";
+  readonly identity: Constant<T>;
+  readonly claims: Claims<"closed" | "leftIdentity" | "rightIdentity", OptionalMagmaLaw>;
+}
+
+### ~#Vec2OpNames
+type Vec2OpNames = "add" | "subtract" | "multiply" | "divide" | "min" | "max" | "scale" | "negate" | "halve" | "abs" | "sign" | "round" | "floor" | "ceil" | "clamp" | "swap" | "compose" | "select" | "rotate" | "normalize" | "minAxis" | "lerp" | "length" | "lengthSq" | "distance" | "dot" | "along" | "across" | "cross" | "angle" | "area" | "sum" | "minComponent" | "maxComponent" | "eq" | "equals" | "anyNonPositive" | "allPositive" | "anyNegative" | "allNonNegative" | "anyZero" | "allZero" | "anyLessThan" | "allLessThan" | "anyGreaterThan" | "allGreaterThan" | "roundHalfAway";
+
+### ~#XYFn1
+type XYFn1 = (a: XY) => XY;
+
+### ~#XYFn2
+type XYFn2 = (a: XY, b: XY) => XY;
+
+### ~#XYNum1
+type XYNum1 = (a: XY) => number;
+
 ## Declarations
 
 ### .#Angle

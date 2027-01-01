@@ -30,7 +30,7 @@ import { fileURLToPath } from "node:url";
 import { saveGateRun, saveGateVerdict } from "../../core/bench/gate-run.ts";
 import { envLine } from "../../core/bench/measure.ts";
 import { GC_ON, gcSummary, parseGc, type ArmGc } from "./gc.ts";
-import { BROKEN_ROW, parseReads, processRead, processRecordCase } from "./gate-reads.ts";
+import { BROKEN_LINE, BROKEN_ROW, parseReads, processRead, processRecordCase } from "./gate-reads.ts";
 
 const k = Number(process.env["GATE_PROCESSES"] ?? "11");
 if (!Number.isInteger(k) || k < 1) throw new RangeError(`gate-processes: GATE_PROCESSES is "${String(process.env["GATE_PROCESSES"])}", not a whole number of 1 or more.`);
@@ -116,7 +116,7 @@ for (const [c, run] of runs.entries()) {
   console.info(`${head(v)} ${processCaseLine(v)}`);
   if (GC_ON) for (const line of gcSummary(`c${String(c)} ${v.case}`, run.gc)) console.info(line);
 }
-if (broken) console.info("FAIL a process of the gate did not end normally, or gave a read line that is not valid");
+if (broken) console.info(BROKEN_LINE);
 // A run of some cases, or with flags of Node.js, looks for a cause. It is not a run of the gate, so it keeps no record.
 if (only.length === 0 && flags.length === 0) saveGateRun({ gate: "compiler-speed", title: "Generated code against hand-written loops" }, broken ? [...rows, BROKEN_ROW] : rows);
 // A broken process is a fault, not noise, so such a run writes no verdict. A run of some cases writes the verdict of these cases.

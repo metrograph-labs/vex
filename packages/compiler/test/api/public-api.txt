@@ -50,6 +50,88 @@ emitModuleTypes: ./module#emitModuleTypes
 emitSheetModule: ./module#emitSheetModule
 functionText: ./module#functionText
 
+## Names: form 2
+
+Addr: @mark1russell7/vex#Addr
+AnyDomain: @mark1russell7/vex#AnyDomain
+Axis: @mark1russell7/vex#Axis
+CellFormulas: @mark1russell7/vex#CellFormulas
+CompileOptions: @mark1russell7/vex#CompileOptions
+Envelope: @mark1russell7/vex#Envelope
+ErrorText: @mark1russell7/vex#ErrorText
+Expr: @mark1russell7/vex#Expr
+ExtHandler: @mark1russell7/vex#ExtHandler
+FixJoin: @mark1russell7/vex#FixJoin
+FreeFn: @mark1russell7/vex#FreeFn
+PrimitiveKind: @mark1russell7/vex#PrimitiveKind
+Program: @mark1russell7/vex#Program
+Space: @mark1russell7/vex#Space
+VexError: @mark1russell7/vex#VexError
+VexStep: @mark1russell7/vex#VexStep
+
+## Private declarations
+
+### ~#BaseAxis
+type BaseAxis = Exclude<Axis, {
+  readonly t: "where";
+}>;
+
+### ~#Detail
+type Detail = "threw" | "lift" | "valid" | "bad" | "param" | "count" | "no-op" | "no-step" | "no-handler" | "foreign" | "list";
+
+### ~#Kind
+export type Kind = PrimitiveKind | `domain:${string}`;
+
+### ~#ListTargets
+interface ListTargets extends Targets {
+  readonly values: readonly unknown[];
+}
+
+### ~#LoopFunction
+interface LoopFunction {
+  readonly outer: readonly number[];
+  readonly table: number | undefined;
+  readonly locals: readonly number[];
+  readonly body: readonly LStmt[];
+}
+
+### ~#Memo
+interface Memo {
+  get(s: Space, keys: readonly unknown[]): MemoEntry | undefined;
+  put(s: Space, keys: readonly unknown[], v: unknown, ok: boolean): MemoEntry;
+}
+
+### ~#MemoEntry
+interface MemoEntry {
+  readonly v: unknown;
+  readonly ok: boolean;
+}
+
+### ~#Method
+export type Method = (...args: unknown[]) => unknown;
+
+### ~#Options
+export interface Options {
+  readonly domains?: readonly AnyDomain[];
+  readonly fns?: Readonly<Record<string, FreeFn>>;
+  readonly extensions?: Readonly<Record<string, ExtHandler>>;
+  readonly schema?: Schema;
+}
+
+### ~#Site
+interface Site {
+  (...values: never[]): unknown;
+  m: Method | undefined;
+  readonly fn: Method | undefined;
+  readonly free: FreeFn | undefined;
+}
+
+### ~#Targets
+interface Targets {
+  readonly keys: readonly string[];
+  readonly idx: readonly (number | undefined)[];
+}
+
 ## Declarations
 
 ### .#DEFAULT_AFTER
