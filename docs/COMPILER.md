@@ -493,6 +493,8 @@ The table gives the time of each pass in ms before #628, after #628, after #630 
 
 That computer also read the two modules against the fixed base in 60 paired rounds. The ratio of `measure` was 0.925 before #628, 1.070 after #630 and 0.950 with this change. The ratio of `shape` was 0.913, 0.966 and 0.927. The A/A arm read 0.993 and 1.006.
 
+Eleven CI jobs read the same two modules against the fixed base. Five jobs of run `52663509649` read this change before its merge, and six jobs read it after the merge, one of them on main. The ratio of `measure` was 0.92 to 0.97, and the ratio of `shape` was 0.86 to 0.92. In the same five jobs, the gate of the day failed `grid` and `shape` with the added cost.
+
 The text of each of the 16 modules is the same byte for byte as after #630, with each value of `faults`. So the finished modules keep their speed. The gate of the heap bytes (`print-alloc.test.ts`) holds each of the three cuts, because a count of bytes has almost no noise.
 
 #### What the gate holds
