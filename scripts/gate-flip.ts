@@ -15,9 +15,22 @@ import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { runsToCatch } from "../packages/testkit/src/fc-budget.ts";
+import { caseCount, flipVerdict, type Read } from "./flip-read.ts";
 
-/** The cost of the fault: the measured arm has 4 calls in each call. Each limit of the speed gates is under 4 times its ratio. */
+/**
+ * The cost of the fault: the measured arm has 4 calls in each call. Each limit of the speed gates is under 4 times its ratio.
+ * In 16 CI jobs of 2026-12-29 to 2027-01-01, the case of the default path had the least room. Its smallest ratio times 4 was 1.17 times its limit.
+ * A faster program can take a case under that line. Then its limit lets a loss of 4 times pass, and the cure is a lower limit, not a larger cost.
+ */
 const FAULT_TIMES = "4";
+
+/**
+ * The count of the processes of each case in the read with the fault. A case fails when more than half of the count is above its
+ * limit, and the fault moves each ratio above it. So 3 processes decide. A process with the fault takes about 8 seconds, so the read of all cases takes about 5 minutes, not 15.
+ * The clean read has the 11 processes of CI and takes about 6 minutes. Before the flip read each case, the two reads took 4.4 minutes
+ * of a job of 12 to 17 minutes. So the job now takes about 19 to 24 minutes of its 30.
+ */
+const FAULT_PROCESSES = "3";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -128,29 +141,11 @@ function ruleHolds(name: string, read: (dir: string) => FlipReads): boolean {
   }
 }
 
-/** The exit code and the text of one read of a gate. */
-interface Read {
-  readonly code: number | null;
-  readonly text: string;
-}
-
 /** The two reads of a gate of a rule, and the words that show that the fault made the gate fail. */
 interface FlipReads {
   readonly clean: Read;
   readonly injected: Read;
   readonly mark: RegExp;
-}
-
-/** This function gives the case numbers that the flip reads in the compiler gate: the first case and the growth case. */
-function compilerCases(): string {
-  const count = /^cases (\d+)$/mu.exec(start("packages/compiler/bench/gate.ts", { GATE_CASE: "count" }).text)?.[1];
-  if (count === undefined) throw new Error("gate-flip: the compiler gate gave no count of cases.");
-  return `0,${String(Number(count) - 1)}`;
-}
-
-/** This function gives the count of the lines of a read that report a failed case. */
-function failedCases(text: string): number {
-  return text.split("\n").filter((line) => line.startsWith("FAIL ")).length;
 }
 
 /** A gate of the flip. `fault` gives the setting of its fault. `cases` is the count of the lines of a read with the fault that start with `FAIL `. */
@@ -167,7 +162,14 @@ const COST: Readonly<Record<string, string>> = { GATE_FAULT_TIMES: FAULT_TIMES }
 
 const GATES: readonly FlipGate[] = [
   { name: "the speed gate of the core", file: "packages/core/bench/gate.ts", env: {}, fault: COST, cases: 2 },
-  { name: "the speed gate of the compiler", file: "packages/compiler/bench/gate-processes.ts", env: { GATE_CASE: compilerCases() }, fault: COST, cases: 2 },
+  // An empty `GATE_CASE` starts each case. The gate gives the count, so a new case is in the flip with no change here.
+  {
+    name: "the speed gate of the compiler",
+    file: "packages/compiler/bench/gate-processes.ts",
+    env: { GATE_CASE: "" },
+    fault: { ...COST, GATE_PROCESSES: FAULT_PROCESSES },
+    cases: caseCount(start("packages/compiler/bench/gate.ts", { GATE_CASE: "count" }).text),
+  },
   // The fault gives a quadratic time and quadratic bytes. The module fails a row, a time clause and a bytes clause.
   // The source fails a row, a clause of the time of `generate` and a bytes clause. The time of `load` is report only (V-089).
   // The shape has a held `generate` limit, so the flip reads that clause. `chain` has its small median under the floor.
@@ -180,11 +182,10 @@ let held = true;
 for (const gate of GATES) {
   const clean = start(gate.file, gate.env, gate.args);
   const injected = start(gate.file, { ...gate.env, ...gate.fault }, gate.args);
-  const red = injected.code === 1 && failedCases(injected.text) === gate.cases;
-  const green = clean.code === 0 && failedCases(clean.text) === 0;
-  console.info(`${red && green ? "ok" : "FAIL"} ${gate.name}: clean exit ${String(clean.code)}, with the fault exit ${String(injected.code)}, ${String(failedCases(injected.text))} of ${String(gate.cases)} cases failed`);
+  const { green, red, failed, kept } = flipVerdict(clean, injected, gate.cases);
+  console.info(`${red && green ? "ok" : "FAIL"} ${gate.name}: clean exit ${String(clean.code)}, with the fault exit ${String(injected.code)}, ${String(failed)} of ${String(gate.cases)} cases failed`);
   if (!green) console.error(`The clean read did not pass:\n${clean.text}`);
-  if (!red) console.error(`The read with the fault did not fail on each case:\n${injected.text}`);
+  if (!red) console.error(`The read with the fault did not fail on each case. A case that stays ok has a limit that lets the cost pass: make the limit lower. The cases that did not fail:\n${kept.join("\n")}\nThe read:\n${injected.text}`);
   held &&= red && green;
 }
 const RULES: readonly (readonly [string, (dir: string) => FlipReads])[] = [
