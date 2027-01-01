@@ -438,6 +438,7 @@ The gate `packages/pilots/bench/module-cost-day.ts` reads the branch against the
 
 - **The limit.** The median ratio of each module is 1.03 or less. The A/A arm has the same rounds. When a module of that arm is more than 3 % from 1, the limit of the run is that distance.
 - **The looks.** The first look has 16 or 18 rounds, and each of two more looks adds 18. The run stops after a look with no module over 1.03 and a quiet A/A arm.
+- **The collection before the time.** Each process collects its heap before the measured part. Without it, the size of the imports decided if the first collection of the young heap was in that part. On 2027-01-01 the imports of a request had 0.3 MB more, and `direction` read 12.5 % slower with the same printed text. With the collection, the ratio of 90 pairs was 1.013.
 - **A no read.** A module over 1.03 and under the limit of a loud run does not block. The check shows it as a warning, and the record has no pass for it.
 - **The last ten merges.** The first look has one more arm: the tenth merge before the main of the day. The ratio of the two ends is the sum of the ten losses, because the commits between them cancel. The summary shows the sum of each module and the mean. A sum over the limit is a warning. It does not block, because an earlier merge made that loss. A fault of that arm is also a warning, and the look starts again without the arm.
 - **A new module.** The main of the day has no time of such a module, so the check shows a warning. The fixed limits hold the module after the next move of the base.

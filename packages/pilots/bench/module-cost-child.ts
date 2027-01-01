@@ -13,9 +13,14 @@
  *
  * The flag `--add-first` holds a count and a folder, for example `2:/tmp/counts`. The child adds the work only in that count
  * of its first starts on a module. It counts the starts in a file of the folder, before the measured time.
+ *
+ * The child collects the heap before the measured time. Without it, the imports decide if the first collection of the young
+ * heap falls in that time. That collection is 1 ms of a print of 8 ms, so an import of 0.3 MB more looked like a slower print.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { irekoSource, isIrekoModule } from "../src/ireko-modules.ts";
 
 const input = process.argv[process.argv.indexOf("--input") + 1] ?? "";
@@ -42,6 +47,10 @@ function inFirstStarts(flag: string): boolean {
 
 const firstAt = process.argv.indexOf("--add-first");
 const add = firstAt < 0 || inFirstStarts(process.argv[firstAt + 1] ?? "") ? share : 0;
+
+setFlagsFromString("--expose-gc");
+const collect = runInNewContext("gc") as () => void;
+collect();
 
 const start = performance.now();
 for (const which of modules) irekoSource(which, "value");
