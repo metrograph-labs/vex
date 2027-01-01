@@ -422,6 +422,11 @@ type LoopValue<Ctx extends ChainContext, A> = ArgValue<Ctx, A> extends (infer T)
 ### ~#MapArgs
 type MapArgs<P extends readonly unknown[], Ctx extends ChainContext, Lift extends boolean> = { [I in keyof P]: ArgInput<P[I], Ctx, Lift>; };
 
+### ~#Monoid$1
+interface Monoid$1<T> extends Semigroup<T> {
+  readonly empty: T;
+}
+
 ### ~#None
 type None = {
   readonly tag: "none";
@@ -437,6 +442,11 @@ type Optional$1<T> = None | Some<T>;
 
 ### ~#RestParams
 type RestParams<P> = P extends readonly [unknown, ...infer R] ? R : [];
+
+### ~#Semigroup
+interface Semigroup<T> {
+  readonly combine: (a: T, b: T) => T;
+}
 
 ### ~#Some
 type Some<T> = {
