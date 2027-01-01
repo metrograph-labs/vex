@@ -5,6 +5,7 @@
  */
 import { random } from "@mark1russell7/rigor-generators";
 import { assertPackage, checkClaims, checkPackage, partsOf, type AnyStructure, type Carrier, type LawName, type Monad } from "@mark1russell7/structures/catalog";
+import type { AnyDomain } from "@mark1russell7/vex";
 import * as domains from "@mark1russell7/vex-domains";
 import manifest from "@mark1russell7/vex-domains/package.json" with { type: "json" };
 import { QuantityDomain } from "@mark1russell7/vex-domains/quantity";
@@ -167,6 +168,36 @@ describe("the laws of floats with a tolerance", () => {
 test("each domain has its structures, or a reason to have none", () => {
   const names = [...Object.values(domains), QuantityDomain].flatMap((value) => (typeof value === "object" && "ops" in value && "is" in value ? [value.name] : []));
   expect([...TYPES, ...WITHOUT_STRUCTURE].map((entry) => entry.name).toSorted()).toEqual([...new Set(names)].toSorted());
+});
+
+/** The domains with an op that joins two values into one: a reduction or an aggregation can use it. */
+const AGGREGATIONS = [...Object.values(domains), QuantityDomain].flatMap((value) => {
+  if (typeof value !== "object" || !("ops" in value && "is" in value)) return [];
+  return Object.entries((value as AnyDomain).ops).filter(([, op]) => op.laws?.includes("associative") === true || op.identity !== undefined).map(([op, spec]) => ({ domain: value.name, op, spec }));
+});
+
+/** This function gives each operation in a structure with the laws that the structure claims or refutes for it. */
+function operationsOf(structure: unknown): readonly { readonly op: string; readonly laws: readonly string[]; readonly identity: boolean }[] {
+  if (typeof structure !== "object" || structure === null) return [];
+  const { op, claims, refuted, identity } = structure as { readonly op?: { readonly name: string }; readonly claims?: object; readonly refuted?: readonly { readonly law: string }[]; readonly identity?: unknown };
+  const own = op === undefined ? [] : [{ op: op.name, laws: [...Object.keys(claims ?? {}), ...(refuted ?? []).map((r) => r.law)], identity: identity !== undefined }];
+  // A ring and a lattice hold their two operations as structures.
+  return [...own, ...Object.values(structure).filter((part) => typeof part === "object" && part !== null && "op" in part && "level" in part).flatMap(operationsOf)];
+}
+
+describe("each aggregation is an operation of a structure of its type", () => {
+  test("the domains have aggregations", () => {
+    expect(AGGREGATIONS.length).toBeGreaterThan(20);
+  });
+
+  test.each(AGGREGATIONS)("$op of $domain", ({ domain, op, spec }) => {
+    const found = (TYPES.find((type) => type.name === domain)?.structures ?? []).flatMap(operationsOf).filter((entry) => entry.op === op);
+    expect(found.map((entry) => entry.op)).toContain(op);
+    // `checkPackage` runs each claim and each refutation, so a law that is in the structure has a check.
+    expect([...new Set(found.flatMap((entry) => entry.laws))]).toEqual(expect.arrayContaining([...(spec.laws ?? [])]));
+    // A structure can have an identity that the op does not declare, for example the vector with no component.
+    expect(spec.identity === undefined || found.some((entry) => entry.identity)).toBe(true);
+  });
 });
 
 /** This function gives the lines of a structure: its name, its operations, its laws and the laws that it breaks. */
