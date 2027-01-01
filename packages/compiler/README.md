@@ -120,14 +120,15 @@ With `keys: true`, the last argument of the run is an array with one different t
 
 ## Speed
 
-The speed gate compares tier 2 with hand-written loops. Lower is better. The tier 2 values come from 53 CI jobs on Node.js 26.13.1, from 2026-11-12 to 2026-11-14. The tier 1 values come from 5 CI jobs on 2026-10-30.
+The speed gate compares tier 2 with hand-written loops. Lower is better. The tier 2 values come from 53 CI jobs on Node.js 26.13.1, from 2026-11-12 to 2026-11-14. The tier 1 values come from 5 CI jobs on 2026-10-30. The values of the shapes module come from 13 CI jobs on Node.js 26.15.0, from 2026-12-29 to 2026-12-31.
 
 | Program | Tier 2 / loops | Tier 1 / loops |
 |---|---|---|
 | The nearest other box, at each of 60 keys | 1.32 to 1.63 | 16.6 to 21.2 |
 | One step of the Game of Life, 16 by 16 | 1.08 to 1.22 | 38.0 to 40.6 |
 | A tree module, 1000 nodes | 0.49 to 0.59 | |
-| The shapes module of ireko, 1111 nodes | 1.39 to 1.78 | |
+| The shapes module of ireko, 1111 nodes | 1.02 to 1.16 | |
+| The shapes module of ireko with plain lists, 1111 nodes | 0.67 to 0.73 | |
 | The radial module of ireko, 12 children, linked | 1.71 to 1.85 | |
 | The radial module of ireko, 60 children, nested | 1.67 to 1.84 | |
 

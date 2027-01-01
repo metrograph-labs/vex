@@ -14,7 +14,7 @@
  *
  * In one process with all cases, the hand loops of the nested radial case were 35 % slower, and its ratio was 2.7, not
  * 3.85 (run 41420168361). Measured cases before a case change its heap and its JIT state (GATENOISE, run 41418095435).
- * A PR that makes a ratio better adds its jobs to `limit-jobs.json` in the same PR, so its limit goes lower.
+ * A PR that makes a ratio better adds its jobs to the file of the case in the same PR, so its limit goes lower.
  * With `GATE_GC=1`, each case also prints the garbage collections of each arm in its timed runs (gc.ts, GATEGC).
  * With `GATE_ALLOC`, the process gives the allocations of one arm and no time (alloc.ts, TREEALLOC).
  * With `GATE_LIMIT_WALK=1`, the walk of a data limit gives two more cases (limit-walk.ts, LIMITCOST). Their second arm is

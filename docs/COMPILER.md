@@ -493,6 +493,8 @@ The table gives the time of each pass in ms before #628, after #628, after #630 
 
 That computer also read the two modules against the fixed base in 60 paired rounds. The ratio of `measure` was 0.925 before #628, 1.070 after #630 and 0.950 with this change. The ratio of `shape` was 0.913, 0.966 and 0.927. The A/A arm read 0.993 and 1.006.
 
+Eleven CI jobs read the same two modules against the fixed base. Five jobs of run `52663509649` read this change before its merge, and six jobs read it after the merge, one of them on main. The ratio of `measure` was 0.92 to 0.97, and the ratio of `shape` was 0.86 to 0.92. In the same five jobs, the gate of the day failed `grid` and `shape` with the added cost.
+
 The text of each of the 16 modules is the same byte for byte as after #630, with each value of `faults`. So the finished modules keep their speed. The gate of the heap bytes (`print-alloc.test.ts`) holds each of the three cuts, because a count of bytes has almost no noise.
 
 #### What the gate holds
@@ -2577,3 +2579,20 @@ The case `shapesPlain` prints the same sheet with `lists: "plain"`. Then both ar
 | The code by hand | 1 | 1 | 5.5 MB |
 
 The machine of these runs has a large cache, so an allocation costs less there than on a runner of CI. One nightly job on an Intel Xeon 8573C gave 1.43 for `shapes` before these changes. The local ratio of that print was 1.09. So the local ratios do not show that a case is under its limit on a runner.
+
+Thirteen CI jobs give the ratios of the new module on a runner. Each ratio is the median of 11 processes, and lower is better.
+
+| CPU model | Jobs | List envelopes (`shapes`) | Plain lists (`shapesPlain`) |
+|---|---|---|---|
+| AMD EPYC 7763 | 3 | 1.03 to 1.04 | 0.68 to 0.72 |
+| AMD EPYC 9V74 | 5 | 1.07 to 1.12 | 0.67 to 0.72 |
+| AMD EPYC 9V45 | 2 | 1.07 to 1.12 | 0.68 to 0.69 |
+| Intel Xeon 6975P-C | 1 | 1.16 | 0.73 |
+| Intel Xeon 8370C | 1 | 1.04 | 0.70 |
+| Intel Xeon 8573C | 1 | 1.02 | 0.67 |
+
+The limits of `shapes` come from these jobs: 1.18 on the 9V74 and 1.35 on each other model. The limits before them were 1.67 to 2.05. Each of the 40 jobs that gave those limits fails the new ones. These jobs end on 2026-12-20, so they measure a module that is older than the last changes. The module just before the last change had medians of 1.16 to 1.43. So the limit 1.35 does not catch the loss of that one change on each model. With each model held out in turn, no good job fails.
+
+The reads of the two cases are in `packages/compiler/bench/shapes-jobs.json`. Two jobs are of main. The other jobs are of pull requests that did not change the printed text of the module. Five more jobs, of branches with other code, gave 0.96 to 1.17, and the file does not have them.
+
+Three Intel models have one job each, and the Intel Xeon 6973P-C has no job. That model takes the limit 1.35 until it has five jobs.
