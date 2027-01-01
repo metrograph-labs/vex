@@ -93,6 +93,11 @@ describe("the names of the text of a module", () => {
     expect(gate("const a = 1;\na + 88;")).toStrictEqual([]);
     for (let i = 0; i < 2; i++) expect(() => gate("const a = 1;\na + 010;")).toThrow(SyntaxError);
     expect(gate("const a = 1;\na + 10;")).toStrictEqual([]);
+    // A digit in a name is a part of the name, also after a `$` or a letter that is not ASCII.
+    for (const name of ["run$", "é", "b"]) {
+      expect(gate(`const ${name}1 = 1;\n${name}1;`)).toStrictEqual([]);
+      expect(gate(`const ${name}1 = 1;\n${name}2;`)).toStrictEqual([`line 2: the name ${name}2 has no declaration`]);
+    }
   });
 
   it("V-081: the setup of the tests puts each module of this package through the gate", () => {
