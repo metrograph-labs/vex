@@ -17,7 +17,8 @@ export type Monoid<M> = FamilyMonoid<M>;
 /**
  * A monoid with the earlier name of its function, `concat`.
  *
- * @deprecated Use {@link Monoid}, which has the name `combine`. `fold` accepts the two forms.
+ * @deprecated since 0.22.0. Use {@link Monoid}, which has the name `combine`. `fold` accepts the two forms. Version 0.30.0
+ * removes this form, and the name `concat` of each entry of `monoids`.
  */
 export interface ConcatMonoid<M> {
   readonly empty: M;
