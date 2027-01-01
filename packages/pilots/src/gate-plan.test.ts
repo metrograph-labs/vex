@@ -29,8 +29,8 @@ describe("the gates that a change starts", () => {
     ["growth", ["packages/compiler/src/module.ts", "packages/compiler/test/growth.ts"]],
     ["places", ["packages/compiler/src/unshared.ts"]],
     ["names", ["scripts/name-run.ts", "packages/compiler/src/module.test.ts", "packages/compiler/src/scope-key.test.ts", "packages/testkit/src/fc-setup.ts"]],
-    ["flip", ["scripts/gate-flip.ts", "scripts/load-run-flip.ts", "packages/core/bench/fault.ts", "packages/testkit/test/budget-flip/budget.flip.ts", "tools/mutation/lane-read.ts"]],
-    ["lane", ["tools/mutation/plan.ts", "tools/mutation/layout.ts", "tools/mutation/stryker.config.mjs", ".github/actions/mutation-part/action.yml"]],
+    ["flip", ["scripts/gate-flip.ts", "scripts/load-run-flip.ts", "packages/core/bench/fault.ts", "packages/testkit/test/budget-flip/budget.flip.ts"]],
+    ["lane", ["mutation.json", "mutation-costs.json", "tools/lane/entries.ts", "tools/lane/vitest.core.config.ts", "tools/lane/package.json"]],
   ])("start %s for its workflow, its programs and their imports", (id, files) => {
     const workflow = TABLE.gates.find((gate) => gate.id === id)?.workflow ?? "";
     expect([workflow, ...files].filter((file) => !started([file]).includes(id))).toEqual([]);
@@ -58,6 +58,9 @@ describe("the gates that a change starts", () => {
   it("are the gates of a package with a new version in the lock file", () => {
     expect(started(["pnpm-lock.yaml"], uses("packages/pilots", "@mark1russell7/rigor-bench"))).toEqual(["speed", "catch"]);
     expect(started(["pnpm-lock.yaml"], uses(".", "oxlint"))).toEqual([]);
+    for (const name of ["@mark1russell7/rigor-mutation", "@stryker-mutator/core", "@stryker-mutator/vitest-runner"]) {
+      expect([name, ...started(["pnpm-lock.yaml"], uses(".", name))]).toEqual([name, "lane"]);
+    }
   });
 
   it("names only files of the repository in the table", () => {

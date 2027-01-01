@@ -1,0 +1,141 @@
+diff --git a/.github/workflows/lane-dry-run.yml b/.github/workflows/lane-dry-run.yml
+index c16091a..5e84ecf 100644
+--- a/.github/workflows/lane-dry-run.yml
++++ b/.github/workflows/lane-dry-run.yml
+@@ -33,15 +33,13 @@ jobs:
+           node-version: 26
+           cache: pnpm
+       - run: node scripts/workflow-gate.ts
+-      - uses: mark1russell7/template/.github/actions/pnpm-install@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
+-      # The check of the relative paths also makes the copies of the lane.
+-      - run: pnpm exec rigor-mutation load-check
+-      - run: pnpm exec vitest list --no-static-parse > "$RUNNER_TEMP/tests.txt"
+-        working-directory: tools/lane
++      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
++      # This check makes the copies of the lane and loads each test file in a copy of the folder, as Stryker does.
++      - run: pnpm exec rigor-mutation load-check --collect
+ 
+   dry-run:
+     needs: load
+-    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
++    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+     permissions:
+       contents: read
+     with:
+diff --git a/.github/workflows/mutation-weekly.yml b/.github/workflows/mutation-weekly.yml
+index 01a6539..e5e9795 100644
+--- a/.github/workflows/mutation-weekly.yml
++++ b/.github/workflows/mutation-weekly.yml
+@@ -21,14 +21,14 @@ concurrency:
+   cancel-in-progress: false
+ 
+ env:
+-  # The plan, one runner for each of the 37 parts, the gate and the costs.
+-  STATED_JOBS: 40
+-  STATED_JOB_MINUTES: 2700
++  # The plan, one runner for each of the 40 parts, the gate and the costs.
++  STATED_JOBS: 43
++  STATED_JOB_MINUTES: 3000
+   STATED_REASON: one runner for each part of the four published packages, at most 3 at one time
+ 
+ jobs:
+   mutation:
+-    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
++    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+     permissions:
+       contents: read
+     with:
+@@ -58,18 +58,29 @@ jobs:
+           node-version: 26
+           cache: pnpm
+       - run: node scripts/workflow-gate.ts
+-      - uses: mark1russell7/template/.github/actions/pnpm-install@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
++      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+         with:
+           pattern: mutation-*
+           path: reports/parts
++      # A lower score than the last score of the old lane, or a part with no report, fails this step (LANE.COMPARE).
++      - run: node tools/lane/compare.ts reports/parts
++        if: ${{ !cancelled() }}
+       # The new cost maps are an artifact. A person commits them after a large change of a file or of its tests.
++      # The command gives the cost 0 to the lines of a part with no plan, so a missing plan fails this step before it.
+       - name: The cost maps of this run
++        id: costs
++        if: ${{ !cancelled() }}
+         env:
+           RUN: ${{ github.run_id }}
+-        run: pnpm exec rigor-mutation costs "$RUN" --reports reports/parts
++        run: |
++          parts=$(pnpm exec rigor-mutation list --runs)
++          for part in $parts; do
++            test -f "reports/parts/mutation-$part/plan.json" || { echo "::error::The part $part has no plan, so this run gives no cost maps."; exit 1; }
++          done
++          pnpm exec rigor-mutation costs "$RUN" --reports reports/parts
+       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+-        if: always()
++        if: ${{ !cancelled() && steps.costs.outcome == 'success' }}
+         with:
+           name: costs
+           path: mutation-costs.json
+diff --git a/.github/workflows/nightly.yml b/.github/workflows/nightly.yml
+index 84972ac..d7c9403 100644
+--- a/.github/workflows/nightly.yml
++++ b/.github/workflows/nightly.yml
+@@ -93,7 +93,7 @@ jobs:
+     needs: lane-changes
+     # An empty list of files mutates each file, so a night with no change starts no lane.
+     if: ${{ !cancelled() && needs.lane-changes.outputs.changed != '' }}
+-    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@c528052bed3c3abf4f7e9fe39cf212b6ca3946f9 # main
++    uses: mark1russell7/template/.github/workflows/reusable-mutation.yml@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+     permissions:
+       contents: read
+     with:
+diff --git a/packages/pilots/src/mutation-lane.test.ts b/packages/pilots/src/mutation-lane.test.ts
+index b14d856..866e01b 100644
+--- a/packages/pilots/src/mutation-lane.test.ts
++++ b/packages/pilots/src/mutation-lane.test.ts
+@@ -309,7 +309,7 @@ describe("the lane file and its workflows", () => {
+   });
+ 
+   it("LANE.DRYRUN: a change of the lane loads each test file, then starts the first test run of each part", () => {
+-    expect(DRY_RUN).toContain("vitest list --no-static-parse");
++    expect(DRY_RUN).toContain("rigor-mutation load-check --collect");
+     expect(DRY_RUN).toMatch(SHARED);
+     expect(DRY_RUN).toContain("dry-run: true");
+     expect(text(".github/workflows/gates.yml")).toContain("lane-dry-run.yml");
+diff --git a/spec/README.md b/spec/README.md
+index 05b9ffa..5e87680 100644
+--- a/spec/README.md
++++ b/spec/README.md
+@@ -586,7 +586,7 @@ These requirements apply to `@mark1russell7/vex-compiler`.
+ - **[LANE.GATE]** A full run reads each part of the lane, and each published package has a score of 95 % or more. A time-out of the clock counts as not found. A part with no report, or a part that reached its stop, gives no read. A no read fails the gate.
+ - **[LANE.PARTS]** The parts of a full run mutate each source file of the four published packages one time, and each line of it one time. The files come from the disk. `NOT_MUTATED` of `tools/lane/parts.ts` states the reason of each file that no part has. A new file that no part has fails the check.
+ - **[LANE.DELAY]** The full run starts each week. A night reads only the changed files, and a score of a night fails nothing. A fault with no change in its own file shows at the next full run, at most 7 days later. A page with a score states the date of its run, and a score older than 7 days reads stale.
+-- **[LANE.DRYRUN]** A change of the files of the lane loads each test file of the lane. Then it starts the first test run of Stryker on each part. A file that does not load fails the check, and so does a part that fails this run. The check gives no score.
++- **[LANE.DRYRUN]** A change of the files of the lane loads each test file of the lane. Then it starts the first test run of Stryker on each part. The check fails for a file that does not load, for a file with no test and for a part that fails this run. The check gives no score.
+ - **[LANE.PLAIN]** A test file of the compiler with imports that reach the printer reads the copy of the domains that Stryker does not mutate. Each other test file of the compiler reads the mutated copy. The lane refuses a file that this rule cannot classify, and a test that reads two copies.
+ - **[LANE.GOLDEN]** The lane mutates no golden file: a file in a folder `__golden__`. Each golden file of the copy of Stryker has the bytes of the repository. A golden file that is missing or changed there stops the part, and the error names the file and its fault.
+ - **[LANE.TESTS]** Each part prints its count of tests beside its score. In a full run, a fall of more than 20 % against the committed count of the part gives no read. The file `mutation-test-counts.json` holds the counts of the last good run that a person committed. With no such file, the run compares nothing.
+diff --git a/tools/lane/README.md b/tools/lane/README.md
+index 30f4050..97a3045 100644
+--- a/tools/lane/README.md
++++ b/tools/lane/README.md
+@@ -49,17 +49,6 @@ The weekly run also writes two artifacts for a person to commit:
+ 
+ After a change of a disable, start `pnpm exec rigor-mutation disables --write` and examine the diff.
+ 
+-### The workflow changes that wait
+-
+-`notes/mutation-weekly.workflow.patch` changes three workflows. A person with the right to change workflows starts `git apply notes/mutation-weekly.workflow.patch` and deletes the patch in the same commit. The patch does these steps:
+-
+-- It moves the last pins of the template to the commit that the other workflows use.
+-- It states 43 jobs and 3000 job minutes for the weekly run of 40 parts.
+-- It starts `compare.ts` after each full weekly run (`LANE.COMPARE`).
+-- It starts `rigor-mutation load-check --collect` in the dry run, in place of `vitest list`. This check also refuses a test file with no test and a test file that no part starts.
+-- It writes new cost maps only when each part has a plan. With a missing plan, the lines of that part get the cost 0.
+-- It adds the two faults of the dry run to `LANE.DRYRUN` of the spec, and it removes this section.
+-
+ ## Static mutants
+ 
+ Code outside a test, for example an emit in the body of a `describe`, gives a static mutant. A static mutant starts each test, so its cost is the time of all tests. Move such code into a test, a `beforeEach` or a function. `staticLimits` of `mutation.json` has the limits (`LANE.STATIC`): 600 in `module.ts`, 350 in `kernel.ts` and 200 in `list.ts`. The static runs of `kernel.ts` and `list.ts` come from tables that the core exports, so they stay.

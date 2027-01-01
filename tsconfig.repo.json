@@ -8,7 +8,7 @@
   },
   "include": [
     "vitest.config.ts",
-    "tools/mutation/*.ts",
+    "tools/lane/*.ts",
     "scripts/*.ts",
     "plugins/vex/*.ts"
   ],

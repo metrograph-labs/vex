@@ -34,7 +34,7 @@ export interface Gate {
   readonly within?: readonly string[];
   /** The tools of the root `package.json` that make the measured code, for example the compiler of a build. */
   readonly tools?: readonly string[];
-  /** With false, a change of the lock file does not start the gate. */
+  /** With false, a change of the lock file starts the gate only for a package of `tools`. */
   readonly lock?: boolean;
 }
 
@@ -265,9 +265,9 @@ export function inputsOf(root: string, gate: Gate, table: Table): Inputs {
   if (starts.length === 0) throw new Error(`The gate ${gate.id} has no program.`);
   const { files, npm } = closureOf(root, starts, table);
   const walked = files.filter((file) => gate.within === undefined || gate.within.some((start) => file.startsWith(start)));
-  const packages = new Map(npm);
-  if (gate.tools !== undefined) packages.set(".", sorted(new Set([...(npm.get(".") ?? []), ...gate.tools])));
-  return { files: sorted(new Set([...walked, ...(gate.files ?? []), ...actions, gate.workflow])), npm: gate.lock === false ? new Map() : packages };
+  const packages = new Map(gate.lock === false ? [] : npm);
+  if (gate.tools !== undefined) packages.set(".", sorted(new Set([...(packages.get(".") ?? []), ...gate.tools])));
+  return { files: sorted(new Set([...walked, ...(gate.files ?? []), ...actions, gate.workflow])), npm: packages };
 }
 
 /** The part of a lock file that this module reads. */

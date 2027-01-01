@@ -4,3 +4,4 @@ pilots/
 stryker-setup-*.js
 testkit/
 compiler/
+reports/

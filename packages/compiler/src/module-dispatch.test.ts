@@ -167,6 +167,48 @@ describe("COMPILE.MODULE.DISPATCH: a module that finds the domain of each op in 
     expectSame(let_({ f: fn(["p"], op("add", v("p"), ref("n"))) }, each(axes.list(x), call("f", v("i")), undefined, ["i"])));
   });
 
+  // The printer omits the catch of a part that cannot throw. A wrong omission stops the run at an error that the program never
+  // reads. So each part that can fail is at each place that catches an error, and the interpreter gives the expected value.
+  const failing: Readonly<Record<string, Expr>> = {
+    "an op": op("divide", n, lit(0)),
+    "a field of the kind any": x,
+    "a path in a field": ref(["x", "list"]),
+    "a record out of the space": ref("n", [offset(3)]),
+    "a variable list with an error item": op("nth", a, lit(2)),
+    "the first item of an empty list": op("first", lit(vexList([]))),
+    "a record with a part that fails": rec({ q: op("divide", n, lit(0)), r: n }),
+    "a condition that is not a boolean": op("if", n, lit(1), lit(2)),
+    "an if without its last part": op("if", op("lt", n, lit(1)), lit(1)),
+    "an if with a branch that fails": op("if", op("lt", n, lit(1)), lit(1), op("divide", n, lit(0))),
+    "an and of a number": op("and", lit(true), n),
+    "an or of an op that fails": op("or", op("lt", n, lit(1)), op("divide", n, lit(0))),
+    "a fallback that fails": op("ifError", op("divide", n, lit(0)), op("divide", lit(1), lit(0))),
+    "a loop with a step that fails": iterate(2, { p: n }, { p: op("divide", v("p"), lit(0)) }, v("p")),
+    "a fold over a value that is no list": fold(axes.list(n), { p: n }, { p: v("i") }, v("p"), undefined, ["i"]),
+    "a function that fails": let_({ f: fn(["p"], op("divide", v("p"), lit(0))) }, call("f", n)),
+  };
+  const places: Readonly<Record<string, (e: Expr) => Expr>> = {
+    "a name that no part reads": (e) => let_({ p: e }, n),
+    "a name with a fallback": (e) => let_({ p: e }, op("ifError", v("p"), lit("error"))),
+    "a name of a name": (e) => let_({ p: e }, let_({ q: v("p"), r: rec({ t: v("p") }) }, op("ifError", v("q"), op("ifError", v("r"), lit("error"))))),
+    "a name that two parts read": (e) => let_({ p: e }, rec({ q: op("ifError", v("p"), lit(1)), r: op("ifError", v("p"), lit(2)) })),
+    "an argument that the function does not read": (e) => let_({ f: fn(["p"], n) }, call("f", e)),
+    "the items of a loop": (e) => each(axes.all, e),
+    "the items of a loop in a loop": (e) => each(axes.window(0, 1), op("ifError", each(axes.window(0, 1), rec({ p: e })), lit("error"))),
+    "a branch that the condition does not select": (e) => op("if", op("gt", n, lit(1e301)), e, n),
+    "the second part of an and": (e) => op("ifError", op("and", op("lt", n, lit(3)), e), lit("error")),
+    "the first value of a loop": (e) => op("ifError", iterate(1, { p: e }, { p: v("p") }, v("p")), lit("error")),
+    "the fallback of an error": (e) => op("ifError", op("ifError", op("divide", n, lit(0)), e), lit("error")),
+  };
+  it.each(Object.entries(places))("COMPILE.MODULE.DISPATCH: an error stops only the part that the interpreter stops: %s", (_name, place) => {
+    for (const e of Object.values(failing)) expectSame(place(e));
+  });
+
+  it("COMPILE.MODULE.DISPATCH.REASON: each axis of a tree, a graph or a table gives a reason with its name", () => {
+    const others: readonly Axis[] = [axes.ancestors, axes.descendants, axes.siblings, axes.children, axes.successors, axes.predecessors, axes.neighbors(), axes.reachable];
+    for (const axis of others) expect(reasonOf(each(axis, n))).toBe(`the axis "${axis.t}" with the option "dispatch" at "run"`);
+  });
+
   it("COMPILE.MODULE.DISPATCH.ONCE: a loop that reads only the space and the variables of the run evaluates one time for the run", () => {
     // The host object counts the reads of its field, so the count of the reads is the count of the evaluations.
     let reads = 0;

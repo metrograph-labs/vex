@@ -83,7 +83,7 @@ pnpm lint            # Oxlint with type-aware rules
 pnpm lint:ste        # the writing rules
 pnpm check           # each of the commands above
 pnpm --filter @mark1russell7/vex run bench          # the speed lane (report only)
-pnpm --filter @vex/mutation run mutation   # the mutation lane (Stryker)
+pnpm exec rigor-mutation list --runs        # the parts of the mutation lane (tools/lane/README.md)
 pnpm package add <name> --preset=ts        # make a new package
 ```
 
