@@ -1,6 +1,7 @@
-import { defineDomain, type Domain, type FnOp, type OpTable } from "@mark1russell7/vex";
+import { defineDomain, type Domain, type FnOp, type LiftedOp, type OpSpec, type OpTable } from "@mark1russell7/vex";
 import { isPlainObject } from "@mark1russell7/optional/read";
 import { markOf } from "./mark.ts";
+import { PLANE, type XY } from "./plane.ts";
 import { VEC2_FORM } from "./vec2-form.ts";
 
 /**
@@ -30,78 +31,76 @@ export class Vec2 {
   static readonly one: Vec2 = new Vec2(1, 1);
 
   add(o: Vec2): Vec2 {
-    return new Vec2(this.x + o.x, this.y + o.y);
+    return vec(PLANE.add.fn(this, o));
   }
   subtract(o: Vec2): Vec2 {
-    return new Vec2(this.x - o.x, this.y - o.y);
+    return vec(PLANE.subtract.fn(this, o));
   }
   /** The component-wise product. */
   multiply(o: Vec2): Vec2 {
-    return new Vec2(this.x * o.x, this.y * o.y);
+    return vec(PLANE.multiply.fn(this, o));
   }
   /** The component-wise quotient. A zero component of `o` gives an infinite component. */
   divide(o: Vec2): Vec2 {
-    return new Vec2(this.x / o.x, this.y / o.y);
+    return vec(PLANE.divide.fn(this, o));
   }
   /** The component-wise minimum. */
   min(o: Vec2): Vec2 {
-    return new Vec2(Math.min(this.x, o.x), Math.min(this.y, o.y));
+    return vec(PLANE.min.fn(this, o));
   }
   /** The component-wise maximum. */
   max(o: Vec2): Vec2 {
-    return new Vec2(Math.max(this.x, o.x), Math.max(this.y, o.y));
+    return vec(PLANE.max.fn(this, o));
   }
   scale(k: number): Vec2 {
-    return new Vec2(this.x * k, this.y * k);
+    return vec(PLANE.scale.fn(this, k));
   }
   negate(): Vec2 {
-    return new Vec2(-this.x, -this.y);
+    return vec(PLANE.negate.fn(this));
   }
   halve(): Vec2 {
-    return this.scale(0.5);
+    return vec(PLANE.halve.fn(this));
   }
   abs(): Vec2 {
-    return new Vec2(Math.abs(this.x), Math.abs(this.y));
+    return vec(PLANE.abs.fn(this));
   }
   /** The component-wise sign, as `Math.sign` gives it. A component `NaN` stays `NaN`, and the domain check gives `#NUM!`. */
   sign(): Vec2 {
-    return new Vec2(Math.sign(this.x), Math.sign(this.y));
+    return vec(PLANE.sign.fn(this));
   }
   /** The component-wise rounding to a whole number. A half goes up, so -2.5 gives -2. */
   round(): Vec2 {
-    return new Vec2(Math.round(this.x), Math.round(this.y));
+    return vec(PLANE.round.fn(this));
   }
   floor(): Vec2 {
-    return new Vec2(Math.floor(this.x), Math.floor(this.y));
+    return vec(PLANE.floor.fn(this));
   }
   ceil(): Vec2 {
-    return new Vec2(Math.ceil(this.x), Math.ceil(this.y));
+    return vec(PLANE.ceil.fn(this));
   }
   clamp(lo: number, hi: number): Vec2 {
-    return new Vec2(Math.min(hi, Math.max(lo, this.x)), Math.min(hi, Math.max(lo, this.y)));
+    return vec(PLANE.clamp.fn(this, lo, hi));
   }
   swap(): Vec2 {
-    return new Vec2(this.y, this.x);
+    return vec(PLANE.swap.fn(this));
   }
   /**
    * The vector with `main` along the unit axis of this vector and `cross` on the other axis: `this * main + swap(this) *
    * cross`. For the axis (1, 0) it is (main, cross), and for the axis (0, 1) it is (cross, main).
    */
   compose(main: number, cross: number): Vec2 {
-    return new Vec2(this.x * main + this.y * cross, this.y * main + this.x * cross);
+    return vec(PLANE.compose.fn(this, main, cross));
   }
   /**
    * The component-wise choice: a component of `a` where this mask has a component that is not 0, else the component
    * of `b`. Thus `hi.select(v.min(hi), v)` bounds each component of `v` by `hi`, and a 0 in `hi` sets no bound.
    */
   select(a: Vec2, b: Vec2): Vec2 {
-    return new Vec2(this.x !== 0 ? a.x : b.x, this.y !== 0 ? a.y : b.y);
+    return vec(PLANE.select.fn(this, a, b));
   }
   /** The vector turned by `radians`, counterclockwise. */
   rotate(radians: number): Vec2 {
-    const c = Math.cos(radians);
-    const s = Math.sin(radians);
-    return new Vec2(c * this.x - s * this.y, s * this.x + c * this.y);
+    return vec(PLANE.rotate.fn(this, radians));
   }
   /**
    * The vector with length 1. The zero vector stays zero. The length of a very large or a very small vector, or its
@@ -109,108 +108,102 @@ export class Vec2 {
    * vector with finite components has a direction (VEC2.NORMALIZE).
    */
   normalize(): Vec2 {
-    const len = this.length();
-    if (len === 0 || (len > 1e-300 && len < 1e300)) return len === 0 ? this : this.scale(1 / len);
-    const top = Math.max(Math.abs(this.x), Math.abs(this.y));
-    const [x, y] = [this.x / top, this.y / top];
-    return new Vec2(x, y).scale(1 / Math.hypot(x, y));
+    return vec(PLANE.normalize.fn(this));
   }
   /**
    * The unit vector of the smaller component: (1, 0) if `x <= y`, else (0, 1). The comparison uses the signed values, so
    * `v.abs().minAxis()` compares sizes. A tie gives (1, 0). A component `NaN` gives `NaN` components, thus `#NUM!`.
    */
   minAxis(): Vec2 {
-    if (Number.isNaN(this.x) || Number.isNaN(this.y)) return new Vec2(Number.NaN, Number.NaN);
-    return this.x <= this.y ? new Vec2(1, 0) : new Vec2(0, 1);
+    return vec(PLANE.minAxis.fn(this));
   }
   /** The linear interpolation from this vector to `o`. The weight 0 gives this vector, and the weight 1 gives `o`, with no rounding (VEC2.LERP). */
   lerp(o: Vec2, t: number): Vec2 {
-    if (t === 0 || t === 1) return t === 0 ? this : o;
-    return new Vec2(this.x + (o.x - this.x) * t, this.y + (o.y - this.y) * t);
+    return vec(PLANE.lerp.fn(this, o, t));
   }
   length(): number {
-    return Math.hypot(this.x, this.y);
+    return PLANE.length.fn(this);
   }
   lengthSq(): number {
-    return this.x * this.x + this.y * this.y;
+    return PLANE.lengthSq.fn(this);
   }
   distance(o: Vec2): number {
-    return Math.hypot(this.x - o.x, this.y - o.y);
+    return PLANE.distance.fn(this, o);
   }
   dot(o: Vec2): number {
-    return this.x * o.x + this.y * o.y;
+    return PLANE.dot.fn(this, o);
   }
   /** The component along the unit axis `dir`: `dot(this, dir)`. For the axis (1, 0) it is x, and for (0, 1) it is y. */
   along(dir: Vec2): number {
-    return this.x * dir.x + this.y * dir.y;
+    return PLANE.along.fn(this, dir);
   }
   /** The component on the other axis of the unit axis `dir`: `dot(this, swap(dir))`. For the axis (1, 0) it is y. */
   across(dir: Vec2): number {
-    return this.x * dir.y + this.y * dir.x;
+    return PLANE.across.fn(this, dir);
   }
   /** The z component of the 3D cross product. */
   cross(o: Vec2): number {
-    return this.x * o.y - this.y * o.x;
+    return PLANE.cross.fn(this, o);
   }
   /** The angle of the vector, in radians, from the x axis. A component -0 counts as 0, so (-1, -0) gives π and not -π (VEC2.ANGLE). */
   angle(): number {
-    return Math.atan2(this.y + 0, this.x + 0);
+    return PLANE.angle.fn(this);
   }
   /** The product of the components: the area of a size vector. */
   area(): number {
-    return this.x * this.y;
+    return PLANE.area.fn(this);
   }
   /** The sum of the components. */
   sum(): number {
-    return this.x + this.y;
+    return PLANE.sum.fn(this);
   }
   minComponent(): number {
-    return Math.min(this.x, this.y);
+    return PLANE.minComponent.fn(this);
   }
   maxComponent(): number {
-    return Math.max(this.x, this.y);
+    return PLANE.maxComponent.fn(this);
   }
   /** True if the two components are equal. */
   eq(o: Vec2): boolean {
-    return this.x === o.x && this.y === o.y;
+    return PLANE.eq.fn(this, o);
   }
   /** @deprecated since 0.28.0. Use `eq`. Version 0.30.0 removes `equals` (EQ.NAME). */
   equals(o: Vec2): boolean {
     return this.eq(o);
   }
   anyNonPositive(): boolean {
-    return this.x <= 0 || this.y <= 0;
+    return PLANE.anyNonPositive.fn(this);
   }
   allPositive(): boolean {
-    return this.x > 0 && this.y > 0;
+    return PLANE.allPositive.fn(this);
   }
   anyNegative(): boolean {
-    return this.x < 0 || this.y < 0;
+    return PLANE.anyNegative.fn(this);
   }
   allNonNegative(): boolean {
-    return this.x >= 0 && this.y >= 0;
+    return PLANE.allNonNegative.fn(this);
   }
   anyZero(): boolean {
-    return this.x === 0 || this.y === 0;
+    return PLANE.anyZero.fn(this);
   }
   allZero(): boolean {
-    return this.x === 0 && this.y === 0;
+    return PLANE.allZero.fn(this);
   }
   anyLessThan(n: number): boolean {
-    return this.x < n || this.y < n;
+    return PLANE.anyLessThan.fn(this, n);
   }
   allLessThan(n: number): boolean {
-    return this.x < n && this.y < n;
+    return PLANE.allLessThan.fn(this, n);
   }
   anyGreaterThan(n: number): boolean {
-    return this.x > n || this.y > n;
+    return PLANE.anyGreaterThan.fn(this, n);
   }
   allGreaterThan(n: number): boolean {
-    return this.x > n && this.y > n;
+    return PLANE.allGreaterThan.fn(this, n);
   }
   /** The component-wise rounding to a whole number. A half goes away from zero, so -2.5 gives -3. */
   roundHalfAway(): Vec2 {
-    return new Vec2(Math.sign(this.x) * Math.round(Math.abs(this.x)), Math.sign(this.y) * Math.round(Math.abs(this.y)));
+    return vec(PLANE.roundHalfAway.fn(this));
   }
   toJSON(): { readonly x: number; readonly y: number } {
     return { x: this.x, y: this.y };
@@ -220,18 +213,23 @@ export class Vec2 {
   }
 }
 
+/** This function gives the vector of plain data. */
+const vec = ({ x, y }: XY): Vec2 => new Vec2(x, y);
+
 /** The test for the values of `Vec2`, also of another copy of this package (DOMAIN.COPIES). */
 const isVec2 = markOf(Vec2, "Vec2");
 
-type Vec2OpNames =
-  | "add" | "subtract" | "multiply" | "divide" | "min" | "max" | "scale" | "negate" | "halve" | "abs" | "sign" | "round"
-  | "floor" | "ceil" | "clamp" | "swap" | "compose" | "select" | "rotate" | "normalize" | "minAxis" | "lerp" | "length"
-  | "lengthSq" | "distance" | "dot" | "along" | "across" | "cross" | "angle" | "area" | "sum" | "minComponent"
-  | "maxComponent" | "eq" | "equals" | "anyNonPositive" | "allPositive" | "anyNegative" | "allNonNegative" | "anyZero"
-  | "allZero" | "anyLessThan" | "allLessThan" | "anyGreaterThan" | "allGreaterThan" | "roundHalfAway";
+/**
+ * The ops of the plane as methods of `Vec2`: the laws and the kinds of each op, with no function. The interpreter then calls
+ * the method with the name of the op.
+ */
+const METHODS = Object.fromEntries(Object.entries<OpSpec<XY>>(PLANE).map(([name, { fn: _fn, identity: _identity, ...facts }]) => [name, facts])) as OpTable<Vec2, keyof typeof PLANE>;
+
+/** This function gives an op that lifts each number argument to a vector with that value twice. */
+const lifted = (op: OpSpec<Vec2>): LiftedOp<Vec2> => ({ ...op, liftScalar: true });
 
 /** The ops of `Vec2Domain`. The ops `x` and `y` give a component. */
-export type Vec2Ops = OpTable<Vec2, Vec2OpNames, "add" | "subtract" | "multiply" | "divide" | "min" | "max" | "select"> & {
+export type Vec2Ops = OpTable<Vec2, keyof typeof PLANE, "add" | "subtract" | "multiply" | "divide" | "min" | "max" | "select"> & {
   readonly x: FnOp<Vec2, (v: Vec2) => number>;
   readonly y: FnOp<Vec2, (v: Vec2) => number>;
 };
@@ -258,53 +256,13 @@ export const Vec2Domain: Domain<"Vec2", Vec2, Vec2Ops> = defineDomain<"Vec2", Ve
     // The components are fields of a vector, not methods, so these two ops are functions.
     x: { fn: (v: Vec2): number => v.x, params: [], returns: "number" },
     y: { fn: (v: Vec2): number => v.y, params: [], returns: "number" },
-    add: { laws: ["commutative", "associative"], identity: () => Vec2.zero, liftScalar: true, params: ["domain"], returns: "domain" },
-    subtract: { liftScalar: true, params: ["domain"], returns: "domain" },
-    multiply: { laws: ["commutative", "associative"], identity: () => Vec2.one, liftScalar: true, params: ["domain"], returns: "domain" },
-    divide: { liftScalar: true, params: ["domain"], returns: "domain" },
-    min: { laws: ["commutative", "associative", "idempotent"], liftScalar: true, params: ["domain"], returns: "domain" },
-    max: { laws: ["commutative", "associative", "idempotent"], liftScalar: true, params: ["domain"], returns: "domain" },
-    scale: { params: ["number"], returns: "domain" },
-    negate: { params: [], returns: "domain" },
-    halve: { params: [], returns: "domain" },
-    abs: { params: [], returns: "domain" },
-    sign: { params: [], returns: "domain" },
-    round: { params: [], returns: "domain" },
-    floor: { params: [], returns: "domain" },
-    ceil: { params: [], returns: "domain" },
-    clamp: { params: ["number", "number"], returns: "domain" },
-    swap: { params: [], returns: "domain" },
-    compose: { params: ["number", "number"], returns: "domain" },
-    select: { liftScalar: true, params: ["domain", "domain"], returns: "domain" },
-    rotate: { params: ["number"], returns: "domain" },
-    normalize: { params: [], returns: "domain" },
-    minAxis: { params: [], returns: "domain" },
-    lerp: { params: ["domain", "number"], returns: "domain" },
-    length: { params: [], returns: "number" },
-    lengthSq: { params: [], returns: "number" },
-    distance: { laws: ["commutative"], params: ["domain"], returns: "number" },
-    dot: { laws: ["commutative"], params: ["domain"], returns: "number" },
-    along: { params: ["domain"], returns: "number" },
-    across: { params: ["domain"], returns: "number" },
-    cross: { params: ["domain"], returns: "number" },
-    angle: { params: [], returns: "number" },
-    area: { params: [], returns: "number" },
-    sum: { params: [], returns: "number" },
-    minComponent: { params: [], returns: "number" },
-    maxComponent: { params: [], returns: "number" },
-    eq: { laws: ["commutative"], params: ["domain"], returns: "boolean" },
-    // EQ.NAME: the earlier name of `eq`.
-    equals: { laws: ["commutative"], params: ["domain"], returns: "boolean" },
-    anyNonPositive: { params: [], returns: "boolean" },
-    allPositive: { params: [], returns: "boolean" },
-    anyNegative: { params: [], returns: "boolean" },
-    allNonNegative: { params: [], returns: "boolean" },
-    anyZero: { params: [], returns: "boolean" },
-    allZero: { params: [], returns: "boolean" },
-    anyLessThan: { params: ["number"], returns: "boolean" },
-    allLessThan: { params: ["number"], returns: "boolean" },
-    anyGreaterThan: { params: ["number"], returns: "boolean" },
-    allGreaterThan: { params: ["number"], returns: "boolean" },
-    roundHalfAway: { params: [], returns: "domain" },
+    ...METHODS,
+    add: lifted({ ...METHODS.add, identity: () => Vec2.zero }),
+    subtract: lifted(METHODS.subtract),
+    multiply: lifted({ ...METHODS.multiply, identity: () => Vec2.one }),
+    divide: lifted(METHODS.divide),
+    min: lifted(METHODS.min),
+    max: lifted(METHODS.max),
+    select: lifted(METHODS.select),
   },
 });

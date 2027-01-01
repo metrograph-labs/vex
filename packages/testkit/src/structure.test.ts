@@ -5,6 +5,7 @@
  */
 import { random } from "@mark1russell7/rigor-generators";
 import { assertPackage, checkClaims, checkPackage, partsOf, type AnyStructure, type Carrier, type LawName, type Monad } from "@mark1russell7/structures/catalog";
+import type { AnyDomain } from "@mark1russell7/vex";
 import * as domains from "@mark1russell7/vex-domains";
 import manifest from "@mark1russell7/vex-domains/package.json" with { type: "json" };
 import { QuantityDomain } from "@mark1russell7/vex-domains/quantity";
@@ -167,6 +168,98 @@ describe("the laws of floats with a tolerance", () => {
 test("each domain has its structures, or a reason to have none", () => {
   const names = [...Object.values(domains), QuantityDomain].flatMap((value) => (typeof value === "object" && "ops" in value && "is" in value ? [value.name] : []));
   expect([...TYPES, ...WITHOUT_STRUCTURE].map((entry) => entry.name).toSorted()).toEqual([...new Set(names)].toSorted());
+});
+
+/** An op that joins two values of a domain into a third value of that domain. */
+interface Join {
+  readonly domain: string;
+  readonly op: string;
+  readonly spec: AnyDomain["ops"][string];
+}
+
+const JOINS: readonly Join[] = [...Object.values(domains), QuantityDomain].flatMap((value) => {
+  if (typeof value !== "object" || !("ops" in value && "is" in value)) return [];
+  const domain = value as AnyDomain;
+  // The kind of a value of the domain is `domain`, `any` or its primitive kind, for example `number`.
+  const own: readonly unknown[] = ["domain", "any", domain.primitive].filter((kind) => kind !== undefined);
+  return Object.entries(domain.ops).flatMap(([op, spec]) => {
+    const joins = spec.params?.length === 1 && own.includes(spec.params[0]) && own.includes(spec.returns);
+    return joins || spec.laws?.includes("associative") === true || spec.identity !== undefined ? [{ domain: domain.name, op, spec }] : [];
+  });
+});
+
+/** The ops that join two values, but that no aggregation uses, by their names. */
+const NOT_AGGREGATIONS: ReadonlyMap<string, string> = new Map([
+  ["subtract", "it is not associative"],
+  ["divide", "it is not associative"],
+  ["mod", "it is not associative"],
+  ["floorMod", "it is not associative"],
+  ["pow", "it is not associative"],
+  ["hypot", "it is the length of two numbers, and it declares only that the two can change places"],
+  ["eq", "it is a comparison, and its result is a boolean in each domain"],
+  ["withKeys", "its argument is a list of names"],
+  ["field", "its argument is the name of a field"],
+]);
+
+const AGGREGATIONS = JOINS.filter(({ op }) => !NOT_AGGREGATIONS.has(op));
+
+/** An operation in a structure: the laws that the structure claims for it, and the laws that it refutes. */
+interface Checked {
+  readonly op: string;
+  readonly claimed: readonly string[];
+  readonly refuted: readonly string[];
+  readonly identity: boolean;
+}
+
+/** This function gives each operation of a structure. A ring and a lattice hold their two operations as structures. */
+function operationsOf(structure: unknown): readonly Checked[] {
+  if (typeof structure !== "object" || structure === null) return [];
+  const { op, claims, refuted, identity } = structure as { readonly op?: { readonly name: string }; readonly claims?: Readonly<Record<string, boolean>>; readonly refuted?: readonly { readonly law: string }[]; readonly identity?: unknown };
+  const claimed = Object.entries(claims ?? {}).flatMap(([law, holds]) => (holds ? [law] : []));
+  const own = op === undefined ? [] : [{ op: op.name, claimed, refuted: (refuted ?? []).map((r) => r.law), identity: identity !== undefined }];
+  return [...own, ...Object.values(structure).filter((part) => typeof part === "object" && part !== null && "op" in part && "level" in part).flatMap(operationsOf)];
+}
+
+/**
+ * This function gives the faults of an aggregation against the structures and the tolerances of its type. A law has a
+ * check if a structure claims it and no structure refutes it, or if a tolerance bounds it.
+ */
+function faultsOf({ domain, op, spec }: Join): readonly string[] {
+  const type = TYPES.find((entry) => entry.name === domain);
+  const found = (type?.structures ?? []).flatMap(operationsOf).filter((entry) => entry.op === op);
+  const bounded = (type?.tolerances ?? []).flatMap((claim) => (claim.op.name === op ? [claim.law as string] : []));
+  const checked = (law: string): boolean => bounded.includes(law) || (found.some((entry) => entry.claimed.includes(law)) && !found.some((entry) => entry.refuted.includes(law)));
+  // The groups of an aggregation can join in any order, so each aggregation is associative, also if the op does not declare it.
+  const laws = [...new Set(["associative", ...(spec.laws ?? [])])].filter((law) => !checked(law));
+  // A structure can have an identity that the op does not declare, for example the vector with no component.
+  return [...laws, ...(spec.identity === undefined || found.some((entry) => entry.identity) ? [] : ["identity"])];
+}
+
+/** This function gives an op of a domain with other declared laws. */
+const declaring = (domain: string, op: string, laws: NonNullable<Join["spec"]["laws"]>): Join => ({ domain, op, spec: { ...JOINS.find((entry) => entry.domain === domain && entry.op === op)?.spec, laws } });
+
+describe("each aggregation is an operation of a structure of its type", () => {
+  test("the domains have aggregations", () => {
+    expect(AGGREGATIONS.length).toBeGreaterThan(20);
+    // These ops declare no laws in their domains, and a reduction can use them.
+    expect(AGGREGATIONS.map(({ domain, op }) => `${domain}.${op}`)).toEqual(expect.arrayContaining(["Quantity.add", "Quantity.min", "Quantity.max", "Text.concat"]));
+  });
+
+  test.each(AGGREGATIONS)("$op of $domain has a check for each law", (join) => {
+    expect(faultsOf(join)).toEqual([]);
+  });
+
+  test("a declared law that the structure refutes is a fault, and so is an op with no structure", () => {
+    expect(faultsOf(declaring("NDVector", "mergePreferNonZero", ["commutative", "associative"]))).toEqual(["commutative"]);
+    expect(faultsOf(declaring("Text", "concat", ["commutative"]))).toEqual(["commutative"]);
+    expect(faultsOf(declaring("Num", "subtract", []))).toEqual(["associative"]);
+  });
+
+  test("an op that is not an aggregation declares no associative law and no identity", () => {
+    const others = JOINS.filter(({ op }) => NOT_AGGREGATIONS.has(op));
+    expect(others.filter(({ spec }) => spec.laws?.includes("associative") === true || spec.identity !== undefined)).toEqual([]);
+    expect(new Set(others.map(({ op }) => op))).toEqual(new Set(NOT_AGGREGATIONS.keys()));
+  });
 });
 
 /** This function gives the lines of a structure: its name, its operations, its laws and the laws that it breaks. */

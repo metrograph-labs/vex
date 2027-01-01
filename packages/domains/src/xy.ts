@@ -1,5 +1,5 @@
 import { defineDomain, type Domain, type FnOp } from "@mark1russell7/vex";
-import { PLANE, PLANE_IDENTITIES, planeSamples, type XY } from "./plane.ts";
+import { PLANE, planeSamples, type XY } from "./plane.ts";
 
 export type { XY } from "./plane.ts";
 
@@ -56,39 +56,39 @@ export const XYDomain: Domain<"XY", XY, XYOps> = defineDomain<"XY", XY, XYOps>({
   valid: (v: XY): boolean => Number.isFinite(v.x) && Number.isFinite(v.y),
   show: (v: XY): string => `(${v.x}, ${v.y})`,
   samples: planeSamples,
-  // Each function is in the table of the arithmetic of the plane, which the form of Vec2Domain in a module has too.
+  // Each op is in the table of the plane, which Vec2Domain has too.
   ops: {
     x: { fn: (a: XY): number => a.x, params: [], returns: "number" },
     y: { fn: (a: XY): number => a.y, params: [], returns: "number" },
-    add: { fn: PLANE.add, laws: ["commutative", "associative"], identity: PLANE_IDENTITIES.add, params: ["domain"], returns: "domain" },
-    subtract: { fn: PLANE.subtract, params: ["domain"], returns: "domain" },
-    multiply: { fn: PLANE.multiply, laws: ["commutative", "associative"], identity: PLANE_IDENTITIES.multiply, params: ["domain"], returns: "domain" },
-    divide: { fn: PLANE.divide, params: ["domain"], returns: "domain" },
-    min: { fn: PLANE.min, laws: ["commutative", "associative", "idempotent"], params: ["domain"], returns: "domain" },
-    max: { fn: PLANE.max, laws: ["commutative", "associative", "idempotent"], params: ["domain"], returns: "domain" },
-    scale: { fn: PLANE.scale, params: ["number"], returns: "domain" },
-    negate: { fn: PLANE.negate, params: [], returns: "domain" },
-    abs: { fn: PLANE.abs, params: [], returns: "domain" },
-    sign: { fn: PLANE.sign, params: [], returns: "domain" },
+    add: PLANE.add,
+    subtract: PLANE.subtract,
+    multiply: PLANE.multiply,
+    divide: PLANE.divide,
+    min: PLANE.min,
+    max: PLANE.max,
+    scale: PLANE.scale,
+    negate: PLANE.negate,
+    abs: PLANE.abs,
+    sign: PLANE.sign,
     // The rules of minAxis of Vec2 (VEC2.MINAXIS). NaN components fail the check of the result, so `NaN` gives #NUM!.
-    minAxis: { fn: PLANE.minAxis, params: [], returns: "domain" },
+    minAxis: PLANE.minAxis,
     // The axes of a layout, with the rules of Vec2 (VEC2.ALONG, VEC2.COMPOSE, VEC2.SELECT). No op lifts a number (XY.AXES).
-    swap: { fn: PLANE.swap, params: [], returns: "domain" },
-    compose: { fn: PLANE.compose, params: ["number", "number"], returns: "domain" },
-    select: { fn: PLANE.select, params: ["domain", "domain"], returns: "domain" },
-    floor: { fn: PLANE.floor, params: [], returns: "domain" },
-    ceil: { fn: PLANE.ceil, params: [], returns: "domain" },
-    round: { fn: PLANE.round, params: [], returns: "domain" },
-    dot: { fn: PLANE.dot, laws: ["commutative"], params: ["domain"], returns: "number" },
-    along: { fn: PLANE.along, params: ["domain"], returns: "number" },
-    across: { fn: PLANE.across, params: ["domain"], returns: "number" },
-    length: { fn: PLANE.length, params: [], returns: "number" },
-    distance: { fn: PLANE.distance, laws: ["commutative"], params: ["domain"], returns: "number" },
-    area: { fn: PLANE.area, params: [], returns: "number" },
-    sum: { fn: PLANE.sum, params: [], returns: "number" },
-    eq: { fn: PLANE.eq, laws: ["commutative"], params: ["domain"], returns: "boolean" },
+    swap: PLANE.swap,
+    compose: PLANE.compose,
+    select: PLANE.select,
+    floor: PLANE.floor,
+    ceil: PLANE.ceil,
+    round: PLANE.round,
+    dot: PLANE.dot,
+    along: PLANE.along,
+    across: PLANE.across,
+    length: PLANE.length,
+    distance: PLANE.distance,
+    area: PLANE.area,
+    sum: PLANE.sum,
+    eq: PLANE.eq,
     // EQ.NAME: the earlier name of `eq`.
-    equals: { fn: PLANE.eq, laws: ["commutative"], params: ["domain"], returns: "boolean" },
-    roundHalfAway: { fn: PLANE.roundHalfAway, params: [], returns: "domain" },
+    equals: PLANE.equals,
+    roundHalfAway: PLANE.roundHalfAway,
   },
 });
