@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fitChild, GRID_LINKED, measureVars, NODE_FIXED_KIDS, placeTreeInput, plainRecord, RADIAL_TWO, treeInput } from "./inputs.ts";
 import { gridRun } from "./ireko-grid.ts";
 import { measureRecords } from "./ireko-measure.ts";
-import { fileText, IREKO_COMMITTED, IREKO_FILES, IREKO_MODULES, IREKO_NOT_COMMITTED, irekoName, irekoSource, isIrekoModule, loadModule, moduleDrift, type IrekoModule } from "./ireko-modules.ts";
+import { fileText, IREKO_COMMITTED, IREKO_FILES, IREKO_MODULES, IREKO_NOT_COMMITTED, irekoCheckedRun, irekoName, irekoSource, isIrekoModule, loadModule, moduleDrift, type IrekoModule } from "./ireko-modules.ts";
 import { radialRun } from "./ireko-radial.ts";
 import { treeRun } from "./ireko-tree.ts";
 
@@ -118,6 +118,10 @@ describe("the standalone modules of ireko (COMPILE.MODULE.FAULT)", () => {
   it("COMPILE.MODULE.INPUT: only the modules place and measure check their input", () => {
     const checks = IREKO_MODULES.filter((which) => irekoSource(which, "value").includes("the records are not an array"));
     expect(checks.toSorted()).toStrictEqual(["measure", "place"]);
+  });
+
+  it("COMPILE.MODULE.INPUT: the run of a value test refuses a record that does not keep the schema", () => {
+    for (const which of IREKO_NOT_COMMITTED) expect(() => irekoCheckedRun(which)([null], {})).toThrow(/do(es)? not keep the schema/);
   });
 
   it.each(IREKO_COMMITTED)("COMPILE.MODULE.FAULT: the module %s has the form with throw, and a build prints the other form", (which) => {

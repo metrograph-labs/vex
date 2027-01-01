@@ -4,7 +4,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { layersEdges as edgeList, layersInput as input } from "./inputs.ts";
 import type { Extent } from "./ireko-grid.ts";
-import { irekoRun } from "./ireko-modules.ts";
+import { irekoCheckedRun } from "./ireko-modules.ts";
 import { LAYERS_DOMAINS, LAYERS_PROGRAM, layersArrange, layersOf, layersRun, orderOf, type LayersEdge, type LayersInput, type LayersOptions, type LayersOutput } from "./ireko-layers.ts";
 
 type Offset = { readonly x: number; readonly y: number };
@@ -24,7 +24,7 @@ function arrangeWith(run: (r: { readonly space: LayersRun["space"]; readonly ori
 
 /** This function gives the function of the standalone module of the program. */
 function moduleOf(): (records: unknown, vars: unknown) => readonly Offset[] {
-  return irekoRun("layers") as (records: unknown, vars: unknown) => readonly Offset[];
+  return irekoCheckedRun("layers") as (records: unknown, vars: unknown) => readonly Offset[];
 }
 
 /** This function gives the output of the module for one input. */

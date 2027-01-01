@@ -2271,7 +2271,7 @@ A run of a module compares each record, each list and each variable with the sch
 
 Each module of ireko has `trust`, with two exceptions: `place` and `measure`. Their committed files have the checks, so these two prints change only in one step with the pin of ireko.
 
-Ten of these modules have no caller in ireko at this time. Their value tests prove only the inputs that keep the schema. The code that calls such a module must keep the promise. For example, an edge with no direction has the empty text as `dir`, and not `undefined`. To test the calling code, print the module with `check`: it then refuses each wrong input by name.
+Ten of these modules have no caller in ireko at this time. Their value tests also run the form with `check`, so the records of these tests keep the schema. The code that calls such a module must keep the promise. For example, an edge with no direction has the empty text as `dir`, and not `undefined`. To test the calling code, print the module with `npx tsx scripts/ireko-module.ts <module> <file> check`. That form throws a `VexContractError` for a wrong input. The error gives the position of a wrong record, but not the field.
 
 #### Plain lists (COMPILE.MODULE.LIST.PLAIN)
 

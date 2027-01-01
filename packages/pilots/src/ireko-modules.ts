@@ -30,21 +30,24 @@ import { TREE_DOMAINS, TREE_PROGRAM, TREE_SCHEMA } from "./ireko-tree.ts";
 /** The value of the option `faults` of a module (COMPILE.MODULE.FAULT). */
 export type Faults = "value" | "throw";
 
+/** The value of the option `input` of a module (COMPILE.MODULE.INPUT). */
+export type Input = NonNullable<ModuleOptions["input"]>;
+
 /** A row of the table: the name of the function of the module, the expressions of the module, and the print of the module. */
 interface IrekoRow {
   readonly name: string;
   readonly exprs: readonly Expr[];
-  readonly print: (faults: Faults, fuse?: boolean) => Emitted;
+  readonly print: (faults: Faults, fuse?: boolean, input?: Input) => Emitted;
 }
 
 /** This function gives the row of a module of one program. Its expressions and its print come from one value. */
 function moduleRow(name: string, program: Expr, options: Omit<ModuleOptions, "name" | "faults">): IrekoRow {
-  return { name, exprs: [program], print: (faults, fuse = true) => emitModule(program, { ...options, name, faults, fuse }) };
+  return { name, exprs: [program], print: (faults, fuse = true, input = options.input) => emitModule(program, { ...options, name, faults, fuse, ...(input === undefined ? {} : { input }) }) };
 }
 
 /** This function gives the row of a module of a sheet. Its expressions and its print come from one value. */
 function sheetRow(name: string, columns: ReadonlyMap<string, Expr>, options: Omit<SheetModuleOptions, "name" | "faults">): IrekoRow {
-  return { name, exprs: [...columns.values()], print: (faults, fuse = true) => emitSheetModule(columns, { ...options, name, faults, fuse }) };
+  return { name, exprs: [...columns.values()], print: (faults, fuse = true, input = options.input) => emitSheetModule(columns, { ...options, name, faults, fuse, ...(input === undefined ? {} : { input }) }) };
 }
 
 /** The name of a module of ireko. */
@@ -102,9 +105,10 @@ export function irekoExprs(which: IrekoModule): readonly Expr[] {
 /**
  * This function gives the text of a module of ireko. A build takes `value`, and a value test takes `throw`. With `fuse`
  * false, the module makes each list between two steps. No build prints this form: a test and a bench compare with it.
+ * Without `input`, the print has the value of its row, as a build has.
  */
-export function irekoSource(which: IrekoModule, faults: Faults, fuse = true): string {
-  const m = ROWS[which].print(faults, fuse);
+export function irekoSource(which: IrekoModule, faults: Faults, fuse = true, input?: Input): string {
+  const m = ROWS[which].print(faults, fuse, input);
   if (!m.ok) throw new Error(m.reason);
   return m.source;
 }
@@ -156,6 +160,19 @@ return ${name};`)();
 /** This function gives the function of a module of ireko, in the form where a fault of the printed code leaves the run. */
 export function irekoRun(which: IrekoModule): unknown {
   return loadModule(irekoSource(which, "throw"), irekoName(which));
+}
+
+/**
+ * This function gives the run of a module for a value test. Before each run of the build form, it runs the form with the
+ * checks of the input. Thus a test fails when the code that makes its records does not keep the schema of the module.
+ */
+export function irekoCheckedRun(which: IrekoModule): (records: unknown, vars: unknown) => unknown {
+  const checked = loadModule(irekoSource(which, "throw", true, "check"), irekoName(which)) as (records: unknown, vars: unknown) => unknown;
+  const built = irekoRun(which) as typeof checked;
+  return (records, vars) => {
+    checked(records, vars);
+    return built(records, vars);
+  };
 }
 
 /** The functions whose text differs between the runners before the print. Each has the form that a formatter keeps. */

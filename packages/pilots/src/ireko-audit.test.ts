@@ -34,7 +34,7 @@ import {
   type PlacedBox,
   type TreeEdge,
 } from "./ireko-audit.ts";
-import { irekoRun, type IrekoModule } from "./ireko-modules.ts";
+import { irekoCheckedRun, type IrekoModule } from "./ireko-modules.ts";
 
 /** This function evaluates the program at each node with `run`. */
 function valuesOf(run: (r: { readonly space: ReturnType<typeof escapeRun>["space"]; readonly origin: string }) => Result<unknown>, nodes: readonly PlacedBox[]): unknown[] {
@@ -218,7 +218,7 @@ function byKey<T>(run: (r: { readonly space: Space; readonly origin: string }) =
 
 /** This function gives the run of a module of the table, with the options of its build. */
 function moduleOf<T>(which: IrekoModule): Tier<T> {
-  const run = irekoRun(which) as (records: unknown, vars: unknown) => readonly T[];
+  const run = irekoCheckedRun(which) as (records: unknown, vars: unknown) => readonly T[];
   return (space) => run(space.records, {});
 }
 
