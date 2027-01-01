@@ -6,8 +6,8 @@ const MS_PER_DAY = 86_400_000;
 /** The largest distance from 1970-01-01 in days. The `Date` of JavaScript has the same range. */
 export const MAX_DAYS = 100_000_000;
 
-/** The forms that `toString` writes: four digits for a year from 0 to 9999, and else a sign and six digits (DATE.PARSE). */
-const ISO = /^(\d{4}|[+-]\d{6})-(\d{2})-(\d{2})$/;
+/** The forms that `toString` writes: four digits for a year from 0 to 9999, and else a sign and six digits (DATE.PARSE). Thus no year starts with `+00`, and there is no year -0. */
+const ISO = /^(\d{4}|\+(?!00)\d{6}|-(?!000000)\d{6})-(\d{2})-(\d{2})$/;
 
 /**
  * This function gives the number of days from 1970-01-01 to the first day of a month. `month` counts the months from
@@ -52,13 +52,12 @@ export class LocalDate {
 
   /**
    * This function reads a date in the form `YYYY-MM-DD`. A year before 0 or after 9999 has a sign and six digits, as
-   * `toString` writes it. Spaces at the ends of the text do not count. Another form, for example `+2026-01-01`, and a day
+   * `toString` writes it. Spaces at the ends of the text do not count. Another form, for example `+002026-01-01`, and a day
    * that does not exist, for example `2026-02-30`, give `undefined` (DATE.PARSE).
    */
   static parse(text: string): LocalDate | undefined {
     const m = ISO.exec(text.trim());
-    // ISO 8601 has no year -0, and the year 0 has four digits.
-    if (m === null || m[1] === "-000000") return undefined;
+    if (m === null) return undefined;
     const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
     const date = LocalDate.of(y, mo, d);
     // A month or a day outside its range rolls over into another month, so the month tells if the day exists.

@@ -78,7 +78,7 @@ describe("the edges of the dates", () => {
   const last = new LocalDate(MAX_DAYS);
 
   it("V-119 DATE.PARSE: parse reads exactly the texts that toString writes", () => {
-    for (const bad of ["+2026-01-01", "-2026-01-01", "+02026-01-01", "12026-01-01", "+0012026-01-01", "-000000-01-01", "+2026-1-1", "2026-01-01T00:00", "+275760-09-14", "-271821-04-19"]) expect(LocalDate.parse(bad), `the text ${bad}`).toBeUndefined();
+    for (const bad of ["+2026-01-01", "-2026-01-01", "+02026-01-01", "12026-01-01", "+0012026-01-01", "-000000-01-01", "+002026-01-01", "+000000-01-01", "+009999-12-31", "+2026-1-1", "2026-01-01T00:00", "+275760-09-14", "-271821-04-19"]) expect(LocalDate.parse(bad), `the text ${bad}`).toBeUndefined();
     for (const days of [-MAX_DAYS, -719_529, -719_528, -1, 0, 2_932_896, 2_932_897, MAX_DAYS]) {
       const d = new LocalDate(days);
       expect([d.toString(), LocalDate.parse(d.toString())]).toEqual([d.toString(), d]);
