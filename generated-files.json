@@ -1,0 +1,76 @@
+{
+  "$schema": "https://unpkg.com/@mark1russell7/conventions/schema/generated-files.schema.json",
+  "files": [
+    {
+      "kind": "record",
+      "path": "packages/core/bench/limit-jobs.json",
+      "writer": "node packages/core/bench/derive-limits.ts <run>-<job>.txt ...",
+      "scope": "package",
+      "reason": "The job logs of the CI runs expire. The test of the limits reads the jobs from this file, and a person reviews each new job in the diff."
+    },
+    {
+      "kind": "record",
+      "path": "packages/compiler/bench/limit-jobs.json",
+      "writer": "node packages/compiler/bench/derive-limits.ts <run>-<job>.txt ...",
+      "scope": "package",
+      "reason": "The job logs of the CI runs expire. The test of the limits reads the jobs from this file, and a person reviews each new job in the diff."
+    },
+    {
+      "kind": "record",
+      "path": "packages/compiler/bench/shapes-jobs.json",
+      "writer": "node packages/compiler/bench/derive-limits.ts --case shapes <run>-<job>.txt ...",
+      "scope": "package",
+      "reason": "The case shapes has its own jobs, from the module after a change of its speed. The test of the limits reads them, and a person reviews each new job in the diff."
+    },
+    {
+      "kind": "record",
+      "path": "packages/compiler/src/__golden__/*",
+      "writer": "pnpm exec vitest run -u (in packages/compiler)",
+      "scope": "package",
+      "reason": "The tests compare the output of the compiler with these files, byte for byte. A person reviews each change of the output in the diff."
+    },
+    {
+      "kind": "record",
+      "path": "packages/pilots/share-record.json",
+      "writer": "pnpm --filter @vex/pilots run share-record",
+      "scope": "package",
+      "reason": "A test fails when a share is lower than its record. A person reviews each share that moves in the diff."
+    },
+    {
+      "kind": "record",
+      "path": "packages/pilots/src/ireko-prints.json",
+      "writer": "node packages/pilots/scripts/ireko-prints.ts --write",
+      "scope": "package",
+      "reason": "The script compares the modules with these prints. A person reviews each module whose print moves in the diff."
+    },
+    {
+      "kind": "record",
+      "path": "spec/weekly-probes.json",
+      "writer": "pnpm exec tsx scripts/weekly-probes.ts runs/*",
+      "scope": "repository",
+      "reason": "The artifacts of the weekly runs expire. A test calculates the reach of the weekly run from these times.",
+      "end": "The records of the weekly run move to the package whose properties it measures."
+    },
+    {
+      "kind": "record",
+      "path": "tools/mutation/costs.json",
+      "writer": "node tools/mutation/cost-map.ts <run> <folder>...",
+      "scope": "package",
+      "reason": "The plan of the mutation lane cuts its parts by these costs. A full run is necessary to measure them again."
+    },
+    {
+      "kind": "record",
+      "path": "tools/mutation/disables.json",
+      "writer": "node tools/mutation/disables.mjs --write",
+      "scope": "package",
+      "reason": "Each disabled mutant is a claim, and a person reviews each new one in the diff. The script fails when the sources and the list are not the same."
+    },
+    {
+      "kind": "record",
+      "path": "tools/mutation/times.json",
+      "writer": "node tools/mutation/time-map.ts <run> jobs.json <checkout of the run>",
+      "scope": "package",
+      "reason": "The cut of the parts of the mutation lane follows these times. A full run is necessary to measure them again."
+    }
+  ]
+}
