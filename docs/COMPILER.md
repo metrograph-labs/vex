@@ -2577,3 +2577,16 @@ The case `shapesPlain` prints the same sheet with `lists: "plain"`. Then both ar
 | The code by hand | 1 | 1 | 5.5 MB |
 
 The machine of these runs has a large cache, so an allocation costs less there than on a runner of CI. One nightly job on an Intel Xeon 8573C gave 1.43 for `shapes` before these changes. The local ratio of that print was 1.09. So the local ratios do not show that a case is under its limit on a runner.
+
+Thirteen CI jobs give the ratios of the new module on a runner. Each ratio is the median of 11 processes, and lower is better.
+
+| CPU model | Jobs | List envelopes (`shapes`) | Plain lists (`shapesPlain`) |
+|---|---|---|---|
+| AMD EPYC 7763 | 3 | 1.03 to 1.04 | 0.68 to 0.72 |
+| AMD EPYC 9V74 | 5 | 1.07 to 1.12 | 0.67 to 0.72 |
+| AMD EPYC 9V45 | 2 | 1.07 to 1.12 | 0.68 to 0.69 |
+| Intel Xeon 6975P-C | 1 | 1.16 | 0.73 |
+| Intel Xeon 8370C | 1 | 1.04 | 0.70 |
+| Intel Xeon 8573C | 1 | 1.02 | 0.67 |
+
+The limits of `shapes` come from these jobs: 1.18 on the 9V74 and 1.35 on each other model. The limits before them were 1.67 to 2.05, so the module was able to lose its gain and pass. Each of the 40 jobs with the earlier module fails the new limits. The jobs are in `packages/compiler/bench/shapes-jobs.json`.

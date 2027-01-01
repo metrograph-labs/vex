@@ -20,8 +20,9 @@
  *   of two paths in each process. `limit` is the limit of the upper group. The gain comes from this limit, because a slower
  *   engine moves the reads of both groups up. The lower limit is the cut and `maxUpper` is 10 of 11, so these two checks
  *   add almost nothing. Reads that only go from the lower group to the upper group pass, as they do with one limit.
- * - The noise cap of `shapes` on the 7763 is 0.6529, and it stays. Its reads show no two modes, but one wide law. The
- *   largest median of 14 jobs is 1.58 to 1.64 with each cap from 0.45 to 0.6529, and 1.60 with no cap.
+ * - `shapes` has its own file, `shapes-jobs.json`: 13 jobs with the module of 2026-12-29 or later. Each limit is under the
+ *   goal of 1.4. The reads of `limit-jobs.json` are from the module before that change, and each of the 40 jobs fails now.
+ *   Only the 9V74 has 5 jobs, so each other model takes `other`. More jobs give more rows. It has no noise cap (`NO_CAP`).
  * - `walk` has the limit 1 and no jobs: the fix must not cost time. Its check (b) is a record only.
  * - `schema` has the limit 0.6 and no jobs. Its second arm is the interpreter, not hand-written loops. The module took
  *   0.17 to 0.46 of the time of the interpreter on a busy machine on 2026-12-22. A module that loses its gain fails.
@@ -85,13 +86,8 @@ export const LIMITS = {
     other: { limit: 0.7, slow: 0.7, maxSlow: 2, noiseCap: 0.1054 },
   },
   shapes: {
-    "7763": { limit: 1.67, slow: 1.67, maxSlow: 7, noiseCap: 0.6529 },
-    "6973P-C": { limit: 1.99, slow: 1.99, maxSlow: 2, noiseCap: 0.5378 },
-    "6975P-C": { limit: 1.84, slow: 1.84, maxSlow: 3, noiseCap: 0.5378 },
-    "8573C": { limit: 2.02, slow: 2.02, maxSlow: 3, noiseCap: 0.5469 },
-    "9V45": { limit: 1.68, slow: 1.68, maxSlow: 5, noiseCap: 0.2605 },
-    "9V74": { limit: 1.92, slow: 1.92, maxSlow: 3 },
-    other: { limit: 2.05, slow: 2.05, maxSlow: 2, noiseCap: 0.5378 },
+    "9V74": { limit: 1.18, slow: 1.18, maxSlow: 4 },
+    other: { limit: 1.35, slow: 1.35, maxSlow: 2 },
   },
   share: {
     "7763": { limit: 2.02, slow: 2.02, maxSlow: 6 },
