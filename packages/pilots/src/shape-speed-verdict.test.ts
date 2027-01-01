@@ -33,7 +33,7 @@ describe("COMPILE.MODULE.SHAPE.SPEED: the rule of the shape gate", () => {
   it("COMPILE.MODULE.SHAPE.SPEED: passes the medians of this print in CI, and blocks the medians of the print before it", () => {
     const now = reads.jobs.flatMap((job) => job.cases);
     expect(now).toHaveLength(8 * 5);
-    for (const c of now) expect(c.bound, c.case).toBeLessThan(LIMIT);
+    expect(now.filter((c) => c.bound >= LIMIT)).toStrictEqual([]);
     for (const c of now) expect(readShapes(run(c.ratio, 4, 0.5)).outcome).toBe("pass");
     // 200 children on one level, in the bench of ireko with the earlier print: EPYC 7763, Xeon 8370C, EPYC 9V74, EPYC
     // 9V45, Xeon 8573C.
