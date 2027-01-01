@@ -1,5 +1,12 @@
 # @mark1russell7/vex-compiler
 
+## 0.27.1
+
+### Patch Changes
+
+- Release the files that the current dependencies build. The shipped files differed from npm at the same version, and no code of the package changed (a dependency or tool update).
+- @mark1russell7/vex@0.27.1
+
 ## 0.27.0
 
 ### Patch Changes
