@@ -2059,7 +2059,7 @@ The pilot found these gaps:
 - The node `fix` has no module until the change of tier 2 and modules merges. Thus the longest path uses `iterate`.
 - The fields of the edges are arrays, and a list op on an array goes to tier 1 (V-064). Thus a run of tier 2 with an edge gives the value of tier 1.
 
-The source of the module has approximately 26 kB, with `lists: "plain"`. ireko does not use the module yet. It needs a decision about its size budget, a speed check in CI and a wrapper that puts the edges in the first record.
+The source of the module has approximately 20 kB, with `lists: "plain"` and `input: "trust"`. ireko does not use the module yet. It needs a decision about its size budget, a speed check in CI and a wrapper that puts the edges in the first record.
 
 #### The tree pilot (the strategies)
 
@@ -2153,7 +2153,7 @@ The nightly run `51568135477` read that bench on 2026-12-24, on an EPYC 7763 wit
 
 **The router of ireko keeps its search.** The target of a move is 1.10, and the op with its graph has 1.179. The op alone had a prediction of 0.330, so the graph of each edge takes most of the time. Also, 29 of the 1822 routes have other points. A move needs a faster graph first, and then a change of the golden files of ireko.
 
-The source of the module of `avoid` has approximately 44 kB, with `lists: "plain"`. The modules of `straight` and `orthogonal` have approximately 5 kB and 8 kB. ireko does not use the modules yet. It needs a decision about their size budget and a speed check in CI.
+The source of the module of `avoid` has approximately 41 kB, with `lists: "plain"` and `input: "trust"`. The modules of `straight` and `orthogonal` have approximately 4 kB and 7 kB. ireko does not use the modules yet. It needs a decision about their size budget and a speed check in CI.
 
 #### Lists of calls (COMPILE.MODULE.LIST.CALL)
 
@@ -2269,7 +2269,9 @@ A run of a module compares each record, each list and each variable with the sch
 - An input that breaks the promise gives a wrong value or an exception. It does not give a `VexContractError`.
 - With `dispatch` at `run`, the code reads the kinds of its input. Thus that option refuses `trust`.
 
-ireko keeps the schema of each input. Thus each module of ireko has `trust`, with two exceptions: `place` and `measure`. Their committed files have the checks, so these two prints change only in one step with the pin of ireko.
+Each module of ireko has `trust`, with two exceptions: `place` and `measure`. Their committed files have the checks, so these two prints change only in one step with the pin of ireko.
+
+Ten of these modules have no caller in ireko at this time. Their value tests prove only the inputs that keep the schema. The code that calls such a module must keep the promise. For example, an edge with no direction has the empty text as `dir`, and not `undefined`. To test the calling code, print the module with `check`: it then refuses each wrong input by name.
 
 #### Plain lists (COMPILE.MODULE.LIST.PLAIN)
 

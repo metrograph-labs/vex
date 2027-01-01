@@ -113,8 +113,8 @@ describe("the standalone modules of ireko (COMPILE.MODULE.FAULT)", () => {
     expect(isIrekoModule("other")).toBe(false);
   });
 
-  // ireko keeps the schema of each input, so these checks are only bytes in its bundle. `place` and `measure` lose them with
-  // the next pin of ireko: a print that changes alone makes its committed file old.
+  // The code that calls a module promises the schema, so these checks are only bytes in the bundle of ireko. `place` and
+  // `measure` keep them until the pin of ireko moves: a print that changes alone makes its committed file old.
   it("COMPILE.MODULE.INPUT: only the modules place and measure check their input", () => {
     const checks = IREKO_MODULES.filter((which) => irekoSource(which, "value").includes("the records are not an array"));
     expect(checks.toSorted()).toStrictEqual(["measure", "place"]);
