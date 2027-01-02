@@ -2477,10 +2477,10 @@ Thus the new merge is faster for a wide node. A node with three children takes 9
 
 #### The module of the shape against code by hand (COMPILE.MODULE.SHAPE.SPEED)
 
-The target of the module is at most 1.4 times the time of code by hand. There are two versions by hand, and they give different answers:
+There are two versions by hand, and they give different answers:
 
-- `joinShapes` is the code of ireko that the module replaces. The gate `shape-speed.ts` holds the limit against it.
-- `nodeShapeByHand` is a version for speed only. It has one list for each axis, and it sorts that list in place. The bench prints the ratio against it and a verdict, and this verdict is report only until CI has five reads.
+- `joinShapes` is the code of ireko that the module replaces. The gate `shape-speed.ts` holds the module at 0.9 times its time or less. The limit was 1.4 until 2027-01-01.
+- `nodeShapeByHand` is a version for speed only. It has one list for each axis, and it sorts that list in place. The target is at most 1.4 times its time. The bench prints the ratio and a verdict, and this verdict is report only.
 
 Five nightly runs from 2026-12-24 to 2026-12-28 gave the first ratio, before the repair below. Each cell is the median of 6 rounds in fresh processes.
 
@@ -2494,9 +2494,9 @@ Five nightly runs from 2026-12-24 to 2026-12-28 gave the first ratio, before the
 
 With the rule of the gate, each case of these runs is within 1.4, other than 200 children on one level on the 6973P-C. That case has too much noise at 6 rounds.
 
-The speed gate of the compiler reads the module of the whole sheet of the shapes on 1,111 nodes. Its base is the pass of ireko. Before the repair, the medians of the same five nightly runs were 1.164 to 1.426. The highest one is on the 8573C, over 1.4. The gate `shape-speed.ts` has a tree of 1,111 nodes too, with the module of one node. Its first read in CI is not made yet.
+The speed gate of the compiler reads the module of the whole sheet of the shapes on 1,111 nodes. Its base is the pass of ireko. Before the repair, the medians of the same five nightly runs were 1.164 to 1.426. The highest one is on the 8573C, over 1.4. The gate `shape-speed.ts` has a tree of 1,111 nodes too, with the module of one node.
 
-No run of CI has the second ratio yet. A local run is not a basis for a limit, and it gave 1.8 to 2.2 after the repair. The next nightly run prints this ratio for each case, with the verdict `beyond` or `within`.
+Eight CI jobs of 2026-12-30 and 2027-01-01 gave the second ratio. It is 1.28 to 1.53 for 200 children on one level, and 1.41 to 1.68 for the tree. So the module does not hold the target of 1.4 in each case.
 
 A profile of the lines of the module shows where the time goes. No single part is the cause:
 
@@ -2537,7 +2537,7 @@ The bytes are not a time. A local run on an AMD Ryzen 9 9950X gave these times i
 | The print before this repair | 0.86 | 0.98 | 0.99 |
 | The print after this repair | 0.72 | 0.81 | 0.88 |
 
-The second row shows the cause: the change of the fold alone removes the loss. No run in CI has these prints yet.
+The second row shows the cause: the change of the fold alone removes the loss. The CI reads of the print of today are in the part "The loss of a wide node, and its limit".
 
 The gate `shape-speed.ts` reads the time in CI. Its reads before this repair were of a print with `faults` at `throw`. That print has a wrapper for each function of a domain, and it prints no op at its call. The build of ireko has `faults` at `value`, so the gate reads that print. The ratios in the table of the nightly runs are of the print with `throw`.
 
@@ -2552,7 +2552,7 @@ After COMPILE.MODULE.FIELDS, the module still took 1.4 to 1.8 times the time of 
 | The event `nothing` came first, so the second sort got a list that was not sorted | 1.63 → 1.42 | 1.31 → 1.20 | 1.41 → 1.33 | 1.27 → 1.25 | 1.70 → 1.53 |
 | A short list used the merge, and the copy of the result called a function for each item | 1.42 → 1.24 | 1.20 → 1.19 | 1.33 → 1.30 | 1.25 → 1.27 | 1.53 → 1.34 |
 
-These numbers are from one local run with 11 rounds, and each arm had its own process. A difference of 0.05 is noise. The run gives the order of the differences only, and it is not a basis for a limit. No run of CI has these prints yet.
+These numbers are from one local run with 11 rounds, and each arm had its own process. A difference of 0.05 is noise. The run gives the order of the differences only, and it is not a basis for a limit.
 
 The repair of each row is COMPILE.MODULE.SORT.KEYS, COMPILE.MODULE.FIELDS.HELD, a change of the program, and COMPILE.MODULE.SORT.KEYS with COMPILE.MODULE.LIST.COPY. In the program, `nothing` is the last event, and the op `place` puts it after each other event. Thus the second sort gets a sorted list, unless a band has an infinite start.
 
@@ -2570,6 +2570,42 @@ These differences are left. Each number is the part of the time of the code by h
 - The columns of the two input lists take approximately 0.04 for 3 children and for the tree. A read of the list at the record removes them.
 - The check of each new band takes at most 0.05.
 - One sort with two sort values, a sort of the places, and typed arrays gave no gain.
+
+##### The loss of a wide node, and its limit
+
+The bench of ireko has the case `shape-200`: one node with 200 children on one level. With the print that ireko holds, the module took 1.00 to 1.12 times the time of the code of ireko. The ratio was different on each processor. Two parts of the print took that time:
+
+- The fold over the open bands made a record at each step. COMPILE.MODULE.FIELDS removed these records.
+- The sort got each sort value from a call, and each merge looked for the runs again. COMPILE.MODULE.SORT.KEYS removed the two.
+
+The table shows each part. An edit by hand puts one part of the new print into the print that ireko holds. These are medians of 7 rounds in fresh processes on an AMD Ryzen 9 9950X, with an A/A ratio of 1.01. A difference of 0.05 is noise.
+
+| Module | Time in relation to the code of ireko |
+|---|---|
+| The print that ireko holds | 1.08 |
+| With the new fold only | 0.99 |
+| With the new sort only | 0.95 |
+| With the two | 0.91 |
+| The print of today with the earlier sort | 0.80 |
+| The print of today | 0.68 |
+
+Eight CI jobs read the print of today with the same input. Each ratio is the median of a job with fresh processes, and lower is better. The file `packages/pilots/bench/shape-speed-jobs.json` has the run and the reads of each job.
+
+| CPU model | Jobs | 200 children on one level | The largest bound of the five cases |
+|---|---|---|---|
+| AMD EPYC 7763 | 1 | 0.666 | 0.707 |
+| AMD EPYC 9V74 | 4 | 0.697 to 0.699 | 0.763 |
+| AMD EPYC 9V45 | 1 | 0.685 | 0.750 |
+| Intel Xeon 8370C | 1 | 0.725 | 0.758 |
+| Intel Xeon 6975P-C | 1 | 0.739 | 0.770 |
+
+The limit 0.9 is between these bounds and the ratios of the earlier print. With the limit 1.4, a return of the whole loss passed the gate. The limit does not catch the return of the sort alone, because that print takes approximately 0.80.
+
+These steps are open:
+
+- Each of the two Intel models has one job. The Intel Xeon 8573C had the largest loss, and it has no job with the print of today.
+- ireko holds the earlier print, so its bench still shows the loss. Its patch `notes/vex-modules-pin.workflow.patch` gives it the print of today.
+- After that patch, the entry of `shape-200` in `CASE_LIMITS` of the bench of ireko can go.
 
 ###### The module of the whole sheet (COMPILE.MODULE.SHEET.SPEED)
 

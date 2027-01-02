@@ -1,19 +1,29 @@
 /**
  * The verdict of the shape gate of `shape-speed.ts`: the module of the shape of one node takes at most `LIMIT` times the
- * time of the hand code. This file has no clock and starts no process, so a test reads it with made records.
+ * time of the code of ireko. This file has no clock and starts no process, so a test reads it with made records.
  *
  * The gate has three reads of one run:
  *
  * - The read `module` is the gate: the module against the code of ireko, which it replaces.
  * - The read `unfused` is the catch: the same module with fusion off. Each case must be beyond the limit. Else the gate
  *   cannot see the loss of the fusion in that case, and a pass of the read `module` tells nothing there.
- * - The read `gap` compares the module with the hand code for speed (`ireko-shapes-hand.ts`). It has the same limit, and it
- *   decides nothing: the module does not hold the limit there, and the line of the run tells the number.
+ * - The read `gap` compares the module with the hand code for speed (`ireko-shapes-hand.ts`). Its limit is `GAP_LIMIT`, and it
+ *   decides nothing: the line of the run tells the number.
  */
 import { gateOf, limitRecordCases, limitVerdict, type GateOutcome, type GateRecordCase, type LimitVerdict, type PairedTime } from "@mark1russell7/rigor-bench";
 
-/** The largest time of the module, as a ratio against the hand code. */
-export const LIMIT = 1.4;
+/**
+ * The largest time of the module, as a ratio against the code of ireko.
+ *
+ * `shape-speed-jobs.json` has eight CI jobs with this print, on five CPU models. Their medians are 0.44 to 0.74, and their
+ * largest bound is 0.77. The print before it took 1.00 to 1.12 times the time of ireko for 200 children on one level, in
+ * the bench of ireko. The limit is between the two, so a return of the whole loss fails the gate.
+ * It does not catch each part alone: the print of today with the earlier sort took 0.80 in a local run.
+ */
+export const LIMIT = 0.9;
+
+/** The limit of the read `gap`: the target of the module against the hand code for speed. */
+export const GAP_LIMIT = 1.4;
 
 /**
  * The largest A/A spread of a case that can decide, on a log scale. The largest spread of 20 case reads was 0.120. These
@@ -68,8 +78,8 @@ function decide(module: LimitVerdict, unfused: LimitVerdict): Pick<ShapeRead, "o
 
 /** This function gives the reads of the records of one run. */
 export function readShapes(pairs: ShapePairs): ShapeRead {
-  const verdict = (candidate: readonly PairedTime[]): LimitVerdict => limitVerdict(candidate, pairs.aa, { limit: LIMIT, aaFrom: "rounds", noiseCap: NOISE_CAP });
-  const [module, unfused, gap] = [verdict(pairs.module), verdict(pairs.unfused), verdict(pairsOf(pairs.fast, pairs.module))];
+  const verdict = (candidate: readonly PairedTime[], limit = LIMIT): LimitVerdict => limitVerdict(candidate, pairs.aa, { limit, aaFrom: "rounds", noiseCap: NOISE_CAP });
+  const [module, unfused, gap] = [verdict(pairs.module), verdict(pairs.unfused), verdict(pairsOf(pairs.fast, pairs.module), GAP_LIMIT)];
   return { module, unfused, gap, ...decide(module, unfused) };
 }
 

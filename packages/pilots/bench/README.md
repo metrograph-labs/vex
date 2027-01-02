@@ -25,19 +25,20 @@ An A/A pair gives the noise floor. The script prints the prediction divided by t
 
 ## The shape of one node
 
-`shape-speed.ts` is a gate (`COMPILE.MODULE.SHAPE.SPEED`). The build print of `NODE_SHAPE` takes at most 1.4 times the time of `joinShapes`, the code of ireko that it replaces. The nodes have 3, 12 and 200 children on one level, and 200 children on different levels. The last case is a tree of 1,111 nodes, where each of the 111 inner nodes has 10 children. A ratio is the time of an arm divided by the time of ireko, so lower tells faster.
+`shape-speed.ts` is a gate (`COMPILE.MODULE.SHAPE.SPEED`). The build print of `NODE_SHAPE` takes at most 0.9 times the time of `joinShapes`, the code of ireko that it replaces. The nodes have 3, 12 and 200 children on one level, and 200 children on different levels. The last case is a tree of 1,111 nodes, where each of the 111 inner nodes has 10 children. A ratio is the time of an arm divided by the time of ireko, so lower tells faster.
 
 | Arm | The code | Its use |
 |---|---|---|
 | `ireko` | `joinShapes` | The base, and the A/A pair |
-| `module` | The build print of `NODE_SHAPE` | The gate: at most 1.4 |
-| `unfused` | The same print with fusion off | The catch: it must be beyond 1.4 in each case |
-| `fast` | `nodeShapeByHand`, a version by hand for speed only | A ratio against the module on the same limit, report only |
+| `module` | The build print of `NODE_SHAPE` | The gate: at most 0.9 |
+| `unfused` | The same print with fusion off | The catch: it must be beyond 0.9 in each case |
+| `fast` | `nodeShapeByHand`, a version by hand for speed only | A ratio against the module on the limit 1.4, report only |
 | `base` | The print of another version | A ratio, only with `BASE=<file>` |
 
 - Each arm runs each case in a fresh process, and the order turns each round. An A/A pair gives the noise floor, and each record has the model of the processor.
 - The first read has 10 rounds. A case with too much noise gets one second read with two times the rounds.
 - When the noise stays too high, the script prints `no verdict` as a warning, and the exit code is 0. This is not a pass: the record of the run has the outcome `no read`.
+- The limit comes from the CI reads in `shape-speed-jobs.json`. Two comments in the workflow files still name the earlier limit of 1.4. The patch `notes/shape-gate-limit-comments.patch` corrects them.
 - `FUSE=off` turns the fusion off in the arm `module` too. The gate must then fail with the exit code 1.
 - The speed job of the nightly workflow starts it, and `shape-speed.json` holds each round. A person can start that workflow by hand on a branch.
 
